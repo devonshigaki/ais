@@ -290,8 +290,33 @@ impl WorkspaceInventory {
 /// Audit root directory hygiene (ROOT-001)
 pub fn check_root_hygiene(root: &Path, findings: &mut Vec<Finding>) -> usize {
     let mut violations = 0;
-    let allowed_files: HashSet<&str> = ALLOWED_ROOT_FILES.iter().copied().collect();
-    let allowed_dirs: HashSet<&str> = ALLOWED_ROOT_DIRS.iter().copied().collect();
+    let mut allowed_files: HashSet<&str> = ALLOWED_ROOT_FILES.iter().copied().collect();
+    let mut allowed_dirs: HashSet<&str> = ALLOWED_ROOT_DIRS.iter().copied().collect();
+    let is_polyglot = fs::read_to_string(root.join("ais.yaml"))
+        .map(|y| {
+            y.contains("profile: \"polyglot\"")
+                || y.contains("profile: 'polyglot'")
+                || y.contains("profile: polyglot")
+        })
+        .unwrap_or(false);
+    if is_polyglot {
+        allowed_files.extend([
+            "SHA256_REPRODUCIBILITY_MANIFEST.json",
+            "requirements.txt",
+            "LICENSE-NC",
+            "CITATION.cff",
+            "pyproject.toml",
+        ]);
+        allowed_dirs.extend([
+            "manuscripts",
+            "formal",
+            "protocols",
+            "code",
+            "figures",
+            ".venv",
+            ".pytest_cache",
+        ]);
+    }
 
     let Ok(entries) = fs::read_dir(root) else {
         return 0;
@@ -474,29 +499,38 @@ pub fn check_ais_isolation(root: &Path, findings: &mut Vec<Finding>) -> usize {
 /// Audit unauthorized Python scripts and virtual environments outside strict allowlists (RUST-FIRST-001)
 pub fn check_unauthorized_scripts(root: &Path, findings: &mut Vec<Finding>) -> usize {
     let mut violations = 0;
+    let ais_yaml = fs::read_to_string(root.join("ais.yaml")).unwrap_or_default();
+    let allows_python = ais_yaml.contains("\"python\"")
+        || ais_yaml.contains("'python'")
+        || ais_yaml.contains("- python");
+    let rust_mandate = ais_yaml.contains("LANG-RUST-001");
+
     for entry in walkdir::WalkDir::new(root)
         .follow_links(false)
         .into_iter()
         .filter_entry(|e| {
             let p = e.path().to_string_lossy();
+            let p_lower = p.to_ascii_lowercase();
             !p.contains("target")
                 && !p.contains(".git")
                 && !p.contains("node_modules")
                 && !p.contains(".cargo")
+                && !p.contains(".lake")
                 && !p.contains("fixtures")
                 && !p.contains("docs/_archive")
                 && !p.contains("/spec/")
                 && !p.contains("transcribe")
-                && !p.contains("research")
+                && !p_lower.contains("research")
                 && !p.contains("native")
                 && !p.contains("entra-external-id")
                 && !p.contains("brian2_docas")
                 && !p.contains("auth/app.py")
+                && !(allows_python && (p.contains("/.venv") || p.contains("/__pycache__")))
         })
         .flatten()
     {
         let p = entry.path().to_string_lossy();
-        if entry.file_type().is_file() && p.ends_with(".py") {
+        if !allows_python && entry.file_type().is_file() && p.ends_with(".py") {
             violations += 1;
             findings.push(Finding {
                 rule_code: "RUST-FIRST-001".to_string(),
@@ -518,9 +552,6 @@ pub fn check_unauthorized_scripts(root: &Path, findings: &mut Vec<Finding>) -> u
                 fname,
                 "entrypoint.sh" | "user-patches.sh" | "k3s-killall.sh" | "k3s-uninstall.sh"
             );
-            let rust_mandate = fs::read_to_string(root.join("ais.yaml"))
-                .map(|y| y.contains("LANG-RUST-001"))
-                .unwrap_or(false);
             if rust_mandate && !is_container_or_k3s_hook {
                 violations += 1;
                 findings.push(Finding {
@@ -538,7 +569,8 @@ pub fn check_unauthorized_scripts(root: &Path, findings: &mut Vec<Finding>) -> u
                 });
             }
         }
-        if entry.file_type().is_dir()
+        if !allows_python
+            && entry.file_type().is_dir()
             && (entry.file_name() == ".venv" || entry.file_name() == "__pycache__")
         {
             violations += 1;
