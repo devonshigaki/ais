@@ -1,3 +1,5 @@
+//! Build script computing deterministic SHA-256 provenance over `ais-core` sources.
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
