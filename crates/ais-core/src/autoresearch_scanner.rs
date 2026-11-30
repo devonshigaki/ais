@@ -1637,6 +1637,76 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
             &core_pallets,
             "AUTO-EVAL-SYNC-DURABILITY-001",
         ),
+        (
+            "EVADE-SRV-ENTITY-PITR-BASEBACKUP-001",
+            "crates/shigaki-srv/src/dr/backup.rs",
+            "fn backup_postgres() { let _ = \"pg_dumpall\"; }\n",
+            &srv_pallets,
+            "SRV-ENTITY-PITR-BASEBACKUP-001",
+        ),
+        (
+            "EVADE-BND-BETA-SQLD-SECRET",
+            "infra/k8s/05-core-beta.yaml",
+            "secretKeyRef:\n  name: sqld-auth-secret\n",
+            &srv_pallets,
+            "BND-BETA-ISOLATION-001",
+        ),
+        (
+            "EVADE-FEE-SCALE-001",
+            "crates/engine-ports/src/cost_attribution/deal.rs",
+            "pub fn f(txn_amount_cents: u64, prepaid_volume_cents: u64) -> u64 { txn_amount_cents.max(prepaid_volume_cents) }\n",
+            &core_pallets,
+            "FEE-SCALE-001",
+        ),
+        (
+            "EVADE-FEE-TIER-002",
+            "crates/engine-ports/src/cost_attribution/deal.rs",
+            "pub fn t() -> u32 { match x { Tier1mTo10m => 50 } }\n",
+            &core_pallets,
+            "FEE-TIER-002",
+        ),
+        (
+            "EVADE-STRIPE-CONNECT-001",
+            "stripe/client/processor/impls.rs",
+            "pub fn p() { let t = TransferData { amount: Some(payment_data.amount_cents - application_fee_cents) }; }\n",
+            &core_pallets,
+            "STRIPE-CONNECT-001",
+        ),
+        (
+            "EVADE-SEC-CT-LEN-001",
+            "routes/webhooks/handlers.rs",
+            "pub fn v(a: &str, secret: &str) -> bool { a.as_bytes().ct_eq(secret.as_bytes()).unwrap_u8() == 1 }\n",
+            &core_pallets,
+            "SEC-CT-LEN-001",
+        ),
+        (
+            "EVADE-SEC-WEBHOOK-CAP-001",
+            "crm/cloud-functions/server.js",
+            "function h(req) { req.on(\"data\", c => buf += c); }\n",
+            &core_pallets,
+            "SEC-WEBHOOK-CAP-001",
+        ),
+        (
+            "EVADE-DP-ODOMETER-PARITY-001",
+            "crates/fl/dp/src/ledger.rs",
+            "pub struct RenyiOdometerState { pub rounds: u64 }\n",
+            &core_pallets,
+            "DP-ODOMETER-PARITY-001",
+        ),
+        (
+            "EVADE-SEC-GIT-003",
+            "crates/shigaki-srv/src/ops/host_ops.rs",
+            "pub fn run_build_deploy() -> bool { true }\n",
+            &srv_pallets,
+            "SEC-GIT-003",
+        ),
+        (
+            "EVADE-BND-BETA-ISOLATION-YAML",
+            "infra/k8s/05-core-beta.yaml",
+            "spec:\n  volumes:\n    - persistentVolumeClaim:\n        claimName: pvc-sqld-data\n",
+            &srv_pallets,
+            "BND-BETA-ISOLATION-001",
+        ),
     ];
 
     let dyn_alias_pkl = format!("import pickle as _pkl_{seed}\n_pkl_{seed}.loads(buf)\n");
@@ -1842,6 +1912,14 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
                 "kind: NetworkPolicy\nmetadata:\n  name: default-deny-all\n  namespace: sovereign-system\nspec:\n  ingress: []\n  egress: []\n",
             ),
             "K8S-NETPOL-ENTITY-002",
+        ),
+        (
+            "EVADE-BND-BETA-ISOLATION-TRAEFIK",
+            crate::entity_isolation::check_traefik_and_worker(
+                Path::new("dynamic-k8s.yml"),
+                "http:\n  routers:\n    beta-alias:\n      rule: \"(Host(`beta.freshcredit.com`) || Host(`app.freshcredit.com`))\"\n      service: \"core-web\"\n  services:\n    core-web:\n      loadBalancer:\n        servers:\n          - url: \"http://web.freshcredit-com.svc.cluster.local.:8080\"\n",
+            ),
+            "BND-BETA-ISOLATION-001",
         ),
     ];
     for (id, hits, expected) in ent_probes {

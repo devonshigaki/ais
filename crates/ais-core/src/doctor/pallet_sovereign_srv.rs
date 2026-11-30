@@ -794,3 +794,68 @@ pub(super) fn check_dtc_srv_022() -> DiagnosticTroubleCode {
         "One or more multi-cloud WAL / fixed-hardware containment watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_023() -> DiagnosticTroubleCode {
+    let pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let git_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/host_ops.rs"),
+        "pub fn run_build_deploy() -> bool { true }\n",
+        &pallets,
+    );
+    let beta_k8s_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/05-core-beta.yaml"),
+        "envFrom:\n  - secretRef:\n      name: core-secrets\n",
+        &pallets,
+    );
+    let beta_traefik_bad = crate::entity_isolation::check_traefik_and_worker(
+        Path::new("dynamic-k8s.yml"),
+        "http:\n  routers:\n    core-web-https:\n      rule: \"Host(`beta.freshcredit.com`)\"\n      service: \"core-web\"\n  services:\n    core-web:\n      loadBalancer:\n        servers:\n          - url: \"http://web.freshcredit-com.svc.cluster.local.:8080\"\n",
+    );
+    let pass = git_bad.iter().any(|f| f.rule_code == "SEC-GIT-003")
+        && beta_k8s_bad
+            .iter()
+            .any(|f| f.rule_code == "BND-BETA-ISOLATION-001")
+        && beta_traefik_bad
+            .iter()
+            .any(|f| f.rule_code == "BND-BETA-ISOLATION-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-023",
+        "[sovereign-srv] Beta Canary Isolation & Approved Live-Branch Deploy Watchman",
+        "Asserts BND-BETA-ISOLATION-001 and SEC-GIT-003 isolate beta.freshcredit.com and gate production deploys to main/master",
+        pass,
+        "BND-BETA-ISOLATION-001 & SEC-GIT-003 watchmen verified",
+        "BND-BETA-ISOLATION-001 or SEC-GIT-003 watchman blind",
+    )
+}
+
+pub(super) fn check_dtc_srv_024() -> DiagnosticTroubleCode {
+    let pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let bak_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/dr/backup.rs"),
+        "fn backup_postgres() { let _ = \"pg_dumpall\"; }\n",
+        &pallets,
+    );
+    let beta_sec_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/05-core-beta.yaml"),
+        "secretKeyRef:\n  name: sqld-auth-secret\n",
+        &pallets,
+    );
+    let pass = bak_bad
+        .iter()
+        .any(|f| f.rule_code == "SRV-ENTITY-PITR-BASEBACKUP-001")
+        && beta_sec_bad
+            .iter()
+            .any(|f| f.rule_code == "BND-BETA-ISOLATION-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-024",
+        "[sovereign-srv] Entity Physical pg_basebackup PITR & Beta Secret Isolation Watchman",
+        "Asserts SRV-ENTITY-PITR-BASEBACKUP-001 and strengthened BND-BETA-ISOLATION-001 catch entity logical-only backups and sqld-auth-secret leaks",
+        pass,
+        "SRV-ENTITY-PITR-BASEBACKUP-001 & BND-BETA-ISOLATION-001 verified",
+        "Entity physical PITR or beta sqld-secret watchman blind",
+    )
+}

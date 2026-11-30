@@ -105,6 +105,13 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
             "CLEAN-SEP-4REPO-TOTALITY-001",
             "DURABILITY-SEP",
         ),
+        (
+            "SRV-ENTITY-PITR-BASEBACKUP-001",
+            "BND-BETA-ISOLATION-001",
+            "SOVEREIGN-PITR-BETA",
+        ),
+        ("FEE-SCALE-001", "DP-ODOMETER-PARITY-001", "ROUND8-MATH-DP"),
+        ("SEC-CT-LEN-001", "STRIPE-CONNECT-001", "ROUND8-SEC-PAY"),
     ];
     let mut seen_ids = std::collections::HashSet::new();
     for &(a, b, domain) in canonical_pairs {
@@ -461,6 +468,12 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
             &sites_fs_sib,
             "CLEAN-SEP-4REPO-TOTALITY-001",
             &sites_clean_sep,
+        ),
+        (
+            "SRV-ENTITY-PITR-BASEBACKUP-001",
+            &sites_pitr,
+            "BND-BETA-ISOLATION-001",
+            &sites_fixed_hw,
         ),
     ] {
         if compute_jaccard_overlap(sa, sb) >= 0.25 {

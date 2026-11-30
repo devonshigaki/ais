@@ -36,6 +36,7 @@ pub(super) fn check_all(
     check_sim_gina_purge(file, rel_str, pallets, findings);
     check_hpke_and_service_auth_replay(file, rel_str, content, findings);
     check_round7_clean_separation_rules(file, rel_str, content, findings);
+    check_round8_clean_separation_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
         check_commercial_cargo_dag(file, rel_str, content, findings);
         check_foundation_sync_parity(file, rel_str, content, findings);
@@ -721,6 +722,185 @@ fn check_round7_math_dp_and_ais(
             "AIS-EMPIRICAL-PROVENANCE-001",
             Severity::High,
             "ratchet.rs must separate heuristic_file_coverage_pct / heuristic_mutation_site_pct from empirical llvm-cov / cargo-mutants metrics",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+}
+
+fn check_round8_clean_separation_rules(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    let prod = if rel_str.ends_with(".rs") {
+        crate::ast::strip_cfg_test_blocks(content)
+    } else {
+        content.to_string()
+    };
+    check_round8_fees_and_stripe(file, rel_str, &prod, findings);
+    check_round8_sec_and_dp(file, rel_str, &prod, findings);
+}
+
+fn check_round8_fees_and_stripe(
+    file: &Path,
+    rel_str: &str,
+    prod: &str,
+    findings: &mut Vec<Finding>,
+) {
+    if (rel_str.ends_with("cost_attribution/deal.rs")
+        || rel_str.ends_with("cost_attribution/credits.rs")
+        || rel_str.ends_with("provider/pages/billing.rs"))
+        && (prod.contains("txn_amount_cents.max(prepaid_volume_cents)")
+            || prod.contains("cumulative_volume_cents.max(effective_prepaid_vol)")
+            || prod.contains("initial_credits_micros.max(0) as u64) / 50")
+            || (prod.contains("pub const fn prepaid_fee_bps")
+                && prod.contains("self.enterprise_pool_prepaid_fee_bps()")))
+    {
+        findings.push(make_finding(
+            "FEE-SCALE-001",
+            Severity::Critical,
+            "Fee math must preserve smooth ppm scaling, axis independence from prepay, and conservative /150 deposit inference",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if (rel_str.ends_with("provider/billing/index.html")
+        || rel_str.ends_with("calculators/fees.html"))
+        && (prod.contains("term === 'prepaid_annual'")
+            || prod.contains("Math.floor(fraction * 49)"))
+    {
+        findings.push(make_finding(
+            "FEE-SCALE-001",
+            Severity::Critical,
+            "Calculator JS must use smooth linear scaling without prepaid_annual flat 0.50% overrides",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if (rel_str.ends_with("cost_attribution/deal.rs")
+        || rel_str.ends_with("cost_attribution/deal_presets.rs")
+        || rel_str.ends_with("app/src/services/fee_model.rs")
+        || rel_str.ends_with("provider/actions/settings.rs"))
+        && (prod.contains("Tier1mTo10m => 50")
+            || prod.contains("Tier500kTo1m => 75")
+            || prod.contains("VOLUME_TIER_1M_TO_10M_BPS: u32 = 50")
+            || prod.contains("byom_take_rate_bps = 75")
+            || (prod.contains("DealArchetype::StandardPayg")
+                && prod.contains("byom_take_rate_bps: 100")))
+    {
+        findings.push(make_finding(
+            "FEE-TIER-002",
+            Severity::Critical,
+            "Volume-only PAYG fee schedules must cap at 100 bps (1.00%) without prepayment",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("stripe/client/processor/impls.rs")
+        && (prod.contains("amount: Some(payment_data.amount_cents - application_fee_cents)")
+            || !prod.contains("refund_application_fee"))
+    {
+        findings.push(make_finding(
+            "STRIPE-CONNECT-001",
+            Severity::Critical,
+            "Stripe Connect PaymentIntents must omit transfer_data.amount when application_fee_amount is set and support refund_application_fee=true",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("usecases/stripe_connect/mod.rs")
+        && !prod.contains("create_connect_refund")
+    {
+        findings.push(make_finding(
+            "STRIPE-CONNECT-001",
+            Severity::Critical,
+            "Stripe Connect refunds must invoke create_connect_refund(..., true) to refund application fees",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+}
+
+fn check_round8_sec_and_dp(file: &Path, rel_str: &str, prod: &str, findings: &mut Vec<Finding>) {
+    if (rel_str.ends_with("routes/webhooks/handlers.rs")
+        || rel_str.ends_with("routes/webhooks/entra.rs")
+        || rel_str.ends_with("routes/verified_id/handlers/callbacks.rs")
+        || rel_str.ends_with("routes/p2p/signaling.rs")
+        || rel_str.ends_with("routes/session/did_keys.rs"))
+        && (prod.contains("secret.as_bytes()).unwrap_u8")
+            || prod.contains(".as_bytes().ct_eq(secret")
+            || prod.contains("expected.as_bytes()).into")
+            || prod.contains("callback.state.as_bytes().ct_eq(")
+            || prod.contains("supplied_did.as_bytes())"))
+    {
+        findings.push(make_finding(
+            "SEC-CT-LEN-001",
+            Severity::Critical,
+            "Variable-length secret comparisons must use constant_time_compare_secret_digests instead of raw slice ct_eq",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.contains("crm/cloud-functions/")
+        && (rel_str.ends_with(".js") || rel_str.ends_with(".ts"))
+        && prod.contains("a.length !== b.length")
+        && prod.contains("timingSafeEqual")
+    {
+        findings.push(make_finding(
+            "SEC-CT-LEN-001",
+            Severity::Critical,
+            "JS/TS secret verification must hash inputs to 32-byte SHA-256 digests before crypto.timingSafeEqual",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("crm/cloud-functions/server.js")
+        && prod.contains("req.on(\"data\"")
+        && !prod.contains("MAX_WEBHOOK_BODY_BYTES")
+    {
+        findings.push(make_finding(
+            "SEC-WEBHOOK-CAP-001",
+            Severity::Critical,
+            "CRM webhook HTTP server must enforce MAX_WEBHOOK_BODY_BYTES streaming cap",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("cal-webhook/index.js")
+        && (!prod.contains("escapeHtml") || !prod.contains("safeHttpsUrl"))
+    {
+        findings.push(make_finding(
+            "SEC-WEBHOOK-CAP-001",
+            Severity::High,
+            "cal-webhook HTML emails must escape attendee/booking fields and enforce safeHttpsUrl",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("media-gateway/src/lib.rs")
+        && prod.contains("gpu_burst_allowed: true")
+        && !prod.contains("host_gate_unreachable")
+    {
+        findings.push(make_finding(
+            "SEC-WEBHOOK-CAP-001",
+            Severity::High,
+            "media-gateway hardware admission gate must fail closed when HOST_ADMISSION_GATE_URL is unreachable",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("crates/fl/dp/src/ledger.rs")
+        && (!prod.contains("ODOMETER_ALPHAS_SUB2")
+            || !prod.contains("ODOMETER_ALPHAS_HI")
+            || !prod.contains("rdp_sub2")
+            || !prod.contains("rdp_hi"))
+    {
+        findings.push(make_finding(
+            "DP-ODOMETER-PARITY-001",
+            Severity::Critical,
+            "RenyiOdometerState must track fractional sub-2 and extended high Rényi orders with backward-compatible serde defaults",
             file.to_path_buf(),
             1,
         ));

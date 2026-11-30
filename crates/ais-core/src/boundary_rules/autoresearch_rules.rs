@@ -338,6 +338,9 @@ fn check_xtask_autoresearch_rs(file: &Path, content: &str, findings: &mut Vec<Fi
         || (content.contains("EVALUATOR_REL_PATHS")
             && content.contains("probes_round6.rs")
             && !content.contains("probes_round7.rs"))
+        || (content.contains("EVALUATOR_REL_PATHS")
+            && content.contains("probes_round7.rs")
+            && !content.contains("probes_round8.rs"))
     {
         findings.push(make_finding(
             "AUTORESEARCH-EVALUATOR-PIN-001",

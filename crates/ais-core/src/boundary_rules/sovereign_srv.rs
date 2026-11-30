@@ -922,6 +922,102 @@ fn check_srv_host_hw_and_cf(
                 1,
             ));
         }
+        if (prod.contains("fn run_self_deploy(") || prod.contains("fn run_build_deploy("))
+            && !prod.contains("validate_approved_live_branch")
+        {
+            findings.push(make_finding(
+                "SEC-GIT-003",
+                Severity::High,
+                "ops/host_ops.rs live deploy lacks SEC-GIT-003 validate_approved_live_branch (main/master) branch provenance gate",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("infra/k8s/05-core-beta.yaml")
+        && (content.contains("name: core-secrets")
+            || content.contains("name: sqld-auth-secret")
+            || content.contains("value: \"freshcredit.com\"")
+            || content.contains("pvc-sqld-data")
+            || content.contains("pvc-postgres-data")
+            || content.contains("sqld.freshcredit-com"))
+    {
+        findings.push(make_finding(
+            "BND-BETA-ISOLATION-001",
+            Severity::Critical,
+            "05-core-beta.yaml shares production core-secrets, sqld-auth-secret, freshcredit.com WebAuthn rpId, or live PVC with beta.freshcredit.com",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("infra/k8s/01-storage.yaml")
+        && (content.contains("/var/lib/docker/volumes/freshcredit-beta-data")
+            || content.contains("/var/lib/docker/volumes/shigaki89_sqld-beta-data"))
+    {
+        findings.push(make_finding(
+            "BND-BETA-ISOLATION-001",
+            Severity::High,
+            "01-storage.yaml couples beta PVs to /var/lib/docker/volumes/*; place beta PVs under /srv/samsung_raid0/k8s-volumes/",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("infra/cloudflare/failover-worker.js")
+        && content.contains("beta-libsql.freshcredit.com")
+        && content.contains("GCP_LIBSQL_STANDBY_URL")
+    {
+        findings.push(make_finding(
+            "BND-BETA-ISOLATION-001",
+            Severity::Critical,
+            "failover-worker.js routes beta-libsql.freshcredit.com onto production GCP_LIBSQL_STANDBY_URL",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/ops/beta_deploy.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if !prod.contains("validate_beta_branch_name")
+            || prod.contains("\"core-secrets\"")
+            || prod.contains("\"freshcredit-libsql\"")
+            || prod.contains("Command::new(\"curl\")")
+            || (prod.contains("k3s")
+                && prod.contains("\"ctr\"")
+                && !prod.contains("containerd.sock"))
+            || !prod.contains("acquire_named_lock")
+        {
+            findings.push(make_finding(
+                "BND-BETA-ISOLATION-001",
+                Severity::Critical,
+                "ops/beta_deploy.rs lacks validate_beta_branch_name/flock/containerd.sock guard, invokes curl, or targets live core-secrets / freshcredit-libsql",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/dr/helpers.rs")
+        && prod_has_entity_pg_backup_gap(content)
+    {
+        findings.push(make_finding(
+            "SRV-ENTITY-PITR-BASEBACKUP-001",
+            Severity::High,
+            "dr/helpers.rs missing physical pg_basebackup helper for the 4 legal-entity PostgreSQL clusters",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/dr/backup.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if !prod.contains("backup_entity_postgres_physical_basebackups")
+            || !prod.contains("postgres_entity_freshcredit-org_basebackup.enc")
+        {
+            findings.push(make_finding(
+                "SRV-ENTITY-PITR-BASEBACKUP-001",
+                Severity::High,
+                "dr/backup.rs must capture physical pg_basebackup for all 4 entity PostgreSQL clusters whose WALs are streamed",
+                file.to_path_buf(),
+                1,
+            ));
+        }
     }
     if (rel_str.starts_with("crates/shigaki-srv/") || rel_str.starts_with("infra/"))
         && (content.contains("docker volume prune")
@@ -1640,4 +1736,10 @@ pub(super) fn check_sovereign_cni_pairing(root: &Path, findings: &mut Vec<Findin
             ));
         }
     }
+}
+
+fn prod_has_entity_pg_backup_gap(content: &str) -> bool {
+    let prod = crate::ast::strip_cfg_test_blocks(content);
+    prod.contains("fn backup_fc_sqlite_dir(")
+        && !prod.contains("backup_entity_postgres_physical_basebackups")
 }

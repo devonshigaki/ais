@@ -399,7 +399,8 @@ pub fn check_traefik_and_worker(path: &Path, content: &str) -> Vec<Finding> {
     let fname = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
     if fname == "dynamic-k8s.yml" {
         let service_entities = parse_traefik_service_entities(content);
-        for r in parse_traefik_routers(content) {
+        let routers = parse_traefik_routers(content);
+        for r in &routers {
             let mut router_entities: HashSet<LegalEntity> = HashSet::new();
             for h in &r.hosts {
                 if let Some(ent) = host_legal_entity(h) {
@@ -439,6 +440,33 @@ pub fn check_traefik_and_worker(path: &Path, content: &str) -> Vec<Finding> {
                             .with_confidence(Confidence::new(0.98)),
                         );
                     }
+                }
+            }
+            let has_beta = r
+                .hosts
+                .iter()
+                .any(|h| h == "beta.freshcredit.com" || h == "beta-api.freshcredit.com");
+            if has_beta {
+                let aliases_prod = r
+                    .hosts
+                    .iter()
+                    .any(|h| h == "app.freshcredit.com" || h == "api.freshcredit.com");
+                let routes_prod_svc = matches!(r.service.as_deref(), Some("core-web" | "core-api"));
+                if aliases_prod || routes_prod_svc {
+                    findings.push(
+                        Finding::new(
+                            "BND-BETA-ISOLATION-001",
+                            Severity::Critical,
+                            format!(
+                                "Traefik router `{}` aliases beta.freshcredit.com onto live production hosts or services (`{}`)",
+                                r.name,
+                                r.service.as_deref().unwrap_or("unknown")
+                            ),
+                            path.to_path_buf(),
+                            r.line_num,
+                        )
+                        .with_confidence(Confidence::new(0.99)),
+                    );
                 }
             }
         }

@@ -587,9 +587,14 @@ pub fn execute_lens_tool_with_topology(
                 (raw_ccn, raw_mi, raw_loc)
             });
             let active_pallets = crate::pallets::active_pallets(root);
+            let skip_host_iso = active_pallets.contains(&crate::pallets::PalletKind::SovereignSrv)
+                || rel.starts_with("crates/ais-")
+                || rel.starts_with("xtask/")
+                || rel.starts_with("crates/autoresearch-harness/");
             let mut structural_violations: Vec<Value> = if lang == SupportedLanguage::Rust {
                 let mut list: Vec<Value> = scan_tree_sitter_structural_violations(&content)
                     .into_iter()
+                    .filter(|v| !(skip_host_iso && v.rule_code == "HOST-ISO-002"))
                     .map(|v| {
                         json!({
                             "rule": v.rule_code,
@@ -943,12 +948,19 @@ pub fn execute_lens_tool_with_topology(
                     let lang = SupportedLanguage::from_path(&abs);
                     let is_example_file =
                         rel.contains("/examples/") || rel.starts_with("examples/");
+                    let active_pallets = crate::pallets::active_pallets(root);
+                    let skip_host_iso = active_pallets
+                        .contains(&crate::pallets::PalletKind::SovereignSrv)
+                        || rel.starts_with("crates/ais-")
+                        || rel.starts_with("xtask/")
+                        || rel.starts_with("crates/autoresearch-harness/");
                     let mut violations_json: Vec<Value> = if lang == SupportedLanguage::Rust {
                         let mut list: Vec<Value> = if is_example_file {
                             Vec::new()
                         } else {
                             scan_tree_sitter_structural_violations(&content)
                                 .into_iter()
+                                .filter(|v| !(skip_host_iso && v.rule_code == "HOST-ISO-002"))
                                 .map(|v| {
                                     json!({
                                         "rule": v.rule_code,

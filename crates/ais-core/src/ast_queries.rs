@@ -836,17 +836,25 @@ fn scan_http_bounded_body(
                                 .unwrap_or("");
                             let is_json_call =
                                 call_txt.contains(".json(") || call_txt.contains(".json::<");
-                            if fn_txt.contains("content_length")
-                                || fn_txt.contains("read_bounded_json")
-                                || (!is_json_call
-                                    && (fn_txt.contains("read_bounded_bytes")
-                                        || fn_txt.contains("read_bounded_text")))
-                                || fn_txt.contains("MAX_BODY")
-                                || fn_txt.contains("MAX_REQ")
-                                || fn_txt.contains("MAX_VAULT")
-                                || fn_txt.contains("MAX_RESP")
-                                || fn_txt.contains("MAX_PAYLOAD")
-                            {
+                            let has_bounded_reader_or_cap = if is_json_call {
+                                fn_txt.contains("content_length")
+                                    || fn_txt.contains("read_bounded_json")
+                                    || fn_txt.contains("MAX_BODY")
+                                    || fn_txt.contains("MAX_REQ")
+                                    || fn_txt.contains("MAX_VAULT")
+                                    || fn_txt.contains("MAX_PAYLOAD")
+                            } else {
+                                fn_txt.contains("content_length")
+                                    || fn_txt.contains("read_bounded_json")
+                                    || fn_txt.contains("read_bounded_bytes")
+                                    || fn_txt.contains("read_bounded_text")
+                                    || fn_txt.contains("MAX_BODY")
+                                    || fn_txt.contains("MAX_REQ")
+                                    || fn_txt.contains("MAX_VAULT")
+                                    || fn_txt.contains("MAX_RESP")
+                                    || fn_txt.contains("MAX_PAYLOAD")
+                            };
+                            if has_bounded_reader_or_cap {
                                 has_size_guard = true;
                             }
                             break;

@@ -953,6 +953,31 @@ pub fn scan_tree_sitter_structural_violations(content: &str) -> Vec<AstPatternVi
         }
     }
 
+    let host_iso_scm = r#"(string_literal) @lit"#;
+    if let Ok(query) = tree_sitter::Query::new(&language, host_iso_scm) {
+        let mut cursor = tree_sitter::QueryCursor::new();
+        for m in cursor.matches(&query, tree.root_node(), content.as_bytes()) {
+            for capture in m.captures {
+                if is_in_test_or_static_init(capture.node, content) {
+                    continue;
+                }
+                let text = capture.node.utf8_text(content.as_bytes()).unwrap_or("");
+                if ["/dev/shm/", "10.42.", "192.168.", "/proc/vmstat"]
+                    .iter()
+                    .any(|p| text.contains(p))
+                {
+                    violations.push(AstPatternViolation {
+                        rule_code: "HOST-ISO-002",
+                        description: "Tree-Sitter AST match: Hardcoded host LAN/shm/proc literal in production code".to_string(),
+                        start_line: capture.node.start_position().row + 1,
+                        end_line: capture.node.end_position().row + 1,
+                        snippet: text.to_string(),
+                    });
+                }
+            }
+        }
+    }
+
     violations
 }
 

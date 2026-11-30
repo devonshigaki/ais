@@ -177,6 +177,8 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext::check_dtc_063_round3_script_safe_hpke_and_sync_oracles(),
         probes_core_ext::check_dtc_064_round4_layout_round7_and_capacity_oracles(),
         probes_core_ext::check_dtc_065_round5_sibling_rename_4repo_and_eval_durability(),
+        probes_core_ext::check_dtc_066_raw_string_unsafe_and_core_tests(),
+        probes_core_ext::check_dtc_067_round8_fee_stripe_ct_webhook_and_dp_odometer(),
     ] {
         report.record(dtc);
     }
@@ -205,6 +207,8 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_sovereign_srv::check_dtc_srv_020(),
             pallet_sovereign_srv::check_dtc_srv_021(),
             pallet_sovereign_srv::check_dtc_srv_022(),
+            pallet_sovereign_srv::check_dtc_srv_023(),
+            pallet_sovereign_srv::check_dtc_srv_024(),
         ] {
             report.record(dtc);
         }
@@ -220,6 +224,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_freshcredit::check_dtc_fc_006(root),
             pallet_freshcredit::check_dtc_fc_007(root),
             pallet_freshcredit::check_dtc_fc_008(),
+            pallet_freshcredit::check_dtc_fc_009(root),
         ] {
             report.record(dtc);
         }
@@ -263,7 +268,7 @@ mod tests {
             "Core DTCs failed: {:?}",
             report.dtcs
         );
-        assert_eq!(report.passed_tests, 63);
+        assert_eq!(report.passed_tests, 65);
         assert!(!report
             .dtcs
             .iter()
@@ -288,6 +293,6 @@ mod tests {
             "All-pallet DTCs failed: {:?}",
             report.dtcs
         );
-        assert_eq!(report.passed_tests, 107);
+        assert_eq!(report.passed_tests, 112);
     }
 }

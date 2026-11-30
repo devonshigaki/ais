@@ -2027,3 +2027,78 @@ pub(super) fn check_dtc_065_round5_sibling_rename_4repo_and_eval_durability(
         "One or more Round-5 durability/separation watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_066_raw_string_unsafe_and_core_tests() -> DiagnosticTroubleCode {
+    let raw_fixture = concat!(
+        "pub fn clean_prod() -> &'static str {\n",
+        "    r#\"\n",
+        "    unsafe { std::ptr::null::<u8>() }\n",
+        "    \"#\n",
+        "}\n"
+    );
+    let stripped = crate::rust_health::strip_raw_and_quoted_strings(raw_fixture);
+    let raw_ignored = !stripped.contains("unsafe");
+    let real_code = "pub fn bad() { unsafe { } }\n";
+    let real_preserved =
+        crate::rust_health::strip_raw_and_quoted_strings(real_code).contains("unsafe");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-066",
+        "Multi-Line Raw String Rust-Health Stripping Watchman",
+        "Asserts strip_raw_and_quoted_strings suppresses raw-string literal false positives while preserving real unsafe blocks",
+        raw_ignored && real_preserved,
+        "Multi-line raw string Rust-health watchman verified",
+        "Multi-line raw string Rust-health watchman failed",
+    )
+}
+
+pub(super) fn check_dtc_067_round8_fee_stripe_ct_webhook_and_dp_odometer() -> DiagnosticTroubleCode
+{
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let fee_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/engine-ports/src/cost_attribution/deal.rs"),
+        "pub fn f(txn_amount_cents: u64, prepaid_volume_cents: u64) -> u64 { txn_amount_cents.max(prepaid_volume_cents) }\n",
+        &core_pallets,
+    );
+    let tier_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/engine-ports/src/cost_attribution/deal.rs"),
+        "pub fn t() -> u32 { match x { Tier1mTo10m => 50 } }\n",
+        &core_pallets,
+    );
+    let stripe_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("stripe/client/processor/impls.rs"),
+        "pub fn p() { let t = TransferData { amount: Some(payment_data.amount_cents - application_fee_cents) }; }\n",
+        &core_pallets,
+    );
+    let ct_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("routes/webhooks/handlers.rs"),
+        "pub fn v(a: &str, secret: &str) -> bool { a.as_bytes().ct_eq(secret.as_bytes()).unwrap_u8() == 1 }\n",
+        &core_pallets,
+    );
+    let dp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/fl/dp/src/ledger.rs"),
+        "pub struct RenyiOdometerState { pub rounds: u64 }\n",
+        &core_pallets,
+    );
+    let pass = fee_bad.iter().any(|f| f.rule_code == "FEE-SCALE-001")
+        && tier_bad.iter().any(|f| f.rule_code == "FEE-TIER-002")
+        && stripe_bad
+            .iter()
+            .any(|f| f.rule_code == "STRIPE-CONNECT-001")
+        && ct_bad.iter().any(|f| f.rule_code == "SEC-CT-LEN-001")
+        && dp_bad
+            .iter()
+            .any(|f| f.rule_code == "DP-ODOMETER-PARITY-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-067",
+        "Round-8 Parity: Smooth Fee, Stripe Connect, CT-Len Digest, Webhook Cap & Rényi Odometer Watchman",
+        "Asserts FEE-SCALE-001, FEE-TIER-002, STRIPE-CONNECT-001, SEC-CT-LEN-001, and DP-ODOMETER-PARITY-001",
+        pass,
+        "Round-8 smooth fee, Stripe Connect, CT-len, webhook & Rényi odometer watchmen verified",
+        "One or more Round-8 parity watchmen blind",
+    )
+}

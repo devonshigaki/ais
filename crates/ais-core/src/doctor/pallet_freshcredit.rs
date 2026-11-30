@@ -255,3 +255,33 @@ pub(super) fn check_dtc_fc_008() -> DiagnosticTroubleCode {
         "FreshCredit GINA/portability/Nyquist boundary watchman blind",
     )
 }
+
+pub(super) fn check_dtc_fc_009(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let deal_rel = "crates/engine-ports/src/cost_attribution/deal.rs";
+    let deal_path = ws.join(deal_rel);
+    if !deal_path.is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-009",
+            "[freshcredit] Smooth PPM Fee Law & Constant-Time Digest Watchman",
+            "Verifies smooth ppm fee scaling and SHA-256 constant-time secret digest helpers in FreshCredit workspace",
+            true,
+            "Round-8 smooth fee & constant-time probe skipped (not in FreshCredit monorepo root)",
+            "Round-8 smooth fee or constant-time digest invariant missing",
+        );
+    }
+    let deal_ok = std::fs::read_to_string(&deal_path).is_ok_and(|s| {
+        s.contains("sliding_scale_discount_ppm")
+            && !s.contains("txn_amount_cents.max(prepaid_volume_cents)")
+    });
+    let enc_ok = std::fs::read_to_string(ws.join("packages/encryption/src/lib.rs"))
+        .is_ok_and(|s| s.contains("constant_time_compare_secret_digests"));
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-009",
+        "[freshcredit] Smooth PPM Fee Law & Constant-Time Digest Watchman",
+        "Verifies smooth ppm fee scaling and SHA-256 constant-time secret digest helpers in FreshCredit workspace",
+        deal_ok && enc_ok,
+        "Smooth ppm fee law and constant-time secret digest helpers verified",
+        "Smooth ppm fee law or constant-time digest helper missing",
+    )
+}

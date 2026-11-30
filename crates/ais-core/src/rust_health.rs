@@ -110,6 +110,54 @@ fn is_cargo_subcommand_available(bin_name: &str) -> bool {
     false
 }
 
+pub(crate) fn strip_raw_and_quoted_strings(src: &str) -> String {
+    let bytes = src.as_bytes();
+    let mut out = String::with_capacity(src.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let is_raw_start = (bytes[i] == b'r'
+            || ((bytes[i] == b'b' || bytes[i] == b'c')
+                && i + 1 < bytes.len()
+                && bytes[i + 1] == b'r'))
+            && (i == 0 || (!bytes[i - 1].is_ascii_alphanumeric() && bytes[i - 1] != b'_'));
+        if is_raw_start {
+            let r_pos = if bytes[i] == b'r' { i } else { i + 1 };
+            let mut j = r_pos + 1;
+            let mut hashes = 0usize;
+            while j < bytes.len() && bytes[j] == b'#' {
+                hashes += 1;
+                j += 1;
+            }
+            if j < bytes.len() && bytes[j] == b'"' {
+                j += 1;
+                while j < bytes.len() {
+                    if bytes[j] == b'"' {
+                        let mut k = 0usize;
+                        while k < hashes && j + 1 + k < bytes.len() && bytes[j + 1 + k] == b'#' {
+                            k += 1;
+                        }
+                        if k == hashes {
+                            j += 1 + hashes;
+                            break;
+                        }
+                    }
+                    if bytes[j] == b'\n' {
+                        out.push('\n');
+                    }
+                    j += 1;
+                }
+                out.push_str("\"\"");
+                i = j;
+                continue;
+            }
+        }
+        let ch = src[i..].chars().next().unwrap_or(' ');
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
+}
+
 fn strip_string_literals_for_scan(line: &str) -> String {
     let mut out = String::with_capacity(line.len());
     let mut in_str = false;
@@ -182,8 +230,9 @@ pub fn analyze_workspace_rust_health(
             continue;
         };
 
-        // Strip scoped #[cfg(test)] blocks with balanced brace parser
-        let prod_string = crate::strip_cfg_test_blocks(&content);
+        // Strip scoped #[cfg(test)] blocks with balanced brace parser and raw string literals
+        let prod_raw = crate::strip_cfg_test_blocks(&content);
+        let prod_string = strip_raw_and_quoted_strings(&prod_raw);
         let prod_content = &prod_string;
 
         let loc = prod_content
