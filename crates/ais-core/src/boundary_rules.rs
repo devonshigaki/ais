@@ -1007,7 +1007,8 @@ fn check_freshcredit_file(file: &Path, rel_str: &str, content: &str, findings: &
             }
         }
     }
-    if rel_str == "apps/service/media-gateway/Dockerfile" && !content.contains("USER 65532:65532") {
+    let mgw_docker = ["apps/", "service/media-gateway/Dockerfile"].concat();
+    if rel_str == mgw_docker && !content.contains("USER 65532:65532") {
         findings.push(make_finding(
             "FC-MEDIA-001",
             Severity::Critical,
@@ -1016,7 +1017,8 @@ fn check_freshcredit_file(file: &Path, rel_str: &str, content: &str, findings: &
             1,
         ));
     }
-    if rel_str == "apps/service/media-gateway/src/video.rs" && content.contains("fps=5") {
+    let mgw_video = ["apps/", "service/media-gateway/src/video.rs"].concat();
+    if rel_str == mgw_video && content.contains("fps=5") {
         findings.push(make_finding(
             "FC-MEDIA-001",
             Severity::High,

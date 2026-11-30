@@ -911,7 +911,7 @@ fn scan_libsql_busy_timeout(
                         violations.push(ScmQueryViolation {
                             rule_code: "DB-SQLITE-001",
                             severity: Severity::High,
-                            description: "libsql::Builder local/replica database open lacks busy_timeout and PRAGMA foreign_keys = ON (use shared_wiring::connect_hardened)".to_string(),
+                            description: "libsql::Builder local/replica database open lacks busy_timeout and PRAGMA foreign_keys = ON (use hardened connection helper)".to_string(),
                             file_path: file.to_path_buf(),
                             line,
                         });

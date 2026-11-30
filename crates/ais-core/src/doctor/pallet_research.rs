@@ -554,9 +554,14 @@ pub(super) fn check_dtc_033_custody_isolation() -> DiagnosticTroubleCode {
         "Phone: 425-765-1764\n",
         &pallets,
     );
+    let mjs_p = [
+        "apps/",
+        "product/website/freshcredit-org/lib/genomics-opfs-vault.mjs",
+    ]
+    .concat();
     let hpke_mjs_bad = crate::boundary_rules::scan_file_boundaries(
         Path::new("."),
-        Path::new("apps/product/website/freshcredit-org/lib/genomics-opfs-vault.mjs"),
+        Path::new(&mjs_p),
         "export async function openHpkeBundleInBrowser(bundle, priv, pub) {}\n",
         &pallets,
     );

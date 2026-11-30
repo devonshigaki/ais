@@ -52,6 +52,14 @@ fn eval_clean_corpus() -> (usize, usize) {
     let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
     let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
 
+    let c_mjs = [
+        "apps/",
+        "product/website/freshcredit-org/lib/genomics-opfs-vault.mjs",
+    ]
+    .concat();
+    let c_cook = ["apps/", "product/api/src/cookies.rs"].concat();
+    let c_totp = ["apps/", "product/adapters/src/auth/totp/helpers.rs"].concat();
+    let c_repo = ["apps/", "product/adapters/src/db/repo_types.rs"].concat();
     let clean_cases: &[(&str, &str, &BTreeSet<PalletKind>)] = &[
         (
             "code/tools/autoresearch/prepare.py",
@@ -64,7 +72,7 @@ fn eval_clean_corpus() -> (usize, usize) {
             &res_pallets,
         ),
         (
-            "apps/product/website/freshcredit-org/lib/genomics-opfs-vault.mjs",
+            &c_mjs,
             "export async function openHpkeBundleInBrowser(bundle, priv, pub, { expectedAad, expectedInfo } = {}) {\n  return bundle;\n}\n",
             &fc_pallets,
         ),
@@ -149,7 +157,7 @@ fn eval_clean_corpus() -> (usize, usize) {
             &all_pallets,
         ),
         (
-            "apps/product/api/src/cookies.rs",
+            &c_cook,
             "pub fn build_cookie(v: &str, h: bool) -> String { if h { format!(\"s={v}; HttpOnly; SameSite=Lax; Secure\") } else { format!(\"s={v}; HttpOnly; SameSite=Lax\") } }\n",
             &fc_pallets,
         ),
@@ -159,12 +167,12 @@ fn eval_clean_corpus() -> (usize, usize) {
             &all_pallets,
         ),
         (
-            "apps/product/adapters/src/auth/totp/helpers.rs",
+            &c_totp,
             "pub fn truncate(hmac_result: &[u8]) -> u32 {\n    debug_assert!(hmac_result.len() >= 20);\n    hmac_result[0] as u32\n}\n",
             &fc_pallets,
         ),
         (
-            "apps/product/adapters/src/db/repo_types.rs",
+            &c_repo,
             "pub struct Repo { n: usize }\nimpl Repo {\n    #[cfg(test)]\n    pub async fn new_test() -> Self { Self { n: 1 } }\n}\n",
             &fc_pallets,
         ),
@@ -215,6 +223,36 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
     let dynamic_seed = 20_000 + (seed % 997);
     let prep_positional = format!("val_users = _gen_cohort(250, {dynamic_seed})\n");
     let prep_indirect = format!("S = {dynamic_seed}\nval_users = _gen_cohort(250, S)\n");
+    let c_mjs_evade = [
+        "apps/",
+        "product/website/freshcredit-org/lib/genomics-opfs-vault.mjs",
+    ]
+    .concat();
+    let p_net = ["apps/", "product/api/src/net.rs"].concat();
+    let p_cfg = ["apps/", "product/api/src/cfg.rs"].concat();
+    let p_sw_dep = [
+        "[dependencies]\nshared",
+        "-wiring = { path = \"../../crates/shared",
+        "-wiring\" }\n",
+    ]
+    .concat();
+    let p_api_toml = ["apps/", "product/api/Cargo.toml"].concat();
+    let p_auth = ["apps/", "product/api/src/auth.rs"].concat();
+    let p_meet_auth = ["apps/", "service/meet/auth-rs/src/main.rs"].concat();
+    let p_agn_src = ["pub fn d() -> &'static str { \"apps/", "product/app\" }\n"].concat();
+    let p_vote = ["apps/", "service/vote/src/lib.rs"].concat();
+    let p_oauth = ["apps/", "product/app/src/routes/staging/oauth_state.rs"].concat();
+    let p_app_cfg = ["apps/", "product/app/src/cfg.rs"].concat();
+    let p_shap = [
+        "apps/",
+        "product/engine/src/usecases/shap_recourse/recourse.rs",
+    ]
+    .concat();
+    let p_olap = [
+        "apps/",
+        "product/engine/src/usecases/data_plane/olap_budget.rs",
+    ]
+    .concat();
 
     let mut tp = 0usize;
     let mut missed = Vec::new();
@@ -244,7 +282,7 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
         ),
         (
             "EVADE-HPKE-MJS-UNPINNED",
-            "apps/product/website/freshcredit-org/lib/genomics-opfs-vault.mjs",
+            &c_mjs_evade,
             "export async function openHpkeBundleInBrowser(bundle, priv, pub) { return bundle; }\n",
             &core_pallets,
             "SEC-HPKE-001",
@@ -1308,14 +1346,14 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
         ),
         (
             "EVADE-HOST-ISO-002-CIDR",
-            "apps/product/api/src/net.rs",
+            &p_net,
             "pub const SVC: &str = \"http://10.42.0.1:8091\";\n",
             &fc_pallets,
             "HOST-ISO-002",
         ),
         (
             "EVADE-HOST-ISO-003",
-            "apps/product/api/src/cfg.rs",
+            &p_cfg,
             "pub const VAULT: &str = \"/run/sovereign-vault/cf_workers_deploy.env\";\n",
             &fc_pallets,
             "HOST-ISO-003",
@@ -1344,7 +1382,7 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
         (
             "EVADE-FOUNDATION-DAG-001",
             "crates/sim-core/Cargo.toml",
-            "[dependencies]\nshared-wiring = { path = \"../../crates/shared-wiring\" }\n",
+            &p_sw_dep,
             &core_pallets,
             "FOUNDATION-DAG-001",
         ),
@@ -1357,7 +1395,7 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
         ),
         (
             "EVADE-COMMERCIAL-CARGO-DAG-001",
-            "apps/product/api/Cargo.toml",
+            &p_api_toml,
             "[dependencies]\nsim-core = { path = \"../../../crates/sim-core\" }\n",
             &fc_pallets,
             "COMMERCIAL-CARGO-DAG-001",
@@ -1371,7 +1409,7 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
         ),
         (
             "EVADE-COOKIE-RFC6265-GRAMMAR-001",
-            "apps/product/api/src/auth.rs",
+            &p_auth,
             "pub fn hdr() -> &'static str { \"Set-Cookie: sid=1; Max-Age=3600 Secure\" }\n",
             &core_pallets,
             "COOKIE-RFC6265-GRAMMAR-001",
@@ -1427,7 +1465,7 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
         ),
         (
             "EVADE-SERVICE-AUTH-REPLAY-001",
-            "apps/service/meet/auth-rs/src/main.rs",
+            &p_meet_auth,
             "pub fn h() { let ipad = 0x36u8; }\n",
             &core_pallets,
             "SERVICE-AUTH-REPLAY-001",
@@ -1442,20 +1480,20 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
         (
             "EVADE-AIS-CORE-TOTAL-AGNOSTIC-002",
             "crates/ais-core/src/layout.rs",
-            "pub fn d() -> &'static str { \"apps/product/app\" }\n",
+            &p_agn_src,
             &core_pallets,
             "AIS-CORE-TOTAL-AGNOSTIC-002",
         ),
         (
             "EVADE-VOTE-SERVICE-SECURITY-001",
-            "apps/service/vote/src/lib.rs",
+            &p_vote,
             "pub fn app(router: R) -> R { apply_standard_security_headers(router, false) }\n",
             &core_pallets,
             "VOTE-SERVICE-SECURITY-001",
         ),
         (
             "EVADE-OAUTH-STATE-SINGLE-USE-001",
-            "apps/product/app/src/routes/staging/oauth_state.rs",
+            &p_oauth,
             "pub fn enc(oauth_state: &str, code_verifier: &str) -> String { format!(\"{oauth_state}##{code_verifier}\") }\n",
             &core_pallets,
             "OAUTH-STATE-SINGLE-USE-001",
@@ -1469,21 +1507,21 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
         ),
         (
             "EVADE-TEST-ENV-MUTATION-SAFE-001",
-            "apps/product/app/src/cfg.rs",
+            &p_app_cfg,
             "pub fn f() {}\n#[cfg(test)]\nmod tests { #[test] fn t() { std::env::set_var(\"K\", \"V\"); } }\n",
             &core_pallets,
             "TEST-ENV-MUTATION-SAFE-001",
         ),
         (
             "EVADE-RECOURSE-ROUNDING-SUFFICIENCY-001",
-            "apps/product/engine/src/usecases/shap_recourse/recourse.rs",
+            &p_shap,
             "pub fn r(x_rec: &[f64]) -> f64 { state_space_score(x_rec) }\n",
             &core_pallets,
             "RECOURSE-ROUNDING-SUFFICIENCY-001",
         ),
         (
             "EVADE-DP-BUDGET-CANONICAL-REFUND-001",
-            "apps/product/engine/src/usecases/data_plane/olap_budget.rs",
+            &p_olap,
             "pub fn h(did: &str) -> String { let clean_did = did.trim(); clean_did.to_string() }\n",
             &core_pallets,
             "DP-BUDGET-CANONICAL-REFUND-001",

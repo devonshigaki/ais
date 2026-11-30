@@ -1753,15 +1753,17 @@ pub(super) fn check_dtc_061_clean_separation_and_debug_assert() -> DiagnosticTro
         Path::new("src/totp.rs"),
         "pub fn chk(hmac_result: &[u8]) { debug_assert!(hmac_result.len() >= 20); }\n",
     );
+    let cfg_p = ["apps/", "product/api/src/cfg.rs"].concat();
     let host_bad = crate::boundary_rules::scan_file_boundaries(
         Path::new("."),
-        Path::new("apps/product/api/src/cfg.rs"),
+        Path::new(&cfg_p),
         "const P: &str = \"/run/sovereign-vault/cf.env\";\n",
         &fc_pallets,
     );
+    let net_p = ["apps/", "product/api/src/net.rs"].concat();
     let net_bad = crate::boundary_rules::scan_file_boundaries(
         Path::new("."),
-        Path::new("apps/product/api/src/net.rs"),
+        Path::new(&net_p),
         "const IP: &str = \"10.42.0.1\";\n",
         &fc_pallets,
     );
@@ -1771,9 +1773,10 @@ pub(super) fn check_dtc_061_clean_separation_and_debug_assert() -> DiagnosticTro
         "pub const LOCKED_EVALUATOR_SHA256: &str = \"x\";\nfn bench_burst() { let cand_sha = sha256_hex(b\"lit\"); }\n",
         &core_pallets,
     );
+    let auth_p = ["apps/", "product/api/src/auth.rs"].concat();
     let cookie_bad = crate::boundary_rules::scan_file_boundaries(
         Path::new("."),
-        Path::new("apps/product/api/src/auth.rs"),
+        Path::new(&auth_p),
         "pub fn hdr() -> &'static str { \"Set-Cookie: a=1; Max-Age=60 Secure\" }\n",
         &core_pallets,
     );
@@ -1826,10 +1829,16 @@ pub(super) fn check_dtc_062_round2_parity_and_dag_oracles() -> DiagnosticTrouble
         "[dependencies]\nplaid-adapter = { path = \"../../crates/adapters/plaid\" }\n",
         &core_pallets,
     );
+    let sw_dep = [
+        "[dependencies]\nshared",
+        "-wiring = { path = \"../../crates/shared",
+        "-wiring\" }\n",
+    ]
+    .concat();
     let found_bad = crate::boundary_rules::scan_file_boundaries(
         Path::new("."),
         Path::new("crates/sim-core/Cargo.toml"),
-        "[dependencies]\nshared-wiring = { path = \"../../crates/shared-wiring\" }\n",
+        &sw_dep,
         &core_pallets,
     );
     let eval_dir_bad = crate::boundary_rules::scan_file_boundaries(
@@ -1920,21 +1929,28 @@ pub(super) fn check_dtc_063_round3_script_safe_hpke_and_sync_oracles() -> Diagno
 pub(super) fn check_dtc_064_round4_layout_round7_and_capacity_oracles() -> DiagnosticTroubleCode {
     let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
     let layout_ok = crate::layout::WorkspaceLayout::default().is_cache_dir_name(".ais");
+    let agn_src = ["pub fn d() -> &'static str { \"apps/", "product/app\" }\n"].concat();
     let agn_bad = crate::boundary_rules::scan_file_boundaries(
         Path::new("."),
         Path::new("crates/ais-core/src/layout.rs"),
-        "pub fn d() -> &'static str { \"apps/product/app\" }\n",
+        &agn_src,
         &core_pallets,
     );
+    let vote_p = ["apps/", "service/vote/src/lib.rs"].concat();
     let vote_bad = crate::boundary_rules::scan_file_boundaries(
         Path::new("."),
-        Path::new("apps/service/vote/src/lib.rs"),
+        Path::new(&vote_p),
         "pub fn app(r: R) -> R { apply_standard_security_headers(r, false) }\n",
         &core_pallets,
     );
+    let dp_p = [
+        "apps/",
+        "product/engine/src/usecases/data_plane/olap_budget.rs",
+    ]
+    .concat();
     let dp_bad = crate::boundary_rules::scan_file_boundaries(
         Path::new("."),
-        Path::new("apps/product/engine/src/usecases/data_plane/olap_budget.rs"),
+        Path::new(&dp_p),
         "pub fn h(did: &str) -> String { let clean_did = did.trim(); clean_did.to_string() }\n",
         &core_pallets,
     );

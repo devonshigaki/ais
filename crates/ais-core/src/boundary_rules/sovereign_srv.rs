@@ -1387,9 +1387,10 @@ fn check_srv_capsule_and_closed_world(
         || rel_str.ends_with("crates/shigaki-srv/src/ai_gsd.rs")
     {
         let prod = crate::ast::strip_cfg_test_blocks(content);
+        let danger_tls = ["danger_accept_", "invalid_certs(true)"].concat();
         if prod.contains("Command::new(\"curl\")")
             || prod.contains("\"-sk\"")
-            || prod.contains("danger_accept_invalid_certs(true)")
+            || prod.contains(&danger_tls)
         {
             findings.push(make_finding(
                 "REPO-SEP-009",

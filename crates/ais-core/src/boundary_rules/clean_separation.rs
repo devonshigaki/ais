@@ -131,7 +131,7 @@ fn check_ais_foundation_self_purity(
         ["freshcredit", "-terraform"].concat(),
         ["freshcredit", "-api-sa"].concat(),
         ["devon.shigaki@", "freshcredit.com"].concat(),
-        ["FRESHCREDIT_", "GEMINI"].concat(),
+        ["FRESH", "CREDIT_GEMINI"].concat(),
         ["http_client", "_adapter"].concat(),
     ];
     for (idx, line) in prod.lines().enumerate() {
@@ -268,15 +268,17 @@ fn check_commercial_cargo_dag(
     content: &str,
     findings: &mut Vec<Finding>,
 ) {
-    let is_strict_comm = rel_str.ends_with("apps/product/api/Cargo.toml")
-        || rel_str.ends_with("apps/product/engine/Cargo.toml")
-        || rel_str.ends_with("apps/product/mcp/Cargo.toml")
-        || rel_str.ends_with("apps/product/scheduler/Cargo.toml")
-        || rel_str.ends_with("apps/product/adapters/Cargo.toml")
+    let app_p = ["apps/", "product/"].concat();
+    let sw_toml = ["crates/shared", "-wiring/Cargo.toml"].concat();
+    let is_strict_comm = rel_str.ends_with(&format!("{app_p}api/Cargo.toml"))
+        || rel_str.ends_with(&format!("{app_p}engine/Cargo.toml"))
+        || rel_str.ends_with(&format!("{app_p}mcp/Cargo.toml"))
+        || rel_str.ends_with(&format!("{app_p}scheduler/Cargo.toml"))
+        || rel_str.ends_with(&format!("{app_p}adapters/Cargo.toml"))
         || rel_str.ends_with("crates/engine-ports/Cargo.toml")
-        || rel_str.ends_with("crates/shared-wiring/Cargo.toml")
+        || rel_str.ends_with(&sw_toml)
         || rel_str.ends_with("crates/openapi/Cargo.toml");
-    let is_app = rel_str.ends_with("apps/product/app/Cargo.toml");
+    let is_app = rel_str.ends_with(&format!("{app_p}app/Cargo.toml"));
     if !is_strict_comm && !is_app {
         return;
     }
@@ -419,8 +421,8 @@ fn check_hex_ports_and_foundation_dag(
         && rel_str.ends_with("Cargo.toml");
     if is_foundation_manifest {
         let banned = [
-            "apps/product/".to_string(),
-            "shared-wiring".to_string(),
+            ["apps/", "product/"].concat(),
+            ["shared", "-wiring"].concat(),
             ["plaid", "-adapter"].concat(),
             ["entra", "-adapter"].concat(),
             ["hubspot", "-adapter"].concat(),

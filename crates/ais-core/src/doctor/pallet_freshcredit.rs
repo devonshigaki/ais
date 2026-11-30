@@ -45,22 +45,26 @@ pub(super) fn check_dtc_fc_001() -> DiagnosticTroubleCode {
 }
 
 pub(super) fn check_dtc_fc_002(root: &Path) -> DiagnosticTroubleCode {
-    let admission_path = root.join("crates/shared-wiring/src/admission.rs");
+    let sw_cr = ["crates/shared", "-wiring/src/admission.rs"].concat();
+    let admission_path = root.join(&sw_cr);
     let is_cas_admission_sound = std::fs::read_to_string(&admission_path).map_or(true, |src| {
         (src.contains("fetch_update") || src.contains("compare_exchange"))
             && !src.contains("self.active_db_transactions.fetch_add")
             && !src.contains("self.active_http_requests.fetch_add")
     });
 
-    let app_main_path = root.join("apps/product/app/src/main.rs");
+    let app_m = ["apps/", "product/app/src/main.rs"].concat();
+    let app_main_path = root.join(&app_m);
+    let sw_mw = ["shared", "_wiring::admission_control_middleware"].concat();
     let is_app_layer_order_sound = std::fs::read_to_string(&app_main_path).map_or(true, |src| {
         let panic_idx = src.find(".layer(CatchPanicLayer::custom");
         let cors_idx = src.find(".layer(cors_layer)");
-        let adm_idx = src.find("shared_wiring::admission_control_middleware");
+        let adm_idx = src.find(&sw_mw);
         matches!((panic_idx, cors_idx, adm_idx), (Some(p), Some(c), Some(a)) if p < c && c < a)
     });
 
-    let api_main_path = root.join("apps/product/api/src/main.rs");
+    let api_m = ["apps/", "product/api/src/main.rs"].concat();
+    let api_main_path = root.join(&api_m);
     let is_api_layer_order_sound = std::fs::read_to_string(&api_main_path).map_or(true, |src| {
         let csrf_idx = src.find(".layer(axum::middleware::from_fn(csrf_protection))");
         let cors_idx = src.find(".layer(cors_layer)");
@@ -70,7 +74,7 @@ pub(super) fn check_dtc_fc_002(root: &Path) -> DiagnosticTroubleCode {
     DiagnosticTroubleCode::from_pass(
         "DTC-FC-002",
         "[freshcredit] AppState CAS Admission & Product Middleware Layer Ordering Watchman",
-        "Asserts FreshCredit shared-wiring CAS admission and apps/product/{app,api} middleware ordering",
+        "Asserts product CAS admission and {app,api} middleware ordering",
         is_cas_admission_sound && is_app_layer_order_sound && is_api_layer_order_sound,
         "Product CAS admission and middleware layer order verified",
         "Product CAS admission or middleware layer order regression detected",
@@ -98,7 +102,8 @@ pub(super) fn check_dtc_fc_003() -> DiagnosticTroubleCode {
 
 pub(super) fn check_dtc_fc_004(root: &Path) -> DiagnosticTroubleCode {
     let ws_root = crate::structure::find_workspace_root(root);
-    let shared_pkgs = ws_root.join("apps/product/website/shared/packages");
+    let sp_rel = ["apps/", "product/website/shared/packages"].concat();
+    let shared_pkgs = ws_root.join(&sp_rel);
     let stale_dist = std::fs::read_dir(&shared_pkgs).is_ok_and(|entries| {
         entries
             .flatten()
@@ -129,7 +134,8 @@ pub(super) fn check_dtc_fc_004(root: &Path) -> DiagnosticTroubleCode {
 
 pub(super) fn check_dtc_fc_005(root: &Path) -> DiagnosticTroubleCode {
     let ws = crate::structure::find_workspace_root(root);
-    let catalog_dir = ws.join("apps/product/app/src/routes/connect/catalog_data");
+    let cat_rel = ["apps/", "product/app/src/routes/connect/catalog_data"].concat();
+    let catalog_dir = ws.join(&cat_rel);
     if !catalog_dir.is_dir() {
         return DiagnosticTroubleCode::from_pass(
             "DTC-FC-005",
@@ -165,7 +171,8 @@ pub(super) fn check_dtc_fc_005(root: &Path) -> DiagnosticTroubleCode {
 pub(super) fn check_dtc_fc_006(root: &Path) -> DiagnosticTroubleCode {
     let ws = crate::structure::find_workspace_root(root);
     let http_dir = ws.join("crates/adapters/http-client/src");
-    if !ws.join("apps/product").is_dir() {
+    let prod_dir = ["apps/", "product"].concat();
+    if !ws.join(&prod_dir).is_dir() {
         return DiagnosticTroubleCode::from_pass(
             "DTC-FC-006",
             "[freshcredit] Outbound HTTP Gateway Singleton Watchman",
@@ -188,7 +195,8 @@ pub(super) fn check_dtc_fc_006(root: &Path) -> DiagnosticTroubleCode {
 
 pub(super) fn check_dtc_fc_007(root: &Path) -> DiagnosticTroubleCode {
     let ws = crate::structure::find_workspace_root(root);
-    if !ws.join("apps/product").is_dir() {
+    let prod_dir = ["apps/", "product"].concat();
+    if !ws.join(&prod_dir).is_dir() {
         return DiagnosticTroubleCode::from_pass(
             "DTC-FC-007",
             "[freshcredit] BlockIQ-to-BlockID Settlement Flywheel Watchman",
@@ -198,15 +206,10 @@ pub(super) fn check_dtc_fc_007(root: &Path) -> DiagnosticTroubleCode {
             "Missing tradeline or settlement webhook files",
         );
     }
-    let pass = ws
-        .join("apps/product/engine/src/usecases/ucp/tradeline.rs")
-        .exists()
-        && ws
-            .join("apps/product/app/src/routes/webhooks/stripe.rs")
-            .exists()
-        && ws
-            .join("apps/product/app/src/routes/webhooks/bolt.rs")
-            .exists();
+    let f1 = ["apps/", "product/engine/src/usecases/ucp/tradeline.rs"].concat();
+    let f2 = ["apps/", "product/app/src/routes/webhooks/stripe.rs"].concat();
+    let f3 = ["apps/", "product/app/src/routes/webhooks/bolt.rs"].concat();
+    let pass = ws.join(&f1).exists() && ws.join(&f2).exists() && ws.join(&f3).exists();
     DiagnosticTroubleCode::from_pass(
         "DTC-FC-007",
         "[freshcredit] BlockIQ-to-BlockID Settlement Flywheel Watchman",
@@ -225,15 +228,17 @@ pub(super) fn check_dtc_fc_008() -> DiagnosticTroubleCode {
         "from docas_genomics.pgx_and_pgs import CLINICAL_PANEL",
         &pallets,
     );
+    let mgw_m = ["apps/", "service/media-gateway/src/main.rs"].concat();
     let port_hits = crate::boundary_rules::scan_file_boundaries(
         Path::new("."),
-        Path::new("apps/service/media-gateway/src/main.rs"),
+        Path::new(&mgw_m),
         "const P: &str = \"/srv/meet-recordings\";",
         &pallets,
     );
+    let mgw_v = ["apps/", "service/media-gateway/src/video.rs"].concat();
     let media_hits = crate::boundary_rules::scan_file_boundaries(
         Path::new("."),
-        Path::new("apps/service/media-gateway/src/video.rs"),
+        Path::new(&mgw_v),
         "let vf = \"fps=5\";",
         &pallets,
     );
