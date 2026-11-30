@@ -473,6 +473,9 @@ fn strip_rust_strings_and_comments(src: &str) -> String {
             if b == b'\n' {
                 out.push('\n');
             } else if b == b'\\' && i + 1 < bytes.len() {
+                if bytes[i + 1] == b'\n' {
+                    out.push('\n');
+                }
                 i += 2;
                 continue;
             } else if b == b'"' {
