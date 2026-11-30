@@ -188,7 +188,13 @@ mod tests {
         assert_eq!(tier1, ProvenanceTier::FirstPartyProprietary);
         assert_eq!(action1, TriageAction::UpdateOurselves);
 
-        let (tier2, _) = classify_path(Path::new("services/crm/src/main.rs"));
+        let sat_pref = crate::layout::WorkspaceLayout::cached_or_default()
+            .satellite_prefixes
+            .into_iter()
+            .next()
+            .unwrap_or_else(|| "services/".to_string());
+        let sat_path = format!("{sat_pref}crm/src/main.rs");
+        let (tier2, _) = classify_path(Path::new(&sat_path));
         assert_eq!(tier2, ProvenanceTier::ForkedSatellite);
 
         let (tier3, action3) =

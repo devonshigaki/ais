@@ -359,7 +359,12 @@ pub fn resolve_file_service_domain(path: &Path) -> String {
         let parent_str = parent.to_string_lossy();
         if !parent_str.is_empty() {
             let layout = crate::layout::WorkspaceLayout::cached_or_default();
-            for prefix in &layout.domain_prefixes {
+            let defaults = crate::layout::WorkspaceLayout::default();
+            for prefix in layout
+                .domain_prefixes
+                .iter()
+                .chain(defaults.domain_prefixes.iter())
+            {
                 if let Some(rest) = s.strip_prefix(prefix.as_str()) {
                     let comp = rest.split('/').next().unwrap_or("core");
                     return format!("{prefix}{comp}").trim_end_matches('/').to_string();
