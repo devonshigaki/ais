@@ -84,6 +84,8 @@ pub struct MutationAnalysisReport {
     pub boolean_mutations: usize,
     pub sample_mutations: Vec<MutationSite>,
     pub mutation_efficacy_score: f64,
+    /// Heuristic AST site-guard coverage [0.0 - 100.0] (always distinct from empirical `cargo-mutants` kill rate)
+    pub heuristic_site_coverage_pct: f64,
     pub empirical_outcomes_present: bool,
     pub stale_outcomes_present: bool,
     pub is_heuristic_proxy: bool,
@@ -498,7 +500,9 @@ pub fn analyze_mutation_coverage(root: &Path) -> MutationAnalysisReport {
         1.0
     };
     let score = (coverage_fraction * branch_ratio).clamp(0.0, 100.0);
-    report.mutation_efficacy_score = (score * 10.0).round() / 10.0;
+    let rounded = (score * 10.0).round() / 10.0;
+    report.heuristic_site_coverage_pct = rounded;
+    report.mutation_efficacy_score = rounded;
     report.stale_outcomes_present = saw_stale_outcomes;
     report.is_heuristic_proxy = true;
     report.estimation_method = if saw_stale_outcomes {

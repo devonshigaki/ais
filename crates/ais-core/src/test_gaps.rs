@@ -59,6 +59,10 @@ pub struct TestGapAnalysisReport {
     pub empirical_line_coverage_pct: Option<f64>,
     /// Empirical LLVM branch/region coverage percentage when `coverage.json` is present
     pub empirical_branch_coverage_pct: Option<f64>,
+    /// Number of production Rust files whose inline `#[cfg(test)]` block references zero production symbols
+    pub tautological_test_stubs_count: usize,
+    /// Relative paths of detected tautological inline test stub files (top 25)
+    pub tautological_test_stubs: Vec<PathBuf>,
     /// Top untested or under-tested files ranked by churn hazard
     pub top_gaps: Vec<FileTestGap>,
 }
@@ -1354,9 +1358,60 @@ pub fn parse_llvm_cov_totals(root: &Path) -> Option<(f64, Option<f64>)> {
     None
 }
 
+/// Collect all tautological inline Rust test stub paths across workspace source roots.
+pub fn collect_tautological_test_stubs(root: &Path) -> Vec<PathBuf> {
+    let mut stubs = Vec::new();
+    let inv = crate::structure::WorkspaceInventory::discover(root);
+    let scan_roots = if !inv.source_roots.is_empty() {
+        inv.source_roots
+    } else {
+        vec![root.to_path_buf()]
+    };
+    for s_dir in &scan_roots {
+        if !s_dir.exists() {
+            continue;
+        }
+        for entry in walkdir::WalkDir::new(s_dir)
+            .into_iter()
+            .filter_entry(|e| {
+                !(e.file_type().is_dir()
+                    && crate::structure::is_ignored_directory_name(
+                        &e.file_name().to_string_lossy(),
+                    ))
+            })
+            .flatten()
+            .filter(|e| e.file_type().is_file())
+        {
+            let p = entry.path();
+            let rel_p = p.strip_prefix(root).unwrap_or(p);
+            let path_str = rel_p.to_string_lossy();
+            if !path_str.ends_with(".rs")
+                || path_str.starts_with("xtask/")
+                || path_str.contains("/target/")
+                || path_str.contains("fixtures")
+                || crate::provenance::is_test_or_mock_path(p)
+                || path_str.contains("/tests/")
+                || path_str.ends_with("_test.rs")
+                || path_str.ends_with("_tests.rs")
+                || path_str.ends_with("/tests.rs")
+            {
+                continue;
+            }
+            if let Ok(content) = fs::read_to_string(p) {
+                if is_tautological_inline_rust_test_block(&content) {
+                    stubs.push(rel_p.to_path_buf());
+                }
+            }
+        }
+    }
+    stubs.sort();
+    stubs
+}
+
 /// Analyze test gaps across the workspace by correlating churn history with test presence
 pub fn analyze_test_gaps(root: &Path, days: usize) -> TestGapAnalysisReport {
     let (total_tested, total_untested, gaps) = collect_all_test_gaps(root, days);
+    let all_stubs = collect_tautological_test_stubs(root);
     let total = total_tested + total_untested;
     let file_presence_ratio = if total > 0 {
         ((total_tested as f64 / total as f64) * 1000.0).round() / 10.0
@@ -1380,6 +1435,8 @@ pub fn analyze_test_gaps(root: &Path, days: usize) -> TestGapAnalysisReport {
         empirical_coverage_present,
         empirical_line_coverage_pct,
         empirical_branch_coverage_pct,
+        tautological_test_stubs_count: all_stubs.len(),
+        tautological_test_stubs: all_stubs.into_iter().take(25).collect(),
         top_gaps: gaps.into_iter().take(25).collect(),
     }
 }
