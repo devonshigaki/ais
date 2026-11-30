@@ -27,7 +27,7 @@ impl SupportedLanguage {
         match ext {
             "rs" => Self::Rust,
             "ts" | "tsx" => Self::TypeScript,
-            "js" | "jsx" => Self::JavaScript,
+            "js" | "jsx" | "mjs" | "cjs" => Self::JavaScript,
             "py" => Self::Python,
             "sql" => Self::Sql,
             "html" | "htm" => Self::Html,
@@ -212,10 +212,12 @@ static RUST_STRUCT_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
 });
 
 static RUST_USE_RE: LazyLock<regex::Regex> =
-    LazyLock::new(|| match regex::Regex::new(r"^\s*use\s+([^;]+);") {
-        Ok(r) => r,
-        Err(e) => panic!("invalid regex: {e}"),
-    });
+    LazyLock::new(
+        || match regex::Regex::new(r"^\s*(?:pub(?:\([^)]+\))?\s+)?use\s+([^;]+);") {
+            Ok(r) => r,
+            Err(e) => panic!("invalid regex: {e}"),
+        },
+    );
 
 static TS_FN_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
     match regex::Regex::new(
@@ -238,6 +240,14 @@ static TS_IMPORT_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
 static PY_DEF_RE: LazyLock<regex::Regex> =
     LazyLock::new(
         || match regex::Regex::new(r"^\s*(?:async\s+)?def\s+([a-zA-Z0-9_]+)\s*\(") {
+            Ok(r) => r,
+            Err(e) => panic!("invalid regex: {e}"),
+        },
+    );
+
+static PY_CLASS_RE: LazyLock<regex::Regex> =
+    LazyLock::new(
+        || match regex::Regex::new(r"^\s*class\s+([a-zA-Z0-9_]+)\s*(?:\(|:)") {
             Ok(r) => r,
             Err(e) => panic!("invalid regex: {e}"),
         },
@@ -314,20 +324,46 @@ fn classify_rust_node(
             })
         }
         "use_declaration" => {
-            let snippet = node_snippet(node, content);
-            let name = snippet
+            let full_text = node
+                .utf8_text(content.as_bytes())
+                .unwrap_or("")
+                .replace('\n', " ");
+            let collapsed = full_text.split_whitespace().collect::<Vec<_>>().join(" ");
+            let without_vis = collapsed
+                .strip_prefix("pub(crate) ")
+                .or_else(|| collapsed.strip_prefix("pub(super) "))
+                .or_else(|| collapsed.strip_prefix("pub "))
+                .unwrap_or(&collapsed);
+            let name = without_vis
                 .strip_prefix("use ")
                 .and_then(|s| s.strip_suffix(';'))
                 .map(|s| s.trim().to_string())
-                .or_else(|| Some(snippet.clone()));
+                .or_else(|| Some(collapsed.clone()));
             Some(AstNodeSummary {
                 kind: NodeKind::Import,
                 name,
                 start_line,
                 end_line,
                 nesting_depth: depth,
-                text_snippet: snippet,
+                text_snippet: collapsed,
             })
+        }
+        "mod_item" => {
+            let has_body = node.child_by_field_name("body").is_some();
+            if has_body {
+                None
+            } else {
+                let mod_name = node_name(node, content)?;
+                let snippet = node_snippet(node, content);
+                Some(AstNodeSummary {
+                    kind: NodeKind::Import,
+                    name: Some(format!("mod::{mod_name}")),
+                    start_line,
+                    end_line,
+                    nesting_depth: depth,
+                    text_snippet: snippet,
+                })
+            }
         }
         _ => None,
     }
@@ -587,6 +623,147 @@ fn parse_regex_py_declaration(
     None
 }
 
+fn update_py_delim_depth(line: &str, depth: &mut usize) {
+    let bytes = line.as_bytes();
+    let mut i = 0usize;
+    let mut quote: Option<u8> = None;
+    let mut escaped = false;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if let Some(q) = quote {
+            if escaped {
+                escaped = false;
+            } else if b == b'\\' {
+                escaped = true;
+            } else if b == q {
+                quote = None;
+            }
+            i += 1;
+            continue;
+        }
+        if b == b'#' {
+            break;
+        }
+        if b == b'\'' || b == b'"' {
+            quote = Some(b);
+        } else if matches!(b, b'(' | b'[' | b'{') {
+            *depth += 1;
+        } else if matches!(b, b')' | b']' | b'}') {
+            *depth = depth.saturating_sub(1);
+        }
+        i += 1;
+    }
+}
+
+fn extract_python_declarations(content: &str) -> Vec<AstNodeSummary> {
+    let lines: Vec<&str> = content.lines().collect();
+    let mut out: Vec<AstNodeSummary> = Vec::new();
+    let mut active: Vec<(usize, usize)> = Vec::new(); // (index_in_out, indent)
+    let mut in_triple: Option<&str> = None;
+    let mut paren_depth = 0usize;
+
+    for (idx, line) in lines.iter().enumerate() {
+        let trimmed = line.trim();
+        if let Some(delim) = in_triple {
+            if trimmed.contains(delim) {
+                in_triple = None;
+            }
+            continue;
+        }
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        if trimmed.starts_with("\"\"\"") && trimmed.matches("\"\"\"").count() == 1 {
+            in_triple = Some("\"\"\"");
+            continue;
+        }
+        if trimmed.starts_with("'''") && trimmed.matches("'''").count() == 1 {
+            in_triple = Some("'''");
+            continue;
+        }
+        let prev_paren_depth = paren_depth;
+        update_py_delim_depth(trimmed, &mut paren_depth);
+        if prev_paren_depth > 0 {
+            continue;
+        }
+        let indent = line.chars().take_while(|c| *c == ' ' || *c == '\t').count();
+        while let Some(&(_, open_indent)) = active.last() {
+            if indent <= open_indent && !trimmed.starts_with('@') {
+                let (decl_idx, _) = active.pop().unwrap_or((0, 0));
+                if let Some(d) = out.get_mut(decl_idx) {
+                    let mut end_ln = idx;
+                    while end_ln > d.start_line
+                        && lines
+                            .get(end_ln - 1)
+                            .is_some_and(|l| l.trim().is_empty() || l.trim().starts_with('#'))
+                    {
+                        end_ln -= 1;
+                    }
+                    d.end_line = end_ln.max(d.start_line);
+                }
+            } else {
+                break;
+            }
+        }
+
+        if let Some(cap) = PY_CLASS_RE.captures(trimmed) {
+            let name = cap.get(1).map(|m| m.as_str().to_string());
+            let depth = active.len();
+            let pos = out.len();
+            out.push(AstNodeSummary {
+                kind: NodeKind::Class,
+                name,
+                start_line: idx + 1,
+                end_line: idx + 1,
+                nesting_depth: depth,
+                text_snippet: trimmed.to_string(),
+            });
+            active.push((pos, indent));
+        } else if let Some(cap) = PY_DEF_RE.captures(trimmed) {
+            let name = cap.get(1).map(|m| m.as_str().to_string());
+            let depth = active.len();
+            let kind = if depth > 0 {
+                NodeKind::Method
+            } else {
+                NodeKind::Function
+            };
+            let pos = out.len();
+            out.push(AstNodeSummary {
+                kind,
+                name,
+                start_line: idx + 1,
+                end_line: idx + 1,
+                nesting_depth: depth,
+                text_snippet: trimmed.to_string(),
+            });
+            active.push((pos, indent));
+        } else if let Some(cap) = PY_IMPORT_RE.captures(trimmed) {
+            let name = cap
+                .get(1)
+                .or_else(|| cap.get(2))
+                .map(|m| m.as_str().to_string());
+            out.push(AstNodeSummary {
+                kind: NodeKind::Import,
+                name,
+                start_line: idx + 1,
+                end_line: idx + 1,
+                nesting_depth: active.len(),
+                text_snippet: trimmed.to_string(),
+            });
+        }
+    }
+    let last_non_empty = lines
+        .iter()
+        .rposition(|l| !l.trim().is_empty())
+        .map_or(lines.len(), |i| i + 1);
+    for (decl_idx, _) in active {
+        if let Some(d) = out.get_mut(decl_idx) {
+            d.end_line = last_non_empty.max(d.start_line);
+        }
+    }
+    out
+}
+
 pub fn extract_named_declarations(content: &str, lang: SupportedLanguage) -> Vec<AstNodeSummary> {
     match lang {
         SupportedLanguage::Rust => {
@@ -598,6 +775,9 @@ pub fn extract_named_declarations(content: &str, lang: SupportedLanguage) -> Vec
             if let Some(nodes) = extract_typescript_tree_sitter(content, true) {
                 return nodes;
             }
+        }
+        SupportedLanguage::Python => {
+            return extract_python_declarations(content);
         }
         _ => {}
     }
@@ -668,6 +848,56 @@ pub struct AstPatternViolation {
     pub snippet: String,
 }
 
+fn has_test_attribute_before(node: tree_sitter::Node<'_>, content: &str) -> bool {
+    let mut sib = node.prev_named_sibling();
+    while let Some(prev) = sib {
+        if prev.kind() == "attribute_item" {
+            let text = prev.utf8_text(content.as_bytes()).unwrap_or("");
+            if text.contains("cfg(test)")
+                || text.contains("#[test]")
+                || text.contains("tokio::test")
+            {
+                return true;
+            }
+            sib = prev.prev_named_sibling();
+        } else {
+            break;
+        }
+    }
+    false
+}
+
+fn is_in_test_or_static_init(node: tree_sitter::Node<'_>, content: &str) -> bool {
+    let mut curr = Some(node);
+    while let Some(n) = curr {
+        match n.kind() {
+            "function_item" | "mod_item" => {
+                if has_test_attribute_before(n, content) {
+                    return true;
+                }
+                let start = n.start_byte();
+                let end = (start + 120).min(content.len());
+                let header = &content[start..end];
+                if header.contains("#[test]")
+                    || header.contains("#[tokio::test]")
+                    || header.contains("mod tests")
+                {
+                    return true;
+                }
+            }
+            "static_item" => {
+                let text = n.utf8_text(content.as_bytes()).unwrap_or("");
+                if text.contains("LazyLock::new") || text.contains("OnceLock") {
+                    return true;
+                }
+            }
+            _ => {}
+        }
+        curr = n.parent();
+    }
+    false
+}
+
 pub fn scan_tree_sitter_structural_violations(content: &str) -> Vec<AstPatternViolation> {
     let mut violations = Vec::new();
     let language = tree_sitter_rust::language();
@@ -691,7 +921,17 @@ pub fn scan_tree_sitter_structural_violations(content: &str) -> Vec<AstPatternVi
         for m in cursor.matches(&query, tree.root_node(), content.as_bytes()) {
             for capture in m.captures {
                 if query.capture_names()[capture.index as usize] == "call" {
+                    if is_in_test_or_static_init(capture.node, content) {
+                        continue;
+                    }
                     let start_line = capture.node.start_position().row + 1;
+                    let line_text = content.lines().nth(start_line - 1).unwrap_or("");
+                    if line_text.contains("UI-EXEMPT")
+                        || line_text.contains("compliance:ignore")
+                        || line_text.contains("PANIC-EXEMPT")
+                    {
+                        continue;
+                    }
                     let end_line = capture.node.end_position().row + 1;
                     let snippet = capture
                         .node
@@ -733,6 +973,26 @@ mod tests {
         assert_eq!(violations.len(), 1);
         assert_eq!(violations[0].rule_code, "PANIC-001");
         assert_eq!(violations[0].start_line, 4);
+    }
+
+    #[test]
+    fn test_tree_sitter_scm_query_skips_cfg_test_and_lazylock() {
+        let code = r#"
+            static RE: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| Some("ok").unwrap().to_string());
+            #[cfg(test)]
+            mod custom_tests {
+                #[test]
+                fn helper() {
+                    let x = Some(1).unwrap();
+                    assert_eq!(x, 1);
+                }
+            }
+        "#;
+        let violations = scan_tree_sitter_structural_violations(code);
+        assert!(
+            violations.is_empty(),
+            "expected 0 violations, got {violations:?}"
+        );
     }
 
     #[test]

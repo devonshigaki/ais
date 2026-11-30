@@ -48,35 +48,72 @@ pub struct RiceTriage {
     pub batch_category: String,
 }
 
-fn calculate_factors(path_str: &str, severity: Severity) -> (f32, f32, f32) {
+fn extract_metric_value(haystack: &str, key: &str) -> Option<f32> {
+    let lower = haystack.to_ascii_lowercase();
+    let needle = key.to_ascii_lowercase();
+    let idx = lower.find(&needle)?;
+    let rest = &lower[idx + needle.len()..];
+    let trimmed = rest.trim_start_matches(|c: char| c == '=' || c == ':' || c.is_whitespace());
+    let num_str: String = trimmed
+        .chars()
+        .take_while(|c| c.is_ascii_digit() || *c == '.')
+        .collect();
+    if !num_str.is_empty() {
+        if let Ok(v) = num_str.parse::<f32>() {
+            return Some(v);
+        }
+    }
+    // Also match prefix forms like "(71 CCN > 10)"
+    let before = lower[..idx].trim_end();
+    let rev_num: String = before
+        .chars()
+        .rev()
+        .take_while(|c| c.is_ascii_digit() || *c == '.')
+        .collect();
+    if rev_num.is_empty() {
+        None
+    } else {
+        let fwd: String = rev_num.chars().rev().collect();
+        fwd.parse::<f32>().ok()
+    }
+}
+
+fn calculate_factors(
+    path_str: &str,
+    rule_code: &str,
+    message: &str,
+    severity: Severity,
+) -> (f32, f32, f32) {
     let path = path_str.to_lowercase();
+    let layout = crate::layout::WorkspaceLayout::cached_or_default();
     let reach = if path.contains("tests/") || path.contains("test_") || path.contains("fixtures/") {
         0.25
-    } else if path.contains("apps/product/api/src/routes/")
-        || path.contains("routes/v1/")
+    } else if layout
+        .api_route_markers
+        .iter()
+        .any(|m| path.contains(&m.to_lowercase()))
         || path.contains("infra/cloudflare/")
     {
         1.30
-    } else if path.contains("apps/product/app/src/routes/")
+    } else if layout
+        .web_route_markers
+        .iter()
+        .any(|m| path.contains(&m.to_lowercase()))
         || path.contains("routes/")
         || path.contains("api/")
         || path.contains("infra/k8s/")
         || path.contains("infra/mail/")
     {
         1.15
-    } else if path.contains("infra/terraform")
-        || path.contains("infra/gcp")
-        || path.contains("infra/scripts/")
-        || path.contains("crates/shigaki-srv/src/verify/")
-        || path.contains("crates/shigaki-srv/src/psi")
-        || path.contains("crates/shigaki-srv/src/ebpf_trace")
-        || path.contains("apps/product/native/")
-        || path.contains("apps/native/")
+    } else if layout
+        .edge_path_markers
+        .iter()
+        .any(|m| path.contains(&m.to_lowercase()))
     {
         1.10
-    } else if path.contains("crates/") || path.contains("services/") {
+    } else if path.contains("crates/") || path.contains("services/") || path.contains("packages/") {
         1.00
-    } else if path.contains("scripts/") {
+    } else if path.contains("scripts/") || path.contains("xtask/") {
         0.70
     } else {
         0.90
@@ -94,18 +131,16 @@ fn calculate_factors(path_str: &str, severity: Severity) -> (f32, f32, f32) {
         1.35
     } else if path.contains("payment")
         || path.contains("billing")
-        || path.contains("stripe")
         || path.contains("settlement")
         || path.contains("wallet")
         || path.contains("dr_backup")
         || path.contains("dr_restore")
         || path.contains("wal_stream")
-        || path.contains("rpo_hourly")
+        || path.contains("rpo")
     {
         1.30
     } else if path.contains("pii")
         || path.contains("identity")
-        || path.contains("kyc")
         || path.contains("user_profile")
         || path.contains("postgres")
         || path.contains("sqld")
@@ -124,15 +159,51 @@ fn calculate_factors(path_str: &str, severity: Severity) -> (f32, f32, f32) {
     };
 
     let (sev_multiplier, base_score) = match severity {
-        Severity::Critical => (1.5, 90.0),
-        Severity::High => (1.2, 75.0),
-        Severity::Medium => (1.0, 45.0),
-        Severity::Low => (0.8, 20.0),
+        Severity::Critical => (1.5, 86.0),
+        Severity::High => (1.2, 68.0),
+        Severity::Medium => (1.0, 38.0),
+        Severity::Low => (0.8, 18.0),
         Severity::Info => (0.5, 5.0),
     };
 
+    // Continuous quantitative differentiation from embedded telemetry (CCN/MI/LOC) & rule domain
+    let ccn_bonus = extract_metric_value(message, "ccn")
+        .filter(|&c| c > 15.0)
+        .map_or(0.0, |c| (c - 15.0).ln_1p() * 3.5);
+    let mi_bonus = extract_metric_value(message, "mi")
+        .filter(|&m| m < 65.0)
+        .map_or(0.0, |m| (65.0 - m) * 0.25);
+    let loc_bonus = extract_metric_value(message, "loc")
+        .filter(|&l| l > 200.0)
+        .map_or(0.0, |l| ((l - 200.0) / 100.0).ln_1p() * 2.5);
+    let rule_upper = rule_code.to_ascii_uppercase();
+    let rule_bonus = if rule_upper.contains("SEC")
+        || rule_upper.contains("SSRF")
+        || rule_upper.contains("SQL")
+        || rule_upper.contains("CRYPTO")
+        || rule_upper.contains("JWT")
+        || rule_upper.contains("TAINT")
+    {
+        10.0
+    } else if rule_upper.contains("PANIC")
+        || rule_upper.contains("ASYNC")
+        || rule_upper.contains("LOCK")
+        || rule_upper.contains("TOCTOU")
+    {
+        4.0
+    } else if rule_upper.contains("CCN")
+        || rule_upper.contains("MI-")
+        || rule_upper.contains("COMPLEX")
+    {
+        2.0
+    } else {
+        0.0
+    };
+
+    let effective_base =
+        (base_score + ccn_bonus + mi_bonus + loc_bonus + rule_bonus).clamp(1.0, 99.0);
     let criticality = domain_criticality * sev_multiplier;
-    (reach, criticality, base_score)
+    (reach, criticality, effective_base)
 }
 
 fn calculate_priority(contextual_risk_score: f32) -> ActionPriority {
@@ -149,7 +220,12 @@ fn calculate_priority(contextual_risk_score: f32) -> ActionPriority {
 
 pub fn evaluate_risk(finding: &Finding) -> RiskAssessment {
     let path_str = finding.file.to_string_lossy();
-    let (reach, criticality, base_score) = calculate_factors(&path_str, finding.severity);
+    let (reach, criticality, base_score) = calculate_factors(
+        &path_str,
+        &finding.rule_code,
+        &finding.message,
+        finding.severity,
+    );
 
     let contextual_risk_score =
         (base_score * reach * criticality * finding.confidence.0).clamp(0.0, 100.0);
@@ -256,6 +332,47 @@ mod tests {
         assert!(
             evaluate_risk(&dr_finding).contextual_risk_score
                 > evaluate_risk(&generic_script).contextual_risk_score
+        );
+    }
+
+    #[test]
+    fn differentiates_continuous_complexity_and_rule_severity_without_ties() {
+        let high_ccn = Finding::new(
+            "AST-CCN-001",
+            Severity::Medium,
+            "High cyclomatic complexity (CCN=71 > 15)",
+            PathBuf::from("crates/demo/src/engine.rs"),
+            10,
+        );
+        let low_ccn = Finding::new(
+            "AST-CCN-001",
+            Severity::Medium,
+            "Moderate cyclomatic complexity (CCN=18 > 15)",
+            PathBuf::from("crates/demo/src/helper.rs"),
+            10,
+        );
+        let sec_finding = Finding::new(
+            "SEC-SSRF-001",
+            Severity::Medium,
+            "Unvalidated outbound URL",
+            PathBuf::from("crates/demo/src/client.rs"),
+            10,
+        );
+
+        let r_high = evaluate_risk(&high_ccn);
+        let r_low = evaluate_risk(&low_ccn);
+        let r_sec = evaluate_risk(&sec_finding);
+        assert!(
+            r_high.contextual_risk_score > r_low.contextual_risk_score,
+            "CCN=71 ({}) must strictly exceed CCN=18 ({})",
+            r_high.contextual_risk_score,
+            r_low.contextual_risk_score
+        );
+        assert!(
+            r_sec.contextual_risk_score > r_low.contextual_risk_score,
+            "Security rule ({}) must outrank plain complexity ({})",
+            r_sec.contextual_risk_score,
+            r_low.contextual_risk_score
         );
     }
 }

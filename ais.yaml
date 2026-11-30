@@ -1,6 +1,8 @@
 # Autonomous Iteration System (AIS) Manifest
 version: 1.0.0
 profile: "rust"
+pallets:
+  - "core"
 languages: ["rust"]
 quality_gates:
   min_maintainability_index: 65.0
@@ -39,15 +41,9 @@ rules:
   SEC-ALIGN-003:
     description: "Least Privilege & Container Confinement: Workload containers MUST enforce AppArmor/Seccomp enforcement modes with root file system protections and no unmapped Linux capabilities."
     severity: HIGH
-  SRV-INFRA-001:
-    description: "Stateful Storage Segregation: OS/Binaries MUST reside on separate physical SSDs from Database WAL/Data to guarantee independent AHCI Native Command Queues (NCQ)."
-    severity: CRITICAL
-  SRV-PERF-007:
-    description: "Hardware Governor Tuning: The CPU scaling governor MUST be set to 'performance' and deep C-states limited (intel_idle.max_cstate=1) to prevent latency spikes during bursty fintech transactions."
+  POT-004:
+    description: "Bounded Runtime Allocations & HTTP Body Caps."
     severity: HIGH
-  FORMAL-008:
-    description: "Lean 4 Proof Efficacy: Architectural changes to admission control, storage topologies, or transaction queues MUST be formally proven in Lean 4 without unproven 'sorry' axioms to guarantee database starvation freedom and idempotency."
-    severity: CRITICAL
   LANG-RUST-001:
     description: "Pure Rust Execution Mandate: In accordance with profile 'rust', all production daemons, health monitors, admission controllers, and verification test suites MUST be compiled native Rust binaries. Python, Bash, or Node scripts are strictly flagged as Technical Debt and MUST have corresponding migration tickets in docs/BACKLOG.md."
     severity: HIGH

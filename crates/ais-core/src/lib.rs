@@ -14,9 +14,11 @@
 
 pub mod ast;
 pub mod ast_queries;
+pub mod ast_queries_script_json;
 pub mod cohesion;
 pub mod coupling;
 pub mod hotspots;
+pub mod layout;
 pub mod rust_health;
 pub use cohesion::*;
 
@@ -29,6 +31,12 @@ pub use rust_health::*;
 
 pub mod allure;
 pub use allure::*;
+pub mod autoresearch_scanner;
+pub use autoresearch_scanner::*;
+pub mod boundary_rules;
+pub use boundary_rules::*;
+
+pub const AIS_SOURCE_MERKLE_HEX: &str = env!("AIS_SOURCE_MERKLE_HEX");
 pub mod discovery;
 pub use discovery::*;
 pub mod coverage_bleed;
@@ -39,11 +47,19 @@ pub mod entity_isolation;
 pub use entity_isolation::*;
 
 pub mod cache;
+pub mod disk_healer;
+pub mod pallets;
 pub mod scope;
+pub use disk_healer::*;
+pub use pallets::*;
 pub use scope::*;
 
 pub mod churn;
 pub mod dedup;
+pub mod lens;
+pub mod workspace_graph;
+pub use lens::*;
+pub use workspace_graph::*;
 pub mod findings;
 pub mod graph;
 pub mod healer;
@@ -60,7 +76,9 @@ pub use provenance::*;
 pub mod ratchet;
 pub mod reconciler;
 pub mod risk;
+pub mod singleton;
 pub mod structure;
+pub use singleton::*;
 pub use structure::*;
 
 pub use posture::*;

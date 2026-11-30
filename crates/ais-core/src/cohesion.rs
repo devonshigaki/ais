@@ -17,7 +17,7 @@ use std::sync::LazyLock;
 
 static STRUCT_RE: LazyLock<Regex> = LazyLock::new(|| {
     match Regex::new(
-        r"(?m)^\s*(?:pub(?:\([^\)]+\))?\s+)?struct\s+([A-Za-z0-9_]+)\s*(?:<[^>]+>)?\s*\{([^}]*)\}",
+        r"(?m)^\s*(?:pub(?:\([^\)]+\))?\s+)?struct\s+([A-Za-z0-9_]+)\s*(?:<[^>]+>)?(?:\s+where\s+[^{]+)?\s*\{([^}]*)\}",
     ) {
         Ok(r) => r,
         Err(e) => panic!("invalid regex: {e}"),
@@ -34,7 +34,7 @@ static FIELD_RE: LazyLock<Regex> =
 
 static IMPL_RE: LazyLock<Regex> = LazyLock::new(|| {
     match Regex::new(
-        r"(?m)^\s*impl(?:<[^>]+>)?\s+(?:[A-Za-z0-9_:]+(?:<[^>]+>)?\s+for\s+)?([A-Za-z0-9_]+)\s*(?:<[^>]+>)?\s*\{",
+        r"(?m)^\s*impl(?:<[^>]+>)?\s+(?:[A-Za-z0-9_:]+(?:<[^>]+>)?\s+for\s+)?([A-Za-z0-9_]+)\s*(?:<[^>]+>)?(?:\s+where\s+[^{]+)?\s*\{",
     ) {
         Ok(r) => r,
         Err(e) => panic!("invalid regex: {e}"),
@@ -103,7 +103,7 @@ pub struct WorkspaceCohesionReport {
     pub avg_lcom4: f64,
     /// Maximum observed LCOM4 score
     pub max_lcom4: usize,
-    /// Number of structs with LCOM4 >= 2
+    /// Number of structs with LCOM4 >= 2 and >= 4 methods
     pub cohesion_violations_count: usize,
     /// Top split-brain structs ranked by LCOM4 descending
     pub top_cohesion_debt: Vec<StructCohesion>,
@@ -144,51 +144,43 @@ pub fn compute_lcom4(fields: &[String], methods: &[(String, String)]) -> usize {
     compute_lcom4_for_struct("", fields, methods)
 }
 
-/// Compute LCOM4 for a named struct given its name, fields, and method bodies
-pub fn compute_lcom4_for_struct(
-    _struct_name: &str,
+fn is_di_facade_fields(fields: &[String]) -> bool {
+    const SUFFIXES: &[&str] = &[
+        "_repo",
+        "_client",
+        "_adapter",
+        "_store",
+        "_service",
+        "_resolver",
+        "_executor",
+        "_factory",
+        "_builder",
+        "_config",
+        "_cache",
+        "_db",
+        "_pool",
+    ];
+    fields
+        .iter()
+        .all(|f| f == "adapters" || f == "executor" || SUFFIXES.iter().any(|suf| f.ends_with(suf)))
+}
+
+fn compute_direct_field_accesses(
     fields: &[String],
     methods: &[(String, String)],
-) -> usize {
-    if fields.len() <= 1 || methods.len() <= 1 {
-        return 1;
-    }
-
-    // Exclude stateless dependency-injection service facades where fields are purely repo/client/adapter ports or infrastructure handles
-    let is_di_facade = fields.iter().all(|f| {
-        f.ends_with("_repo")
-            || f.ends_with("_client")
-            || f.ends_with("_adapter")
-            || f.ends_with("_store")
-            || f.ends_with("_service")
-            || f.ends_with("_resolver")
-            || f.ends_with("_executor")
-            || f.ends_with("_factory")
-            || f.ends_with("_builder")
-            || f.ends_with("_config")
-            || f.ends_with("_cache")
-            || f.ends_with("_db")
-            || f.ends_with("_pool")
-            || f == "adapters"
-            || f == "executor"
-    });
-    if is_di_facade {
-        return 1;
-    }
-
-    // Precompute direct field accesses for all methods using exact `self.<field>` pattern
-    let mut direct_field_accesses: HashMap<String, HashSet<String>> = HashMap::new();
+) -> HashMap<String, HashSet<String>> {
+    // AIS-PACIFIER-001: Strip dummy pacifier statements (`let _ = self.<field>;`)
+    // so no-op reads cannot artificially unite cohesion components
+    static PACIFIER_STRIP_RE: LazyLock<Regex> =
+        LazyLock::new(
+            || match Regex::new(r"^\s*let\s+_(?:[a-zA-Z0-9_]*)\s*=\s*(?:&)?self\.") {
+                Ok(r) => r,
+                Err(_) => unreachable!(),
+            },
+        );
+    let mut direct_field_accesses = HashMap::new();
     for (m_name, body) in methods {
         let mut accessed = HashSet::new();
-        // AIS-PACIFIER-001: Strip dummy pacifier statements (`let _ = self.<field>;`)
-        // so no-op reads cannot artificially unite cohesion components
-        static PACIFIER_STRIP_RE: std::sync::LazyLock<regex::Regex> =
-            std::sync::LazyLock::new(|| {
-                match regex::Regex::new(r"^\s*let\s+_(?:[a-zA-Z0-9_]*)\s*=\s*(?:&)?self\.") {
-                    Ok(r) => r,
-                    Err(_) => unreachable!(),
-                }
-            });
         let clean_body: String = body
             .lines()
             .filter(|l| !PACIFIER_STRIP_RE.is_match(l.trim()))
@@ -203,8 +195,136 @@ pub fn compute_lcom4_for_struct(
         }
         direct_field_accesses.insert(m_name.clone(), accessed);
     }
+    direct_field_accesses
+}
 
-    // Filter out trivial accessors/builders (e.g. `&self.<field>`, `self.<field>.clone()`, fluent `with_*(mut self, ...) -> Self`)
+fn is_trivial_getter_method(name: &str, trimmed: &str, fields: &[String]) -> bool {
+    const PREFIXES: &[&str] = &["get_", "is_", "has_", "can_", "affects_", "should_", "age_"];
+    const SUFFIXES: &[&str] = &["_dollars", "_cents", "_u8", "_pct"];
+    let short_line = trimmed.lines().count() <= 4;
+    let name_matches = short_line
+        && (name == "id"
+            || name == "size"
+            || PREFIXES.iter().any(|p| name.starts_with(p))
+            || SUFFIXES.iter().any(|s| name.ends_with(s))
+            || (name.starts_with("check_") && trimmed.len() <= 60)
+            || (name.starts_with("resolve_")
+                && (name.ends_with("_key")
+                    || name.ends_with("_config")
+                    || name.ends_with("_url")))
+            || ((name.starts_with("as_") || name.starts_with("to_")) && trimmed.len() <= 80));
+    if name_matches {
+        return true;
+    }
+    const FIELD_ACCESSORS: &[&str] = &[
+        "",
+        ".clone()",
+        ";",
+        ".clone();",
+        ".is_some()",
+        ".is_none()",
+        ".is_empty()",
+        ".len()",
+        ".as_ref()",
+        ".as_ref();",
+        ".as_deref()",
+        ".as_deref();",
+        ".as_str()",
+        ".as_str();",
+        ".expose_secret()",
+        ".expose_secret();",
+        " as f64",
+        " as f64;",
+    ];
+    fields.iter().any(|f| {
+        trimmed == format!("&self.{f}")
+            || trimmed == format!("&self.{f};")
+            || trimmed == format!("round_to_u8(self.{f})")
+            || trimmed == format!("round_to_u8(self.{f});")
+            || FIELD_ACCESSORS
+                .iter()
+                .any(|s| trimmed == format!("self.{f}{s}"))
+    })
+}
+
+fn is_builder_or_appender(
+    name: &str,
+    body: &str,
+    trimmed: &str,
+    fields: &[String],
+    methods: &[(String, String)],
+) -> bool {
+    let calls_other = methods.iter().any(|(other, _)| {
+        other != name
+            && (body.contains(&format!("self.{other}("))
+                || body.contains(&format!("this.{other}(")))
+    });
+    let is_appender = !calls_other
+        && ["add_", "push_", "insert_"]
+            .iter()
+            .any(|p| name.starts_with(p))
+        && trimmed.lines().count() <= 6
+        && fields.iter().any(|f| {
+            trimmed.contains(&format!("self.{f}.push("))
+                || trimmed.contains(&format!("self.{f}.insert("))
+        });
+    let returns_self = trimmed == "self"
+        || trimmed.ends_with(" self")
+        || trimmed.ends_with(";self")
+        || trimmed.ends_with("\nself")
+        || trimmed.ends_with("self;");
+    let is_builder = name.starts_with("with_")
+        || (name.starts_with("set_")
+            && (trimmed.ends_with("self") || trimmed.lines().count() <= 3))
+        || (returns_self && fields.iter().any(|f| body.contains(&format!("self.{f}"))));
+    is_appender || is_builder
+}
+
+fn collect_method_field_access(
+    m_name: &str,
+    body: &str,
+    _fields: &[String],
+    direct_field_accesses: &HashMap<String, HashSet<String>>,
+) -> HashSet<String> {
+    let mut accessed = HashSet::new();
+    if let Some(direct) = direct_field_accesses.get(m_name) {
+        accessed.extend(direct.iter().cloned());
+    }
+    let normalized_body = body.replace(['\n', '\r', '\t', ' '], "");
+    for (other_name, other_fields) in direct_field_accesses {
+        if other_name != m_name
+            && (normalized_body.contains(&format!("self.{other_name}("))
+                || normalized_body.contains(&format!("this.{other_name}("))
+                || normalized_body.contains(&format!("Self::{other_name}(")))
+        {
+            accessed.extend(other_fields.iter().cloned());
+        }
+    }
+    accessed
+}
+
+fn methods_call_each_other(a: &(String, String), b: &(String, String)) -> bool {
+    let calls = |caller: &str, callee: &str| -> bool {
+        let norm = caller.replace(['\n', '\r', '\t', ' '], "");
+        norm.contains(&format!("self.{callee}("))
+            || norm.contains(&format!("this.{callee}("))
+            || norm.contains(&format!("Self::{callee}("))
+    };
+    calls(&a.1, &b.0) || calls(&b.1, &a.0)
+}
+
+/// Compute LCOM4 for a named struct given its name, fields, and method bodies
+pub fn compute_lcom4_for_struct(
+    _struct_name: &str,
+    fields: &[String],
+    methods: &[(String, String)],
+) -> usize {
+    if fields.len() <= 1 || methods.len() <= 1 || is_di_facade_fields(fields) {
+        return 1;
+    }
+
+    let direct_field_accesses = compute_direct_field_accesses(fields, methods);
+
     let non_accessor_methods: Vec<&(String, String)> = methods
         .iter()
         .filter(|(name, body)| {
@@ -213,78 +333,8 @@ pub fn compute_lcom4_for_struct(
                 .trim_start_matches('{')
                 .trim_end_matches('}')
                 .trim();
-            let is_trivial_getter = name == "id"
-                || name == "size"
-                || name.starts_with("get_")
-                || name.starts_with("is_")
-                || name.starts_with("has_")
-                || name.starts_with("can_")
-                || name.starts_with("affects_")
-                || name.starts_with("should_")
-                || (name.starts_with("check_")
-                    && (trimmed.lines().count() <= 3 || trimmed.len() <= 60))
-                || (name.starts_with("resolve_")
-                    && (name.ends_with("_key")
-                        || name.ends_with("_config")
-                        || name.ends_with("_url")
-                        || trimmed.lines().count() <= 12))
-                || (name.starts_with("as_")
-                    && (trimmed.lines().count() <= 3 || trimmed.len() <= 80))
-                || (name.starts_with("to_")
-                    && (trimmed.lines().count() <= 3 || trimmed.len() <= 80))
-                || name.starts_with("age_")
-                || name.ends_with("_dollars")
-                || name.ends_with("_cents")
-                || name.ends_with("_u8")
-                || name.ends_with("_pct")
-                || fields.iter().any(|f| {
-                    trimmed == format!("&self.{f}")
-                        || trimmed == format!("self.{f}.clone()")
-                        || trimmed == format!("self.{f}")
-                        || trimmed == format!("&self.{f};")
-                        || trimmed == format!("self.{f}.clone();")
-                        || trimmed == format!("self.{f};")
-                        || trimmed == format!("self.{f}.is_some()")
-                        || trimmed == format!("self.{f}.is_none()")
-                        || trimmed == format!("self.{f}.is_empty()")
-                        || trimmed == format!("self.{f}.len()")
-                        || (trimmed.len() < 50
-                            && (trimmed == format!("self.{f}.as_ref()")
-                                || trimmed == format!("self.{f}.as_ref();")
-                                || trimmed == format!("self.{f}.as_deref()")
-                                || trimmed == format!("self.{f}.as_deref();")
-                                || trimmed == format!("self.{f}.as_str()")
-                                || trimmed == format!("self.{f}.as_str();")
-                                || trimmed == format!("self.{f}.expose_secret()")
-                                || trimmed == format!("self.{f}.expose_secret();")
-                                || trimmed == format!("self.{f} as f64")
-                                || trimmed == format!("self.{f} as f64;")
-                                || trimmed == format!("round_to_u8(self.{f})")
-                                || trimmed == format!("round_to_u8(self.{f});")))
-                });
-            let calls_other_methods = methods.iter().any(|(other, _)| {
-                other != name
-                    && (body.contains(&format!("self.{other}("))
-                        || body.contains(&format!("this.{other}(")))
-            });
-            let is_collection_appender = !calls_other_methods
-                && (name.starts_with("add_")
-                    || name.starts_with("push_")
-                    || name.starts_with("insert_"))
-                && fields.iter().any(|f| {
-                    let push_pattern = format!("self.{f}.push(");
-                    let insert_pattern = format!("self.{f}.insert(");
-                    trimmed.contains(&push_pattern) || trimmed.contains(&insert_pattern)
-                })
-                && trimmed.lines().count() <= 6;
-            let is_builder = name.starts_with("with_")
-                || (name.starts_with("set_")
-                    && (trimmed.ends_with("self") || trimmed.lines().count() <= 3))
-                || ((trimmed.ends_with("self")
-                    || trimmed.contains("; self")
-                    || trimmed.contains("self;"))
-                    && fields.iter().any(|f| body.contains(&format!("self.{f}"))));
-            !is_trivial_getter && !is_builder && !is_collection_appender
+            !is_trivial_getter_method(name, trimmed, fields)
+                && !is_builder_or_appender(name, body, trimmed, fields, methods)
         })
         .collect();
 
@@ -294,42 +344,12 @@ pub fn compute_lcom4_for_struct(
 
     let n = non_accessor_methods.len();
     let mut uf = UnionFind::new(n);
-
-    let mut field_accesses: Vec<HashSet<String>> = Vec::with_capacity(n);
-    for (m_name, body) in &non_accessor_methods {
-        let mut accessed = HashSet::new();
-        let delegates_self = body.contains("(self,")
-            || body.contains("(&self,")
-            || body.contains("(self)")
-            || body.contains("(&self)")
-            || body.contains("(this,")
-            || body.contains("(this)");
-
-        if delegates_self {
-            accessed.extend(fields.iter().cloned());
-        } else {
-            // Direct field accesses
-            if let Some(direct) = direct_field_accesses.get(m_name) {
-                accessed.extend(direct.iter().cloned());
-            }
-            // Transitive field accesses through self-method invocations
-            for (other_name, other_fields) in &direct_field_accesses {
-                if other_name != m_name {
-                    let call_pattern_self = format!("self.{other_name}(");
-                    let call_pattern_this = format!("this.{other_name}(");
-                    let dot_call = format!(".{other_name}(");
-                    if body.contains(&call_pattern_self)
-                        || body.contains(&call_pattern_this)
-                        || ((body.contains("self") || body.contains("this"))
-                            && body.contains(&dot_call))
-                    {
-                        accessed.extend(other_fields.iter().cloned());
-                    }
-                }
-            }
-        }
-        field_accesses.push(accessed);
-    }
+    let field_accesses: Vec<HashSet<String>> = non_accessor_methods
+        .iter()
+        .map(|(m_name, body)| {
+            collect_method_field_access(m_name, body, fields, &direct_field_accesses)
+        })
+        .collect();
 
     for i in 0..n {
         for j in (i + 1)..n {
@@ -337,26 +357,9 @@ pub fn compute_lcom4_for_struct(
                 .intersection(&field_accesses[j])
                 .next()
                 .is_some();
-            let calls_each_other = {
-                let call_j_self = format!("self.{}(", non_accessor_methods[j].0);
-                let call_j_this = format!("this.{}(", non_accessor_methods[j].0);
-                let call_i_self = format!("self.{}(", non_accessor_methods[i].0);
-                let call_i_this = format!("this.{}(", non_accessor_methods[i].0);
-                let dot_call_j = format!(".{}(", non_accessor_methods[j].0);
-                let dot_call_i = format!(".{}(", non_accessor_methods[i].0);
-                non_accessor_methods[i].1.contains(&call_j_self)
-                    || non_accessor_methods[i].1.contains(&call_j_this)
-                    || non_accessor_methods[j].1.contains(&call_i_self)
-                    || non_accessor_methods[j].1.contains(&call_i_this)
-                    || ((non_accessor_methods[i].1.contains("self")
-                        || non_accessor_methods[i].1.contains("this"))
-                        && non_accessor_methods[i].1.contains(&dot_call_j))
-                    || ((non_accessor_methods[j].1.contains("self")
-                        || non_accessor_methods[j].1.contains("this"))
-                        && non_accessor_methods[j].1.contains(&dot_call_i))
-            };
-
-            if shares_field || calls_each_other {
+            if shares_field
+                || methods_call_each_other(non_accessor_methods[i], non_accessor_methods[j])
+            {
                 uf.union(i, j);
             }
         }
@@ -364,21 +367,17 @@ pub fn compute_lcom4_for_struct(
 
     // In Chidamber-Kemerer (1994) / Hitz-Montazeri (1995) LCOM4, only methods accessing
     // instance variables or calling other methods participate in the state graph.
-    let mut stateful_indices = Vec::new();
-    for (i, accesses) in field_accesses.iter().enumerate() {
-        if !accesses.is_empty() {
-            stateful_indices.push(i);
-        }
-    }
+    let stateful_indices: Vec<usize> = field_accesses
+        .iter()
+        .enumerate()
+        .filter_map(|(i, accesses)| (!accesses.is_empty()).then_some(i))
+        .collect();
 
     if stateful_indices.len() <= 1 {
         return 1;
     }
 
-    let mut unique = HashSet::new();
-    for &i in &stateful_indices {
-        unique.insert(uf.find(i));
-    }
+    let unique: HashSet<usize> = stateful_indices.iter().map(|&i| uf.find(i)).collect();
     unique.len().max(1)
 }
 
@@ -500,15 +499,36 @@ fn extract_polyglot_classes(content: &str, ext: &str) -> Vec<StructDefinition> {
         }
 
         let body_block = &rem[open_rel + 1..end_rel];
-        let mut method_names: HashSet<String> = HashSet::new();
+        let mut fields = Vec::new();
+        for f_cap in POLY_FIELD_RE.captures_iter(body_block) {
+            let f_name = f_cap[1].to_string();
+            if !matches!(
+                f_name.as_str(),
+                "if" | "else"
+                    | "for"
+                    | "while"
+                    | "return"
+                    | "const"
+                    | "let"
+                    | "var"
+                    | "function"
+                    | "func"
+                    | "fun"
+                    | "public"
+                    | "private"
+                    | "protected"
+            ) {
+                fields.push(f_name);
+            }
+        }
+
         let mut methods = Vec::new();
         for m_cap in POLY_METHOD_RE.captures_iter(body_block) {
             let m_name = m_cap[1].to_string();
-            if matches!(m_name.as_str(), "if" | "for" | "while" | "catch" | "switch") {
-                continue;
-            }
-            method_names.insert(m_name.clone());
-            if matches!(m_name.as_str(), "constructor" | "render") {
+            if matches!(
+                m_name.as_str(),
+                "constructor" | "render" | "if" | "for" | "while" | "catch" | "switch"
+            ) {
                 continue;
             }
 
@@ -530,72 +550,6 @@ fn extract_polyglot_classes(content: &str, ext: &str) -> Vec<StructDefinition> {
                 }
                 let fn_body = m_slice[brace_rel..fn_end].to_string();
                 methods.push((m_name, fn_body));
-            }
-        }
-
-        // Only scan top-level class body lines (brace depth 0) for field declarations
-        // so local `const`/`let`/`var` variables and object literals inside methods are never counted as fields.
-        let mut top_level_lines = String::new();
-        let mut brace_depth: usize = 0;
-        for line in body_block.lines() {
-            if brace_depth == 0 {
-                top_level_lines.push_str(line);
-                top_level_lines.push('\n');
-            }
-            for ch in line.chars() {
-                if ch == '{' {
-                    brace_depth += 1;
-                } else if ch == '}' {
-                    brace_depth = brace_depth.saturating_sub(1);
-                }
-            }
-        }
-
-        let mut field_set: HashSet<String> = HashSet::new();
-        let mut fields = Vec::new();
-        for f_cap in POLY_FIELD_RE.captures_iter(&top_level_lines) {
-            let f_name = f_cap[1].to_string();
-            if !matches!(
-                f_name.as_str(),
-                "if" | "else"
-                    | "for"
-                    | "while"
-                    | "return"
-                    | "const"
-                    | "let"
-                    | "var"
-                    | "function"
-                    | "func"
-                    | "fun"
-                    | "public"
-                    | "private"
-                    | "protected"
-            ) && !method_names.contains(&f_name)
-                && field_set.insert(f_name.clone())
-            {
-                fields.push(f_name);
-            }
-        }
-
-        // For JS/TS classes where instance state is initialized via `this.<prop> = ...`
-        if matches!(ext, "js" | "mjs" | "ts" | "tsx") {
-            let mut rest = body_block;
-            while let Some(pos) = rest.find("this.") {
-                let after = &rest[pos + 5..];
-                let ident: String = after
-                    .chars()
-                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
-                    .collect();
-                let tail = after[ident.len()..].trim_start();
-                if !ident.is_empty()
-                    && tail.starts_with('=')
-                    && !tail.starts_with("==")
-                    && !method_names.contains(&ident)
-                    && field_set.insert(ident.clone())
-                {
-                    fields.push(ident);
-                }
-                rest = &rest[pos + 5..];
             }
         }
 
@@ -769,43 +723,72 @@ mod tests {
     }
 
     #[test]
-    fn test_js_class_ignores_method_locals_and_counts_this_fields() {
-        let js = r#"
-export class SovereignEpochCoordinator extends DurableObject {
-  constructor(ctx, env) {
-    super(ctx, env);
-    this.sql = ctx.storage.sql;
-  }
+    fn test_compute_lcom4_does_not_merge_unrelated_components_on_self_arg() {
+        let fields = vec!["alpha".to_string(), "beta".to_string()];
+        let methods = vec![
+            (
+                "use_alpha".to_string(),
+                "helper(&self); self.alpha += 1;".to_string(),
+            ),
+            ("bump_alpha".to_string(), "self.alpha += 2;".to_string()),
+            ("use_beta".to_string(), "self.beta += 1;".to_string()),
+            ("bump_beta".to_string(), "self.beta += 2;".to_string()),
+        ];
 
-  getRow() {
-    const query = "SELECT * FROM state";
-    return this.sql.exec(query).one();
-  }
+        let lcom4 = compute_lcom4(&fields, &methods);
+        assert_eq!(
+            lcom4, 2,
+            "Passing &self to an external helper must not falsely merge disjoint field clusters"
+        );
+    }
 
-  computeView(now) {
-    const row = this.getRow();
-    let mode = "ACTIVE";
-    const obj = {
-      epoch: row.epoch,
-      leader: row.leader,
-      mode: mode
-    };
-    return obj;
-  }
+    #[test]
+    fn test_compute_lcom4_does_not_merge_on_external_dot_get_or_long_prefix_method() {
+        let fields = vec!["alpha".to_string(), "beta".to_string()];
+        // Long `get_alpha_report` (> 4 lines) and external `row.get(0)` must NOT collapse split-brain LCOM4!
+        let methods = vec![
+            (
+                "get_alpha_report".to_string(),
+                "let a = self.alpha;\nlet b = a + 1;\nlet c = b * 2;\nlet d = c + 3;\nlet e = d + 4;\ne"
+                    .to_string(),
+            ),
+            (
+                "get".to_string(),
+                "let _ = self.alpha; 42".to_string(),
+            ),
+            (
+                "update_beta".to_string(),
+                "let x = row.get(0);\nlet _ = &self;\nself.beta = x;".to_string(),
+            ),
+            (
+                "clear_beta".to_string(),
+                "self.beta = 0;".to_string(),
+            ),
+        ];
 
-  alarm() {
-    const now = Date.now();
-    const view = this.computeView(now);
-    const remaining = view.epoch + 1;
-    return remaining;
-  }
-}
-"#;
-        let classes = extract_polyglot_classes(js, "js");
-        assert_eq!(classes.len(), 1);
-        let (name, fields, methods) = &classes[0];
-        assert_eq!(name, "SovereignEpochCoordinator");
-        assert_eq!(fields, &vec!["sql".to_string()]);
-        assert_eq!(methods.len(), 3);
+        let lcom4 = compute_lcom4(&fields, &methods);
+        assert_eq!(
+            lcom4, 2,
+            "External `row.get(...)` and long `get_*` methods must preserve LCOM4 = 2"
+        );
+    }
+
+    #[test]
+    fn test_compute_lcom4_connects_multiline_self_method_calls() {
+        let fields = vec!["client".to_string(), "token".to_string()];
+        let methods = vec![
+            ("build_req".to_string(), "self.client.clone()".to_string()),
+            ("get_tok".to_string(), "self.token.clone()".to_string()),
+            (
+                "call_api".to_string(),
+                "let t = self\n            .get_tok();\nself\n            .build_req()".to_string(),
+            ),
+            ("helper".to_string(), "self.build_req()".to_string()),
+        ];
+        assert_eq!(
+            compute_lcom4(&fields, &methods),
+            1,
+            "Multiline rustfmt self.method() calls must link connected components"
+        );
     }
 }

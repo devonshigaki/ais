@@ -400,8 +400,33 @@ fn is_brace_fn_start(trimmed: &str, ext: &str) -> bool {
         return trimmed.contains("func ") && trimmed.contains('{');
     }
     if matches!(ext, "ts" | "tsx" | "js" | "jsx" | "mjs") {
-        return (trimmed.contains("function ") || trimmed.contains("=> {"))
-            && trimmed.contains('{');
+        if (trimmed.contains("function ") || trimmed.contains("=> {")) && trimmed.contains('{') {
+            return true;
+        }
+        if trimmed.ends_with('{') && trimmed.contains('(') && trimmed.contains(')') {
+            let head = trimmed.split([' ', '(']).next().unwrap_or("");
+            if !matches!(
+                head,
+                "" | "if"
+                    | "else"
+                    | "for"
+                    | "while"
+                    | "switch"
+                    | "catch"
+                    | "return"
+                    | "throw"
+                    | "typeof"
+                    | "delete"
+                    | "await"
+                    | "try"
+                    | "finally"
+                    | "do"
+                    | "//"
+            ) {
+                return true;
+            }
+        }
+        return false;
     }
     false
 }
@@ -509,18 +534,26 @@ pub fn scan_codebase_metrics(root: &Path) -> QualityMetricsReport {
 
     let engine_fp = crate::cache::compute_engine_fingerprint(root);
     let mut cache = crate::cache::load_layer_cache(root, engine_fp);
+    let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
     let mut files_to_scan = Vec::new();
 
     for entry in WalkDir::new(root)
+        .follow_links(false)
         .into_iter()
-        .filter_entry(|e| !is_ignored_dir(e))
+        .filter_entry(|e| {
+            !is_ignored_dir(e)
+                && !crate::pallets::is_manifest_excluded(root, e.path(), manifest_excludes.as_ref())
+        })
         .filter_map(|e| e.ok())
     {
         let p_str = entry.path().to_string_lossy();
         if p_str.contains("xtask/") {
             continue;
         }
-        if entry.file_type().is_file() && is_scannable_source_file(entry.path()) {
+        if entry.file_type().is_file()
+            && is_scannable_source_file(entry.path())
+            && !crate::pallets::is_manifest_excluded(root, entry.path(), manifest_excludes.as_ref())
+        {
             files_to_scan.push(entry.path().to_path_buf());
         }
     }

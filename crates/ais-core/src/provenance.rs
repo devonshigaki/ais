@@ -2,8 +2,8 @@
 //!
 //! Categorizes every file and finding across the workspace
 //! into formal ownership tiers and actionable remediation paths:
-//! - First-Party Proprietary (apps/product/*, crates/*, packages/*, infra/*, xtask/*)
-//! - Forked & Satellite Services (apps/service/*)
+//! - First-Party Proprietary (core workspace crates/*, packages/*, infra/*, xtask/*)
+//! - Forked & Satellite Services (configured via ais.yaml satellite_prefixes)
 //! - Vendored Third-Party Bundles (static/js/vendor/*, smoldot-bundle, nomt-wasm)
 
 use serde::{Deserialize, Serialize};
@@ -69,8 +69,13 @@ pub fn classify_path(path: &Path) -> (ProvenanceTier, TriageAction) {
         );
     }
 
-    // 2. Forked satellite services
-    if path_str.contains("apps/service/") {
+    // 2. Forked satellite services (configured via ais.yaml workspace_layout.satellite_prefixes)
+    let layout = crate::layout::WorkspaceLayout::cached_or_default();
+    if layout
+        .satellite_prefixes
+        .iter()
+        .any(|p| path_str.contains(p.as_str()))
+    {
         if path_str.contains("/src/") && path_str.ends_with(".rs") {
             return (
                 ProvenanceTier::ForkedSatellite,
@@ -138,6 +143,10 @@ pub fn is_test_or_mock_path(path: &Path) -> bool {
         || file_name.ends_with(".spec.tsx")
         || file_name.ends_with(".test.js")
         || file_name.ends_with(".spec.js")
+        || file_name.ends_with(".test.mjs")
+        || file_name.ends_with(".spec.mjs")
+        || file_name.ends_with(".test.cjs")
+        || file_name.ends_with(".spec.cjs")
         || file_name == "tests.rs"
         || file_name == "test.rs"
         || file_name == "mock.rs"
@@ -179,7 +188,7 @@ mod tests {
         assert_eq!(tier1, ProvenanceTier::FirstPartyProprietary);
         assert_eq!(action1, TriageAction::UpdateOurselves);
 
-        let (tier2, _) = classify_path(Path::new("apps/service/crm/src/main.rs"));
+        let (tier2, _) = classify_path(Path::new("services/crm/src/main.rs"));
         assert_eq!(tier2, ProvenanceTier::ForkedSatellite);
 
         let (tier3, action3) =

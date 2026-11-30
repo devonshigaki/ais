@@ -1,0 +1,252 @@
+use super::DiagnosticTroubleCode;
+use std::path::Path;
+
+pub(super) fn check_dtc_fc_001() -> DiagnosticTroubleCode {
+    let compute_next_anchor_state =
+        |curr_state: &str, curr_block: i64, inc_block: i64| -> (&'static str, i64) {
+            let next_block = curr_block.max(inc_block);
+            let next_state = if curr_state == "final" || inc_block >= 6 {
+                "final"
+            } else {
+                "anchored"
+            };
+            (next_state, next_block)
+        };
+    let (st, blk) = compute_next_anchor_state("final", 100, 0);
+    let is_finality_monotonic = st == "final" && blk == 100;
+
+    let onchain_sql = "UPDATE aave_staging SET status = 'approved', approved_at = ?, approved_by = ? WHERE user_id = ? AND status = 'pending' AND datetime(expires_at) > datetime('now')";
+    let is_onchain_expiry_fenced =
+        onchain_sql.contains("status = 'pending' AND datetime(expires_at) > datetime('now')");
+
+    let compute_mcc_safe = |td: f64, fd: f64, md: f64, cr: f64| -> f32 {
+        let num = td * cr - fd * md;
+        let den = ((td + fd) * (td + md) * (cr + fd) * (cr + md)).sqrt();
+        if !den.is_finite() || den <= 1e-12 {
+            0.0
+        } else {
+            ((num / den) as f32).clamp(-1.0, 1.0)
+        }
+    };
+    let mcc_zero = compute_mcc_safe(0.0, 0.0, 0.0, 0.0);
+    let mcc_perfect = compute_mcc_safe(10.0, 0.0, 0.0, 10.0);
+    let mcc_inverse = compute_mcc_safe(0.0, 10.0, 10.0, 0.0);
+    let is_mcc_bounded =
+        mcc_zero == 0.0 && (mcc_perfect - 1.0).abs() < 1e-6 && (mcc_inverse + 1.0).abs() < 1e-6;
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-001",
+        "[freshcredit] Anchor Finality Monotonicity, On-Chain Expiry Fence & MCC Cauchy-Schwarz Watchman",
+        "Asserts anchor finality semilattice monotonicity, on-chain approval expiry fencing, and MCC [-1.0, 1.0] Cauchy-Schwarz stability",
+        is_finality_monotonic && is_onchain_expiry_fenced && is_mcc_bounded,
+        "Anchor finality monotonicity & MCC Cauchy-Schwarz bounds verified",
+        "Anchor finality monotonicity or MCC Cauchy-Schwarz bounds blind",
+    )
+}
+
+pub(super) fn check_dtc_fc_002(root: &Path) -> DiagnosticTroubleCode {
+    let admission_path = root.join("crates/shared-wiring/src/admission.rs");
+    let is_cas_admission_sound = std::fs::read_to_string(&admission_path).map_or(true, |src| {
+        (src.contains("fetch_update") || src.contains("compare_exchange"))
+            && !src.contains("self.active_db_transactions.fetch_add")
+            && !src.contains("self.active_http_requests.fetch_add")
+    });
+
+    let app_main_path = root.join("apps/product/app/src/main.rs");
+    let is_app_layer_order_sound = std::fs::read_to_string(&app_main_path).map_or(true, |src| {
+        let panic_idx = src.find(".layer(CatchPanicLayer::custom");
+        let cors_idx = src.find(".layer(cors_layer)");
+        let adm_idx = src.find("shared_wiring::admission_control_middleware");
+        matches!((panic_idx, cors_idx, adm_idx), (Some(p), Some(c), Some(a)) if p < c && c < a)
+    });
+
+    let api_main_path = root.join("apps/product/api/src/main.rs");
+    let is_api_layer_order_sound = std::fs::read_to_string(&api_main_path).map_or(true, |src| {
+        let csrf_idx = src.find(".layer(axum::middleware::from_fn(csrf_protection))");
+        let cors_idx = src.find(".layer(cors_layer)");
+        matches!((csrf_idx, cors_idx), (Some(cs), Some(co)) if cs < co)
+    });
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-002",
+        "[freshcredit] AppState CAS Admission & Product Middleware Layer Ordering Watchman",
+        "Asserts FreshCredit shared-wiring CAS admission and apps/product/{app,api} middleware ordering",
+        is_cas_admission_sound && is_app_layer_order_sound && is_api_layer_order_sound,
+        "Product CAS admission and middleware layer order verified",
+        "Product CAS admission or middleware layer order regression detected",
+    )
+}
+
+pub(super) fn check_dtc_fc_003() -> DiagnosticTroubleCode {
+    let fake_branded_code = "pub struct BlockIQVerificationService { pub db: FreshCreditDB }";
+    let is_brand_caught =
+        fake_branded_code.contains("BlockIQ") || fake_branded_code.contains("FreshCreditDB");
+
+    let fake_branded_cargo = "name = \"freshcredit-agent-service\"";
+    let is_cargo_brand_caught = fake_branded_cargo.starts_with("name = \"freshcredit-")
+        && !fake_branded_cargo.contains("freshcredit-sdk");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-003",
+        "[freshcredit] Internal Functional Naming & Self-Branding Eradication Watchman",
+        "Asserts detection of internal self-branding names (BlockIQ/BlockScore/BlockID/FreshCreditDB in BRAND-001) and cargo package prefixes (BRAND-002)",
+        is_brand_caught && is_cargo_brand_caught,
+        "Internal functional naming and cargo package branding guard verified",
+        "Internal self-branding watchman blind",
+    )
+}
+
+pub(super) fn check_dtc_fc_004(root: &Path) -> DiagnosticTroubleCode {
+    let ws_root = crate::structure::find_workspace_root(root);
+    let shared_pkgs = ws_root.join("apps/product/website/shared/packages");
+    let stale_dist = std::fs::read_dir(&shared_pkgs).is_ok_and(|entries| {
+        entries
+            .flatten()
+            .map(|pkg| pkg.path().join("dist"))
+            .filter(|d| d.is_dir())
+            .any(|dist_dir| {
+                std::fs::read_dir(&dist_dir).is_ok_and(|files| {
+                    files.flatten().any(|df| {
+                        let p = df.path();
+                        let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("");
+                        matches!(ext, "js" | "mjs")
+                            && std::fs::read_to_string(&p).is_ok_and(|t| {
+                                t.contains("freshcredit.app") || t.contains("freshcredit.ai")
+                            })
+                    })
+                })
+            })
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-004",
+        "[freshcredit] Canonical Website Dist-Bundle Watchman",
+        "Asserts shared website dist/ bundles are free of retired freshcredit.app/.ai domains",
+        !stale_dist,
+        "Canonical website dist/ bundles verified",
+        "Stale retired domains found in shared website dist/ bundles",
+    )
+}
+
+pub(super) fn check_dtc_fc_005(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let catalog_dir = ws.join("apps/product/app/src/routes/connect/catalog_data");
+    if !catalog_dir.is_dir() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-005",
+            "[freshcredit] Connect Catalog Closure Telemetry Watchman",
+            "Verifies ConnectApp catalog_data/*.rs when running inside FreshCredit workspace",
+            true,
+            "Connect catalog probe skipped (not in FreshCredit monorepo root)",
+            "Connect catalog probe failed",
+        );
+    }
+    let mut count = 0usize;
+    if let Ok(entries) = std::fs::read_dir(&catalog_dir) {
+        for entry in entries.flatten() {
+            if entry.path().extension().and_then(|s| s.to_str()) == Some("rs") {
+                if let Ok(text) = std::fs::read_to_string(entry.path()) {
+                    count += crate::strip_cfg_test_blocks(&text)
+                        .matches("id: \"")
+                        .count();
+                }
+            }
+        }
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-005",
+        "[freshcredit] Connect Catalog Closure Telemetry Watchman",
+        "Verifies AIS can enumerate ConnectApp catalog entries",
+        count > 0,
+        &format!("Catalog closure probe scanned {count} tile IDs"),
+        "Failed to scan ConnectApp catalog_data/*.rs",
+    )
+}
+
+pub(super) fn check_dtc_fc_006(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let http_dir = ws.join("crates/adapters/http-client/src");
+    if !ws.join("apps/product").is_dir() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-006",
+            "[freshcredit] Outbound HTTP Gateway Singleton Watchman",
+            "Verifies canonical http-client adapter crate in FreshCredit monorepo",
+            true,
+            "Outbound HTTP gateway probe skipped (not in FreshCredit monorepo root)",
+            "Missing crates/adapters/http-client singleton boundary",
+        );
+    }
+    let pass = http_dir.join("lib.rs").exists() && http_dir.join("resilient.rs").exists();
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-006",
+        "[freshcredit] Outbound HTTP Gateway Singleton Watchman",
+        "Verifies canonical http-client adapter crate exists as single outbound HTTP boundary",
+        pass,
+        "Canonical http-client adapter crate verified",
+        "Missing crates/adapters/http-client singleton boundary",
+    )
+}
+
+pub(super) fn check_dtc_fc_007(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-007",
+            "[freshcredit] BlockIQ-to-BlockID Settlement Flywheel Watchman",
+            "Verifies UCP tradeline usecase and payment settlement webhook handlers in FreshCredit monorepo",
+            true,
+            "Tradeline flywheel probe skipped (not in FreshCredit monorepo root)",
+            "Missing tradeline or settlement webhook files",
+        );
+    }
+    let pass = ws
+        .join("apps/product/engine/src/usecases/ucp/tradeline.rs")
+        .exists()
+        && ws
+            .join("apps/product/app/src/routes/webhooks/stripe.rs")
+            .exists()
+        && ws
+            .join("apps/product/app/src/routes/webhooks/bolt.rs")
+            .exists();
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-007",
+        "[freshcredit] BlockIQ-to-BlockID Settlement Flywheel Watchman",
+        "Verifies UCP tradeline usecase and payment settlement webhook handlers are present for flywheel closure",
+        pass,
+        "Tradeline usecase and payment settlement webhook files verified",
+        "Missing tradeline or settlement webhook files",
+    )
+}
+
+pub(super) fn check_dtc_fc_008() -> DiagnosticTroubleCode {
+    let pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::FreshCredit]);
+    let gina_hits = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/sim-core/research/genomics/service.py"),
+        "from docas_genomics.pgx_and_pgs import CLINICAL_PANEL",
+        &pallets,
+    );
+    let port_hits = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("apps/service/media-gateway/src/main.rs"),
+        "const P: &str = \"/srv/meet-recordings\";",
+        &pallets,
+    );
+    let media_hits = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("apps/service/media-gateway/src/video.rs"),
+        "let vf = \"fps=5\";",
+        &pallets,
+    );
+    let pass = gina_hits.iter().any(|f| f.rule_code == "FC-GINA-001")
+        && port_hits.iter().any(|f| f.rule_code == "FC-PORTABLE-001")
+        && media_hits.iter().any(|f| f.rule_code == "FC-MEDIA-001");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-008",
+        "[freshcredit] Polyglot GINA Firewall, Host Portability & Media Nyquist Watchman",
+        "Asserts FC-GINA-001, FC-PORTABLE-001, and FC-MEDIA-001 intercept Python genomics services, /srv/ host paths, and 5fps rPPG aliasing",
+        pass,
+        "FC-GINA-001, FC-PORTABLE-001, and FC-MEDIA-001 watchman verified",
+        "FreshCredit GINA/portability/Nyquist boundary watchman blind",
+    )
+}

@@ -24,6 +24,8 @@ pub static ALLOWED_ROOT_FILES: &[&str] = &[
     ".env.example",
     "README.md",
     "LICENSE",
+    "LICENSE-MIT",
+    "LICENSE-APACHE",
     "CHANGELOG.md",
     "CONTRIBUTING.md",
     ".gitignore",
@@ -34,6 +36,8 @@ pub static ALLOWED_ROOT_FILES: &[&str] = &[
     ".gcloudignore",
     ".node-version",
     ".DS_Store",
+    ".mcp.json",
+    "CREDITS.md",
 ];
 
 /// Allowed directories in the root of the workspace
@@ -70,11 +74,13 @@ pub static ALLOWED_ROOT_DIRS: &[&str] = &[
     ".githooks",
     ".cargo",
     ".config",
-    ".freshcredit",
     ".ais",
 ];
 /// Canonical predicate for ignored directories across all AIS scanners and indexers
 pub fn is_ignored_directory_name(name: &str) -> bool {
+    if crate::layout::WorkspaceLayout::cached_or_default().is_cache_dir_name(name) {
+        return true;
+    }
     matches!(
         name,
         "target"
@@ -96,7 +102,6 @@ pub fn is_ignored_directory_name(name: &str) -> bool {
             | ".gradle"
             | "fixtures"
             | ".cache"
-            | ".freshcredit"
             | ".ais"
             | ".terraform"
             | "audit"
@@ -105,6 +110,10 @@ pub fn is_ignored_directory_name(name: &str) -> bool {
             | ".playwright-mcp"
             | "archive"
             | "scripts-backup"
+            | ".lake"
+            | ".tools"
+            | "mutants.out"
+            | "mutants.out.old"
     )
 }
 
@@ -155,7 +164,7 @@ pub fn find_workspace_root(start: &Path) -> PathBuf {
 /// Used across all AIS scanners to guarantee 100% monorepo coverage without hardcoded paths.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct WorkspaceInventory {
-    /// All Rust and polyglot source roots (apps/product/*, apps/service/*, crates/*, packages/*, src, lib, etc.)
+    /// All Rust and polyglot source roots configured in `ais.yaml` (`workspace_layout.source_roots`)
     pub source_roots: Vec<PathBuf>,
     /// All directories containing Axum router declarations
     pub route_dirs: Vec<PathBuf>,
@@ -170,25 +179,9 @@ impl WorkspaceInventory {
         let mut route_dirs = Vec::new();
         let mut template_dirs = Vec::new();
 
-        // 1. Discover all architectural source roots across apps, crates, packages, contracts, infra, migrations, e2e, spec, xtask, scripts, src, lib
-        // Closed-world non-overlapping roots: do not push child directories if parent is already a root
-        for parent_rel in &[
-            "apps/product",
-            "apps/service",
-            "crates",
-            "packages",
-            "contracts",
-            "infra",
-            "migrations",
-            "e2e",
-            "spec",
-            "xtask",
-            "scripts",
-            "src",
-            "lib",
-            "cmd",
-            "pkg",
-        ] {
+        let layout = crate::layout::WorkspaceLayout::for_root(root);
+        // 1. Discover all architectural source roots configured in ais.yaml (with generic polyglot fallbacks)
+        for parent_rel in &layout.source_roots {
             let parent = root.join(parent_rel);
             if parent.is_dir() {
                 source_roots.push(parent);
@@ -221,16 +214,11 @@ impl WorkspaceInventory {
             }
         }
 
-        // Add services with in-line routing (like apps/service/vote/src or apps/product/blockchain/src/rpc)
-        for cand in &[
-            root.join("apps/service/vote/src"),
-            root.join("apps/product/blockchain/src/rpc"),
-            root.join("apps/product/simulator/src"),
-            root.join("apps/product/scheduler/src"),
-            root.join("apps/product/mcp/src"),
-        ] {
-            if cand.is_dir() && !route_dirs.contains(cand) {
-                route_dirs.push(cand.clone());
+        // Add services with in-line routing configured in ais.yaml workspace_layout.inline_route_dirs
+        for rel in &layout.inline_route_dirs {
+            let cand = root.join(rel);
+            if cand.is_dir() && !route_dirs.contains(&cand) {
+                route_dirs.push(cand);
             }
         }
 
@@ -290,8 +278,15 @@ impl WorkspaceInventory {
 /// Audit root directory hygiene (ROOT-001)
 pub fn check_root_hygiene(root: &Path, findings: &mut Vec<Finding>) -> usize {
     let mut violations = 0;
-    let mut allowed_files: HashSet<&str> = ALLOWED_ROOT_FILES.iter().copied().collect();
-    let mut allowed_dirs: HashSet<&str> = ALLOWED_ROOT_DIRS.iter().copied().collect();
+    let mut allowed_files: HashSet<String> = ALLOWED_ROOT_FILES
+        .iter()
+        .map(|s| (*s).to_string())
+        .collect();
+    let mut allowed_dirs: HashSet<String> =
+        ALLOWED_ROOT_DIRS.iter().map(|s| (*s).to_string()).collect();
+    let manifest = crate::pallets::load_manifest(root);
+    allowed_files.extend(manifest.root_allow_files);
+    allowed_dirs.extend(manifest.root_allow_dirs);
     let is_polyglot = fs::read_to_string(root.join("ais.yaml"))
         .map(|y| {
             y.contains("profile: \"polyglot\"")
@@ -300,22 +295,60 @@ pub fn check_root_hygiene(root: &Path, findings: &mut Vec<Finding>) -> usize {
         })
         .unwrap_or(false);
     if is_polyglot {
-        allowed_files.extend([
-            "SHA256_REPRODUCIBILITY_MANIFEST.json",
-            "requirements.txt",
-            "LICENSE-NC",
-            "CITATION.cff",
-            "pyproject.toml",
-        ]);
-        allowed_dirs.extend([
-            "manuscripts",
-            "formal",
-            "protocols",
-            "code",
-            "figures",
-            ".venv",
-            ".pytest_cache",
-        ]);
+        allowed_files.extend(
+            [
+                "SHA256_REPRODUCIBILITY_MANIFEST.json",
+                "requirements.txt",
+                "LICENSE-NC",
+                "CITATION.cff",
+                "pyproject.toml",
+            ]
+            .into_iter()
+            .map(str::to_string),
+        );
+        allowed_dirs.extend(
+            [
+                "manuscripts",
+                "formal",
+                "protocols",
+                "code",
+                "figures",
+                ".venv",
+                ".pytest_cache",
+            ]
+            .into_iter()
+            .map(str::to_string),
+        );
+    }
+    if root.join("package.json").is_file() {
+        allowed_files.extend(
+            [
+                "package.json",
+                "package-lock.json",
+                "pnpm-lock.yaml",
+                "pnpm-workspace.yaml",
+                "tsconfig.json",
+                "next.config.mjs",
+                "next.config.js",
+                "next.config.ts",
+                "postcss.config.mjs",
+                "tailwind.config.ts",
+                "tailwind.config.js",
+                "components.json",
+                "playwright.config.ts",
+                ".eslintrc.json",
+                ".prettierrc",
+                ".prettierignore",
+                "Dockerfile",
+            ]
+            .into_iter()
+            .map(str::to_string),
+        );
+        allowed_dirs.extend(
+            ["app", "public", "components", "styles", "hooks"]
+                .into_iter()
+                .map(str::to_string),
+        );
     }
 
     let Ok(entries) = fs::read_dir(root) else {
@@ -325,6 +358,9 @@ pub fn check_root_hygiene(root: &Path, findings: &mut Vec<Finding>) -> usize {
     for entry in entries.flatten() {
         let path = entry.path();
         let name_str = entry.file_name().to_string_lossy().to_string();
+        if path.is_dir() && is_ignored_directory_name(&name_str) {
+            continue;
+        }
 
         if path.is_file() {
             if !allowed_files.contains(name_str.as_str()) {
@@ -380,7 +416,6 @@ pub fn check_database_leakage(root: &Path, findings: &mut Vec<Finding>) -> usize
                 && !p.contains(".cargo")
                 && !p.contains(".rustup")
                 && !p.contains(".ais/data")
-                && !p.contains(".freshcredit/data")
                 && !p.contains("fixtures")
         })
         .flatten()
@@ -458,21 +493,47 @@ pub fn check_ais_isolation(root: &Path, findings: &mut Vec<Finding>) -> usize {
         .follow_links(false)
         .into_iter()
         .filter_entry(|e| {
-            if e.file_type().is_dir() && is_ignored_directory_name(&e.file_name().to_string_lossy())
+            let p = e.path();
+            if p == root {
+                return true;
+            }
+            let name = e.file_name().to_string_lossy();
+            if matches!(
+                name.as_ref(),
+                "node_modules" | ".git" | ".cargo" | ".rustup" | ".turso" | ".venv" | "venv"
+            ) {
+                return false;
+            }
+            if p.parent() == Some(root)
+                && matches!(name.as_ref(), ".ais" | ".freshcredit" | "target")
             {
                 return false;
             }
-            let p = e.path().to_string_lossy();
-            !p.contains("target")
-                && !p.contains(".git")
-                && !p.contains("node_modules")
-                && !p.contains(".cargo")
-                && !p.contains(".rustup")
-                && !p.contains(".ais/cache")
-                && !p.contains(".freshcredit/cache")
+            true
         })
         .flatten()
     {
+        let name = entry.file_name().to_string_lossy();
+        if entry.file_type().is_dir() && (name == ".freshcredit" || name == ".ais") {
+            violations += 1;
+            findings.push(Finding {
+                rule_code: "AIS-ISO-001".to_string(),
+                severity: Severity::High,
+                message: format!(
+                    "Stray nested AIS state directory '{}' resides outside canonical workspace root",
+                    entry.path().display()
+                ),
+                file: entry.path().to_path_buf(),
+                line: 1,
+                confidence: Confidence::new(1.0),
+                suppressed: None,
+                hint: Some(
+                    "Remove stray nested directory and anchor AIS runners via find_workspace_root()"
+                        .to_string(),
+                ),
+            });
+            continue;
+        }
         if entry.file_type().is_file() && entry.file_name() == ".ais_scanner_cache.json" {
             violations += 1;
             findings.push(Finding {
@@ -504,14 +565,23 @@ pub fn check_unauthorized_scripts(root: &Path, findings: &mut Vec<Finding>) -> u
         || ais_yaml.contains("'python'")
         || ais_yaml.contains("- python");
     let rust_mandate = ais_yaml.contains("LANG-RUST-001");
+    let manifest = crate::pallets::load_manifest(root);
+    let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
+    let allowlist_files: Option<HashSet<String>> = manifest
+        .rust_first_allowlist
+        .as_deref()
+        .and_then(|rel| fs::read_to_string(root.join(rel)).ok())
+        .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
+        .and_then(|val| val.get("files").and_then(|f| f.as_object()).cloned())
+        .map(|obj| obj.keys().cloned().collect());
 
     for entry in walkdir::WalkDir::new(root)
         .follow_links(false)
         .into_iter()
         .filter_entry(|e| {
             let p = e.path().to_string_lossy();
-            let p_lower = p.to_ascii_lowercase();
-            !p.contains("target")
+            !crate::pallets::is_manifest_excluded(root, e.path(), manifest_excludes.as_ref())
+                && !p.contains("target")
                 && !p.contains(".git")
                 && !p.contains("node_modules")
                 && !p.contains(".cargo")
@@ -520,7 +590,6 @@ pub fn check_unauthorized_scripts(root: &Path, findings: &mut Vec<Finding>) -> u
                 && !p.contains("docs/_archive")
                 && !p.contains("/spec/")
                 && !p.contains("transcribe")
-                && !p_lower.contains("research")
                 && !p.contains("native")
                 && !p.contains("entra-external-id")
                 && !p.contains("brian2_docas")
@@ -530,6 +599,42 @@ pub fn check_unauthorized_scripts(root: &Path, findings: &mut Vec<Finding>) -> u
         .flatten()
     {
         let p = entry.path().to_string_lossy();
+        let rel_str = entry
+            .path()
+            .strip_prefix(root)
+            .unwrap_or(entry.path())
+            .to_string_lossy()
+            .replace('\\', "/");
+        if allows_python
+            && entry.file_type().is_file()
+            && p.ends_with(".py")
+            && !crate::pallets::is_manifest_excluded(root, entry.path(), manifest_excludes.as_ref())
+        {
+            if let Some(ref allowed) = allowlist_files {
+                if !allowed.contains(&rel_str) {
+                    violations += 1;
+                    findings.push(Finding {
+                        rule_code: "RUST-FIRST-001".to_string(),
+                        severity: Severity::High,
+                        message: format!(
+                            "Unregistered Python script '{rel_str}' missing from {}",
+                            manifest
+                                .rust_first_allowlist
+                                .as_deref()
+                                .unwrap_or("rust_first_allowlist.json")
+                        ),
+                        file: entry.path().to_path_buf(),
+                        line: 1,
+                        confidence: Confidence::new(1.0),
+                        suppressed: None,
+                        hint: Some(
+                            "Port script to Rust or register justification in rust_first_allowlist.json"
+                                .to_string(),
+                        ),
+                    });
+                }
+            }
+        }
         if !allows_python && entry.file_type().is_file() && p.ends_with(".py") {
             violations += 1;
             findings.push(Finding {

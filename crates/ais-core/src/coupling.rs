@@ -78,6 +78,31 @@ pub fn analyze_workspace_coupling(root: &Path) -> WorkspaceCouplingReport {
         }
     }
 
+    let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
+    for m in crate::discovery::discover_manifests(root) {
+        if m.kind != "Cargo" || m.path == Path::new("Cargo.toml") {
+            continue;
+        }
+        if crate::pallets::is_manifest_excluded(root, &m.path, manifest_excludes.as_ref()) {
+            continue;
+        }
+        let Some(parent) = m.path.parent() else {
+            continue;
+        };
+        if parent.as_os_str().is_empty() || crate_names.contains_key(parent) {
+            continue;
+        }
+        let pkg_cargo = root.join(&m.path);
+        if let Ok(content) = fs::read_to_string(&pkg_cargo) {
+            if let Some(name) = extract_package_name(&content) {
+                crate_paths
+                    .entry(name.clone())
+                    .or_insert_with(|| parent.to_path_buf());
+                crate_names.insert(parent.to_path_buf(), name);
+            }
+        }
+    }
+
     let mut outbound_deps: HashMap<String, HashSet<String>> = HashMap::new();
     let mut inbound_deps: HashMap<String, HashSet<String>> = HashMap::new();
 
@@ -152,7 +177,7 @@ pub fn analyze_workspace_coupling(root: &Path) -> WorkspaceCouplingReport {
             .sum();
         ((weighted_sum / total_ca_weight as f64) * 100.0).round() / 100.0
     } else {
-        0.35
+        0.0
     };
 
     // DAG Critical Path Depth via memoized depth calculation
@@ -210,13 +235,29 @@ pub fn analyze_workspace_coupling(root: &Path) -> WorkspaceCouplingReport {
     }
 }
 
-fn extract_workspace_members(content: &str) -> Vec<String> {
+pub(crate) fn extract_workspace_members(content: &str) -> Vec<String> {
     let mut members = Vec::new();
     let mut in_members = false;
 
     for line in content.lines() {
         let trimmed = line.trim();
         if trimmed.starts_with("members") && trimmed.contains('[') {
+            if let Some((_, rhs)) = trimmed.split_once('[') {
+                if let Some((inline, _)) = rhs.split_once(']') {
+                    for item in inline.split(',') {
+                        let cleaned = item
+                            .split('#')
+                            .next()
+                            .unwrap_or("")
+                            .trim()
+                            .trim_matches(|c| c == '"' || c == '\'' || c == ' ');
+                        if !cleaned.is_empty() {
+                            members.push(cleaned.to_string());
+                        }
+                    }
+                    break;
+                }
+            }
             in_members = true;
             continue;
         }
@@ -237,12 +278,12 @@ fn extract_workspace_members(content: &str) -> Vec<String> {
     members
 }
 
-fn extract_package_name(content: &str) -> Option<String> {
+pub(crate) fn extract_package_name(content: &str) -> Option<String> {
     let re = regex::Regex::new(r#"(?m)^\s*name\s*=\s*"([^"]+)""#).ok()?;
     re.captures(content).map(|c| c[1].to_string())
 }
 
-fn extract_dependencies(content: &str) -> Vec<String> {
+pub(crate) fn extract_dependencies(content: &str) -> Vec<String> {
     let mut deps = Vec::new();
     let mut in_deps_section = false;
     let mut current_sub_dep = None;

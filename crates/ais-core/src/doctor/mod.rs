@@ -1,0 +1,290 @@
+//! AIS Self-Diagnostic & Adversarial Sabotage Testing Engine (OBD-II DTCs)
+//!
+//! Runs Core universal watchmen on every repository and loads project-specific
+//! watchman pallets (`sovereign-srv`, `freshcredit`, `research`) strictly from
+//! `ais.yaml` `pallets: [...]`.
+
+mod pallet_freshcredit;
+mod pallet_research;
+mod pallet_sovereign_srv;
+mod probes_core;
+mod probes_core_ext;
+mod probes_sql_num;
+
+use crate::pallets::PalletKind;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
+use std::path::Path;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DiagnosticTroubleCode {
+    pub dtc_code: String,
+    pub component: String,
+    pub description: String,
+    pub tripped: bool,
+    pub message: String,
+}
+
+impl DiagnosticTroubleCode {
+    pub fn new(
+        dtc_code: &str,
+        component: &str,
+        description: &str,
+        tripped: bool,
+        message: String,
+    ) -> Self {
+        Self {
+            dtc_code: dtc_code.to_string(),
+            component: component.to_string(),
+            description: description.to_string(),
+            tripped,
+            message,
+        }
+    }
+
+    pub(crate) fn from_pass(
+        dtc_code: &str,
+        component: &str,
+        description: &str,
+        passed: bool,
+        pass_msg: &str,
+        fail_msg: &str,
+    ) -> Self {
+        let message = if passed { pass_msg } else { fail_msg };
+        Self::new(
+            dtc_code,
+            component,
+            description,
+            !passed,
+            message.to_string(),
+        )
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct AisDoctorReport {
+    pub active_pallets: Vec<String>,
+    pub total_tests: usize,
+    pub passed_tests: usize,
+    pub failed_tests: usize,
+    pub dtcs: Vec<DiagnosticTroubleCode>,
+}
+
+impl AisDoctorReport {
+    fn record(&mut self, dtc: DiagnosticTroubleCode) {
+        self.total_tests += 1;
+        if dtc.tripped {
+            self.failed_tests += 1;
+        } else {
+            self.passed_tests += 1;
+        }
+        self.dtcs.push(dtc);
+    }
+}
+
+/// Compute Shannon entropy H(Stream) = -\sum p_i \log_2(p_i)
+pub fn compute_stream_entropy(counts: &[usize]) -> f64 {
+    let total: usize = counts.iter().sum();
+    if total == 0 {
+        return 0.0;
+    }
+    let total_f = total as f64;
+    let mut entropy = 0.0;
+    for &c in counts {
+        if c > 0 {
+            let p = c as f64 / total_f;
+            entropy -= p * p.log2();
+        }
+    }
+    entropy
+}
+
+pub fn run_ais_doctor_diagnostics(root: &Path) -> AisDoctorReport {
+    let pallets = crate::pallets::active_pallets(root);
+    run_ais_doctor_diagnostics_with_pallets(root, &pallets)
+}
+
+pub fn run_ais_doctor_diagnostics_with_pallets(
+    root: &Path,
+    pallets: &BTreeSet<PalletKind>,
+) -> AisDoctorReport {
+    let mut report = AisDoctorReport {
+        active_pallets: pallets.iter().map(|p| p.id().to_string()).collect(),
+        ..AisDoctorReport::default()
+    };
+
+    for dtc in [
+        probes_core::check_dtc_001(),
+        probes_core::check_dtc_002(),
+        probes_core::check_dtc_003(),
+        probes_core::check_dtc_004(),
+        probes_core::check_dtc_005(),
+        probes_core::check_dtc_006(),
+        probes_core::check_dtc_007(),
+        probes_core::check_dtc_008(root),
+        probes_core::check_dtc_009(),
+        probes_core::check_dtc_010(),
+        probes_core::check_dtc_011(),
+        probes_core::check_dtc_012(),
+        probes_sql_num::check_dtc_013(),
+        probes_sql_num::check_dtc_014(),
+        probes_sql_num::check_dtc_015(),
+        probes_sql_num::check_dtc_016(),
+        probes_sql_num::check_dtc_017(),
+        probes_sql_num::check_dtc_018(),
+        probes_core_ext::check_dtc_019_cgroup_envelope(),
+        probes_core_ext::check_dtc_020_dual_queue_sysctl(),
+        probes_core_ext::check_dtc_021_vendor_agnostic_port(),
+        probes_core_ext::check_dtc_022_metamorphic_cst(),
+        probes_core_ext::check_dtc_023_jwt_scope(),
+        probes_core_ext::check_dtc_024_lens_security(root),
+        probes_core_ext::check_dtc_025_singleton_cache(),
+        probes_core_ext::check_dtc_026_truth_calibration(),
+        probes_core_ext::check_dtc_027_disk_healer(),
+        probes_core_ext::check_dtc_028_select_bleed(),
+        probes_core_ext::check_dtc_029_reexport_blast_and_risk_calibration(),
+        probes_core_ext::check_dtc_030_soundness_and_nan_powf(),
+        probes_core_ext::check_dtc_031_k8s_pss_and_digests(),
+        probes_core_ext::check_dtc_032_autoresearch_judge_confinement(),
+        probes_core_ext::check_dtc_033_binary_attestation_and_evasion(),
+        probes_core_ext::check_dtc_034_cache_and_rules_calibration(),
+        probes_core_ext::check_dtc_035_deep_hardening_oracles(),
+        probes_core_ext::check_dtc_036_kdf_fs_vap_deep_oracles(),
+        probes_core_ext::check_dtc_037_warmup_and_sample_power(),
+        probes_core_ext::check_dtc_038_perm_bm_and_lens_precision(),
+        probes_core_ext::check_dtc_039_turbofish_and_quiesce_oracles(),
+        probes_core_ext::check_dtc_040_alpha_spend_window_psi_and_turbofish_mask(),
+        probes_core_ext::check_dtc_041_contemp_negative_control_oracle(),
+        probes_core_ext::check_dtc_044_mcp_schema_conformance(root),
+        probes_core_ext::check_dtc_045_reconciler_closure_and_new_rules(),
+        probes_core_ext::check_dtc_046_taint_disambiguation_and_polyglot_deser(),
+        probes_core_ext::check_dtc_047_comment_evasion_container_and_sandbox_oracles(),
+        probes_core_ext::check_dtc_048_lexer_pkg_float_loop_and_test_vacuity(),
+        probes_core_ext::check_dtc_049_migration_hpke_audit_and_causal_zi(),
+        probes_core_ext::check_dtc_050_alias_deser_sqlite_drop_and_fdr_nan(),
+        probes_core_ext::check_dtc_051_net_accept_secret_topology_and_carryover(),
+        probes_core_ext::check_dtc_052_actuator_es6_method_and_ast_scan(),
+        probes_core_ext::check_dtc_053_logical_py_lexer_sandbox_sqlite_and_lean(),
+        probes_core_ext::check_dtc_054_prepeek_tsv_and_ratchet_atomicity(),
+        probes_core_ext::check_dtc_055_audit_chain_shred_attrition_and_timeout_denom(),
+        probes_core_ext::check_dtc_056_manifest_hpke_alias_sandbox_and_policy_gate(),
+        probes_core_ext::check_dtc_057_ci_yaml_vault_path_boltz_edge_and_vcf_norm(),
+        probes_core_ext::check_dtc_058_py_blast_multiline_span_and_reconciler_parity(),
+        probes_core_ext::check_dtc_059_test_gap_js_token_and_formal_discovery(),
+        probes_core_ext::check_dtc_060_mcp_preflight_cache_and_horizon8_rules(),
+        probes_core_ext::check_dtc_061_clean_separation_and_debug_assert(),
+        probes_core_ext::check_dtc_062_round2_parity_and_dag_oracles(),
+        probes_core_ext::check_dtc_063_round3_script_safe_hpke_and_sync_oracles(),
+        probes_core_ext::check_dtc_064_round4_layout_round7_and_capacity_oracles(),
+    ] {
+        report.record(dtc);
+    }
+
+    if pallets.contains(&PalletKind::SovereignSrv) {
+        for dtc in [
+            pallet_sovereign_srv::check_dtc_srv_001(),
+            pallet_sovereign_srv::check_dtc_srv_002(),
+            pallet_sovereign_srv::check_dtc_srv_003(),
+            pallet_sovereign_srv::check_dtc_srv_004(),
+            pallet_sovereign_srv::check_dtc_srv_005(),
+            pallet_sovereign_srv::check_dtc_srv_006(),
+            pallet_sovereign_srv::check_dtc_srv_007(),
+            pallet_sovereign_srv::check_dtc_srv_008(),
+            pallet_sovereign_srv::check_dtc_srv_009(),
+            pallet_sovereign_srv::check_dtc_srv_010(),
+            pallet_sovereign_srv::check_dtc_srv_011(),
+            pallet_sovereign_srv::check_dtc_srv_012(),
+            pallet_sovereign_srv::check_dtc_srv_013(),
+            pallet_sovereign_srv::check_dtc_srv_014(),
+            pallet_sovereign_srv::check_dtc_srv_015(),
+            pallet_sovereign_srv::check_dtc_srv_016(),
+            pallet_sovereign_srv::check_dtc_srv_017(),
+            pallet_sovereign_srv::check_dtc_srv_018(),
+            pallet_sovereign_srv::check_dtc_srv_019(),
+            pallet_sovereign_srv::check_dtc_srv_020(),
+        ] {
+            report.record(dtc);
+        }
+    }
+
+    if pallets.contains(&PalletKind::FreshCredit) {
+        for dtc in [
+            pallet_freshcredit::check_dtc_fc_001(),
+            pallet_freshcredit::check_dtc_fc_002(root),
+            pallet_freshcredit::check_dtc_fc_003(),
+            pallet_freshcredit::check_dtc_fc_004(root),
+            pallet_freshcredit::check_dtc_fc_005(root),
+            pallet_freshcredit::check_dtc_fc_006(root),
+            pallet_freshcredit::check_dtc_fc_007(root),
+            pallet_freshcredit::check_dtc_fc_008(),
+        ] {
+            report.record(dtc);
+        }
+    }
+
+    if pallets.contains(&PalletKind::Research) {
+        for dtc in [
+            pallet_research::check_dtc_020(),
+            pallet_research::check_dtc_021(),
+            pallet_research::check_dtc_022(),
+            pallet_research::check_dtc_023(),
+            pallet_research::check_dtc_024(),
+            pallet_research::check_dtc_025(),
+            pallet_research::check_dtc_026(),
+            pallet_research::check_dtc_027(),
+            pallet_research::check_dtc_028(),
+            pallet_research::check_dtc_029(),
+            pallet_research::check_dtc_030(),
+            pallet_research::check_dtc_031(),
+            pallet_research::check_dtc_032(),
+            pallet_research::check_dtc_033_custody_isolation(),
+        ] {
+            report.record(dtc);
+        }
+    }
+
+    report
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_ais_doctor_core_only_isolates_project_pallets() {
+        let root = Path::new(".");
+        let core_only = BTreeSet::from([PalletKind::Core]);
+        let report = run_ais_doctor_diagnostics_with_pallets(root, &core_only);
+        assert_eq!(
+            report.failed_tests, 0,
+            "Core DTCs failed: {:?}",
+            report.dtcs
+        );
+        assert_eq!(report.passed_tests, 62);
+        assert!(!report
+            .dtcs
+            .iter()
+            .any(|d| d.dtc_code.starts_with("DTC-FC-")));
+        assert!(!report
+            .dtcs
+            .iter()
+            .any(|d| d.dtc_code.starts_with("DTC-SRV-")));
+        assert!(!report
+            .dtcs
+            .iter()
+            .any(|d| d.dtc_code.starts_with("DTC-RES-")));
+    }
+
+    #[test]
+    fn test_ais_doctor_all_pallets_pass() {
+        let root = Path::new(".");
+        let all = crate::pallets::all_pallets();
+        let report = run_ais_doctor_diagnostics_with_pallets(root, &all);
+        assert_eq!(
+            report.failed_tests, 0,
+            "All-pallet DTCs failed: {:?}",
+            report.dtcs
+        );
+        assert_eq!(report.passed_tests, 104);
+    }
+}

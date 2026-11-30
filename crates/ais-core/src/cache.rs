@@ -18,20 +18,45 @@ use std::path::Path;
 pub const DEFAULT_CACHE_FILE: &str = ".ais/cache/ais_scanner_cache.json";
 pub const AIS_LAYER_CACHE_FILE: &str = ".ais/cache/ais_layer_cache.json";
 
-/// Resolve the active layer-cache file path, honoring `AIS_CACHE_DIR` or
-/// existing project-local cache directories before falling back to `.ais/cache`.
+/// Resolve the active layer-cache file path anchored at the canonical workspace root,
+/// honoring `AIS_CACHE_DIR` or `ais.yaml` `cache_dir:`/`cache_file:` before falling back to `.ais/cache`.
 pub fn resolve_layer_cache_path(root: &Path) -> std::path::PathBuf {
+    let canonical_root = crate::structure::find_workspace_root(root);
     if let Ok(dir) = std::env::var("AIS_CACHE_DIR") {
         let trimmed = dir.trim();
         if !trimmed.is_empty() {
-            return root.join(trimmed).join("ais_layer_cache.json");
+            let candidate = Path::new(trimmed);
+            let base = if candidate.is_absolute() {
+                candidate.to_path_buf()
+            } else {
+                canonical_root.join(candidate)
+            };
+            return base.join("ais_layer_cache.json");
         }
     }
-    let legacy_project_cache = root.join(".freshcredit/cache");
-    if legacy_project_cache.is_dir() {
-        return legacy_project_cache.join("ais_layer_cache.json");
+    if let Ok(cfg) = std::fs::read_to_string(canonical_root.join("ais.yaml")) {
+        for line in cfg.lines() {
+            let t = line.trim();
+            if let Some(rest) = t
+                .strip_prefix("cache_dir:")
+                .or_else(|| t.strip_prefix("cache_file:"))
+            {
+                let rel = rest.trim().trim_matches(['"', '\'']);
+                let dir_rel = if t.starts_with("cache_dir:") {
+                    Path::new(rel)
+                } else {
+                    Path::new(rel).parent().unwrap_or_else(|| Path::new(""))
+                };
+                if !dir_rel.as_os_str().is_empty() {
+                    let dir_path = canonical_root.join(dir_rel);
+                    if dir_path.is_dir() {
+                        return dir_path.join("ais_layer_cache.json");
+                    }
+                }
+            }
+        }
     }
-    root.join(AIS_LAYER_CACHE_FILE)
+    canonical_root.join(AIS_LAYER_CACHE_FILE)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -84,24 +109,34 @@ pub fn compute_content_hash(s: &str) -> u64 {
     hasher.finish()
 }
 
-/// Computes a self-invalidating content-addressed fingerprint across ais-core engine source files
+/// Computes a self-invalidating content-addressed fingerprint across ais-core engine & workspace manifest
 pub fn compute_engine_fingerprint(root: &Path) -> u64 {
     let mut hasher = DefaultHasher::new();
     env!("CARGO_PKG_VERSION").hash(&mut hasher);
+    crate::AIS_SOURCE_MERKLE_HEX.hash(&mut hasher);
     include_str!("metrics.rs").hash(&mut hasher);
     include_str!("cohesion.rs").hash(&mut hasher);
     include_str!("dedup.rs").hash(&mut hasher);
     include_str!("entity_isolation.rs").hash(&mut hasher);
+    if let Ok(manifest) = std::fs::read_to_string(root.join("ais.yaml")) {
+        manifest.hash(&mut hasher);
+    }
     let src_dir = root.join("crates/ais-core/src");
-    if let Ok(entries) = std::fs::read_dir(&src_dir) {
-        let mut paths: Vec<_> = entries
-            .filter_map(|e| e.ok().map(|ent| ent.path()))
+    if src_dir.is_dir() {
+        let mut paths: Vec<std::path::PathBuf> = walkdir::WalkDir::new(&src_dir)
+            .into_iter()
+            .filter_map(Result::ok)
+            .filter(|e| e.file_type().is_file())
+            .map(|e| e.into_path())
             .filter(|p| p.extension().is_some_and(|e| e == "rs"))
             .collect();
         paths.sort();
         for p in paths {
             if let Ok(content) = std::fs::read_to_string(&p) {
-                p.file_name().unwrap_or_default().hash(&mut hasher);
+                p.strip_prefix(&src_dir)
+                    .unwrap_or(&p)
+                    .to_string_lossy()
+                    .hash(&mut hasher);
                 content.hash(&mut hasher);
             }
         }

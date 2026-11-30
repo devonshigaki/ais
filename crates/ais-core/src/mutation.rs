@@ -85,6 +85,7 @@ pub struct MutationAnalysisReport {
     pub sample_mutations: Vec<MutationSite>,
     pub mutation_efficacy_score: f64,
     pub empirical_outcomes_present: bool,
+    pub stale_outcomes_present: bool,
     pub is_heuristic_proxy: bool,
     pub estimation_method: String,
     pub mutants_caught: u64,
@@ -96,8 +97,9 @@ fn parse_cargo_mutants_outcomes(val: &serde_json::Value) -> Option<(u64, u64)> {
         val.get("caught").and_then(|v| v.as_u64()),
         val.get("missed").and_then(|v| v.as_u64()),
     ) {
-        if c + m > 0 {
-            return Some((c, m));
+        let t = val.get("timeout").and_then(|v| v.as_u64()).unwrap_or(0);
+        if c + m + t > 0 {
+            return Some((c, m + t));
         }
     }
     if let Some(arr) = val.get("outcomes").and_then(|v| v.as_array()) {
@@ -106,7 +108,7 @@ fn parse_cargo_mutants_outcomes(val: &serde_json::Value) -> Option<(u64, u64)> {
         for item in arr {
             match item.get("summary").and_then(|s| s.as_str()) {
                 Some("CaughtMutant") => caught += 1,
-                Some("MissedMutant") => missed += 1,
+                Some("MissedMutant") | Some("Timeout") | Some("TimedOut") => missed += 1,
                 _ => {}
             }
         }
@@ -117,21 +119,196 @@ fn parse_cargo_mutants_outcomes(val: &serde_json::Value) -> Option<(u64, u64)> {
     None
 }
 
+fn is_outcomes_fresh(root: &Path, outcomes_path: &Path, val: &serde_json::Value) -> bool {
+    let Ok(out_mtime) = std::fs::metadata(outcomes_path).and_then(|m| m.modified()) else {
+        return false;
+    };
+    let mut scoped_files: std::collections::BTreeSet<PathBuf> = std::collections::BTreeSet::new();
+    if let Some(arr) = val.get("outcomes").and_then(|v| v.as_array()) {
+        for item in arr {
+            if let Some(f) = item
+                .get("scenario")
+                .and_then(|s| s.get("Mutant"))
+                .and_then(|m| m.get("file"))
+                .and_then(|v| v.as_str())
+            {
+                let p = root.join(f);
+                if p.is_file() {
+                    scoped_files.insert(p);
+                }
+            }
+        }
+    }
+    if !scoped_files.is_empty() {
+        for abs_path in scoped_files {
+            if let Ok(rs_mtime) = std::fs::metadata(&abs_path).and_then(|m| m.modified()) {
+                if rs_mtime > out_mtime {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+    let inv = crate::structure::WorkspaceInventory::discover(root);
+    for abs_path in inv.collect_canonical_files(root) {
+        if abs_path.extension().and_then(|e| e.to_str()) == Some("rs")
+            && !crate::provenance::is_test_or_mock_path(&abs_path)
+        {
+            if let Ok(rs_mtime) = std::fs::metadata(&abs_path).and_then(|m| m.modified()) {
+                if rs_mtime > out_mtime {
+                    return false;
+                }
+            }
+        }
+    }
+    true
+}
+
+fn collect_inline_test_corpus(content: &str) -> String {
+    let mut out = String::new();
+    let mut in_test = false;
+    let mut brace_depth = 0i32;
+    let mut saw_brace = false;
+    for line in content.lines() {
+        let t = line.trim();
+        if !in_test && (t.starts_with("#[cfg(test") || t.starts_with("mod tests")) {
+            in_test = true;
+            brace_depth = 0;
+            saw_brace = false;
+        }
+        if in_test {
+            out.push_str(line);
+            out.push('\n');
+            for ch in line.chars() {
+                if ch == '{' {
+                    brace_depth += 1;
+                    saw_brace = true;
+                } else if ch == '}' {
+                    brace_depth -= 1;
+                }
+            }
+            if saw_brace && brace_depth <= 0 {
+                in_test = false;
+            }
+        }
+    }
+    out
+}
+
+fn extract_fn_header_name(line: &str) -> Option<String> {
+    let idx = line.find("fn ")?;
+    let rest = line[idx + 3..].trim_start();
+    let name = rest
+        .split(|c: char| !c.is_alphanumeric() && c != '_')
+        .next()
+        .unwrap_or("");
+    if name.len() >= 3 {
+        Some(name.to_string())
+    } else {
+        None
+    }
+}
+
+fn compute_transitive_tested_fns(
+    root: &Path,
+    rel_path: &Path,
+    prod_content: &str,
+    inline_test_corpus: &str,
+) -> std::collections::HashSet<String> {
+    let mut corpus = inline_test_corpus.to_string();
+    let mut cur = rel_path.parent();
+    while let Some(dir) = cur {
+        if root.join(dir).join("Cargo.toml").is_file() {
+            for sub in [dir.join("tests"), dir.join("src")] {
+                if let Ok(entries) = std::fs::read_dir(root.join(&sub)) {
+                    for e in entries.flatten() {
+                        let ep = e.path();
+                        let name = ep.file_name().and_then(|s| s.to_str()).unwrap_or("");
+                        if name.ends_with(".rs")
+                            && (sub.ends_with("tests")
+                                || name.ends_with("_test.rs")
+                                || name.ends_with("_tests.rs")
+                                || name == "tests.rs")
+                        {
+                            if let Ok(txt) = std::fs::read_to_string(&ep) {
+                                corpus.push('\n');
+                                corpus.push_str(&txt);
+                            }
+                        }
+                    }
+                }
+            }
+            break;
+        }
+        cur = dir.parent();
+    }
+
+    let mut fn_bodies: Vec<(String, String)> = Vec::new();
+    let mut cur_name: Option<String> = None;
+    let mut cur_body = String::new();
+    for line in prod_content.lines() {
+        let t = line.trim();
+        if let Some(name) = extract_fn_header_name(t) {
+            if let Some(prev) = cur_name.take() {
+                fn_bodies.push((prev, std::mem::take(&mut cur_body)));
+            }
+            cur_name = Some(name);
+        }
+        if cur_name.is_some() {
+            cur_body.push_str(line);
+            cur_body.push('\n');
+        }
+    }
+    if let Some(last) = cur_name {
+        fn_bodies.push((last, cur_body));
+    }
+
+    let mut reachable: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut queue: std::collections::VecDeque<String> = std::collections::VecDeque::new();
+    for (name, _) in &fn_bodies {
+        if name.len() >= 4 && corpus.contains(name.as_str()) && reachable.insert(name.clone()) {
+            queue.push_back(name.clone());
+        }
+    }
+    while let Some(caller) = queue.pop_front() {
+        if let Some((_, body)) = fn_bodies.iter().find(|(n, _)| n == &caller) {
+            for (callee, _) in &fn_bodies {
+                if callee != &caller
+                    && callee.len() >= 4
+                    && body.contains(callee.as_str())
+                    && reachable.insert(callee.clone())
+                {
+                    queue.push_back(callee.clone());
+                }
+            }
+        }
+    }
+    reachable
+}
+
 pub fn analyze_mutation_coverage(root: &Path) -> MutationAnalysisReport {
-    // 1. Ingest true AST mutant outcomes from cargo-mutants if present
+    let mut saw_stale_outcomes = false;
+    // 1. Ingest true AST mutant outcomes from cargo-mutants if fresh and non-empty
     for mutants_path in &[
         root.join("mutants.out/outcomes.json"),
+        root.join("target/mutants/mutants.out/outcomes.json"),
         root.join("target/mutants/outcomes.json"),
     ] {
         if mutants_path.is_file() {
             if let Ok(content) = std::fs::read_to_string(mutants_path) {
                 if let Ok(val) = serde_json::from_str::<serde_json::Value>(&content) {
+                    if !is_outcomes_fresh(root, mutants_path, &val) {
+                        saw_stale_outcomes = true;
+                        continue;
+                    }
                     if let Some((caught, missed)) = parse_cargo_mutants_outcomes(&val) {
                         let total = caught + missed;
                         let score = (caught as f64 / total as f64) * 100.0;
                         return MutationAnalysisReport {
+                            total_mutation_sites: total as usize,
                             mutation_efficacy_score: (score * 10.0).round() / 10.0,
                             empirical_outcomes_present: true,
+                            stale_outcomes_present: false,
                             is_heuristic_proxy: false,
                             estimation_method: "empirical_cargo_mutants".to_string(),
                             mutants_caught: caught,
@@ -147,6 +324,7 @@ pub fn analyze_mutation_coverage(root: &Path) -> MutationAnalysisReport {
     let mut report = MutationAnalysisReport::default();
     let mut covered_mutation_sites = 0;
 
+    let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
     let inv = crate::structure::WorkspaceInventory::discover(root);
     let scan_dirs = if !inv.source_roots.is_empty() {
         inv.source_roots
@@ -172,6 +350,11 @@ pub fn analyze_mutation_coverage(root: &Path) -> MutationAnalysisReport {
             .filter(|e| {
                 e.file_type().is_file()
                     && e.path().extension().and_then(|s| s.to_str()) == Some("rs")
+                    && !crate::pallets::is_manifest_excluded(
+                        root,
+                        e.path(),
+                        manifest_excludes.as_ref(),
+                    )
             })
         {
             let path_str = entry.path().to_string_lossy();
@@ -212,8 +395,17 @@ pub fn analyze_mutation_coverage(root: &Path) -> MutationAnalysisReport {
                 .to_path_buf();
 
             let has_tests = crate::test_gaps::file_has_tests(root, &rel_path, &content);
+            let inline_test_corpus = collect_inline_test_corpus(&content);
+            let has_inline_tests = !inline_test_corpus.is_empty();
             let prod_content = crate::ast::strip_cfg_test_blocks(&content);
-            let mut file_sites = 0;
+            let reachable_fns =
+                compute_transitive_tested_fns(root, &rel_path, &prod_content, &inline_test_corpus);
+            let prod_fn_count = prod_content
+                .lines()
+                .filter_map(|l| extract_fn_header_name(l.trim()))
+                .count();
+            let mut current_fn: Option<String> = None;
+            let mut file_covered_sites = 0;
 
             for (idx, line) in prod_content.lines().enumerate() {
                 let line_num = idx + 1;
@@ -221,6 +413,25 @@ pub fn analyze_mutation_coverage(root: &Path) -> MutationAnalysisReport {
                 if trimmed.starts_with("//") {
                     continue;
                 }
+                if let Some(fn_name) = extract_fn_header_name(trimmed) {
+                    current_fn = Some(fn_name);
+                }
+
+                let site_covered = if !has_tests {
+                    false
+                } else if has_inline_tests && prod_fn_count >= 2 && !reachable_fns.is_empty() {
+                    match current_fn.as_deref() {
+                        Some(fn_n)
+                            if fn_n.len() >= 5
+                                && !matches!(fn_n, "default" | "clone" | "fmt" | "drop") =>
+                        {
+                            reachable_fns.contains(fn_n)
+                        }
+                        _ => true,
+                    }
+                } else {
+                    true
+                };
 
                 if let Some(cap) = BINARY_CMP_RE.captures(trimmed) {
                     let left = cap.get(1).map(|m| m.as_str()).unwrap_or("");
@@ -239,8 +450,9 @@ pub fn analyze_mutation_coverage(root: &Path) -> MutationAnalysisReport {
                             };
                             report.total_mutation_sites += 1;
                             report.comparison_mutations += 1;
-                            file_sites += 1;
-                            if !has_tests && report.sample_mutations.len() < 5 {
+                            if site_covered {
+                                file_covered_sites += 1;
+                            } else if report.sample_mutations.len() < 5 {
                                 report.sample_mutations.push(MutationSite {
                                     file: rel_path.clone(),
                                     line: line_num,
@@ -259,8 +471,9 @@ pub fn analyze_mutation_coverage(root: &Path) -> MutationAnalysisReport {
                         let flipped = if b == "true" { "false" } else { "true" };
                         report.total_mutation_sites += 1;
                         report.boolean_mutations += 1;
-                        file_sites += 1;
-                        if !has_tests && report.sample_mutations.len() < 5 {
+                        if site_covered {
+                            file_covered_sites += 1;
+                        } else if report.sample_mutations.len() < 5 {
                             report.sample_mutations.push(MutationSite {
                                 file: rel_path.clone(),
                                 line: line_num,
@@ -273,9 +486,7 @@ pub fn analyze_mutation_coverage(root: &Path) -> MutationAnalysisReport {
                 }
             }
 
-            if has_tests {
-                covered_mutation_sites += file_sites;
-            }
+            covered_mutation_sites += file_covered_sites;
         }
     }
 
@@ -288,8 +499,13 @@ pub fn analyze_mutation_coverage(root: &Path) -> MutationAnalysisReport {
     };
     let score = (coverage_fraction * branch_ratio).clamp(0.0, 100.0);
     report.mutation_efficacy_score = (score * 10.0).round() / 10.0;
+    report.stale_outcomes_present = saw_stale_outcomes;
     report.is_heuristic_proxy = true;
-    report.estimation_method = "heuristic_static_site_proxy".to_string();
+    report.estimation_method = if saw_stale_outcomes {
+        "stale_empirical_outcomes_fallback".to_string()
+    } else {
+        "heuristic_static_site_proxy".to_string()
+    };
     report
 }
 
@@ -342,5 +558,15 @@ mod tests {
             "count",
             "0"
         ));
+    }
+
+    #[test]
+    fn test_mutation_top_level_timeouts_reduce_score() {
+        let val = serde_json::json!({
+            "caught": 90,
+            "missed": 5,
+            "timeout": 5
+        });
+        assert_eq!(parse_cargo_mutants_outcomes(&val), Some((90, 10)));
     }
 }

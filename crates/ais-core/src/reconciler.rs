@@ -38,18 +38,158 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
     if rule_code.starts_with("ZERO")
         || rule_code.starts_with("CHAIN")
         || rule_code.starts_with("DP")
+        || rule_code.starts_with("FC-GINA")
+        || rule_code.starts_with("RES-CUSTODY")
+        || rule_code.starts_with("RES-PII")
+        || rule_code.starts_with("RES-SHRED")
+        || rule_code.starts_with("SEC-HPKE")
+        || rule_code.starts_with("SEC-PROMOTER")
+        || rule_code.starts_with("SEC-CONTAINER-PHI")
+        || rule_code.starts_with("SEC-VAULT-TAIL")
+        || rule_code.starts_with("SEC-VAULT-PATH")
+        || rule_code.starts_with("SEC-EDGE-CT")
+        || rule_code.starts_with("SEC-BOOT-CRYPT")
+        || rule_code.starts_with("AUTO-VAULT")
+        || rule_code.starts_with("CRYPTO-KDF-BOUND")
+        || rule_code.starts_with("CRYPTO-HPKE-AAD")
+        || rule_code.starts_with("CRYPTO-SHIGV2")
+        || rule_code.starts_with("CRYPTO-MULTICLOUD")
+        || rule_code.starts_with("CRYPTO-DEBUG-ASSERT")
+        || rule_code.starts_with("CRYPTO-PCS")
+        || rule_code.starts_with("VAULT-DEK-EXFIL")
+        || rule_code.starts_with("HPKE-RFC9180")
+        || rule_code.starts_with("OAUTH-STATE-SINGLE-USE")
+        || rule_code.starts_with("PII-ENTITY-AAD-V2")
+        || rule_code.starts_with("VOTE-SERVICE-SECURITY")
+        || rule_code.starts_with("EDGE-PROVENANCE")
     {
         RulePriorityTier::ZeroCustodyCryptography
+    } else if rule_code.starts_with("AUTO-STAT")
+        || rule_code.starts_with("AUTO-SUPERIORITY")
+        || rule_code.starts_with("AUTO-WARMUP")
+        || rule_code.starts_with("AUTO-QUIESCE")
+        || rule_code.starts_with("AUTO-DRIFT")
+        || rule_code.starts_with("AUTO-WINDOW-PSI")
+        || rule_code.starts_with("AUTO-SPEND")
+        || rule_code.starts_with("AUTO-CONTEMP")
+        || rule_code.starts_with("AUTO-CARRYOVER")
+        || rule_code.starts_with("AUTO-ACTUATOR")
+        || rule_code.starts_with("AUTO-TSV")
+        || rule_code.starts_with("HW-RAT")
+        || rule_code.starts_with("HW-BOOT")
+        || rule_code.starts_with("HW-CGROUP-PSI")
+        || rule_code.starts_with("PERF")
+        || rule_code.starts_with("WASM")
+        || rule_code.starts_with("OPP-PERF")
+        || rule_code.starts_with("HW-ALIGN")
+        || rule_code.starts_with("NET-ALIGN")
+        || rule_code.starts_with("SRV-PERF")
+    {
+        RulePriorityTier::PerformanceLatency
     } else if rule_code.starts_with("SEC")
         || rule_code.starts_with("AUTH")
         || rule_code.starts_with("PII")
         || rule_code.starts_with("HTMX-002")
         || rule_code.starts_with("SEC-ALIGN")
+        || rule_code.starts_with("BND-ENT")
+        || rule_code.starts_with("BND-AIS-BLEED")
+        || rule_code.starts_with("BND-REPO")
+        || rule_code.starts_with("BND-PORTABLE-MCP")
+        || rule_code.starts_with("HOST-ISO")
+        || rule_code.starts_with("HEX-PORTS-PURITY")
+        || rule_code.starts_with("FOUNDATION-DAG")
+        || rule_code.starts_with("FOUNDATION-SYNC")
+        || rule_code.starts_with("AIS-CORE-ZERO")
+        || rule_code.starts_with("AIS-CORE-TOTAL")
+        || rule_code.starts_with("AIS-EMPIRICAL")
+        || rule_code.starts_with("SIM-GINA-PURGE")
+        || rule_code.starts_with("SRV-CRI-CGROUP")
+        || rule_code.starts_with("SRV-SELF-DEPLOY")
+        || rule_code.starts_with("SRV-KUBELET-RESERVE")
+        || rule_code.starts_with("SRV-PV-DOCKER")
+        || rule_code.starts_with("TEST-ENV-MUTATION")
+        || rule_code.starts_with("RECOURSE-ROUNDING")
+        || rule_code.starts_with("DP-BUDGET-CANONICAL")
+        || rule_code.starts_with("AUTORESEARCH-GRADIENT")
+        || rule_code.starts_with("AUTO-CAPACITY-BUDGET")
+        || rule_code.starts_with("SERVICE-AUTH-REPLAY")
+        || rule_code.starts_with("SEC-UNIVERSAL-SCRIPT-SAFE")
+        || rule_code.starts_with("COMMERCIAL-CARGO-DAG")
+        || rule_code.starts_with("FOUNDATION-SYNC")
+        || rule_code.starts_with("COOKIE-RFC6265")
+        || rule_code.starts_with("SEC-HTTP-RANGE")
+        || rule_code.starts_with("AUTO-")
+        || rule_code.starts_with("AIS-")
+        || rule_code.starts_with("K8S-")
+        || rule_code.starts_with("RAW-HTTP")
+        || rule_code.starts_with("RUST-UNSAFE")
+        || rule_code.starts_with("FS-ATOMIC")
+        || rule_code.starts_with("DOCKER-SEC")
+        || rule_code.starts_with("SRV-EBPF")
+        || rule_code.starts_with("CF-TOKEN")
+        || rule_code.starts_with("REPO-SEP")
+        || rule_code.starts_with("DOCKER-DIGEST")
+        || rule_code.starts_with("SRV-CNI")
+        || rule_code.starts_with("SRV-CONSENSUS")
+        || rule_code.starts_with("SRV-DO-GATE")
+        || rule_code.starts_with("SRV-CGROUP")
+        || rule_code.starts_with("SRV-AUTH-ENV")
+        || rule_code.starts_with("SRV-EBPF-EXEC")
+        || rule_code.starts_with("SRV-EBPF-DROP")
+        || rule_code.starts_with("DR-SANDBOX")
+        || rule_code.starts_with("SRV-SQL-CLI")
+        || rule_code.starts_with("SRV-SQLITE-LOCK")
+        || rule_code.starts_with("SEC-MEM")
+        || rule_code.starts_with("SEC-ARGV")
+        || rule_code.starts_with("SYSTEMD-SWAP")
+        || rule_code.starts_with("PROM-ATOMIC")
+        || rule_code.starts_with("AST-SECRET")
+        || rule_code.starts_with("AST-CRYPTO")
+        || rule_code.starts_with("CRYPTO-")
+        || rule_code.starts_with("AST-SSRF")
+        || rule_code.starts_with("AST-NET-ACCEPT")
+        || rule_code.starts_with("JWT-")
+        || rule_code.starts_with("PATH-TRAV")
+        || rule_code.starts_with("AGENT-SQL")
+        || rule_code.starts_with("MCP-")
+        || rule_code.starts_with("TAINT-")
+        || rule_code.starts_with("TOCTOU-")
+        || rule_code.starts_with("HTTP-BOUND")
     {
         RulePriorityTier::SecurityAndPrivacy
     } else if rule_code.starts_with("DDIA")
         || rule_code.starts_with("MIGRATE")
         || rule_code.starts_with("DB")
+        || rule_code.starts_with("DR-PREFIX")
+        || rule_code.starts_with("DR-HYDRATE")
+        || rule_code.starts_with("DR-DEGRADED")
+        || rule_code.starts_with("AUTO-CAND-SHA")
+        || rule_code.starts_with("AUTO-SUBPROC-TIMEOUT")
+        || rule_code.starts_with("AUTO-AST-CLEAN")
+        || rule_code.starts_with("AUTO-EVAL-DIR-PIN")
+        || rule_code.starts_with("AUTORESEARCH-EVALUATOR-PIN")
+        || rule_code.starts_with("SQL-")
+        || rule_code.starts_with("SERDE-WIRE")
+        || rule_code.starts_with("AST-NUM")
+        || rule_code.starts_with("NUM-")
+        || rule_code.starts_with("FLOAT-NAN")
+        || rule_code.starts_with("PANIC-")
+        || rule_code.starts_with("ASYNC-")
+        || rule_code.starts_with("ATOMIC-")
+        || rule_code.starts_with("BLOCKING-IO")
+        || rule_code.starts_with("DEADLOCK-")
+        || rule_code.starts_with("RES-CAUSAL")
+        || rule_code.starts_with("POT-FLOAT-LOOP")
+        || rule_code.starts_with("TEST-VACUITY")
+        || rule_code.starts_with("STAT-FDR-NAN")
+        || rule_code.starts_with("STAT-HYP-GUARD")
+        || rule_code.starts_with("STAT-SKIP-ATTRITION")
+        || rule_code.starts_with("STAT-CR1-RANK")
+        || rule_code.starts_with("RES-PGX-PGS")
+        || rule_code.starts_with("RES-POLICY-GATE")
+        || rule_code.starts_with("DB-SQLITE-MIGRATE")
+        || rule_code.starts_with("CI-YAML-DUPKEY")
+        || rule_code.starts_with("BIO-VCF-NORM")
     {
         RulePriorityTier::DataIntegrityAndDDIA
     } else if rule_code.starts_with("BEHAV")
@@ -58,20 +198,33 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("JOURNEY")
     {
         RulePriorityTier::UserPsychologyAndUX
-    } else if rule_code.starts_with("PERF")
-        || rule_code.starts_with("WASM")
-        || rule_code.starts_with("OPP-PERF")
-        || rule_code.starts_with("HW-ALIGN")
-        || rule_code.starts_with("NET-ALIGN")
-        || rule_code.starts_with("SRV-PERF")
-    {
-        RulePriorityTier::PerformanceLatency
     } else if rule_code.starts_with("DDD")
         || rule_code.starts_with("POT")
         || rule_code.starts_with("ARCH")
+        || rule_code.starts_with("AST-CCN")
+        || rule_code.starts_with("METRIC-")
         || rule_code.starts_with("SRV-INFRA")
+        || rule_code.starts_with("SRV-APP")
+        || rule_code.starts_with("SRV-CRON")
+        || rule_code.starts_with("RES-HERMETIC")
+        || rule_code.starts_with("RES-MANIFEST")
+        || rule_code.starts_with("RES-CARGO")
+        || rule_code.starts_with("FC-PORTABLE")
+        || rule_code.starts_with("FC-MEDIA")
+        || rule_code.starts_with("PROTO-")
         || rule_code.starts_with("FORMAL")
         || rule_code.starts_with("LANG-RUST")
+        || rule_code.starts_with("RUST-FIRST")
+        || rule_code.starts_with("ROOT-")
+        || rule_code.starts_with("HYGIENE-")
+        || rule_code.starts_with("DISC-")
+        || rule_code.starts_with("PKG-HERMETIC")
+        || rule_code.starts_with("BND-PALLET")
+        || rule_code.starts_with("BND-SUBWS-LOCK")
+        || rule_code.starts_with("BND-MIGRATE")
+        || rule_code.starts_with("BND-CLEAN-TREE")
+        || rule_code.starts_with("BND-ALLOWLIST-BIJ")
+        || rule_code.starts_with("BND-LINTER-SELF")
     {
         RulePriorityTier::ArchitecturalPurity
     } else {
@@ -182,5 +335,201 @@ mod tests {
         assert!(RulePriorityTier::DataIntegrityAndDDIA > RulePriorityTier::UserPsychologyAndUX);
         assert!(RulePriorityTier::UserPsychologyAndUX > RulePriorityTier::PerformanceLatency);
         assert!(RulePriorityTier::PerformanceLatency > RulePriorityTier::ArchitecturalPurity);
+        for rule in [
+            "FC-GINA-001",
+            "RES-CUSTODY-001",
+            "RES-PII-001",
+            "SEC-HPKE-001",
+            "BND-ENT-001",
+            "AUTO-SANDBOX-001",
+            "AUTO-HONEST-001",
+            "AUTO-EVAL-PIN-001",
+            "AIS-SYNC-001",
+            "AIS-BIN-ATTEST-001",
+            "K8S-PSS-001",
+            "K8S-NETPOL-001",
+            "K8S-VAP-POD-001",
+            "RAW-HTTP-001",
+            "RUST-UNSAFE-URING-001",
+            "CRYPTO-KDF-BOUND-001",
+            "FS-ATOMIC-001",
+            "SRV-AUTH-ENV-001",
+            "SRV-EBPF-EXEC-001",
+            "REPO-SEP-001",
+            "AUTO-STAT-001",
+            "AUTO-STAT-002",
+            "AUTO-QUIESCE-001",
+            "AUTO-DRIFT-001",
+            "AUTO-WINDOW-PSI-001",
+            "AUTO-SPEND-001",
+            "AUTO-CONTEMP-001",
+            "AUTO-SUPERIORITY-001",
+            "AUTO-WARMUP-001",
+            "DOCKER-SEC-001",
+            "DOCKER-SEC-002",
+            "DOCKER-DIGEST-001",
+            "SYSTEMD-SWAP-001",
+            "SEC-MEM-001",
+            "SEC-ARGV-001",
+            "PROM-ATOMIC-001",
+            "SRV-CONSENSUS-002",
+            "SRV-CONSENSUS-003",
+            "SRV-CONSENSUS-004",
+            "SRV-SQLITE-LOCK-001",
+            "DR-HYDRATE-001",
+            "DR-HYDRATE-002",
+            "DR-SANDBOX-001",
+            "HW-RAT-001",
+            "HW-BOOT-001",
+            "CRYPTO-SHIGV2-001",
+            "SRV-EBPF-EXEC-002",
+            "SRV-EBPF-DROP-001",
+            "K8S-VAP-POD-002",
+            "FS-ATOMIC-002",
+            "FS-ATOMIC-003",
+            "FS-ATOMIC-004",
+            "REPO-SEP-002",
+            "REPO-SEP-003",
+            "REPO-SEP-004",
+            "REPO-SEP-005",
+            "REPO-SEP-006",
+            "FORMAL-VACUITY-001",
+            "FORMAL-AXIOM-001",
+            "SRV-CNI-001",
+            "SRV-CONSENSUS-001",
+            "SRV-DO-GATE-001",
+            "SRV-CGROUP-001",
+            "SRV-SQL-CLI-001",
+            "DR-PREFIX-001",
+            "SRV-APP-001",
+            "RES-HERMETIC-001",
+            "RES-MANIFEST-001",
+            "RES-CARGO-001",
+            "RES-SHRED-001",
+            "RES-PII-002",
+            "SEC-PROMOTER-001",
+            "BND-REPO-001",
+            "RAW-HTTP-001",
+            "RUST-UNSAFE-URING-001",
+            "AUTO-VAULT-001",
+            "AUTO-COLDSTART-001",
+            "PATH-TRAV-001",
+            "AGENT-SQL-001",
+            "MCP-VERIFY-001",
+            "MCP-X402-ORDER-001",
+            "SERDE-WIRE-001",
+            "ASYNC-MUTEX-001",
+            "ASYNC-CANCEL-001",
+            "ATOMIC-ORDER-001",
+            "BLOCKING-IO-001",
+            "HTTP-BOUND-001",
+            "AST-NUM-DIV-001",
+            "FLOAT-NAN-001",
+            "DISC-HORIZ-001",
+            "FC-PORTABLE-001",
+            "PROTO-ISO-001",
+            "SEC-EXEC-DESER-001",
+            "RES-CAUSAL-DSP-001",
+            "SEC-CONTAINER-PHI-001",
+            "SEC-VAULT-TAIL-001",
+            "POT-FLOAT-LOOP-001",
+            "TEST-VACUITY-001",
+            "PKG-HERMETIC-001",
+            "BND-REPO-002",
+            "BND-PALLET-001",
+            "FC-GINA-002",
+            "AUTO-SANDBOX-002",
+            "CRYPTO-HPKE-AAD-001",
+            "RES-CAUSAL-DSP-002",
+            "SEC-EXEC-DESER-002",
+            "SEC-PY-TMP-001",
+            "DB-PY-DROP-001",
+            "STAT-FDR-NAN-001",
+            "BND-SUBWS-LOCK-001",
+            "BND-MIGRATE-001",
+            "BND-ALLOWLIST-BIJ-001",
+            "AUTO-SANDBOX-003",
+            "DB-SQLITE-MIGRATE-002",
+            "STAT-HYP-GUARD-002",
+            "CRYPTO-HPKE-SUITE-002",
+            "FORMAL-LEAN-002",
+            "CRYPTO-AUDIT-CHAIN-001",
+            "RES-SHRED-002",
+            "STAT-SKIP-ATTRITION-001",
+            "POT-INDEX-LOOP-002",
+            "BND-LINTER-SELF-001",
+            "RES-PGX-PGS-001",
+            "RES-POLICY-GATE-001",
+            "SEC-MANIFEST-BIJ-001",
+            "CRYPTO-HPKE-DIGEST-002",
+            "SEC-PY-TMP-002",
+            "AUTO-SANDBOX-004",
+            "POT-SHRED-LOOP-001",
+            "CI-YAML-DUPKEY-001",
+            "BND-CLEAN-TREE-001",
+            "SEC-VAULT-PATH-001",
+            "SEC-YAML-SPEC-001",
+            "SEC-EDGE-CT-001",
+            "BIO-VCF-NORM-001",
+            "BND-PORTABLE-MCP-001",
+            "SEC-BOOT-CRYPT-001",
+            "SEC-HTTP-RANGE-001",
+            "STAT-CR1-RANK-001",
+            "AST-CCN-001",
+            "METRIC-CCN-001",
+            "BND-ENT-009",
+            "DR-DEGRADED-MIRROR-001",
+            "EDGE-PROVENANCE-001",
+            "AUTO-CAND-SHA-001",
+            "AUTO-SUBPROC-TIMEOUT-001",
+            "BND-AIS-BLEED-001",
+            "HOST-ISO-002",
+            "COMMERCIAL-CARGO-DAG-001",
+            "FOUNDATION-SYNC-PARITY-001",
+            "CRYPTO-DEBUG-ASSERT-001",
+            "COOKIE-RFC6265-GRAMMAR-001",
+            "TEST-VACUITY-002",
+            "K8S-NS-TOMBSTONE-001",
+            "K8S-NETPOL-ENTITY-002",
+            "AIS-TOPO-CAP-001",
+            "CRYPTO-PCS-001",
+            "VAULT-DEK-EXFIL-001",
+            "HOST-ISO-003",
+            "HEX-PORTS-PURITY-001",
+            "FOUNDATION-DAG-001",
+            "AUTO-AST-CLEAN-001",
+            "AUTO-EVAL-DIR-PIN-001",
+            "AIS-CORE-ZERO-COMMERCIAL-001",
+            "SEC-UNIVERSAL-SCRIPT-SAFE-001",
+            "FOUNDATION-SYNC-GUARD-002",
+            "SIM-GINA-PURGE-001",
+            "SRV-CRI-CGROUP-002",
+            "HPKE-RFC9180-STRICT-001",
+            "SERVICE-AUTH-REPLAY-001",
+            "AUTORESEARCH-EVALUATOR-PIN-001",
+            "AIS-CORE-TOTAL-AGNOSTIC-002",
+            "VOTE-SERVICE-SECURITY-001",
+            "OAUTH-STATE-SINGLE-USE-001",
+            "PII-ENTITY-AAD-V2-001",
+            "TEST-ENV-MUTATION-SAFE-001",
+            "RECOURSE-ROUNDING-SUFFICIENCY-001",
+            "DP-BUDGET-CANONICAL-REFUND-001",
+            "AUTORESEARCH-GRADIENT-HEALTH-002",
+            "AIS-EMPIRICAL-PROVENANCE-001",
+            "SRV-SELF-DEPLOY-RESTART-001",
+            "SRV-KUBELET-RESERVE-001",
+            "SRV-PV-DOCKER-COUPLE-001",
+            "AUTO-CAPACITY-BUDGET-001",
+        ] {
+            assert_ne!(
+                classify_rule_tier(rule),
+                RulePriorityTier::ErgonomicConvenience,
+                "Rule {rule} must not fall back to ErgonomicConvenience"
+            );
+        }
+        assert_eq!(
+            classify_rule_tier("REPO-SEP-001"),
+            RulePriorityTier::SecurityAndPrivacy
+        );
     }
 }

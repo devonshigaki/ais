@@ -501,7 +501,7 @@ mod tests {
                         errs.push("postfix tls disabled".to_string());
                     }
                 }
-                if let Ok(v) = std::fs::read_to_string("/etc/freshcredit/mail-secrets.env") {
+                if let Ok(v) = std::fs::read_to_string("/etc/sovereign-mail/secrets.env") {
                     if v.trim().is_empty() {
                         errs.push("mail-secrets missing".to_string());
                     }

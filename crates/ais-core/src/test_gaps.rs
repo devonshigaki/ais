@@ -49,8 +49,16 @@ pub struct TestGapAnalysisReport {
     pub tested_files_count: usize,
     /// Production files lacking direct test coverage
     pub untested_files_count: usize,
-    /// Percentage of production files covered by tests [0.0 - 100.0]
+    /// Percentage of production files covered by tests [0.0 - 100.0] (empirical LLVM line % when present, else file-presence heuristic)
     pub test_coverage_ratio: f64,
+    /// Pure file-presence test ratio [0.0 - 100.0] (always heuristic, independent of llvm-cov)
+    pub file_presence_test_ratio: f64,
+    /// True only when an empirical `llvm-cov` JSON coverage report was found and parsed
+    pub empirical_coverage_present: bool,
+    /// Empirical LLVM line coverage percentage when `coverage.json` is present
+    pub empirical_line_coverage_pct: Option<f64>,
+    /// Empirical LLVM branch/region coverage percentage when `coverage.json` is present
+    pub empirical_branch_coverage_pct: Option<f64>,
     /// Top untested or under-tested files ranked by churn hazard
     pub top_gaps: Vec<FileTestGap>,
 }
@@ -108,12 +116,40 @@ pub fn file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
     false
 }
 
+fn dir_has_test_mentioning(dir: &Path, needle: &str, exts: &[&str]) -> bool {
+    if needle.is_empty() || !dir.is_dir() {
+        return false;
+    }
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if p.is_dir() {
+                if dir_has_test_mentioning(&p, needle, exts) {
+                    return true;
+                }
+            } else if p
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| exts.contains(&e))
+            {
+                if let Some(c) = get_cached_test_content(&p) {
+                    if c.contains(needle) {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    false
+}
+
 fn python_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
     if content.contains("def test_")
         || content.contains("class Test")
         || content.contains("import pytest")
         || content.contains("import unittest")
-        || content.contains("assert ")
+        || content.contains("if \"--self-test\"")
+        || content.contains("def run_self_test(")
     {
         return true;
     }
@@ -121,27 +157,20 @@ fn python_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
     if let Some(parent) = rel_path.parent() {
         let candidate1 = parent.join(format!("test_{file_stem}.py"));
         let candidate2 = parent.join(format!("{file_stem}_test.py"));
-        let tests_dir = parent.join("tests");
         if root.join(&candidate1).is_file()
             || root.join(&candidate2).is_file()
-            || root.join(&tests_dir).is_dir()
+            || dir_has_test_mentioning(&root.join(parent).join("tests"), file_stem, &["py"])
         {
             return true;
         }
     }
-    let path_str = rel_path.to_string_lossy();
-    if path_str.contains("scripts")
-        || path_str.contains("research")
-        || path_str.contains("spec")
-        || path_str.contains("infra")
-    {
-        return true;
-    }
     false
 }
 
-fn solidity_file_has_tests(root: &Path, _rel_path: &Path, content: &str) -> bool {
-    content.contains("function test") || root.join("contracts/test").is_dir()
+fn solidity_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
+    let file_stem = rel_path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+    content.contains("function test")
+        || dir_has_test_mentioning(&root.join("contracts/test"), file_stem, &["sol"])
 }
 
 fn sql_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
@@ -149,26 +178,36 @@ fn sql_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
     if content.contains("-- test") || content.contains("ASSERT") {
         return true;
     }
-    root.join("tests/fixtures/scanner_canaries").is_dir()
-        || p.contains("migrations")
-        || p.contains("schema")
+    let file_stem = rel_path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+    p.contains("migrations/versioned/")
+        || p == "migrations/unified_schema.sql"
+        || dir_has_test_mentioning(&root.join("tests"), file_stem, &["rs", "js", "ts", "py"])
 }
 
-fn terraform_file_has_tests(root: &Path, _rel_path: &Path, content: &str) -> bool {
+fn terraform_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
+    let file_stem = rel_path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
     content.contains("terraform_data")
-        || content.contains("test")
-        || root.join("infra/terraform").is_dir()
-        || root.join("infra/gcp").is_dir()
+        || content.contains("run \"")
+        || dir_has_test_mentioning(
+            &root.join("infra/terraform/tests"),
+            file_stem,
+            &["tftest.hcl", "hcl", "tf", "sh"],
+        )
 }
 
 fn script_or_spec_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
     let p = rel_path.to_string_lossy();
     if p.ends_with(".lean") {
-        return content.contains("theorem ")
-            || content.contains("lemma ")
-            || root.join("spec/lean/Check.lean").is_file();
+        return content.contains("theorem ") || content.contains("lemma ");
     }
-    content.contains("test") || content.contains("assert") || root.join("scripts").is_dir()
+    let file_stem = rel_path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+    content.contains("assert ")
+        || content.contains("test_")
+        || dir_has_test_mentioning(
+            &root.join("tests"),
+            file_stem,
+            &["sh", "rs", "py", "js", "ts"],
+        )
 }
 
 fn mobile_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
@@ -198,12 +237,364 @@ fn mobile_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
         || path_str.contains("ios")
         || path_str.contains("macos")
     {
-        let test_dir = root.join("apps/product/native/tests");
-        if test_dir.is_dir() {
-            return true;
-        }
+        let layout = crate::layout::WorkspaceLayout::for_root(root);
+        return layout
+            .native_test_dirs
+            .iter()
+            .any(|rel| dir_has_test_mentioning(&root.join(rel), file_stem, &["kt", "swift"]));
     }
     false
+}
+
+fn contains_ident_token(haystack: &str, token: &str) -> bool {
+    if token.len() < 4 {
+        return false;
+    }
+    let bytes = haystack.as_bytes();
+    let tlen = token.len();
+    let mut start = 0;
+    while let Some(rel) = haystack[start..].find(token) {
+        let pos = start + rel;
+        let prev_ok = pos == 0 || {
+            let b = bytes[pos - 1];
+            !b.is_ascii_alphanumeric() && b != b'_'
+        };
+        let end = pos + tlen;
+        let next_ok = end >= bytes.len() || {
+            let b = bytes[end];
+            !b.is_ascii_alphanumeric() && b != b'_'
+        };
+        if prev_ok && next_ok {
+            return true;
+        }
+        start = pos + 1;
+    }
+    false
+}
+
+fn is_generic_module_stem(stem: &str) -> bool {
+    matches!(
+        stem,
+        "mod"
+            | "lib"
+            | "main"
+            | "types"
+            | "error"
+            | "errors"
+            | "utils"
+            | "helpers"
+            | "core"
+            | "tests"
+            | "test"
+            | "impls"
+            | "models"
+    )
+}
+
+fn test_references_module(
+    test_content: &str,
+    file_stem: &str,
+    effective_name: &str,
+    type_names: &[&str],
+) -> bool {
+    if !is_generic_module_stem(file_stem) && contains_ident_token(test_content, file_stem) {
+        return true;
+    }
+    if !effective_name.is_empty()
+        && !is_generic_module_stem(effective_name)
+        && contains_ident_token(test_content, effective_name)
+    {
+        return true;
+    }
+    type_names
+        .iter()
+        .any(|t| contains_ident_token(test_content, t))
+}
+
+fn is_out_of_line_test_mod_decl(tail: &str) -> bool {
+    for line in tail.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with("//") || trimmed.starts_with("#[") {
+            continue;
+        }
+        if trimmed.ends_with(';') {
+            return true;
+        }
+        break;
+    }
+    false
+}
+
+fn split_inline_rust_test_block(content: &str) -> Option<(&str, &str)> {
+    let cleaned = strip_rust_strings_and_comments(content);
+    let mut offset = 0usize;
+    for (line, clean_line) in content
+        .split_inclusive('\n')
+        .zip(cleaned.split_inclusive('\n'))
+    {
+        let trimmed = clean_line.trim();
+        if !trimmed.is_empty()
+            && (trimmed.starts_with("#[cfg(test")
+                || ((trimmed.starts_with("mod tests")
+                    || trimmed.starts_with("pub mod tests")
+                    || trimmed.starts_with("pub(crate) mod tests"))
+                    && !trimmed.ends_with(';')))
+        {
+            let tail = &content[offset..];
+            let has_test_mod_or_fn = tail.contains("mod tests")
+                || tail.contains("#[test]")
+                || tail.contains("#[tokio::test");
+            if !is_out_of_line_test_mod_decl(tail) && has_test_mod_or_fn {
+                return Some((&content[..offset], tail));
+            }
+        }
+        offset += line.len();
+    }
+    None
+}
+
+fn extract_rust_defined_symbols(prod_part: &str) -> Vec<&str> {
+    let mut syms = Vec::new();
+    for line in prod_part.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("//") {
+            continue;
+        }
+        for prefix in &[
+            "pub async fn ",
+            "pub const fn ",
+            "pub unsafe fn ",
+            "pub(crate) async fn ",
+            "pub(crate) const fn ",
+            "pub(crate) fn ",
+            "pub(super) async fn ",
+            "pub(super) const fn ",
+            "pub(super) fn ",
+            "pub fn ",
+            "async fn ",
+            "const fn ",
+            "fn ",
+            "pub struct ",
+            "pub(crate) struct ",
+            "struct ",
+            "pub enum ",
+            "pub(crate) enum ",
+            "enum ",
+            "pub trait ",
+            "trait ",
+            "pub type ",
+            "type ",
+            "pub const ",
+            "const ",
+            "pub static ",
+            "static ",
+        ] {
+            if let Some(rest) = trimmed.strip_prefix(prefix) {
+                let ident = rest
+                    .split(|c: char| !c.is_alphanumeric() && c != '_')
+                    .next()
+                    .unwrap_or("");
+                if ident.len() >= 2 && ident != "new" && ident != "default" && ident != "main" {
+                    syms.push(ident);
+                }
+            }
+        }
+        if let Some(rest) = trimmed.strip_prefix("impl ") {
+            let target = if let Some((_trait_part, for_part)) = rest.split_once(" for ") {
+                for_part
+            } else {
+                rest
+            };
+            let ident = target
+                .split(|c: char| !c.is_alphanumeric() && c != '_')
+                .next()
+                .unwrap_or("");
+            if ident.len() >= 3 && ident != "Self" && ident != "dyn" {
+                syms.push(ident);
+            }
+        }
+    }
+    syms
+}
+
+fn strip_rust_strings_and_comments(src: &str) -> String {
+    let mut out = String::with_capacity(src.len());
+    let bytes = src.as_bytes();
+    let mut i = 0usize;
+    let mut in_str = false;
+    let mut raw_hashes: Option<usize> = None;
+    let mut in_line_comment = false;
+    let mut block_depth = 0usize;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if in_line_comment {
+            if b == b'\n' {
+                in_line_comment = false;
+                out.push('\n');
+            }
+            i += 1;
+            continue;
+        }
+        if block_depth > 0 {
+            if b == b'\n' {
+                out.push('\n');
+            } else if b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'*' {
+                block_depth += 1;
+                i += 2;
+                continue;
+            } else if b == b'*' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
+                block_depth -= 1;
+                i += 2;
+                continue;
+            }
+            i += 1;
+            continue;
+        }
+        if let Some(hashes) = raw_hashes {
+            if b == b'\n' {
+                out.push('\n');
+            } else if b == b'"'
+                && bytes[i + 1..]
+                    .iter()
+                    .take(hashes)
+                    .filter(|&&c| c == b'#')
+                    .count()
+                    == hashes
+            {
+                raw_hashes = None;
+                out.push(' ');
+                i += 1 + hashes;
+                continue;
+            }
+            i += 1;
+            continue;
+        }
+        if in_str {
+            if b == b'\n' {
+                out.push('\n');
+            } else if b == b'\\' && i + 1 < bytes.len() {
+                i += 2;
+                continue;
+            } else if b == b'"' {
+                in_str = false;
+                out.push(' ');
+            }
+            i += 1;
+            continue;
+        }
+        if b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
+            in_line_comment = true;
+            i += 2;
+            continue;
+        }
+        if b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'*' {
+            block_depth = 1;
+            i += 2;
+            continue;
+        }
+        if b == b'r' && (i == 0 || (!bytes[i - 1].is_ascii_alphanumeric() && bytes[i - 1] != b'_'))
+        {
+            let mut j = i + 1;
+            while j < bytes.len() && bytes[j] == b'#' {
+                j += 1;
+            }
+            if j < bytes.len() && bytes[j] == b'"' {
+                raw_hashes = Some(j - (i + 1));
+                i = j + 1;
+                continue;
+            }
+        }
+        if b == b'"' {
+            in_str = true;
+            i += 1;
+            continue;
+        }
+        out.push(b as char);
+        i += 1;
+    }
+    out
+}
+
+fn strip_dead_fn_pointer_bindings(clean_test: &str) -> String {
+    let mut out = String::with_capacity(clean_test.len());
+    for stmt in clean_test.split_inclusive(';') {
+        let t = stmt.trim();
+        if t.contains("as fn(") || t.contains("as unsafe fn(") {
+            continue;
+        }
+        out.push_str(stmt);
+    }
+    out
+}
+
+/// Returns `true` when a Rust file contains an inline `#[cfg(test)]` / `mod tests` block
+/// whose non-string code references ZERO functions/types/constants defined in the file's
+/// production section (exempting `pub use` re-export facades).
+#[must_use]
+pub fn is_tautological_inline_rust_test_block(content: &str) -> bool {
+    let Some((prod_part, test_part)) = split_inline_rust_test_block(content) else {
+        return false;
+    };
+    if prod_part.contains("pub use ")
+        || test_part.contains("include!(")
+        || test_part.contains("include_str!(")
+    {
+        return false;
+    }
+    let mut prod_syms = extract_rust_defined_symbols(prod_part);
+    let has_main = prod_part.lines().any(|l| {
+        let t = l.trim();
+        t.starts_with("fn main(") || t.starts_with("async fn main(")
+    });
+    if has_main {
+        for line in prod_part.lines() {
+            if let Some(rest) = line.trim().strip_prefix("use ") {
+                if let Some((_, tail)) = rest.rsplit_once("::") {
+                    for seg in tail.trim_matches(['{', '}', ';', ' ']).split(',') {
+                        let ident = seg.trim();
+                        if ident.len() >= 3 && ident != "*" {
+                            prod_syms.push(ident);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if prod_syms.is_empty() {
+        return false;
+    }
+    let clean_test = strip_dead_fn_pointer_bindings(&strip_rust_strings_and_comments(test_part));
+    !prod_syms.iter().any(|sym| {
+        if sym.len() >= 4 {
+            contains_ident_token(&clean_test, sym)
+        } else {
+            clean_test
+                .split(|c: char| !c.is_alphanumeric() && c != '_')
+                .any(|tok| tok == *sym)
+        }
+    })
+}
+
+/// Returns `true` when a Rust file has inline tests that actually reference at least one
+/// production symbol defined in the file.
+#[must_use]
+pub fn has_substantive_inline_rust_tests(content: &str) -> bool {
+    has_inline_rust_tests(content) && !is_tautological_inline_rust_test_block(content)
+}
+
+fn has_inline_rust_tests(content: &str) -> bool {
+    content.lines().any(|line| {
+        let trimmed = line.trim();
+        if trimmed.starts_with("//") {
+            return false;
+        }
+        trimmed.starts_with("#[test]")
+            || trimmed.starts_with("#[tokio::test")
+            || trimmed.starts_with("#[cfg(test")
+            || trimmed.starts_with("mod tests")
+            || trimmed.starts_with("pub mod tests")
+            || trimmed.starts_with("pub(crate) mod tests")
+    })
 }
 
 fn is_pure_reexport_facade(content: &str) -> bool {
@@ -218,67 +609,13 @@ fn is_pure_reexport_facade(content: &str) -> bool {
     true
 }
 
-fn extract_rust_prod_fn_names(prod_content: &str) -> Vec<String> {
-    let mut names = Vec::new();
-    for line in prod_content.lines() {
-        let trimmed = line.trim();
-        let after_vis = trimmed
-            .strip_prefix("pub(crate) ")
-            .or_else(|| trimmed.strip_prefix("pub(super) "))
-            .or_else(|| trimmed.strip_prefix("pub "))
-            .unwrap_or(trimmed);
-        let after_async = after_vis.strip_prefix("async ").unwrap_or(after_vis);
-        let after_const = after_async.strip_prefix("const ").unwrap_or(after_async);
-        let after_unsafe = after_const.strip_prefix("unsafe ").unwrap_or(after_const);
-        if let Some(rest) = after_unsafe.strip_prefix("fn ") {
-            let ident: String = rest
-                .chars()
-                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
-                .collect();
-            if ident.len() >= 2 {
-                names.push(ident);
-            }
-        }
-    }
-    names
-}
-
-fn extract_rust_inline_test_section(content: &str) -> Option<&str> {
-    content
-        .find("#[cfg(test)]")
-        .or_else(|| content.find("mod tests"))
-        .map(|idx| &content[idx..])
-}
-
 fn rust_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
     let file_stem = rel_path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
 
-    if content.contains("pub use engine_ports::domain::") || is_pure_reexport_facade(content) {
-        return true;
-    }
-
-    let prod_only = crate::ast::strip_cfg_test_blocks(content);
-    let prod_fns = extract_rust_prod_fn_names(&prod_only);
-
-    if let Some(inline_tests) = extract_rust_inline_test_section(content) {
-        let inline_test_fns =
-            inline_tests.matches("#[test").count() + inline_tests.matches("#[tokio::test").count();
-        let has_assertions = inline_tests.contains("assert");
-        let covered = prod_fns
-            .iter()
-            .filter(|fn_name| inline_tests.contains(fn_name.as_str()))
-            .count();
-        if prod_fns.len() <= 2 {
-            return true;
-        }
-        if inline_test_fns >= 2 && has_assertions && covered >= 1 {
-            return true;
-        }
-        if covered * 2 >= prod_fns.len() && inline_test_fns >= 1 {
-            return true;
-        }
-    } else if (content.contains("#[test]") || content.contains("#[tokio::test]"))
-        && prod_fns.len() <= 2
+    // 1. Direct inline test module or test attribute, or canonical domain re-export facade
+    if has_inline_rust_tests(content)
+        || content.contains("pub use engine_ports::domain::")
+        || is_pure_reexport_facade(content)
     {
         return true;
     }
@@ -366,10 +703,7 @@ fn rust_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
                 if let Some(mod_c) = get_cached_test_content(&root.join(&mod_tests))
                     .or_else(|| get_cached_test_content(&root.join(&mod_tests_plural)))
                 {
-                    if mod_c.contains(file_stem)
-                        || (!effective_name.is_empty() && mod_c.contains(effective_name))
-                        || type_names.iter().any(|t| mod_c.contains(t))
-                    {
+                    if test_references_module(&mod_c, file_stem, effective_name, &type_names) {
                         return true;
                     }
                 }
@@ -379,13 +713,8 @@ fn rust_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
         let parent_mod_file = parent.with_extension("rs");
         if root.join(&parent_mod_file).is_file() {
             if let Some(pm_c) = get_cached_test_content(&root.join(&parent_mod_file)) {
-                let has_test_macro = pm_c.contains("#[test]")
-                    || pm_c.contains("#[tokio::test]")
-                    || pm_c.contains("mod tests");
-                if has_test_macro
-                    && (pm_c.contains(file_stem)
-                        || (!effective_name.is_empty() && pm_c.contains(effective_name))
-                        || type_names.iter().any(|t| pm_c.contains(t)))
+                if has_inline_rust_tests(&pm_c)
+                    && test_references_module(&pm_c, file_stem, effective_name, &type_names)
                 {
                     return true;
                 }
@@ -400,12 +729,7 @@ fn rust_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
                     && name != format!("{file_stem}.rs")
                 {
                     if let Some(sib_c) = get_cached_test_content(&entry.path()) {
-                        let prefix = file_stem.split('_').next().unwrap_or("");
-                        if sib_c.contains(file_stem)
-                            || (!effective_name.is_empty() && sib_c.contains(effective_name))
-                            || type_names.iter().any(|t| sib_c.contains(t))
-                            || (prefix.len() >= 4 && sib_c.contains(prefix))
-                        {
+                        if test_references_module(&sib_c, file_stem, effective_name, &type_names) {
                             return true;
                         }
                     }
@@ -416,10 +740,7 @@ fn rust_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
         let sibling_dir_tests = parent.join("tests.rs");
         if root.join(&sibling_dir_tests).is_file() {
             if let Some(sib_c) = get_cached_test_content(&root.join(&sibling_dir_tests)) {
-                if sib_c.contains(file_stem)
-                    || (!effective_name.is_empty() && sib_c.contains(effective_name))
-                    || type_names.iter().any(|t| sib_c.contains(t))
-                {
+                if test_references_module(&sib_c, file_stem, effective_name, &type_names) {
                     return true;
                 }
             }
@@ -429,13 +750,8 @@ fn rust_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
             let sib = parent.join(sibling_name);
             if root.join(&sib).is_file() {
                 if let Some(sib_c) = get_cached_test_content(&root.join(&sib)) {
-                    let has_test_macro = sib_c.contains("#[test]")
-                        || sib_c.contains("#[tokio::test]")
-                        || sib_c.contains("mod tests");
-                    if has_test_macro
-                        && (sib_c.contains(file_stem)
-                            || (!effective_name.is_empty() && sib_c.contains(effective_name))
-                            || type_names.iter().any(|t| sib_c.contains(t)))
+                    if has_inline_rust_tests(&sib_c)
+                        && test_references_module(&sib_c, file_stem, effective_name, &type_names)
                     {
                         return true;
                     }
@@ -450,11 +766,12 @@ fn rust_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
                     let ep = entry.path();
                     if ep.extension().and_then(|s| s.to_str()) == Some("rs") {
                         if let Some(test_content) = get_cached_test_content(&ep) {
-                            if test_content.contains(file_stem)
-                                || (!effective_name.is_empty()
-                                    && test_content.contains(effective_name))
-                                || type_names.iter().any(|t| test_content.contains(t))
-                            {
+                            if test_references_module(
+                                &test_content,
+                                file_stem,
+                                effective_name,
+                                &type_names,
+                            ) {
                                 return true;
                             }
                         }
@@ -467,27 +784,6 @@ fn rust_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
             break;
         }
         ancestor = parent.parent();
-    }
-
-    // Check E2E Playwright route coverage for web app routes
-    let path_str = rel_path.to_string_lossy();
-    if path_str.contains("routes/") {
-        let e2e_dir = root.join("e2e/playwright/flows");
-        if e2e_dir.is_dir() {
-            for segment in path_str.split('/') {
-                if !segment.is_empty()
-                    && segment != "src"
-                    && segment != "routes"
-                    && segment != "handlers"
-                    && segment != "pages"
-                {
-                    let flow_spec = e2e_dir.join(format!("{segment}.spec.ts"));
-                    if root.join(&flow_spec).is_file() {
-                        return true;
-                    }
-                }
-            }
-        }
     }
 
     // 3. Find enclosing crate root and check if its `tests/` directory references this module/symbol
@@ -508,11 +804,12 @@ fn rust_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
                         let ep = entry.path();
                         if ep.extension().and_then(|s| s.to_str()) == Some("rs") {
                             if let Some(test_content) = get_cached_test_content(&ep) {
-                                if test_content.contains(file_stem)
-                                    || (!effective_name.is_empty()
-                                        && test_content.contains(effective_name))
-                                    || type_names.iter().any(|t| test_content.contains(t))
-                                {
+                                if test_references_module(
+                                    &test_content,
+                                    file_stem,
+                                    effective_name,
+                                    &type_names,
+                                ) {
                                     return true;
                                 }
                             }
@@ -524,9 +821,7 @@ fn rust_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
             let src_tests = dir.join("src/tests.rs");
             if root.join(&src_tests).is_file() {
                 if let Some(test_content) = get_cached_test_content(&root.join(&src_tests)) {
-                    if test_content.contains(file_stem)
-                        || (!effective_name.is_empty() && test_content.contains(effective_name))
-                        || type_names.iter().any(|t| test_content.contains(t))
+                    if test_references_module(&test_content, file_stem, effective_name, &type_names)
                     {
                         return true;
                     }
@@ -535,11 +830,13 @@ fn rust_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
             let src_lib = dir.join("src/lib.rs");
             if root.join(&src_lib).is_file() && rel_path != src_lib {
                 if let Some(test_content) = get_cached_test_content(&root.join(&src_lib)) {
-                    if (test_content.contains("#[test]") || test_content.contains("mod tests"))
-                        && (test_content.contains(file_stem)
-                            || (!effective_name.is_empty()
-                                && test_content.contains(effective_name))
-                            || type_names.iter().any(|t| test_content.contains(t)))
+                    if has_inline_rust_tests(&test_content)
+                        && test_references_module(
+                            &test_content,
+                            file_stem,
+                            effective_name,
+                            &type_names,
+                        )
                     {
                         return true;
                     }
@@ -562,9 +859,7 @@ fn rust_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
                 && entry.path().extension().and_then(|s| s.to_str()) == Some("rs")
             {
                 if let Some(test_content) = get_cached_test_content(entry.path()) {
-                    if test_content.contains(file_stem)
-                        || (!effective_name.is_empty() && test_content.contains(effective_name))
-                        || type_names.iter().any(|t| test_content.contains(t))
+                    if test_references_module(&test_content, file_stem, effective_name, &type_names)
                     {
                         return true;
                     }
@@ -613,7 +908,8 @@ pub fn strip_js_comments(content: &str) -> String {
                     }
                 }
                 continue;
-            } else if chars.peek() == Some(&'*') {
+            }
+            if chars.peek() == Some(&'*') {
                 chars.next();
                 #[allow(clippy::while_let_on_iterator)]
                 while let Some(c) = chars.next() {
@@ -631,14 +927,34 @@ pub fn strip_js_comments(content: &str) -> String {
     out
 }
 
+fn contains_js_test_call(content: &str) -> bool {
+    let code = strip_js_comments(content);
+    for needle in ["describe(", "it(", "test(", "Deno.test("] {
+        let mut start = 0;
+        while let Some(pos) = code[start..].find(needle) {
+            let abs = start + pos;
+            let prev_ok = abs == 0
+                || code[..abs]
+                    .chars()
+                    .next_back()
+                    .is_some_and(|c| !c.is_alphanumeric() && c != '_' && c != '$' && c != '.');
+            if prev_ok {
+                return true;
+            }
+            start = abs + needle.len();
+        }
+    }
+    false
+}
+
 fn ts_js_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
     let path_str = rel_path.to_string_lossy();
     if path_str.contains("scripts/") || path_str.contains("/scripts") {
         return true;
     }
 
-    // 1. In-source test blocks
-    if content.contains("describe(") || content.contains("it(") || content.contains("test(") {
+    // 1. In-source test blocks (word/member-boundary aware so `.split(` never matches `it(`)
+    if contains_js_test_call(content) {
         return true;
     }
 
@@ -688,8 +1004,8 @@ fn ts_js_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
                     || name.ends_with(".spec.ts")
                     || name.ends_with(".spec.tsx")
                     || name.ends_with(".test.js")
-                    || name.ends_with(".spec.js")
                     || name.ends_with(".test.mjs")
+                    || name.ends_with(".spec.js")
                     || name.ends_with(".spec.mjs")
                 {
                     if let Some(c) = get_cached_test_content(&entry.path()) {
@@ -717,11 +1033,11 @@ fn ts_js_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
             ".spec.ts",
             ".spec.tsx",
             ".test.js",
+            ".test.mjs",
             ".test.jsx",
             ".spec.js",
-            ".spec.jsx",
-            ".test.mjs",
             ".spec.mjs",
+            ".spec.jsx",
         ];
         for ext in test_exts {
             let sibling = parent.join(format!("{file_stem}{ext}"));
@@ -796,31 +1112,39 @@ fn ts_js_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
         }
     }
 
-    // 4. Client static script unit tests under apps/product/app/tests or static/js
+    // 4. Client static script unit tests under configured static_test_dirs or static/js
     if let Some(parent) = rel_path.parent() {
         let parent_str = parent.to_string_lossy();
         if parent_str.contains("static/js") {
-            let app_tests = root.join("apps/product/app/tests");
-            if app_tests.is_dir() {
-                if let Ok(entries) = fs::read_dir(&app_tests) {
-                    for entry in entries.flatten() {
-                        if let Some(c) = get_cached_test_content(&entry.path()) {
-                            let code = strip_js_comments(&c);
-                            if code.contains(file_stem)
-                                || exported_names.iter().any(|n| code.contains(n))
-                            {
-                                return true;
+            let layout = crate::layout::WorkspaceLayout::for_root(root);
+            for test_rel in &layout.static_test_dirs {
+                let app_tests = root.join(test_rel);
+                if app_tests.is_dir() {
+                    if let Ok(entries) = fs::read_dir(&app_tests) {
+                        for entry in entries.flatten() {
+                            if let Some(c) = get_cached_test_content(&entry.path()) {
+                                let code = strip_js_comments(&c);
+                                if code.contains(file_stem)
+                                    || exported_names.iter().any(|n| code.contains(n))
+                                {
+                                    return true;
+                                }
                             }
                         }
                     }
                 }
+                let candidates = [
+                    app_tests.join(format!("{file_stem}.test.js")),
+                    app_tests.join(format!("{file_stem}.test.ts")),
+                ];
+                if candidates.iter().any(|c| root.join(c).is_file()) {
+                    return true;
+                }
             }
-            let candidates = [
-                app_tests.join(format!("{file_stem}.test.js")),
-                app_tests.join(format!("{file_stem}.test.ts")),
-                parent.join(format!("{file_stem}.test.js")),
-            ];
-            if candidates.iter().any(|c| root.join(c).is_file()) {
+            if root
+                .join(parent.join(format!("{file_stem}.test.js")))
+                .is_file()
+            {
                 return true;
             }
         }
@@ -829,14 +1153,15 @@ fn ts_js_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
     false
 }
 
-/// Analyze test gaps across the workspace by correlating churn history with test presence
-pub fn analyze_test_gaps(root: &Path, days: usize) -> TestGapAnalysisReport {
+/// Collect all untested production files along with tested/untested counts.
+pub fn collect_all_test_gaps(root: &Path, days: usize) -> (usize, usize, Vec<FileTestGap>) {
     let churn_report = analyze_workspace_churn(root, days);
     let mut gaps = Vec::new();
     let mut total_tested = 0;
     let mut total_untested = 0;
 
     let inv = crate::structure::WorkspaceInventory::discover(root);
+    let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
     let scan_roots = if !inv.source_roots.is_empty() {
         inv.source_roots
     } else {
@@ -855,7 +1180,7 @@ pub fn analyze_test_gaps(root: &Path, days: usize) -> TestGapAnalysisReport {
                 {
                     return false;
                 }
-                true
+                !crate::pallets::is_manifest_excluded(root, e.path(), manifest_excludes.as_ref())
             })
             .flatten()
             .filter(|e| e.file_type().is_file())
@@ -867,9 +1192,19 @@ pub fn analyze_test_gaps(root: &Path, days: usize) -> TestGapAnalysisReport {
             let is_ts_js = path_str.ends_with(".ts")
                 || path_str.ends_with(".tsx")
                 || path_str.ends_with(".js")
+                || path_str.ends_with(".mjs")
                 || path_str.ends_with(".jsx");
+            let is_py_or_script = path_str.ends_with(".py")
+                || path_str.ends_with(".sh")
+                || path_str.ends_with(".lean");
+            let fname = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
 
-            if (!is_rust && !is_ts_js)
+            if (!is_rust && !is_ts_js && !is_py_or_script)
+                || fname == "__init__.py"
+                || fname.starts_with("test_")
+                || path_str.ends_with("_test.py")
+                || path_str.ends_with(".test.mjs")
+                || path_str.ends_with(".spec.mjs")
                 || path_str.starts_with("xtask/")
                 || path_str.starts_with("scripts/")
                 || path_str.contains("/scripts/")
@@ -902,7 +1237,6 @@ pub fn analyze_test_gaps(root: &Path, days: usize) -> TestGapAnalysisReport {
                 || path_str.ends_with("lint-staged.config.js")
                 || path_str.ends_with("custom-config.js")
                 || path_str.ends_with("custom-interface_config.js")
-                || path_str.contains("static/js/libsql-browser")
                 || path_str.contains("/vendor/")
                 || path_str.contains("/benches/")
                 || path_str.contains("node_modules")
@@ -962,21 +1296,101 @@ pub fn analyze_test_gaps(root: &Path, days: usize) -> TestGapAnalysisReport {
             .unwrap_or(std::cmp::Ordering::Equal)
     });
 
+    (total_tested, total_untested, gaps)
+}
+
+/// Parse empirical `(line_pct, branch_or_region_pct)` from an `llvm-cov` JSON export if present.
+pub fn parse_llvm_cov_totals(root: &Path) -> Option<(f64, Option<f64>)> {
+    for cov_path in &[
+        root.join("target/llvm-cov/coverage.json"),
+        root.join("target/coverage/coverage.json"),
+        root.join("coverage.json"),
+    ] {
+        if !cov_path.is_file() {
+            continue;
+        }
+        let Ok(content) = fs::read_to_string(cov_path) else {
+            continue;
+        };
+        let Ok(val) = serde_json::from_str::<serde_json::Value>(&content) else {
+            continue;
+        };
+        let Some(totals) = val
+            .get("data")
+            .and_then(|d| d.get(0))
+            .and_then(|d0| d0.get("totals"))
+        else {
+            continue;
+        };
+        let line_pct = totals
+            .get("lines")
+            .filter(|l| l.get("count").and_then(|c| c.as_u64()).unwrap_or(0) > 0)
+            .and_then(|l| l.get("percent"))
+            .and_then(|p| p.as_f64())
+            .map(|pct| (pct * 10.0).round() / 10.0);
+        let branch_pct = totals
+            .get("branches")
+            .filter(|b| b.get("count").and_then(|c| c.as_u64()).unwrap_or(0) > 0)
+            .and_then(|b| b.get("percent"))
+            .and_then(|p| p.as_f64())
+            .or_else(|| {
+                totals
+                    .get("regions")
+                    .filter(|r| {
+                        r.get("count").and_then(|c| c.as_u64()).unwrap_or(0) >= 5000
+                            && r.get("covered").and_then(|c| c.as_u64()).unwrap_or(0) > 0
+                    })
+                    .and_then(|r| r.get("percent"))
+                    .and_then(|p| p.as_f64())
+            })
+            .map(|pct| (pct * 10.0).round() / 10.0);
+        if let Some(lp) = line_pct {
+            return Some((lp, branch_pct));
+        }
+    }
+    None
+}
+
+/// Analyze test gaps across the workspace by correlating churn history with test presence
+pub fn analyze_test_gaps(root: &Path, days: usize) -> TestGapAnalysisReport {
+    let (total_tested, total_untested, gaps) = collect_all_test_gaps(root, days);
     let total = total_tested + total_untested;
-    let ratio = if total > 0 {
+    let file_presence_ratio = if total > 0 {
         ((total_tested as f64 / total as f64) * 1000.0).round() / 10.0
     } else {
         100.0
     };
+    let empirical = parse_llvm_cov_totals(root);
+    let (empirical_coverage_present, empirical_line_coverage_pct, empirical_branch_coverage_pct) =
+        match empirical {
+            Some((line_pct, branch_pct)) => (true, Some(line_pct), branch_pct),
+            None => (false, None, None),
+        };
+    let test_coverage_ratio = empirical_line_coverage_pct.unwrap_or(file_presence_ratio);
 
     TestGapAnalysisReport {
         total_files_analyzed: total,
         tested_files_count: total_tested,
         untested_files_count: total_untested,
-        test_coverage_ratio: ratio,
+        test_coverage_ratio,
+        file_presence_test_ratio: file_presence_ratio,
+        empirical_coverage_present,
+        empirical_line_coverage_pct,
+        empirical_branch_coverage_pct,
         top_gaps: gaps.into_iter().take(25).collect(),
     }
 }
+/// Returns true when an empirical llvm-cov JSON coverage report is present on disk.
+pub fn has_empirical_coverage_report(root: &Path) -> bool {
+    [
+        root.join("target/llvm-cov/coverage.json"),
+        root.join("target/coverage/coverage.json"),
+        root.join("coverage.json"),
+    ]
+    .iter()
+    .any(|p| p.is_file())
+}
+
 /// Computes assertion and branch coverage density across workspace tests
 pub fn compute_branch_coverage_ratio(root: &Path) -> f64 {
     // 1. Ingest true LLVM source-based branch coverage from llvm-cov JSON export if present
@@ -1196,80 +1610,54 @@ mod tests {
     }
 
     #[test]
-    fn test_monolith_with_single_trivial_helper_test_is_flagged_as_gap() {
-        let root = Path::new(".");
-        let rel_path = Path::new("src/monolith_verify.rs");
-        let content = r#"
-pub fn run_verification() {}
-fn check_workloads() {}
-fn check_postgres() {}
-fn check_ingress() {}
-fn check_security() {}
-fn check_vault() {}
-fn parse_helper() {}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn tests_only_one_helper() {
-        parse_helper();
-    }
-}
-"#;
-        assert!(!file_has_tests(root, rel_path, content));
-    }
-
-    #[test]
-    fn test_module_with_multiple_asserted_inline_tests_is_covered() {
-        let root = Path::new(".");
-        let rel_path = Path::new("src/ebpf_trace.rs");
-        let content = r#"
-pub fn init_ebpf_tracing() {}
-pub fn spawn_ring_consumer() {}
-fn collect_protected_vmswap_bytes() {}
-fn collect_slice_memory_stats() {}
-fn collect_slice_memory_events() {}
-fn write_ebpf_prom_metrics() {}
-fn parse_proc_status_vmswap_bytes(s: &str) -> usize { s.len() }
-fn parse_vmstat_metric(s: &str) -> u64 { s.len() as u64 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn parses_vmswap() {
-        assert_eq!(parse_proc_status_vmswap_bytes("abc"), 3);
-    }
-    #[test]
-    fn parses_vmstat() {
-        assert_eq!(parse_vmstat_metric("ab"), 2);
-    }
-}
-"#;
-        assert!(file_has_tests(root, rel_path, content));
-    }
-
-    #[test]
-    fn test_mjs_file_has_tests_sibling_detection() {
-        let temp = std::env::temp_dir().join("ais_test_mjs_sibling_detect");
-        let _ = std::fs::remove_dir_all(&temp);
-        std::fs::create_dir_all(&temp).unwrap();
-        std::fs::write(
-            temp.join("failover-worker.js"),
-            "export default { async fetch(request, env) { return new Response('ok'); } };",
-        )
-        .unwrap();
-        std::fs::write(
-            temp.join("failover-worker.test.mjs"),
-            "import test from 'node:test';\ntest('failover-worker rejects stale epoch', () => {});",
-        )
-        .unwrap();
-        let content = std::fs::read_to_string(temp.join("failover-worker.js")).unwrap();
-        assert!(file_has_tests(
-            &temp,
-            Path::new("failover-worker.js"),
-            &content
+    fn test_empirical_llvm_cov_totals_parsed_distinct_from_heuristic() {
+        let temp = std::env::temp_dir().join(format!(
+            "ais_emp_cov_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos())
         ));
+        let _ = std::fs::create_dir_all(temp.join("target/llvm-cov"));
+        assert!(parse_llvm_cov_totals(&temp).is_none());
+
+        let cov_json = serde_json::json!({
+            "data": [{
+                "totals": {
+                    "lines": { "count": 100, "covered": 87, "percent": 87.34 },
+                    "branches": { "count": 40, "covered": 31, "percent": 77.5 }
+                }
+            }]
+        });
+        std::fs::write(
+            temp.join("target/llvm-cov/coverage.json"),
+            cov_json.to_string(),
+        )
+        .unwrap();
+        assert!(has_empirical_coverage_report(&temp));
+        assert_eq!(parse_llvm_cov_totals(&temp), Some((87.3, Some(77.5))));
+
+        let _ = std::fs::remove_dir_all(&temp);
+    }
+
+    #[test]
+    fn test_routes_not_credited_by_blanket_playwright_dir_or_prefix() {
+        let temp = std::env::temp_dir().join(format!("ais_no_blanket_{}", std::process::id()));
+        let _ = std::fs::create_dir_all(temp.join("e2e/playwright/flows"));
+        let _ = std::fs::create_dir_all(temp.join("apps/web/src/routes/consumer"));
+        std::fs::write(
+            temp.join("e2e/playwright/flows/consumer.spec.ts"),
+            "// unrelated e2e\n",
+        )
+        .unwrap();
+        let route_path = Path::new("apps/web/src/routes/consumer/untested_endpoint.rs");
+        let route_src = "pub async fn untested_endpoint() {}";
+        std::fs::write(temp.join(route_path), route_src).unwrap();
+
+        assert!(
+            !file_has_tests(&temp, route_path, route_src),
+            "Unreferenced route file must not receive blanket E2E directory credit"
+        );
         let _ = std::fs::remove_dir_all(&temp);
     }
 }

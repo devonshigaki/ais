@@ -50,11 +50,24 @@ pub fn host_legal_entity(host: &str) -> Option<LegalEntity> {
     None
 }
 
+fn yaml_has_exact_kv(doc: &str, key: &str, expected: &str) -> bool {
+    doc.lines().any(|line| {
+        let code = line.split('#').next().unwrap_or("").trim();
+        let Some(rest) = code.strip_prefix(key) else {
+            return false;
+        };
+        let Some(val) = rest.trim_start().strip_prefix(':') else {
+            return false;
+        };
+        val.trim().trim_matches(['"', '\'']) == expected
+    })
+}
+
 fn service_namespace_legal_entity(url: &str) -> Option<LegalEntity> {
     let before_svc = url.split(".svc.cluster.local").next()?;
     let ns = before_svc.rsplit('.').next()?.trim();
     match ns {
-        "freshcredit" => Some(LegalEntity::FreshCreditInc),
+        "freshcredit" | "freshcredit-com" => Some(LegalEntity::FreshCreditInc),
         "freshcredit-org" => Some(LegalEntity::FreshCreditOrg),
         "freshcredit-xyz" => Some(LegalEntity::FreshCreditXyz),
         "zaplit" => Some(LegalEntity::ZaplitInc),
@@ -210,9 +223,9 @@ fn check_documenso_k8s_isolation(path: &Path, content: &str) -> Vec<Finding> {
     let mut seen_secrets: HashSet<String> = HashSet::new();
     let mut current_ns = String::new();
     for (idx, line) in content.lines().enumerate() {
-        let trimmed = line.trim();
+        let trimmed = line.split('#').next().unwrap_or("").trim();
         if let Some(ns) = trimmed.strip_prefix("namespace:") {
-            current_ns = ns.trim().trim_matches('"').to_string();
+            current_ns = ns.trim().trim_matches(['"', '\'']).to_string();
         }
         if trimmed.contains("secretKeyRef:") && line.contains("SIGN_DATABASE_URL") {
             if let Some(name_start) = line.find("name:") {
@@ -478,55 +491,79 @@ pub fn check_prometheus_entity_attribution(path: &Path, content: &str) -> Vec<Fi
     findings
 }
 
-/// Audits multi-entity DR backup, RPO/WAL streaming, and restore verification scripts (`BND-ENT-006`).
-pub fn check_multi_entity_dr_parity(infra_dir: &Path) -> Vec<Finding> {
+/// Audits multi-entity DR backup, RPO/WAL streaming, and restore modules (`BND-ENT-006`).
+pub fn check_multi_entity_dr_parity(root: &Path) -> Vec<Finding> {
     let mut findings = Vec::new();
-    let scripts_dir = infra_dir.join("scripts");
-    let unified_path = scripts_dir.join("unified_dr_backup.sh");
-    if let Ok(unified) = fs::read_to_string(&unified_path) {
-        if unified.contains("freshcredit_xyz_vote_data") {
-            for rpo_script in ["rpo_hourly_db_sync.sh", "wal_stream_push.sh"] {
-                let p = scripts_dir.join(rpo_script);
-                if let Ok(txt) = fs::read_to_string(&p) {
-                    if !txt.contains("freshcredit_xyz_vote_data") {
-                        findings.push(
-                            Finding::new(
-                                "BND-ENT-006",
-                                Severity::High,
-                                format!("{rpo_script} omits `freshcredit_xyz_vote_data` (FreshCredit.xyz LLC RPO gap)"),
-                                p,
-                                1,
-                            )
-                            .with_confidence(Confidence::new(0.95)),
-                        );
-                    }
-                }
-            }
-        }
+    let dr_dir = root.join("crates/shigaki-srv/src/dr");
+    if !dr_dir.is_dir() {
+        return findings;
     }
-    let verify_path = scripts_dir.join("verify_dr_restore.sh");
-    if let Ok(verify_txt) = fs::read_to_string(&verify_path) {
-        for db in ["documenso_org", "documenso_tism", "documenso_xyz"] {
-            if !verify_txt.contains(db) {
-                findings.push(
-                    Finding::new(
-                        "BND-ENT-006",
-                        Severity::High,
-                        format!("verify_dr_restore.sh omits PostgreSQL entity database `{db}`"),
-                        verify_path.clone(),
-                        1,
-                    )
-                    .with_confidence(Confidence::new(0.95)),
-                );
+    for (file_name, required) in [
+        (
+            "backup.rs",
+            &[
+                "freshcredit-org",
+                "freshcredit-xyz",
+                "personal-tism",
+                "zaplit",
+            ][..],
+        ),
+        (
+            "rpo.rs",
+            &[
+                "freshcredit-org",
+                "freshcredit-xyz",
+                "personal-tism",
+                "zaplit",
+            ][..],
+        ),
+        (
+            "verify.rs",
+            &[
+                "postgres_freshcredit-org",
+                "postgres_freshcredit-xyz",
+                "postgres_personal-tism",
+                "postgres_zaplit",
+            ][..],
+        ),
+    ] {
+        let p = dr_dir.join(file_name);
+        if let Ok(raw) = fs::read_to_string(&p) {
+            let prod = crate::ast::strip_cfg_test_blocks(&raw);
+            for token in required {
+                if !prod.contains(token) {
+                    findings.push(
+                        Finding::new(
+                            "BND-ENT-006",
+                            Severity::High,
+                            format!(
+                                "DR module `{file_name}` omits entity coverage token `{token}`"
+                            ),
+                            p.clone(),
+                            1,
+                        )
+                        .with_confidence(Confidence::new(0.95)),
+                    );
+                }
             }
         }
     }
     findings
 }
 
-/// Scans `root` for legal-entity isolation violations across mail, K8s, and edge configs.
+/// Scans `root` for legal-entity isolation violations across mail, K8s, and edge configs
+/// when the `sovereign-srv` pallet is active in `ais.yaml`.
 #[must_use]
 pub fn scan_entity_isolation(root: &Path) -> Vec<Finding> {
+    if !crate::pallets::is_pallet_active(root, crate::pallets::PalletKind::SovereignSrv) {
+        return Vec::new();
+    }
+    scan_entity_isolation_unconditional(root)
+}
+
+/// Unconditional legal-entity isolation scan (used by `ais entity-isolation` and `SovereignSrv` pallet).
+#[must_use]
+pub fn scan_entity_isolation_unconditional(root: &Path) -> Vec<Finding> {
     let mut findings = Vec::new();
     let infra_dir = root.join("infra");
     if !infra_dir.is_dir() {
@@ -564,16 +601,107 @@ pub fn scan_entity_isolation(root: &Path) -> Vec<Finding> {
             findings.extend(check_documenso_k8s_isolation(p, &content));
             if p.file_name().and_then(|n| n.to_str()) == Some("09-prometheus.yaml") {
                 findings.extend(check_prometheus_entity_attribution(p, &content));
+            } else if p.file_name().and_then(|n| n.to_str()) == Some("02-network-policies.yaml") {
+                findings.extend(check_netpol_entity_symmetry(p, &content));
             }
         } else if p.file_name().and_then(|n| n.to_str()) == Some("dynamic-k8s.yml")
             || p.file_name().and_then(|n| n.to_str()) == Some("failover-worker.js")
         {
             findings.extend(check_traefik_and_worker(p, &content));
+            findings.extend(check_sablier_coldstart_and_scanner_sink(p, &content));
+        } else if p.file_name().and_then(|n| n.to_str()) == Some("04-entity-satellites.yaml") {
+            findings.extend(check_sablier_coldstart_and_scanner_sink(p, &content));
         }
     }
 
-    findings.extend(check_multi_entity_dr_parity(&infra_dir));
+    findings.extend(check_multi_entity_dr_parity(root));
     findings.extend(check_entity_sa_and_fence_isolation(root));
+    findings.extend(check_manifest_entity_cohesion(root));
+    findings
+}
+
+/// BND-ENT-008: Audits Cargo.toml / pyproject.toml / package.json / wrangler.toml
+/// metadata (`authors`, `repository`, `vars`) for cross-legal-entity domain mixing.
+pub fn check_manifest_entity_file(path: &Path, content: &str) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    let lower = content.to_ascii_lowercase();
+    let is_org_501c3 = lower.contains("freshcredit org")
+        || lower.contains("docas-research-org")
+        || lower.contains("org_501c3_non_commercial")
+        || lower.contains("devonshigaki/trust-stack");
+    if is_org_501c3 {
+        for (idx, line) in content.lines().enumerate() {
+            let l = line.trim().to_ascii_lowercase();
+            if l.starts_with('#') {
+                continue;
+            }
+            let is_metadata_line = l.starts_with("authors")
+                || l.starts_with("repository")
+                || l.starts_with("\"author\"")
+                || l.starts_with("\"repository\"")
+                || l.contains("gcp_project")
+                || l.contains("freshcredit.com")
+                || l.contains("freshcredit.ai")
+                || l.contains("zaplit.com")
+                || l.contains("tism.ing");
+            if !is_metadata_line {
+                continue;
+            }
+            for bad in [
+                "freshcredit.com",
+                "freshcredit.ai",
+                "zaplit.com",
+                "tism.ing",
+            ] {
+                if l.contains(bad) {
+                    findings.push(
+                        Finding::new(
+                            "BND-ENT-008",
+                            Severity::High,
+                            format!(
+                                "Manifest pairs 501(c)(3)/Research org identity with cross-entity domain `{bad}`"
+                            ),
+                            path.to_path_buf(),
+                            idx + 1,
+                        )
+                        .with_confidence(Confidence::new(0.96)),
+                    );
+                }
+            }
+        }
+    }
+    findings
+}
+
+pub fn check_manifest_entity_cohesion(root: &Path) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
+    for entry in WalkDir::new(root)
+        .follow_links(false)
+        .into_iter()
+        .filter_entry(|e| {
+            !e.file_type().is_dir()
+                || !crate::structure::is_ignored_directory_name(&e.file_name().to_string_lossy())
+        })
+        .filter_map(Result::ok)
+    {
+        if !entry.file_type().is_file() {
+            continue;
+        }
+        let name = entry.file_name().to_string_lossy();
+        if !matches!(
+            name.as_ref(),
+            "Cargo.toml" | "pyproject.toml" | "package.json" | "wrangler.toml"
+        ) {
+            continue;
+        }
+        if crate::pallets::is_manifest_excluded(root, entry.path(), manifest_excludes.as_ref()) {
+            continue;
+        }
+        if let Ok(content) = fs::read_to_string(entry.path()) {
+            findings.extend(check_manifest_entity_file(entry.path(), &content));
+        }
+    }
     findings
 }
 
@@ -585,6 +713,10 @@ pub fn check_entity_sa_and_fence_isolation(root: &Path) -> Vec<Finding> {
     if let Ok(content) = fs::read_to_string(&ns_yaml) {
         findings.extend(check_namespace_sa_automount_content(&ns_yaml, &content));
     }
+    let workloads_rs = root.join("crates/shigaki-srv/src/workloads_cfg.rs");
+    if let Ok(content) = fs::read_to_string(&workloads_rs) {
+        findings.extend(check_multi_entity_fence_coverage(&workloads_rs, &content));
+    }
     let psi_rs = root.join("crates/shigaki-srv/src/psi.rs");
     if let Ok(content) = fs::read_to_string(&psi_rs) {
         findings.extend(check_multi_entity_fence_coverage(&psi_rs, &content));
@@ -595,19 +727,40 @@ pub fn check_entity_sa_and_fence_isolation(root: &Path) -> Vec<Finding> {
 pub fn check_namespace_sa_automount_content(path: &Path, content: &str) -> Vec<Finding> {
     let mut findings = Vec::new();
     let entity_namespaces = [
-        "freshcredit",
+        "sovereign-system",
+        "freshcredit-com",
         "zaplit",
         "freshcredit-org",
         "freshcredit-xyz",
         "personal-tism",
     ];
     let docs: Vec<&str> = content.split("\n---").collect();
+    if docs.len() == 1 {
+        if let Some(doc) = docs.first() {
+            if yaml_has_exact_kv(doc, "kind", "ServiceAccount")
+                && yaml_has_exact_kv(doc, "name", "default")
+                && !yaml_has_exact_kv(doc, "automountServiceAccountToken", "false")
+            {
+                findings.push(
+                    Finding::new(
+                        "BND-ENT-007",
+                        Severity::High,
+                        "Default ServiceAccount missing `automountServiceAccountToken: false`",
+                        path.to_path_buf(),
+                        1,
+                    )
+                    .with_confidence(Confidence::new(0.95)),
+                );
+            }
+        }
+        return findings;
+    }
     for ns in entity_namespaces {
         let has_disabled_default = docs.iter().any(|doc| {
-            doc.contains("kind: ServiceAccount")
-                && doc.contains("name: default")
-                && doc.contains(&format!("namespace: {ns}"))
-                && doc.contains("automountServiceAccountToken: false")
+            yaml_has_exact_kv(doc, "kind", "ServiceAccount")
+                && yaml_has_exact_kv(doc, "name", "default")
+                && yaml_has_exact_kv(doc, "namespace", ns)
+                && yaml_has_exact_kv(doc, "automountServiceAccountToken", "false")
         });
         if !has_disabled_default {
             findings.push(
@@ -629,29 +782,208 @@ pub fn check_namespace_sa_automount_content(path: &Path, content: &str) -> Vec<F
 
 pub fn check_multi_entity_fence_coverage(path: &Path, content: &str) -> Vec<Finding> {
     let mut findings = Vec::new();
-    if !content.contains("fn k8s_fence_deployments") {
+    let prod = crate::ast::strip_cfg_test_blocks(content);
+    let is_workloads_cfg = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n == "workloads_cfg.rs");
+    if !is_workloads_cfg
+        && (!prod.contains("fn k8s_fence_deployments") || prod.contains("load_workloads_config"))
+    {
         return findings;
     }
-    let required = [
-        ("freshcredit-xyz", "freshcredit-vote"),
-        ("freshcredit-org", "freshcredit-sign-org"),
-        ("freshcredit-xyz", "freshcredit-sign-xyz"),
-        ("personal-tism", "tism-sign"),
-    ];
+    let required: &[(&str, &str)] = if is_workloads_cfg {
+        &[
+            ("freshcredit-com", "freshcredit-media-gateway"),
+            ("freshcredit-xyz", "freshcredit-vote"),
+            ("freshcredit-org", "freshcredit-sign-org"),
+            ("freshcredit-xyz", "freshcredit-sign-xyz"),
+            ("zaplit", "zaplit-sign"),
+            ("personal-tism", "tism-sign"),
+        ]
+    } else {
+        &[
+            ("freshcredit", "freshcredit-media-gateway"),
+            ("freshcredit-xyz", "freshcredit-vote"),
+            ("freshcredit-org", "freshcredit-sign-org"),
+            ("freshcredit-xyz", "freshcredit-sign-xyz"),
+            ("personal-tism", "tism-sign"),
+        ]
+    };
     for (ns, dep) in required {
-        if !content.contains(ns) || !content.contains(dep) {
+        let quoted_ns = format!("\"{ns}\"");
+        let quoted_dep = format!("\"{dep}\"");
+        if !prod.contains(&quoted_ns) || !prod.contains(&quoted_dep) {
             findings.push(
                 Finding::new(
                     "BND-ENT-007",
                     Severity::Critical,
-                    format!(
-                        "Split-brain write fence omits stateful entity deployment `{ns}/{dep}`"
-                    ),
+                    format!("Split-brain write fence omits stateful/media deployment `{ns}/{dep}`"),
                     path.to_path_buf(),
                     1,
                 )
                 .with_confidence(Confidence::new(0.96)),
             );
+        }
+    }
+    findings
+}
+
+/// BND-ENT-009: Verifies Sablier cold-wake `pg-netpol-wait` initContainers on entity CRM deployments,
+/// bot/scanner `ignoreUserAgent` + `scanner-sink` routers in Traefik, and edge scanner probe filtering.
+pub fn check_sablier_coldstart_and_scanner_sink(path: &Path, content: &str) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    let fname = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    if fname == "04-entity-satellites.yaml" {
+        for doc in content.split("\n---") {
+            let is_crm = ["crm-org", "crm-xyz", "crm-zaplit", "crm-tism"]
+                .iter()
+                .find(|name| {
+                    yaml_has_exact_kv(doc, "kind", "Deployment")
+                        && yaml_has_exact_kv(doc, "name", name)
+                });
+            if let Some(crm_name) = is_crm {
+                let has_wait_init = doc.contains("initContainers:")
+                    && doc.contains("pg-netpol-wait")
+                    && doc.contains("pg_isready")
+                    && doc.contains("runAsNonRoot: true")
+                    && doc.contains("allowPrivilegeEscalation: false")
+                    && doc.contains("drop: [\"ALL\"]");
+                if !has_wait_init {
+                    findings.push(
+                        Finding::new(
+                            "BND-ENT-009",
+                            Severity::High,
+                            format!(
+                                "Sablier-woken CRM deployment `{crm_name}` missing restricted pg-netpol-wait initContainer (kube-router ipset race risk)"
+                            ),
+                            path.to_path_buf(),
+                            1,
+                        )
+                        .with_confidence(Confidence::new(0.96)),
+                    );
+                }
+            }
+        }
+    } else if fname == "dynamic-k8s.yml" && content.contains("sablier-") {
+        for ent in ["org", "xyz", "zaplit", "tism"] {
+            for svc in ["sign", "crm", "cal"] {
+                let mw = format!("sablier-{svc}-{ent}:");
+                if let Some(pos) = content.find(&mw) {
+                    let window: String = content[pos..].chars().take(700).collect();
+                    if !window.contains("ignoreUserAgent:") || window.contains("|curl|") {
+                        findings.push(
+                            Finding::new(
+                                "BND-ENT-009",
+                                Severity::High,
+                                format!("Sablier middleware `sablier-{svc}-{ent}` missing bot ignoreUserAgent filter (or blocks curl)"),
+                                path.to_path_buf(),
+                                1,
+                            )
+                            .with_confidence(Confidence::new(0.95)),
+                        );
+                    }
+                }
+            }
+            for proto in ["http", "https"] {
+                let sink = format!("sablier-scanner-sink-{ent}-{proto}:");
+                if !content.contains(&sink) {
+                    findings.push(
+                        Finding::new(
+                            "BND-ENT-009",
+                            Severity::High,
+                            format!(
+                                "Traefik config missing priority-200 `{sink}` scanner sink router"
+                            ),
+                            path.to_path_buf(),
+                            1,
+                        )
+                        .with_confidence(Confidence::new(0.95)),
+                    );
+                }
+            }
+        }
+    } else if fname == "failover-worker.js"
+        && content.contains("async fetch(request, env, ctx)")
+        && (!content.contains("isSablierScannerProbe") || !content.contains("SABLIER_ENTITY_HOSTS"))
+    {
+        findings.push(
+            Finding::new(
+                "BND-ENT-009",
+                Severity::High,
+                "Cloudflare failover-worker fetch() omits isSablierScannerProbe edge 404 filter for Sablier cold-wake hosts",
+                path.to_path_buf(),
+                1,
+            )
+            .with_confidence(Confidence::new(0.95)),
+        );
+    }
+    findings
+}
+
+/// K8S-NETPOL-ENTITY-002: Enforces symmetric default-deny-all, entity-strict-isolation,
+/// and egress-empty DB/Redis isolation across sovereign-system and all 4 independent entity namespaces.
+pub fn check_netpol_entity_symmetry(path: &Path, content: &str) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    let docs: Vec<&str> = content.split("\n---").collect();
+    for ns in [
+        "sovereign-system",
+        "zaplit",
+        "freshcredit-org",
+        "freshcredit-xyz",
+        "personal-tism",
+    ] {
+        let has_default_deny = docs.iter().any(|d| {
+            yaml_has_exact_kv(d, "kind", "NetworkPolicy")
+                && yaml_has_exact_kv(d, "name", "default-deny-all")
+                && yaml_has_exact_kv(d, "namespace", ns)
+                && d.contains("ingress: []")
+                && d.contains("egress: []")
+        });
+        if !has_default_deny {
+            findings.push(
+                Finding::new(
+                    "K8S-NETPOL-ENTITY-002",
+                    Severity::Critical,
+                    format!("Namespace `{ns}` missing default-deny-all NetworkPolicy (ingress: [], egress: [])"),
+                    path.to_path_buf(),
+                    1,
+                )
+                .with_confidence(Confidence::new(0.98)),
+            );
+        }
+    }
+    for ns in [
+        "zaplit",
+        "freshcredit-org",
+        "freshcredit-xyz",
+        "personal-tism",
+    ] {
+        for req_pol in [
+            "entity-strict-isolation",
+            "protect-entity-postgres",
+            "protect-entity-redis",
+        ] {
+            let ok = docs.iter().any(|d| {
+                yaml_has_exact_kv(d, "kind", "NetworkPolicy")
+                    && yaml_has_exact_kv(d, "name", req_pol)
+                    && yaml_has_exact_kv(d, "namespace", ns)
+                    && (req_pol == "entity-strict-isolation" || d.contains("egress: []"))
+            });
+            if !ok {
+                findings.push(
+                    Finding::new(
+                        "K8S-NETPOL-ENTITY-002",
+                        Severity::Critical,
+                        format!(
+                            "Entity namespace `{ns}` missing `{req_pol}` NetworkPolicy isolation"
+                        ),
+                        path.to_path_buf(),
+                        1,
+                    )
+                    .with_confidence(Confidence::new(0.98)),
+                );
+            }
         }
     }
     findings
@@ -706,5 +1038,16 @@ mod tests {
         assert!(
             check_prometheus_entity_attribution(Path::new("09-prometheus.yaml"), good).is_empty()
         );
+    }
+
+    #[test]
+    fn detects_manifest_entity_domain_mixing() {
+        let bad = "authors = [\"The FreshCredit Org <dev@freshcredit.com>\"]\n";
+        let f = check_manifest_entity_file(Path::new("Cargo.toml"), bad);
+        assert_eq!(f.len(), 1);
+        assert_eq!(f[0].rule_code, "BND-ENT-008");
+
+        let good = "authors = [\"The FreshCredit Org <dev@freshcredit.org>\"]\n";
+        assert!(check_manifest_entity_file(Path::new("Cargo.toml"), good).is_empty());
     }
 }

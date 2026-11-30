@@ -38,6 +38,8 @@ pub const CANONICAL_OWNER_COLUMNS: &[&str] = &[
     "creator_id",
     "owner_id",
     "claimant_id",
+    "subject_id",
+    "participant_id",
 ];
 
 impl SchemaCatalog {
@@ -45,6 +47,7 @@ impl SchemaCatalog {
     pub fn discover(root: &Path) -> Self {
         let mut tables = BTreeMap::new();
         let inv = crate::structure::WorkspaceInventory::discover(root);
+        let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
         let scan_roots = if !inv.source_roots.is_empty() {
             inv.source_roots
         } else {
@@ -58,13 +61,18 @@ impl SchemaCatalog {
             for entry in walkdir::WalkDir::new(s_dir)
                 .into_iter()
                 .filter_entry(|e| {
-                    if e.file_type().is_dir() {
-                        !crate::structure::is_ignored_directory_name(
+                    if e.file_type().is_dir()
+                        && crate::structure::is_ignored_directory_name(
                             &e.file_name().to_string_lossy(),
                         )
-                    } else {
-                        true
+                    {
+                        return false;
                     }
+                    !crate::pallets::is_manifest_excluded(
+                        root,
+                        e.path(),
+                        manifest_excludes.as_ref(),
+                    )
                 })
                 .flatten()
             {
@@ -73,7 +81,7 @@ impl SchemaCatalog {
                 }
                 let path = entry.path();
                 let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-                if matches!(ext, "sql" | "rs" | "ts" | "js") {
+                if matches!(ext, "sql" | "rs" | "ts" | "js" | "py") {
                     if let Ok(content) = std::fs::read_to_string(path) {
                         Self::extract_tables_from_content(path, &content, &mut tables);
                     }
@@ -101,7 +109,7 @@ impl SchemaCatalog {
             if let Some((table_name, pk, owners, status)) =
                 Self::parse_create_table_snippet(snippet)
             {
-                if !table_name.is_empty() && (!owners.is_empty() || !pk.is_empty()) {
+                if !table_name.is_empty() && !pk.is_empty() {
                     let rel_path = file_path.to_path_buf();
                     tables
                         .entry(table_name.clone())
@@ -224,6 +232,107 @@ pub struct ConstructCoverageFinding {
     pub description: String,
 }
 
+fn is_bleed_skipped_path(rel_path: &Path, exts: &[&str], extra_ignores: &[&str]) -> bool {
+    let ext = rel_path.extension().and_then(|e| e.to_str()).unwrap_or("");
+    if !exts.contains(&ext) {
+        return true;
+    }
+    let path_low = rel_path.to_string_lossy().to_lowercase();
+    crate::provenance::is_test_or_mock_path(rel_path)
+        || path_low.contains("scanner_canaries")
+        || path_low.starts_with("xtask")
+        || path_low.starts_with("crates/ais-core/")
+        || path_low.starts_with("crates/ais-cli/")
+        || extra_ignores.iter().any(|ig| path_low.contains(ig))
+}
+
+fn read_prod_content(root: &Path, rel_path: &Path) -> Option<String> {
+    let content = std::fs::read_to_string(root.join(rel_path)).ok()?;
+    let ext = rel_path.extension().and_then(|e| e.to_str()).unwrap_or("");
+    if ext == "rs" {
+        Some(crate::ast::strip_cfg_test_blocks(&content))
+    } else {
+        Some(content)
+    }
+}
+
+fn line_has_slash_in_string(trimmed: &str) -> bool {
+    let mut in_quote = false;
+    let chars: Vec<char> = trimmed.chars().collect();
+    for i in 0..chars.len() {
+        if chars[i] == '"' && (i == 0 || chars[i - 1] != '\\') {
+            in_quote = !in_quote;
+        }
+        if in_quote
+            && i + 2 < chars.len()
+            && chars[i] == ' '
+            && chars[i + 1] == '/'
+            && chars[i + 2] == ' '
+        {
+            return true;
+        }
+    }
+    false
+}
+
+fn is_const_or_safe_denominator(rhs: &str, base_denom: &str) -> bool {
+    const PRIMITIVE_TYPES: &[&str] = &[
+        "Decimal", "f64", "f32", "u64", "i64", "u128", "i128", "u32", "i32", "usize", "isize",
+    ];
+    let is_const = rhs.contains("::")
+        || (!base_denom.is_empty()
+            && base_denom
+                .chars()
+                .all(|c| c.is_ascii_uppercase() || c == '_'))
+        || PRIMITIVE_TYPES.contains(&base_denom);
+    let is_fn_call = rhs.trim().starts_with(&format!("{base_denom}("));
+    let is_safe_name = base_denom.starts_with("safe_")
+        || base_denom.ends_with("_safe")
+        || base_denom.contains("safe");
+    base_denom.is_empty()
+        || is_const
+        || is_fn_call
+        || is_safe_name
+        || !base_denom.chars().next().unwrap_or('0').is_alphabetic()
+        || base_denom == "self"
+        || base_denom == "std"
+}
+
+fn context_has_zero_guard(context: &str, denom_expr: &str, base_denom: &str) -> bool {
+    const ZERO_CHECKS: &[&str] = &[
+        " > 0", " != 0", " == 0", " <= 0", " < 0", " == 0.0", " <= 0.0", " < 0.0", " > 0.0",
+        " != 0.0", ".max(", ".clamp(", " >= 1",
+    ];
+    const GLOBAL_GUARDS: &[&str] = &[
+        "amount_cents > 0",
+        "is_empty()",
+        "total == 0",
+        "len == 0",
+        "n == 0",
+        "s.is_empty()",
+        "safe_days",
+        "safe_period_days",
+        "safe_limit",
+        "EPSILON",
+        "NUM-SAFE",
+    ];
+    let has_var_guard = ZERO_CHECKS.iter().any(|op| {
+        context.contains(&format!("{base_denom}{op}"))
+            || context.contains(&format!("{denom_expr}{op}"))
+    });
+    let has_let_clamp = context.contains(&format!("let {base_denom} ="))
+        && [".max(", ".clamp(", "+ 1", "2.0", "u8"]
+            .iter()
+            .any(|g| context.contains(g));
+    let has_field_guard = context.contains(&format!("{base_denom}."))
+        && (context.contains("> 0") || context.contains("== 0"));
+    has_var_guard
+        || has_let_clamp
+        || has_field_guard
+        || context.contains(&format!("{base_denom}.len()"))
+        || GLOBAL_GUARDS.iter().any(|g| context.contains(g))
+}
+
 /// Bleeding scanner: scans any repository for unguarded multi-tenant SQL mutations without hardcoded lists
 pub fn scan_sql_upsert_bleed(
     root: &Path,
@@ -239,23 +348,13 @@ pub fn scan_sql_upsert_bleed(
             continue;
         }
 
-        let path_str = rel_path.to_string_lossy();
-        let path_str_low = path_str.to_lowercase();
-        if crate::provenance::is_test_or_mock_path(rel_path)
-            || path_str_low.contains("test")
-            || path_str_low.starts_with("xtask")
-        {
+        if is_bleed_skipped_path(rel_path, &["rs", "sql"], &[]) {
             continue;
         }
 
-        let abs_path = root.join(rel_path);
-        let Ok(mut content) = std::fs::read_to_string(&abs_path) else {
+        let Some(content) = read_prod_content(root, rel_path) else {
             continue;
         };
-
-        if let Some(pos) = content.find("#[cfg(test)]") {
-            content.truncate(pos);
-        }
 
         let upper = content.to_uppercase();
         let mut search_idx = 0;
@@ -414,7 +513,8 @@ fn resolve_upsert_target(
         {
             table_name_raw = words[i + 2];
             break;
-        } else if words[i].eq_ignore_ascii_case("INSERT")
+        }
+        if words[i].eq_ignore_ascii_case("INSERT")
             && words
                 .get(i + 1)
                 .is_some_and(|w| w.eq_ignore_ascii_case("OR"))
@@ -503,23 +603,13 @@ pub fn scan_sql_update_bleed(
             continue;
         }
 
-        let path_str = rel_path.to_string_lossy();
-        let path_str_low = path_str.to_lowercase();
-        if crate::provenance::is_test_or_mock_path(rel_path)
-            || path_str_low.contains("test")
-            || path_str_low.starts_with("xtask")
-        {
+        if is_bleed_skipped_path(rel_path, &["rs", "sql"], &[]) {
             continue;
         }
 
-        let abs_path = root.join(rel_path);
-        let Ok(mut content) = std::fs::read_to_string(&abs_path) else {
+        let Some(content) = read_prod_content(root, rel_path) else {
             continue;
         };
-
-        if let Some(pos) = content.find("#[cfg(test)]") {
-            content.truncate(pos);
-        }
 
         let upper = content.to_uppercase();
         let mut search_idx = 0;
@@ -658,23 +748,13 @@ pub fn scan_sql_delete_bleed(
             continue;
         }
 
-        let path_str = rel_path.to_string_lossy();
-        let path_str_low = path_str.to_lowercase();
-        if crate::provenance::is_test_or_mock_path(rel_path)
-            || path_str_low.contains("test")
-            || path_str_low.starts_with("xtask")
-        {
+        if is_bleed_skipped_path(rel_path, &["rs", "sql"], &[]) {
             continue;
         }
 
-        let abs_path = root.join(rel_path);
-        let Ok(mut content) = std::fs::read_to_string(&abs_path) else {
+        let Some(content) = read_prod_content(root, rel_path) else {
             continue;
         };
-
-        if let Some(pos) = content.find("#[cfg(test)]") {
-            content.truncate(pos);
-        }
 
         let upper = content.to_uppercase();
         let mut search_idx = 0;
@@ -793,6 +873,148 @@ pub fn scan_sql_delete_bleed(
     (total_scanned, guarded, findings)
 }
 
+fn select_has_owner_or_scope_guard(
+    content: &str,
+    actual_pos: usize,
+    stmt_end: usize,
+    _snippet: &str,
+    snippet_upper: &str,
+    _owner: &str,
+) -> bool {
+    let window_start = actual_pos.saturating_sub(850);
+    let context = safe_slice(
+        content,
+        window_start,
+        (actual_pos - window_start) + stmt_end + 350,
+    );
+    let is_exempt = context.contains("SQL-SELECT-TENANT-EXEMPT")
+        || context.contains("local-first:vault-writer")
+        || context.contains("compliance:ignore")
+        || context.contains("is_admin")
+        || context.contains("admin dashboard")
+        || context.contains("ADMIN-OPS-SELECT")
+        || context.contains("impl CrudRepository")
+        || context.contains("impl PaginatedRepository")
+        || context.contains("fn list(")
+        || context.contains("fn list_paginated(");
+    if is_exempt {
+        return true;
+    }
+    if snippet_upper.contains(" WHERE ") {
+        return true;
+    }
+    let after_stmt = safe_slice(content, actual_pos + stmt_end, 400).to_uppercase();
+    after_stmt.contains("WHERE ")
+        || after_stmt.contains("WHERE_CLAUSE")
+        || after_stmt.contains("PUSH_STR(\" WHERE")
+}
+
+/// Scans a single Rust source string for unscoped `SELECT ... FROM <multi_tenant_table>` queries.
+pub fn scan_sql_select_bleed_in_source(
+    rel_path: &Path,
+    content: &str,
+    catalog: &SchemaCatalog,
+) -> (usize, usize, Vec<ConstructCoverageFinding>) {
+    let (mut findings, mut total_scanned, upper, mut search_idx) =
+        (Vec::new(), 0usize, content.to_uppercase(), 0usize);
+    while let Some(pos) = upper[search_idx..].find("SELECT ") {
+        let actual_pos = search_idx + pos;
+        search_idx = actual_pos + 7;
+        let line_start = content[..actual_pos].rfind('\n').map_or(0, |i| i + 1);
+        let line_prefix = content[line_start..actual_pos].trim_start();
+        let prefix_ctx = safe_slice(content, actual_pos.saturating_sub(140), 140);
+        if line_prefix.starts_with("//")
+            || line_prefix.starts_with("/*")
+            || line_prefix.starts_with('*')
+            || prefix_ctx.contains("const SELECT_")
+            || prefix_ctx.contains("fn list(")
+            || prefix_ctx.contains("fn list_paginated(")
+        {
+            continue;
+        }
+        let raw_snippet = safe_slice(content, actual_pos, 1200);
+        let stmt_end = raw_snippet
+            .find('"')
+            .unwrap_or(raw_snippet.len())
+            .min(raw_snippet.find(';').unwrap_or(raw_snippet.len()));
+        let snippet = &raw_snippet[..stmt_end];
+        let snippet_upper = snippet.to_uppercase();
+        if snippet_upper.contains("COUNT(*)") {
+            continue;
+        }
+        if let Some(from_pos) = snippet_upper.find(" FROM ") {
+            let table_name = snippet[from_pos + 6..]
+                .trim_start()
+                .split(|c: char| c.is_whitespace() || matches!(c, ',' | ')' | ';'))
+                .next()
+                .unwrap_or("")
+                .trim_matches(|c: char| matches!(c, '`' | '"' | '\'' | '[' | ']'))
+                .to_lowercase();
+            if let Some(owner) = catalog.get_table_owner_column(&table_name) {
+                total_scanned += 1;
+                if !select_has_owner_or_scope_guard(
+                    content,
+                    actual_pos,
+                    stmt_end,
+                    snippet,
+                    &snippet_upper,
+                    owner,
+                ) {
+                    findings.push(ConstructCoverageFinding {
+                        rule_code: "SQL-SELECT-TENANT-AUTO".to_string(),
+                        file_path: rel_path.to_path_buf(),
+                        line_number: content[..actual_pos].lines().count(),
+                        table_name,
+                        construct_type: "SELECT FROM".to_string(),
+                        description: format!(
+                            "Multi-tenant table read lacks explicit owner '{owner}' or scoped WHERE predicate"
+                        ),
+                    });
+                }
+            }
+        }
+    }
+    let guarded = total_scanned.saturating_sub(findings.len());
+    (total_scanned, guarded, findings)
+}
+
+/// Bleeding scanner: scans repository DB modules for unscoped multi-tenant SQL SELECT queries.
+pub fn scan_sql_select_bleed(
+    root: &Path,
+    catalog: &SchemaCatalog,
+) -> (usize, usize, Vec<ConstructCoverageFinding>) {
+    let mut findings = Vec::new();
+    let mut total_scanned: usize = 0;
+    let tracked = crate::discovery::collect_git_tracked_files(root);
+    for rel_path in &tracked {
+        if is_bleed_skipped_path(
+            rel_path,
+            &["rs"],
+            &[
+                "crud.rs",
+                "paginated.rs",
+                "governance",
+                "compliance",
+                "pool/mod.rs",
+            ],
+        ) {
+            continue;
+        }
+        let path_low = rel_path.to_string_lossy().to_lowercase();
+        if !path_low.contains("adapters/src/db/") && !path_low.contains("mcp/src/db/") {
+            continue;
+        }
+        if let Some(content) = read_prod_content(root, rel_path) {
+            let (scanned, _, file_findings) =
+                scan_sql_select_bleed_in_source(rel_path, &content, catalog);
+            total_scanned += scanned;
+            findings.extend(file_findings);
+        }
+    }
+    let guarded = total_scanned.saturating_sub(findings.len());
+    (total_scanned, guarded, findings)
+}
+
 /// Scans for UPDATE or DELETE execution sites that silently discard rows_affected results
 pub fn scan_silent_noop_writes(root: &Path) -> (usize, usize, Vec<ConstructCoverageFinding>) {
     let mut findings = Vec::new();
@@ -800,28 +1022,13 @@ pub fn scan_silent_noop_writes(root: &Path) -> (usize, usize, Vec<ConstructCover
     let tracked = crate::discovery::collect_git_tracked_files(root);
 
     for rel_path in &tracked {
-        let ext = rel_path.extension().and_then(|e| e.to_str()).unwrap_or("");
-        if ext != "rs" {
+        if is_bleed_skipped_path(rel_path, &["rs"], &[]) {
             continue;
         }
 
-        let path_str = rel_path.to_string_lossy();
-        let path_str_low = path_str.to_lowercase();
-        if crate::provenance::is_test_or_mock_path(rel_path)
-            || path_str_low.contains("test")
-            || path_str_low.starts_with("xtask")
-        {
-            continue;
-        }
-
-        let abs_path = root.join(rel_path);
-        let Ok(mut content) = std::fs::read_to_string(&abs_path) else {
+        let Some(content) = read_prod_content(root, rel_path) else {
             continue;
         };
-
-        if let Some(pos) = content.find("#[cfg(test)]") {
-            content.truncate(pos);
-        }
 
         let lines: Vec<&str> = content.lines().collect();
         for (line_idx, line) in lines.iter().enumerate() {
@@ -897,11 +1104,11 @@ pub fn scan_silent_noop_writes(root: &Path) -> (usize, usize, Vec<ConstructCover
                         || lookahead_window.contains("rows ==")
                         || lookahead_window.contains("rows_cert")
                         || lookahead_window.contains("rows_req")
+                        || lookahead_window.contains("tagged_rows")
                         || lookahead_window.contains("affected")
                         || lookahead_window.contains("let rows")
                         || lookahead_window.contains("let count")
                         || lookahead_window.contains("let _rows")
-                        || lookahead_window.contains("let _ =")
                         || lookahead_window.contains("POT-007")
                         || lookahead_window.contains("best-effort")
                         || lookahead_window.contains("NOOP-EXEMPT")
@@ -930,209 +1137,125 @@ pub fn scan_silent_noop_writes(root: &Path) -> (usize, usize, Vec<ConstructCover
 pub fn scan_numerical_hazards(root: &Path) -> (usize, usize, Vec<ConstructCoverageFinding>) {
     let mut findings = Vec::new();
     let mut total_scanned: usize = 0;
-    let tracked = crate::discovery::collect_git_tracked_files(root);
 
-    for rel_path in &tracked {
-        let ext = rel_path.extension().and_then(|e| e.to_str()).unwrap_or("");
-        if ext != "rs" {
+    for rel_path in &crate::discovery::collect_git_tracked_files(root) {
+        if is_bleed_skipped_path(rel_path, &["rs"], &["example", "doctor"]) {
             continue;
         }
-
-        let path_str = rel_path.to_string_lossy();
-        let path_str_low = path_str.to_lowercase();
-        if crate::provenance::is_test_or_mock_path(rel_path)
-            || path_str_low.contains("test")
-            || path_str_low.contains("example")
-            || path_str_low.contains("doctor")
-            || path_str_low.starts_with("xtask")
-        {
-            continue;
-        }
-
-        let abs_path = root.join(rel_path);
-        let Ok(mut content) = std::fs::read_to_string(&abs_path) else {
+        let Some(content) = read_prod_content(root, rel_path) else {
             continue;
         };
-
-        if let Some(pos) = content.find("#[cfg(test)]") {
-            content.truncate(pos);
-        }
-
+        let path_str_low = rel_path.to_string_lossy().to_lowercase();
         let lines: Vec<&str> = content.lines().collect();
+
         for (line_idx, line) in lines.iter().enumerate() {
             let trimmed = line.trim();
-            if trimmed.starts_with("//")
-                || trimmed.starts_with("///")
-                || trimmed.starts_with("/*")
-                || trimmed.starts_with('*')
-                || trimmed.starts_with('"')
+            if ["//", "///", "/*", "*", "\""]
+                .iter()
+                .any(|p| trimmed.starts_with(p))
             {
                 continue;
             }
-
-            // Check 1: .powf without .is_finite() or non-negative check
             if trimmed.contains(".powf(") {
                 total_scanned += 1;
-                let lookbehind = lines
-                    .iter()
-                    .take(line_idx + 1)
-                    .rev()
-                    .take(15)
-                    .copied()
-                    .collect::<Vec<_>>()
-                    .join("\n");
-                let is_safe = lookbehind.contains("is_finite")
-                    || lookbehind.contains(".max(0.0)")
-                    || lookbehind.contains(".max(1e-")
-                    || lookbehind.contains("clamp")
-                    || lookbehind.contains("abs()")
-                    || trimmed.contains("2.0_f64.powf")
-                    || trimmed.contains("0.9f32")
-                    || trimmed.contains("NUM-SAFE");
-                if !is_safe {
-                    findings.push(ConstructCoverageFinding {
-                        rule_code: "NUM-POWF-UNBOUNDED".to_string(),
-                        file_path: rel_path.clone(),
-                        line_number: line_idx + 1,
-                        table_name: "float".to_string(),
-                        construct_type: "POWF".to_string(),
-                        description: "Float .powf invocation without prior is_finite() or non-negative domain bounding".to_string(),
-                    });
-                }
+                check_powf_bounds(&lines, line_idx, trimmed, rel_path, &mut findings);
             }
-
-            // Check 2: Direct float division / by variable without zero check in immediate context
-            let in_string = {
-                let mut in_quote = false;
-                let mut inside_str_div = false;
-                let chars: Vec<char> = trimmed.chars().collect();
-                for i in 0..chars.len() {
-                    if chars[i] == '"' && (i == 0 || chars[i - 1] != '\\') {
-                        in_quote = !in_quote;
-                    }
-                    if in_quote
-                        && i + 2 < chars.len()
-                        && chars[i] == ' '
-                        && chars[i + 1] == '/'
-                        && chars[i + 2] == ' '
-                    {
-                        inside_str_div = true;
-                        break;
-                    }
-                }
-                inside_str_div
-            };
-            if in_string {
-                continue;
-            }
-
             if !path_str_low.contains("sim-")
                 && trimmed.contains(" / ")
-                && !trimmed.starts_with("//")
-                && !trimmed.starts_with("/*")
-                && !trimmed.starts_with('"')
                 && !trimmed.ends_with('\\')
+                && !line_has_slash_in_string(trimmed)
             {
-                let parts: Vec<&str> = trimmed.split(" / ").collect();
-                if parts.len() >= 2 {
-                    let denom_expr = parts[1]
-                        .split(|c: char| !c.is_alphanumeric() && c != '_' && c != '.')
-                        .next()
-                        .unwrap_or("");
-                    let base_denom = denom_expr.split('.').next().unwrap_or("");
-                    let is_const = parts[1].contains("::")
-                        || (!base_denom.is_empty()
-                            && base_denom
-                                .chars()
-                                .all(|c| c.is_ascii_uppercase() || c == '_'))
-                        || matches!(
-                            base_denom,
-                            "Decimal"
-                                | "f64"
-                                | "f32"
-                                | "u64"
-                                | "i64"
-                                | "u128"
-                                | "i128"
-                                | "u32"
-                                | "i32"
-                                | "usize"
-                                | "isize"
-                        );
-                    let is_fn_call = parts[1].trim().starts_with(&format!("{base_denom}("));
-                    let is_safe_name = base_denom.starts_with("safe_")
-                        || base_denom.ends_with("_safe")
-                        || base_denom.contains("safe");
-                    if !base_denom.is_empty()
-                        && !is_const
-                        && !is_fn_call
-                        && !is_safe_name
-                        && base_denom.chars().next().unwrap_or('0').is_alphabetic()
-                        && base_denom != "self"
-                        && base_denom != "std"
-                    {
-                        total_scanned += 1;
-                        let context = lines
-                            .iter()
-                            .skip(line_idx.saturating_sub(25))
-                            .take(30)
-                            .copied()
-                            .collect::<Vec<_>>()
-                            .join("\n");
-                        let is_guarded = context.contains(&format!("{denom_expr} > 0"))
-                            || context.contains(&format!("{denom_expr} != 0"))
-                            || context.contains(&format!("{denom_expr} == 0"))
-                            || context.contains(&format!("{base_denom} > 0"))
-                            || context.contains(&format!("{base_denom} != 0"))
-                            || context.contains(&format!("{base_denom} == 0"))
-                            || context.contains(&format!("{base_denom} <= 0"))
-                            || context.contains(&format!("{base_denom} < 0"))
-                            || context.contains(&format!("{base_denom} == 0.0"))
-                            || context.contains(&format!("{base_denom} <= 0.0"))
-                            || context.contains(&format!("{base_denom} < 0.0"))
-                            || context.contains(&format!("{base_denom} > 0.0"))
-                            || context.contains(&format!("{base_denom} != 0.0"))
-                            || (context.contains(&format!("{base_denom}."))
-                                && (context.contains("> 0") || context.contains("== 0")))
-                            || context.contains(&format!("{base_denom}.max("))
-                            || context.contains(&format!("{base_denom}.clamp("))
-                            || context.contains(&format!("{base_denom} >= 1"))
-                            || (context.contains(&format!("let {base_denom} ="))
-                                && (context.contains(".max(")
-                                    || context.contains(".clamp(")
-                                    || context.contains("+ 1")
-                                    || context.contains("2.0")
-                                    || context.contains("u8")))
-                            || context.contains(&format!("{base_denom}.len()"))
-                            || context.contains("amount_cents > 0")
-                            || context.contains("is_empty()")
-                            || context.contains("total == 0")
-                            || context.contains("len == 0")
-                            || context.contains("n == 0")
-                            || context.contains("s.is_empty()")
-                            || context.contains("safe_days")
-                            || context.contains("safe_period_days")
-                            || context.contains("safe_limit")
-                            || context.contains("EPSILON")
-                            || context.contains("NUM-SAFE");
-                        if !is_guarded {
-                            findings.push(ConstructCoverageFinding {
-                                rule_code: "NUM-DIV-ZERO-UNCHECKED".to_string(),
-                                file_path: rel_path.clone(),
-                                line_number: line_idx + 1,
-                                table_name: "arithmetic".to_string(),
-                                construct_type: "DIVISION".to_string(),
-                                description: format!("Arithmetic division by variable '{denom_expr}' lacks visible zero/floor guard"),
-                            });
-                        }
-                    }
-                }
+                check_unchecked_division(
+                    &lines,
+                    line_idx,
+                    trimmed,
+                    rel_path,
+                    &mut total_scanned,
+                    &mut findings,
+                );
             }
         }
     }
 
     let guarded = total_scanned.saturating_sub(findings.len());
     (total_scanned, guarded, findings)
+}
+
+fn check_powf_bounds(
+    lines: &[&str],
+    line_idx: usize,
+    trimmed: &str,
+    rel_path: &Path,
+    findings: &mut Vec<ConstructCoverageFinding>,
+) {
+    let lookbehind = lines
+        .iter()
+        .take(line_idx + 1)
+        .rev()
+        .take(15)
+        .copied()
+        .collect::<Vec<_>>()
+        .join("\n");
+    let is_safe = ["is_finite", ".max(0.0)", ".max(1e-", "NUM-SAFE"]
+        .iter()
+        .any(|g| lookbehind.contains(g))
+        || ["2.0_f64.powf", "0.9f32", "NUM-SAFE"]
+            .iter()
+            .any(|g| trimmed.contains(g));
+    if !is_safe {
+        findings.push(ConstructCoverageFinding {
+            rule_code: "NUM-POWF-UNBOUNDED".to_string(),
+            file_path: rel_path.to_path_buf(),
+            line_number: line_idx + 1,
+            table_name: "float".to_string(),
+            construct_type: "POWF".to_string(),
+            description:
+                "Float .powf invocation without prior is_finite() or non-negative domain bounding"
+                    .to_string(),
+        });
+    }
+}
+
+fn check_unchecked_division(
+    lines: &[&str],
+    line_idx: usize,
+    trimmed: &str,
+    rel_path: &Path,
+    total_scanned: &mut usize,
+    findings: &mut Vec<ConstructCoverageFinding>,
+) {
+    let parts: Vec<&str> = trimmed.split(" / ").collect();
+    if parts.len() < 2 {
+        return;
+    }
+    let denom_expr = parts[1]
+        .split(|c: char| !c.is_alphanumeric() && c != '_' && c != '.')
+        .next()
+        .unwrap_or("");
+    let base_denom = denom_expr.split('.').next().unwrap_or("");
+    if is_const_or_safe_denominator(parts[1], base_denom) {
+        return;
+    }
+    *total_scanned += 1;
+    let context = lines
+        .iter()
+        .skip(line_idx.saturating_sub(25))
+        .take(30)
+        .copied()
+        .collect::<Vec<_>>()
+        .join("\n");
+    if !context_has_zero_guard(&context, denom_expr, base_denom) {
+        findings.push(ConstructCoverageFinding {
+            rule_code: "NUM-DIV-ZERO-UNCHECKED".to_string(),
+            file_path: rel_path.to_path_buf(),
+            line_number: line_idx + 1,
+            table_name: "arithmetic".to_string(),
+            construct_type: "DIVISION".to_string(),
+            description: format!(
+                "Arithmetic division by variable '{denom_expr}' lacks visible zero/floor guard"
+            ),
+        });
+    }
 }
 
 /// Scans production Rust files for declared public functions and verifies whether they are tested
@@ -1161,8 +1284,7 @@ pub fn scan_uncalled_public_symbols(root: &Path) -> (usize, usize, Vec<Construct
             continue;
         }
 
-        let path_str = rel_path.to_string_lossy();
-        if crate::provenance::is_test_or_mock_path(rel_path) || path_str.contains("test") {
+        if crate::provenance::is_test_or_mock_path(rel_path) {
             continue;
         }
 
@@ -1171,13 +1293,14 @@ pub fn scan_uncalled_public_symbols(root: &Path) -> (usize, usize, Vec<Construct
             continue;
         };
 
+        let prod_content = crate::ast::strip_cfg_test_blocks(&content);
         let inline_tests = if let Some(pos) = content.find("#[cfg(test)]") {
             &content[pos..]
         } else {
             ""
         };
 
-        for (line_idx, line) in content.lines().enumerate() {
+        for (line_idx, line) in prod_content.lines().enumerate() {
             let trimmed = line.trim();
             if (trimmed.starts_with("pub fn ") || trimmed.starts_with("pub async fn "))
                 && !trimmed.contains("CANARY")
@@ -1229,6 +1352,8 @@ pub struct ConstructCoverageReport {
     pub guarded_update_constructs: usize,
     pub total_delete_constructs_scanned: usize,
     pub guarded_delete_constructs: usize,
+    pub total_select_constructs_scanned: usize,
+    pub guarded_select_constructs: usize,
     pub total_numerical_sites_scanned: usize,
     pub safe_numerical_sites: usize,
     pub total_public_symbols_scanned: usize,
@@ -1237,12 +1362,13 @@ pub struct ConstructCoverageReport {
     pub findings: Vec<ConstructCoverageFinding>,
 }
 
-/// Executes full construct-level coverage and schema invariant scan across all 6 hazard classes
+/// Executes full construct-level coverage and schema invariant scan across all 7 hazard classes
 pub fn evaluate_construct_coverage(root: &Path) -> ConstructCoverageReport {
     let catalog = SchemaCatalog::discover(root);
     let (upsert_total, upsert_guarded, upsert_findings) = scan_sql_upsert_bleed(root, &catalog);
     let (update_total, update_guarded, update_findings) = scan_sql_update_bleed(root, &catalog);
     let (delete_total, delete_guarded, delete_findings) = scan_sql_delete_bleed(root, &catalog);
+    let (select_total, select_guarded, select_findings) = scan_sql_select_bleed(root, &catalog);
     let (noop_total, noop_guarded, noop_findings) = scan_silent_noop_writes(root);
     let (num_total, num_guarded, num_findings) = scan_numerical_hazards(root);
     let (sym_total, sym_tested, _sym_findings) = scan_uncalled_public_symbols(root);
@@ -1253,10 +1379,20 @@ pub fn evaluate_construct_coverage(root: &Path) -> ConstructCoverageReport {
         .filter(|t| !t.owner_columns.is_empty())
         .count();
 
-    let total_hazards =
-        upsert_total + update_total + delete_total + noop_total + num_total + sym_total;
-    let total_guarded =
-        upsert_guarded + update_guarded + delete_guarded + noop_guarded + num_guarded + sym_tested;
+    let total_hazards = upsert_total
+        + update_total
+        + delete_total
+        + select_total
+        + noop_total
+        + num_total
+        + sym_total;
+    let total_guarded = upsert_guarded
+        + update_guarded
+        + delete_guarded
+        + select_guarded
+        + noop_guarded
+        + num_guarded
+        + sym_tested;
 
     let coverage_pct = if total_hazards > 0 {
         ((total_guarded as f64 / total_hazards as f64) * 1000.0).round() / 10.0
@@ -1268,6 +1404,7 @@ pub fn evaluate_construct_coverage(root: &Path) -> ConstructCoverageReport {
     all_findings.extend(upsert_findings);
     all_findings.extend(update_findings);
     all_findings.extend(delete_findings);
+    all_findings.extend(select_findings);
     all_findings.extend(noop_findings);
     all_findings.extend(num_findings);
 
@@ -1280,6 +1417,8 @@ pub fn evaluate_construct_coverage(root: &Path) -> ConstructCoverageReport {
         guarded_update_constructs: update_guarded,
         total_delete_constructs_scanned: delete_total,
         guarded_delete_constructs: delete_guarded,
+        total_select_constructs_scanned: select_total,
+        guarded_select_constructs: select_guarded,
         total_numerical_sites_scanned: num_total,
         safe_numerical_sites: num_guarded,
         total_public_symbols_scanned: sym_total,

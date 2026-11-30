@@ -99,7 +99,7 @@ impl FileCategory {
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
         match ext {
             "rs" | "ts" | "tsx" | "js" | "mjs" | "jsx" | "py" | "swift" | "kt" | "kts" | "sol"
-            | "sql" | "sh" | "lua" | "lean" | "tf" | "hcl" => Self::ExecutableSource,
+            | "sql" | "sh" | "lua" | "lean" | "tla" | "tf" | "hcl" => Self::ExecutableSource,
             "html" | "htm" | "css" | "svg" => Self::MarkupTemplate,
             "toml" | "json" | "yaml" | "yml" | "xml" | "plist" | "conf" | "properties" => {
                 Self::ConfigurationManifest
@@ -291,25 +291,40 @@ pub fn discover_manifests(root: &Path) -> Vec<ManifestMetadata> {
     manifests
 }
 
-/// Collects all tracked files using `git ls-files` with fallback to recursive walkdir
+/// Collects all tracked AND untracked non-ignored files using `git ls-files --cached --others --exclude-standard`
+/// (with fallback to recursive walkdir), filtering ignored vendor/build directories.
 pub fn collect_git_tracked_files(root: &Path) -> Vec<PathBuf> {
     if let Ok(output) = Command::new("git")
-        .args(["--no-pager", "ls-files"])
+        .args([
+            "--no-pager",
+            "ls-files",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+        ])
         .current_dir(root)
         .output()
     {
         if output.status.success() {
             let text = String::from_utf8_lossy(&output.stdout);
-            return text
+            let mut files: Vec<PathBuf> = text
                 .lines()
                 .map(|l| l.trim())
                 .filter(|l| !l.is_empty())
-                .filter(|l| {
-                    let full = root.join(l);
-                    !full.is_symlink() && full.is_file()
-                })
                 .map(PathBuf::from)
+                .filter(|rel| {
+                    let has_ignored = rel.components().any(|c| {
+                        crate::structure::is_ignored_directory_name(
+                            &c.as_os_str().to_string_lossy(),
+                        )
+                    });
+                    let full = root.join(rel);
+                    !has_ignored && !full.is_symlink() && full.is_file()
+                })
                 .collect();
+            files.sort();
+            files.dedup();
+            return files;
         }
     }
 
@@ -343,22 +358,9 @@ pub fn resolve_file_service_domain(path: &Path) -> String {
     if let Some(parent) = path.parent() {
         let parent_str = parent.to_string_lossy();
         if !parent_str.is_empty() {
-            // Find component key from standard directory prefixes
-            for prefix in &[
-                "apps/product/",
-                "apps/service/",
-                "crates/",
-                "packages/",
-                "infra/",
-                "contracts/",
-                "e2e/",
-                "xtask/",
-                "migrations/",
-                "spec/",
-                "scripts/",
-                "workspace-hack/",
-            ] {
-                if let Some(rest) = s.strip_prefix(prefix) {
+            let layout = crate::layout::WorkspaceLayout::cached_or_default();
+            for prefix in &layout.domain_prefixes {
+                if let Some(rest) = s.strip_prefix(prefix.as_str()) {
                     let comp = rest.split('/').next().unwrap_or("core");
                     return format!("{prefix}{comp}").trim_end_matches('/').to_string();
                 }
@@ -403,9 +405,10 @@ pub fn evaluate_file_vertical_depth(
         return VerticalDepthLevel::L1SurfaceLexical;
     }
 
-    // Direct test suite or formal Lean proof backing
-    // Lean 4 formal math specifications are machine-checked by the Lean kernel at L4
-    if ext == "lean" && path_str.contains("spec/lean") {
+    // Lean 4 formal math & TLA+ specs with model-checker .cfg companions are machine-checked at L4
+    if (ext == "lean" && (path_str.contains("spec/lean") || path_str.contains("formal/lean")))
+        || (ext == "tla" && abs_path.with_extension("cfg").is_file())
+    {
         return VerticalDepthLevel::L4BehavioralVerified;
     }
 
@@ -448,7 +451,14 @@ pub fn evaluate_file_vertical_depth(
 
 /// Executes full-spectrum 2D codebase discovery and generates actionable discovery plan
 pub fn execute_codebase_discovery(root: &Path) -> CodebaseDiscoveryPlan {
-    let tracked_files = collect_git_tracked_files(root);
+    let mut tracked = collect_git_tracked_files(root);
+    let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
+    if manifest_excludes.is_some() {
+        tracked.retain(|rel| {
+            !crate::pallets::is_manifest_excluded(root, rel, manifest_excludes.as_ref())
+        });
+    }
+    let tracked_files = tracked;
     let manifests = discover_manifests(root);
 
     let mut depth_counts = [0usize; 5];
@@ -581,7 +591,7 @@ pub fn execute_codebase_discovery(root: &Path) -> CodebaseDiscoveryPlan {
             .first()
             .and_then(|p| p.parent())
             .map(|p| p.to_path_buf())
-            .unwrap_or_else(|| PathBuf::from("apps/product/website"));
+            .unwrap_or_else(|| PathBuf::from("src"));
         limitations.push(DiscoveryLimitation {
             code: "DISC-LANG-TS".to_string(),
             title: format!(
@@ -612,7 +622,7 @@ pub fn execute_codebase_discovery(root: &Path) -> CodebaseDiscoveryPlan {
             .first()
             .and_then(|p| p.parent())
             .map(|p| p.to_path_buf())
-            .unwrap_or_else(|| PathBuf::from("apps/product/native/ios"));
+            .unwrap_or_else(|| PathBuf::from("native/ios"));
         limitations.push(DiscoveryLimitation {
             code: "DISC-LANG-SWIFT".to_string(),
             title: format!(
@@ -643,7 +653,7 @@ pub fn execute_codebase_discovery(root: &Path) -> CodebaseDiscoveryPlan {
             .first()
             .and_then(|p| p.parent())
             .map(|p| p.to_path_buf())
-            .unwrap_or_else(|| PathBuf::from("apps/product/native/android"));
+            .unwrap_or_else(|| PathBuf::from("native/android"));
         limitations.push(DiscoveryLimitation {
             code: "DISC-LANG-KT".to_string(),
             title: format!(

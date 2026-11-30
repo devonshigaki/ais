@@ -23,15 +23,16 @@ static UNWRAP_QUERY: LazyLock<Option<tree_sitter::Query>> = LazyLock::new(|| {
 static BLOCKING_SLEEP_QUERY: LazyLock<Option<tree_sitter::Query>> = LazyLock::new(|| {
     let language = tree_sitter_rust::language();
     let blocking_sleep_scm = r#"
-        (async_function_item
-          body: (block
-            (_)*
-            (call_expression
-              function: (scoped_identifier
-                path: (identifier) @mod
-                name: (identifier) @fn (#match? @fn "^sleep$")))
-            (_)*)
-        ) @async_fn
+        (call_expression
+          function: (scoped_identifier
+            path: (identifier) @mod (#match? @mod "^thread$")
+            name: (identifier) @fn (#match? @fn "^sleep$"))
+        ) @sleep_call
+        (call_expression
+          function: (scoped_identifier
+            path: (scoped_identifier) @mod (#match? @mod "std::thread$")
+            name: (identifier) @fn (#match? @fn "^sleep$"))
+        ) @sleep_call
     "#;
     tree_sitter::Query::new(&language, blocking_sleep_scm).ok()
 });
@@ -113,7 +114,14 @@ static HTTP_BOUND_QUERY: LazyLock<Option<tree_sitter::Query>> = LazyLock::new(||
         (await_expression
           (call_expression
             function: (field_expression
-              field: (field_identifier) @method (#match? @method "^(bytes|text)$"))
+              field: (field_identifier) @method (#match? @method "^(bytes|text|json)$"))
+            arguments: (arguments)) @call
+        ) @await_body
+        (await_expression
+          (call_expression
+            function: (generic_function
+              function: (field_expression
+                field: (field_identifier) @method_gen (#match? @method_gen "^(bytes|text|json)$")))
             arguments: (arguments)) @call
         ) @await_body
     "#;
@@ -167,6 +175,50 @@ static JWT_VALIDATION_QUERY: LazyLock<Option<tree_sitter::Query>> = LazyLock::ne
     tree_sitter::Query::new(&language, scm).ok()
 });
 
+static FLOAT_WHILE_QUERY: LazyLock<Option<tree_sitter::Query>> = LazyLock::new(|| {
+    let language = tree_sitter_rust::language();
+    let scm = r#"
+        (while_expression
+          condition: (binary_expression
+            left: (_)
+            right: (float_literal))
+        ) @float_while
+    "#;
+    tree_sitter::Query::new(&language, scm).ok()
+});
+
+static ACCEPT_AWAIT_QUERY: LazyLock<Option<tree_sitter::Query>> = LazyLock::new(|| {
+    let language = tree_sitter_rust::language();
+    let scm = r#"
+        (loop_expression
+          body: (block) @loop_body
+        ) @accept_loop
+    "#;
+    tree_sitter::Query::new(&language, scm).ok()
+});
+
+static DEBUG_ASSERT_QUERY: LazyLock<Option<tree_sitter::Query>> = LazyLock::new(|| {
+    let language = tree_sitter_rust::language();
+    let scm = r#"
+        (macro_invocation
+          macro: (identifier) @mac (#match? @mac "^debug_assert(_eq|_ne)?$")
+          (token_tree) @args
+        ) @dbg_call
+    "#;
+    tree_sitter::Query::new(&language, scm).ok()
+});
+
+static RATCHET_PRE_PN_QUERY: LazyLock<Option<tree_sitter::Query>> = LazyLock::new(|| {
+    let language = tree_sitter_rust::language();
+    let scm = r#"
+        (call_expression
+          function: (field_expression
+            field: (field_identifier) @method (#match? @method "^ratchet_(encrypt|decrypt)$"))
+        ) @ratchet_call
+    "#;
+    tree_sitter::Query::new(&language, scm).ok()
+});
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScmQueryViolation {
     pub rule_code: &'static str,
@@ -191,6 +243,7 @@ pub fn scan_rust_declarative_queries(file: &Path, content: &str) -> Vec<ScmQuery
         && (crate::provenance::is_test_or_mock_path(file)
             || path_str.contains("fixtures")
             || path_str.contains("/benches/")
+            || path_str.contains("/examples/")
             || path_str.contains("xtask/"));
 
     if is_test_file {
@@ -244,6 +297,13 @@ pub fn scan_rust_declarative_queries(file: &Path, content: &str) -> Vec<ScmQuery
         &path_str,
         &mut violations,
     );
+    scan_float_while_loops(file, eval_content, &tree, &mut violations);
+    scan_net_accept_resilience(file, eval_content, &tree, &mut violations);
+    scan_crypto_debug_asserts(file, eval_content, &tree, &mut violations);
+    scan_crypto_pcs(file, eval_content, &tree, &mut violations);
+    scan_vault_dek_exfil(file, eval_content, is_canary, &mut violations);
+    violations
+        .extend(crate::ast_queries_script_json::scan_template_script_json_fields(file, content));
 
     violations
 }
@@ -263,6 +323,26 @@ fn scan_panic_unwraps(
                     let mut is_in_test = false;
                     while let Some(parent) = curr {
                         if parent.kind() == "function_item" || parent.kind() == "mod_item" {
+                            let mut sib = parent.prev_named_sibling();
+                            while let Some(prev) = sib {
+                                if prev.kind() == "attribute_item" {
+                                    let attr_txt =
+                                        prev.utf8_text(eval_content.as_bytes()).unwrap_or("");
+                                    if attr_txt.contains("cfg(test)")
+                                        || attr_txt.contains("#[test]")
+                                        || attr_txt.contains("tokio::test")
+                                    {
+                                        is_in_test = true;
+                                        break;
+                                    }
+                                    sib = prev.prev_named_sibling();
+                                } else {
+                                    break;
+                                }
+                            }
+                            if is_in_test {
+                                break;
+                            }
                             let start = parent.start_byte();
                             let end = (start + 120).min(eval_content.len());
                             let header = &eval_content[start..end];
@@ -310,15 +390,33 @@ fn scan_blocking_sleep(
         let mut cursor = tree_sitter::QueryCursor::new();
         for m in cursor.matches(query, tree.root_node(), eval_content.as_bytes()) {
             for capture in m.captures {
-                if query.capture_names()[capture.index as usize] == "async_fn" {
-                    let line = capture.node.start_position().row + 1;
-                    violations.push(ScmQueryViolation {
-                        rule_code: "BLOCKING-IO-001",
-                        severity: Severity::High,
-                        description: "Synchronous blocking sleep called inside async function; starves Tokio worker thread (use tokio::time::sleep)".to_string(),
-                        file_path: file.to_path_buf(),
-                        line,
-                    });
+                if query.capture_names()[capture.index as usize] == "sleep_call" {
+                    let mut curr = capture.node.parent();
+                    let mut in_async_fn = false;
+                    while let Some(parent) = curr {
+                        if parent.kind() == "closure_expression" {
+                            break;
+                        }
+                        if parent.kind() == "function_item" {
+                            let fn_txt = parent.utf8_text(eval_content.as_bytes()).unwrap_or("");
+                            let hdr = fn_txt.split('{').next().unwrap_or("");
+                            if hdr.contains("async ") {
+                                in_async_fn = true;
+                            }
+                            break;
+                        }
+                        curr = parent.parent();
+                    }
+                    if in_async_fn {
+                        let line = capture.node.start_position().row + 1;
+                        violations.push(ScmQueryViolation {
+                            rule_code: "BLOCKING-IO-001",
+                            severity: Severity::High,
+                            description: "Synchronous blocking sleep called inside async function; starves Tokio worker thread (use tokio::time::sleep)".to_string(),
+                            file_path: file.to_path_buf(),
+                            line,
+                        });
+                    }
                 }
             }
         }
@@ -689,17 +787,37 @@ fn scan_http_bounded_body(
         for m in cursor.matches(query, tree.root_node(), eval_content.as_bytes()) {
             for capture in m.captures {
                 if query.capture_names()[capture.index as usize] == "call" {
-                    let receiver = capture
-                        .node
-                        .child_by_field_name("function")
+                    let fn_node = capture.node.child_by_field_name("function");
+                    let field_expr = fn_node.and_then(|f| {
+                        if f.kind() == "generic_function" {
+                            f.child_by_field_name("function")
+                        } else {
+                            Some(f)
+                        }
+                    });
+                    let receiver = field_expr
                         .and_then(|f| f.child_by_field_name("value"))
                         .and_then(|v| v.utf8_text(eval_content.as_bytes()).ok())
                         .unwrap_or("");
+                    let is_chained_reqwest =
+                        receiver.contains(".send(") && receiver.contains(".await");
+                    let recv_lower = receiver.to_ascii_lowercase();
                     let is_http_receiver = is_canary
+                        || is_chained_reqwest
                         || matches!(
-                            receiver,
-                            "resp" | "response" | "res" | "http_resp" | "api_resp"
-                        );
+                            recv_lower.as_str(),
+                            "resp"
+                                | "response"
+                                | "res"
+                                | "http_resp"
+                                | "api_resp"
+                                | "r"
+                                | "get_resp"
+                                | "patch_resp"
+                                | "poll_resp"
+                        )
+                        || recv_lower.ends_with("_resp")
+                        || recv_lower.ends_with("_response");
                     if !is_http_receiver {
                         continue;
                     }
@@ -708,10 +826,22 @@ fn scan_http_bounded_body(
                     while let Some(parent) = curr {
                         if parent.kind() == "function_item" {
                             let fn_txt = parent.utf8_text(eval_content.as_bytes()).unwrap_or("");
+                            let call_txt = capture
+                                .node
+                                .utf8_text(eval_content.as_bytes())
+                                .unwrap_or("");
+                            let is_json_call =
+                                call_txt.contains(".json(") || call_txt.contains(".json::<");
                             if fn_txt.contains("content_length")
-                                || fn_txt.contains("read_bounded_bytes")
-                                || fn_txt.contains("read_bounded_text")
-                                || fn_txt.contains("MAX_")
+                                || fn_txt.contains("read_bounded_json")
+                                || (!is_json_call
+                                    && (fn_txt.contains("read_bounded_bytes")
+                                        || fn_txt.contains("read_bounded_text")))
+                                || fn_txt.contains("MAX_BODY")
+                                || fn_txt.contains("MAX_REQ")
+                                || fn_txt.contains("MAX_VAULT")
+                                || fn_txt.contains("MAX_RESP")
+                                || fn_txt.contains("MAX_PAYLOAD")
                             {
                                 has_size_guard = true;
                             }
@@ -922,7 +1052,13 @@ fn scan_ast_plaintext_secret_fields(
 
             let is_sensitive_struct =
                 is_canary || SENSITIVE_SUFFIXES.iter().any(|s| struct_name.ends_with(s));
+            let has_secret_suffix = field_name.ends_with("_secret")
+                || field_name.ends_with("_api_key")
+                || field_name.ends_with("_auth_token")
+                || field_name.ends_with("_private_key")
+                || field_name.ends_with("_static_token");
             let is_secret_field = UNIVERSAL_SECRET_FIELDS.contains(&field_name)
+                || has_secret_suffix
                 || (is_sensitive_struct && CONFIG_SECRET_FIELDS.contains(&field_name));
             if !is_secret_field {
                 continue;
@@ -988,6 +1124,203 @@ fn scan_jwt_scope_validation(
                     curr = parent.parent();
                 }
             }
+        }
+    }
+}
+
+fn scan_float_while_loops(
+    file: &Path,
+    eval_content: &str,
+    tree: &tree_sitter::Tree,
+    violations: &mut Vec<ScmQueryViolation>,
+) {
+    if let Some(query) = FLOAT_WHILE_QUERY.as_ref() {
+        let mut cursor = tree_sitter::QueryCursor::new();
+        for m in cursor.matches(query, tree.root_node(), eval_content.as_bytes()) {
+            for capture in m.captures {
+                if query.capture_names()[capture.index as usize] != "float_while" {
+                    continue;
+                }
+                let node_txt = capture
+                    .node
+                    .utf8_text(eval_content.as_bytes())
+                    .unwrap_or("");
+                if node_txt.contains("+=") || node_txt.contains("-=") {
+                    violations.push(ScmQueryViolation {
+                        rule_code: "POT-FLOAT-LOOP-001",
+                        severity: Severity::High,
+                        description: "while-loop bound compares floating-point accumulator (NASA Power-of-Ten Rule 2: use fixed integer iteration bounds)".to_string(),
+                        file_path: file.to_path_buf(),
+                        line: capture.node.start_position().row + 1,
+                    });
+                }
+            }
+        }
+    }
+}
+
+fn scan_net_accept_resilience(
+    file: &Path,
+    eval_content: &str,
+    tree: &tree_sitter::Tree,
+    violations: &mut Vec<ScmQueryViolation>,
+) {
+    let Some(query) = ACCEPT_AWAIT_QUERY.as_ref() else {
+        return;
+    };
+    let mut cursor = tree_sitter::QueryCursor::new();
+    let mut seen_lines = std::collections::HashSet::new();
+    for m in cursor.matches(query, tree.root_node(), eval_content.as_bytes()) {
+        for capture in m.captures {
+            if query.capture_names()[capture.index as usize] != "loop_body" {
+                continue;
+            }
+            let body_txt = capture
+                .node
+                .utf8_text(eval_content.as_bytes())
+                .unwrap_or("");
+            if !body_txt.contains(".accept()") || !body_txt.contains(".await") {
+                continue;
+            }
+            let compact: String = body_txt.chars().filter(|c| !c.is_whitespace()).collect();
+            let propagates_err = compact.contains(".accept().await?")
+                || compact.contains(".accept().await.map_err(");
+            let spins_on_err = (compact.contains("letOk(") || compact.contains("Err("))
+                && compact.contains("continue;")
+                && !compact.contains("sleep(");
+            if propagates_err || spins_on_err {
+                let line = capture.node.start_position().row + 1;
+                if seen_lines.insert(line) {
+                    violations.push(ScmQueryViolation {
+                        rule_code: "AST-NET-ACCEPT-001",
+                        severity: Severity::High,
+                        description: "TcpListener::accept().await loop either exits server on transient accept Err (?) or busy-spins without sleep backoff on EMFILE/ENFILE".to_string(),
+                        file_path: file.to_path_buf(),
+                        line,
+                    });
+                }
+            }
+        }
+    }
+}
+
+fn scan_crypto_debug_asserts(
+    file: &Path,
+    eval_content: &str,
+    tree: &tree_sitter::Tree,
+    violations: &mut Vec<ScmQueryViolation>,
+) {
+    let Some(query) = DEBUG_ASSERT_QUERY.as_ref() else {
+        return;
+    };
+    const RELEASE_SECURITY_TOKENS: &[&str] = &[
+        "APP_ENV",
+        "ENVIRONMENT",
+        "NODE_ENV",
+        "CREDENTIAL_VAULT_KEY",
+        "SERVICE_AUTH_SECRET",
+        "JWS_SECRET",
+        "COORDINATOR_SECRET",
+        "UNSEAL_GATE_SECRET",
+        "is_production(",
+        "is_hosted(",
+        "verify_signature(",
+        "verify_hmac(",
+        "constant_time_eq(",
+        "timing_safe_eq(",
+        "verify_csrf(",
+        "hmac_ok",
+        "hmac_valid",
+    ];
+    let mut cursor = tree_sitter::QueryCursor::new();
+    let mut seen_lines = std::collections::HashSet::new();
+    for m in cursor.matches(query, tree.root_node(), eval_content.as_bytes()) {
+        let mut args_txt = "";
+        let mut line = 0usize;
+        for cap in m.captures {
+            match query.capture_names()[cap.index as usize] {
+                "args" => args_txt = cap.node.utf8_text(eval_content.as_bytes()).unwrap_or(""),
+                "dbg_call" => line = cap.node.start_position().row + 1,
+                _ => {}
+            }
+        }
+        let is_pot_bounds_precondition =
+            args_txt.contains(".len()") || args_txt.contains(".is_empty()");
+        if line > 0
+            && !is_pot_bounds_precondition
+            && RELEASE_SECURITY_TOKENS.iter().any(|k| args_txt.contains(k))
+            && seen_lines.insert(line)
+        {
+            violations.push(ScmQueryViolation {
+                rule_code: "CRYPTO-DEBUG-ASSERT-001",
+                severity: Severity::Critical,
+                description: "Security/env/crypto verification guarded by debug_assert*! (elided in --release builds; CWE-617); return explicit Result/error".to_string(),
+                file_path: file.to_path_buf(),
+                line,
+            });
+        }
+    }
+}
+
+fn scan_crypto_pcs(
+    file: &Path,
+    eval_content: &str,
+    tree: &tree_sitter::Tree,
+    violations: &mut Vec<ScmQueryViolation>,
+) {
+    if let Some(query) = RATCHET_PRE_PN_QUERY.as_ref() {
+        let mut cursor = tree_sitter::QueryCursor::new();
+        for m in cursor.matches(query, tree.root_node(), eval_content.as_bytes()) {
+            for capture in m.captures {
+                if query.capture_names()[capture.index as usize] == "ratchet_call" {
+                    let line = capture.node.start_position().row + 1;
+                    violations.push(ScmQueryViolation {
+                        rule_code: "CRYPTO-PCS-001",
+                        severity: Severity::Critical,
+                        description: "Legacy pre-PN ratchet_encrypt/ratchet_decrypt bypasses Signal §3.5 DH rotation; use *_with_pn".to_string(),
+                        file_path: file.to_path_buf(),
+                        line,
+                    });
+                }
+            }
+        }
+    }
+}
+
+fn scan_vault_dek_exfil(
+    file: &Path,
+    eval_content: &str,
+    is_canary: bool,
+    violations: &mut Vec<ScmQueryViolation>,
+) {
+    let path_str = file.to_string_lossy().replace('\\', "/");
+    if !is_canary
+        && (path_str.contains("crates/ais-core/")
+            || path_str.contains("crates/adapters/kalshi/")
+            || path_str.contains("xtask/"))
+    {
+        return;
+    }
+    for (idx, line) in eval_content.lines().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("//") {
+            continue;
+        }
+        let has_dek_export = (trimmed.contains("expose_key(")
+            && (trimmed.contains("hex::encode")
+                || trimmed.contains("BASE64")
+                || trimmed.contains("STANDARD.encode")
+                || trimmed.contains("bearer_auth")))
+            || (trimmed.contains("expose_secret(")
+                && (trimmed.contains("hex::encode") || trimmed.contains("bearer_auth")));
+        if (is_canary && trimmed.contains("hex::encode(self.expose_key())")) || has_dek_export {
+            violations.push(ScmQueryViolation {
+                rule_code: "VAULT-DEK-EXFIL-001",
+                severity: Severity::Critical,
+                description: "Raw vault DEK expose_key()/expose_secret() serialized into hex/base64/Bearer token; fail closed instead of leaking DEK material".to_string(),
+                file_path: file.to_path_buf(),
+                line: idx + 1,
+            });
         }
     }
 }
@@ -1109,6 +1442,35 @@ mod tests {
     }
 
     #[test]
+    fn test_tree_sitter_http_bound_turbofish() {
+        let code = "pub async fn poll(r: Response) -> Value { r.json::<Value>().await.unwrap_or_default() }\n";
+        let mut p = tree_sitter::Parser::new();
+        p.set_language(&tree_sitter_rust::language()).unwrap();
+        let tree = p.parse(code, None).unwrap();
+        let v = scan_rust_declarative_queries(Path::new("src/gcp.rs"), code);
+        assert!(
+            v.iter().any(|x| x.rule_code == "HTTP-BOUND-001"),
+            "sexp={} v={v:?}",
+            tree.root_node().to_sexp()
+        );
+    }
+
+    #[test]
+    fn test_tree_sitter_http_bound_turbofish_with_error_branch_text() {
+        let code = r#"
+            async fn post_json(r: reqwest::Response) -> Result<Value, String> {
+                if r.status().is_success() {
+                    return r.json::<Value>().await.map_err(|e| e.to_string());
+                }
+                let text = read_bounded_text(r, 1024).await.unwrap_or_default();
+                Err(text)
+            }
+        "#;
+        let v = scan_rust_declarative_queries(Path::new("src/ops/gcs_vault.rs"), code);
+        assert!(v.iter().any(|x| x.rule_code == "HTTP-BOUND-001"));
+    }
+
+    #[test]
     fn test_tree_sitter_num_division_by_zero() {
         let code = r#"
             pub fn paginate(total: usize, page_size: usize) -> usize {
@@ -1196,5 +1558,16 @@ mod tests {
         assert!(vsec
             .iter()
             .any(|x| x.rule_code == "AST-SECRET-EXPOSURE-001"));
+    }
+
+    #[test]
+    fn test_tree_sitter_pot_float_while_loop() {
+        let bad = "pub fn search() {\n    let mut step = 0.0_f64;\n    while step <= 2.0 {\n        step += 0.01;\n    }\n}";
+        let vb = scan_rust_declarative_queries(Path::new("canary_float.rs"), bad);
+        assert!(vb.iter().any(|x| x.rule_code == "POT-FLOAT-LOOP-001"));
+
+        let good = "pub fn search() {\n    for k in 0..=200_usize {\n        let _step = (k as f64) * 0.01;\n    }\n}";
+        let vg = scan_rust_declarative_queries(Path::new("canary_float.rs"), good);
+        assert!(!vg.iter().any(|x| x.rule_code == "POT-FLOAT-LOOP-001"));
     }
 }

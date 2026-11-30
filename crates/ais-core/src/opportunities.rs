@@ -447,20 +447,23 @@ pub fn scan_async_overhead_opportunities(index: &WorkspaceSourceIndex) -> Vec<Op
 fn get_owning_service_domain(rel_path: &Path, _table: &str) -> PathBuf {
     let p = rel_path.to_string_lossy();
 
-    if p.starts_with("apps/product/")
-        || p.starts_with("crates/adapters/")
-        || p.starts_with("crates/db/libsql/staging/")
-        || p.starts_with("crates/agent/")
-        || p.starts_with("crates/engine-ports/")
-        || p.starts_with("crates/workers/scheduler/")
+    let layout = crate::layout::WorkspaceLayout::cached_or_default();
+    if layout
+        .product_domain_prefixes
+        .iter()
+        .any(|pref| p.starts_with(pref.as_str()))
     {
         return PathBuf::from("workspace-product");
     }
-    if p.starts_with("apps/service/crm/") {
-        return PathBuf::from("service-crm");
-    }
-    if p.starts_with("apps/service/cal/") {
-        return PathBuf::from("service-cal");
+    for pref in &layout.satellite_prefixes {
+        if p.starts_with(pref.as_str()) {
+            let svc_name = p
+                .strip_prefix(pref.as_str())
+                .and_then(|r| r.split('/').next())
+                .filter(|s| !s.is_empty())
+                .unwrap_or("satellite");
+            return PathBuf::from(format!("service-{svc_name}"));
+        }
     }
     if p.starts_with("crates/sim-") {
         return PathBuf::from("sim-engine");
@@ -1311,7 +1314,7 @@ pub fn scan_proactive_decomposition_opportunities(
         let loc = lines.iter().filter(|l| !l.trim().is_empty()).count();
 
         // 1. Amber-zone module size: approaching POT-011 limit of 750
-        if loc >= 745 && loc < 750 {
+        if (745..750).contains(&loc) {
             signals.push(OpportunitySignal {
                 signal_code: "OPP-PROACTIVE-DECOMPOSE".to_string(),
                 category: OpportunityCategory::ProactiveComplexity,
@@ -1360,7 +1363,7 @@ pub fn scan_proactive_decomposition_opportunities(
                     }
                     if started && end_idx > idx {
                         let fn_lines = end_idx - idx;
-                        if fn_lines >= 59 && fn_lines < 60 {
+                        if fn_lines == 59 {
                             let fn_body = lines[idx..end_idx].join("\n");
                             let ccn = crate::metrics::compute_ccn(&fn_body);
                             if ccn >= 25 {

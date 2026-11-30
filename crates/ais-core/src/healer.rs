@@ -135,8 +135,15 @@ pub fn call_gemini_api(prompt: &str, model: &str, api_key: &str) -> Result<Strin
         return Err(format!("Gemini API returned status {}", resp.status()));
     }
 
-    let json_val: serde_json::Value = resp
-        .json()
+    const MAX_GEMINI_RESP_BYTES: u64 = 1_048_576;
+    if resp
+        .content_length()
+        .is_some_and(|len| len > MAX_GEMINI_RESP_BYTES)
+    {
+        return Err("Gemini API response exceeded 1 MiB safety limit".to_string());
+    }
+    let mut bounded_reader = std::io::Read::take(resp, MAX_GEMINI_RESP_BYTES);
+    let json_val: serde_json::Value = serde_json::from_reader(&mut bounded_reader)
         .map_err(|e| format!("Failed to parse Gemini response JSON: {e}"))?;
 
     let text = json_val

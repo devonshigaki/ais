@@ -112,10 +112,9 @@ fn is_cargo_subcommand_available(bin_name: &str) -> bool {
 
 fn strip_string_literals_for_scan(line: &str) -> String {
     let mut out = String::with_capacity(line.len());
-    let mut chars = line.chars().peekable();
     let mut in_str = false;
     let mut escaped = false;
-    while let Some(c) = chars.next() {
+    for c in line.chars() {
         if in_str {
             if escaped {
                 escaped = false;
@@ -148,6 +147,7 @@ pub fn analyze_workspace_rust_health(
     let mut dynamic_dispatch_count = 0;
     let mut static_dispatch_count = 0;
 
+    let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
     for entry in WalkDir::new(root)
         .into_iter()
         .filter_entry(|e| {
@@ -155,6 +155,14 @@ pub fn analyze_workspace_rust_health(
                 && crate::structure::is_ignored_directory_name(&e.file_name().to_string_lossy())
             {
                 return false;
+            }
+            if let Some(ref ex) = manifest_excludes {
+                if let Ok(rel) = e.path().strip_prefix(root) {
+                    let rel_s = rel.to_string_lossy().replace('\\', "/");
+                    if !rel_s.is_empty() && ex.is_match(&rel_s) {
+                        return false;
+                    }
+                }
             }
             !is_ignored_path(e.path())
         })
@@ -333,16 +341,32 @@ fn is_ignored_path(p: &Path) -> bool {
 }
 
 fn count_unique_cargo_crates(root: &Path) -> usize {
-    let lock_path = root.join("Cargo.lock");
-    let Ok(lock_content) = fs::read_to_string(lock_path) else {
-        return 0;
-    };
-
     let mut names = HashSet::new();
-
-    for cap in CARGO_NAME_RE.captures_iter(&lock_content) {
-        names.insert(cap[1].to_string());
+    let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
+    for entry in WalkDir::new(root)
+        .follow_links(false)
+        .into_iter()
+        .filter_entry(|e| {
+            if e.file_type().is_dir()
+                && crate::structure::is_ignored_directory_name(&e.file_name().to_string_lossy())
+            {
+                return false;
+            }
+            !is_ignored_path(e.path())
+        })
+        .filter_map(Result::ok)
+    {
+        if !entry.file_type().is_file()
+            || entry.file_name().to_string_lossy() != "Cargo.lock"
+            || crate::pallets::is_manifest_excluded(root, entry.path(), manifest_excludes.as_ref())
+        {
+            continue;
+        }
+        if let Ok(lock_content) = fs::read_to_string(entry.path()) {
+            for cap in CARGO_NAME_RE.captures_iter(&lock_content) {
+                names.insert(cap[1].to_string());
+            }
+        }
     }
-
     names.len()
 }

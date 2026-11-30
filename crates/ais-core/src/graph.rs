@@ -57,6 +57,24 @@ static SQL_FORMAT_SINK: LazyLock<regex::Regex> = LazyLock::new(|| {
     }
 });
 
+static LOCAL_SQL_FORMAT_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
+    match regex::Regex::new(
+        r#"let\s+(?:mut\s+)?([a-zA-Z0-9_]+)\s*=\s*format!\s*\(\s*"(?:SELECT|INSERT|UPDATE|DELETE)[^"]*\{[a-zA-Z0-9_:?]*\}"#,
+    ) {
+        Ok(r) => r,
+        Err(e) => panic!("invalid regex: {e}"),
+    }
+});
+
+static SQL_CALL_VAR_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
+    match regex::Regex::new(
+        r#"\.(?:query|execute|query_one|query_opt)\s*\(\s*&?\s*([a-zA-Z0-9_]+)\b"#,
+    ) {
+        Ok(r) => r,
+        Err(e) => panic!("invalid regex: {e}"),
+    }
+});
+
 static CMD_SINK: LazyLock<regex::Regex> =
     LazyLock::new(
         || match regex::Regex::new(r#"Command::new\s*\(\s*([a-zA-Z0-9_]+)\s*\)"#) {
@@ -252,6 +270,9 @@ struct RecordedSink {
 pub fn analyze_workspace_callgraph(root: &Path) -> InterProceduralGraph {
     let mut graph = InterProceduralGraph::new();
     let mut recorded_sinks = Vec::new();
+    let mut qualified_by_name: HashMap<String, Vec<String>> = HashMap::new();
+    let mut raw_calls: Vec<(String, PathBuf, String)> = Vec::new();
+    let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
     let inv = crate::structure::WorkspaceInventory::discover(root);
     let scan_dirs = if !inv.source_roots.is_empty() {
         inv.source_roots
@@ -277,6 +298,11 @@ pub fn analyze_workspace_callgraph(root: &Path) -> InterProceduralGraph {
             .filter(|e| {
                 e.file_type().is_file()
                     && e.path().extension().and_then(|s| s.to_str()) == Some("rs")
+                    && !crate::pallets::is_manifest_excluded(
+                        root,
+                        e.path(),
+                        manifest_excludes.as_ref(),
+                    )
             })
         {
             let Ok(content) = std::fs::read_to_string(entry.path()) else {
@@ -288,7 +314,8 @@ pub fn analyze_workspace_callgraph(root: &Path) -> InterProceduralGraph {
                 .strip_prefix(root)
                 .unwrap_or(entry.path())
                 .to_path_buf();
-            let mut current_fn: Option<String> = None;
+            let mut current_fn: Option<(String, String)> = None;
+            let mut tainted_sql_vars: HashSet<String> = HashSet::new();
 
             let lines: Vec<&str> = eval_content.lines().collect();
             for (idx, line) in lines.iter().enumerate() {
@@ -307,23 +334,33 @@ pub fn analyze_workspace_callgraph(root: &Path) -> InterProceduralGraph {
 
                 if let Some((fn_name, params)) = extract_fn_and_params(&header_line) {
                     graph.add_function(&fn_name, rel_path.clone(), line_no);
+                    let fn_key = format!("{}:{}", rel_path.display(), fn_name);
+                    qualified_by_name
+                        .entry(fn_name.clone())
+                        .or_default()
+                        .push(fn_key.clone());
                     let sources = parse_ingress_params(&params, line_no);
                     if !sources.is_empty() {
-                        if let Some(node) = graph.nodes.get_mut(&fn_name) {
+                        if let Some(node) = graph.nodes.get_mut(&fn_key) {
                             node.is_ingress = true;
                             node.ingress_sources.extend(sources);
                         }
                     }
-                    current_fn = Some(fn_name);
+                    tainted_sql_vars.clear();
+                    current_fn = Some((fn_key, fn_name));
                     continue;
                 }
 
-                if let Some(caller) = &current_fn {
+                if let Some((caller_key, caller_name)) = &current_fn {
                     for cap in CALL_RE.captures_iter(line) {
                         if let Some(callee_match) = cap.get(1) {
                             let callee = callee_match.as_str();
-                            if callee != caller && !callee.starts_with("test_") {
-                                graph.add_edge(caller, callee);
+                            if callee != caller_name && !callee.starts_with("test_") {
+                                raw_calls.push((
+                                    caller_key.clone(),
+                                    rel_path.clone(),
+                                    callee.to_string(),
+                                ));
                             }
                         }
                     }
@@ -336,21 +373,40 @@ pub fn analyze_workspace_callgraph(root: &Path) -> InterProceduralGraph {
                         }
                     }
 
+                    if let Some(cap) = LOCAL_SQL_FORMAT_RE.captures(&check_line) {
+                        if let Some(var_m) = cap.get(1) {
+                            tainted_sql_vars.insert(var_m.as_str().to_string());
+                        }
+                    }
+
                     if SQL_FORMAT_SINK.is_match(&check_line) {
                         recorded_sinks.push(RecordedSink {
-                            caller: caller.clone(),
+                            caller: caller_key.clone(),
                             sink_kind: TaintSinkKind::DatabaseQuery,
                             file: rel_path.clone(),
                             line: line_no,
                             variable_name: String::new(),
                         });
+                    } else if let Some(cap) = SQL_CALL_VAR_RE.captures(line) {
+                        if let Some(arg_m) = cap.get(1) {
+                            let arg_name = arg_m.as_str();
+                            if tainted_sql_vars.contains(arg_name) {
+                                recorded_sinks.push(RecordedSink {
+                                    caller: caller_key.clone(),
+                                    sink_kind: TaintSinkKind::DatabaseQuery,
+                                    file: rel_path.clone(),
+                                    line: line_no,
+                                    variable_name: arg_name.to_string(),
+                                });
+                            }
+                        }
                     }
 
                     if let Some(cap) = CMD_SINK.captures(line) {
                         if let Some(var_match) = cap.get(1) {
                             let var_name = var_match.as_str();
                             recorded_sinks.push(RecordedSink {
-                                caller: caller.clone(),
+                                caller: caller_key.clone(),
                                 sink_kind: TaintSinkKind::CommandExecution,
                                 file: rel_path.clone(),
                                 line: line_no,
@@ -361,7 +417,7 @@ pub fn analyze_workspace_callgraph(root: &Path) -> InterProceduralGraph {
 
                     if HTML_SCRIPT_FORMAT_SINK.is_match(&check_line) {
                         recorded_sinks.push(RecordedSink {
-                            caller: caller.clone(),
+                            caller: caller_key.clone(),
                             sink_kind: TaintSinkKind::UnsanitizedTemplateRender,
                             file: rel_path.clone(),
                             line: line_no,
@@ -373,7 +429,19 @@ pub fn analyze_workspace_callgraph(root: &Path) -> InterProceduralGraph {
         }
     }
 
-    // Pass 2: Trace reachability from ingress handlers to sinks over the complete graph
+    // Pass 1.5: Resolve file-qualified call edges (prefer same-file callee, else unambiguous cross-file symbol)
+    for (caller_key, caller_file, callee_bare) in raw_calls {
+        let same_file_key = format!("{}:{}", caller_file.display(), callee_bare);
+        if graph.nodes.contains_key(&same_file_key) {
+            graph.add_edge(&caller_key, &same_file_key);
+        } else if let Some(candidates) = qualified_by_name.get(&callee_bare) {
+            if candidates.len() == 1 {
+                graph.add_edge(&caller_key, &candidates[0]);
+            }
+        }
+    }
+
+    // Pass 2: Trace reachability from ingress handlers to sinks over file-qualified nodes
     for sink in recorded_sinks {
         let mut visited = HashSet::new();
         let mut queue = std::collections::VecDeque::new();
@@ -537,5 +605,44 @@ mod tests {
         assert!(json.contains("HttpQuery"));
         assert!(json.contains("DatabaseQuery"));
         assert!(json.contains("query_param"));
+    }
+
+    #[test]
+    fn test_qualified_taint_disambiguation_and_two_step_sql_sink() {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let tmp = std::env::temp_dir().join(format!("ais_taint_qual_{nanos}"));
+        let src = tmp.join("src");
+        let _ = std::fs::create_dir_all(&src);
+        let _ = std::fs::write(
+            tmp.join("Cargo.toml"),
+            "[package]\nname = \"taint_demo\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        );
+        let _ = std::fs::write(
+            src.join("a.rs"),
+            "pub fn handler() {\n    run_sql();\n}\npub fn run_sql() {\n    let q = format!(\"SELECT * FROM t WHERE id = {}\", 1);\n    db.query(&q);\n}\n",
+        );
+        let _ = std::fs::write(
+            src.join("b.rs"),
+            "pub async fn handler(Path(user_id): Path<String>) {\n    exec_bad(&user_id);\n}\npub fn exec_bad(uid: &str) {\n    let sql = format!(\"SELECT * FROM users WHERE id = '{}'\", uid);\n    conn.query(&sql);\n}\n",
+        );
+        let (_graph, findings) = scan_taint_violations(&tmp);
+        let _ = std::fs::remove_dir_all(&tmp);
+        assert!(
+            findings.iter().any(|f| {
+                f.rule_code == "TAINT-001"
+                    && f.file.to_string_lossy().ends_with("src/b.rs")
+                    && f.message.contains("sql")
+            }),
+            "Expected TAINT-001 on src/b.rs two-step SQL sink: {findings:?}"
+        );
+        assert!(
+            !findings
+                .iter()
+                .any(|f| f.file.to_string_lossy().ends_with("src/a.rs")),
+            "Must NOT misattribute b.rs ingress taint to a.rs::handler: {findings:?}"
+        );
     }
 }

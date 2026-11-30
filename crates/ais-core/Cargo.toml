@@ -12,6 +12,7 @@ readme = "README.md"
 rayon.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+serde_yaml.workspace = true
 walkdir.workspace = true
 regex.workspace = true
 tracing.workspace = true

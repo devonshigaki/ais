@@ -2,6 +2,10 @@
 //!
 //! Language-agnostic, open-source code quality, risk triage, and autonomous self-healing CLI.
 
+mod daemon;
+mod mcp_stdio;
+mod runtime_env;
+
 use ais_core::{ingest_telemetry_file, scan_codebase_metrics, Finding, HealConfig};
 use clap::{Parser, Subcommand};
 use std::path::{Path, PathBuf};
@@ -46,6 +50,15 @@ enum Commands {
         rule: Option<String>,
         #[arg(long)]
         limit: Option<usize>,
+        /// Reclaim local disk space across primary & sibling Rust target/ caches and temp artifacts
+        #[arg(long)]
+        disk: bool,
+        /// Preview disk cleanup without deleting files (use with --disk)
+        #[arg(long)]
+        dry_run: bool,
+        /// Restrict --disk healing to the current workspace only (skip sibling Cargo repos)
+        #[arg(long)]
+        no_siblings: bool,
     },
     /// Ingest runtime production crash logs (GCP Cloud Run / Sentry)
     Telemetry {
@@ -76,11 +89,13 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
-    /// Launch user-facing AIS Studio web interface
+    /// Launch AIS codebase lens daemon, SSE pulse stream, and HTTP MCP bridge
     Serve {
-        #[arg(long, default_value_t = 3030)]
+        #[arg(long, default_value_t = 7331)]
         port: u16,
     },
+    /// Run AIS Lens MCP server over stdio (JSON-RPC 2.0)
+    Mcp,
     /// Analyze architectural coupling, instability index, defect hotspots, and Rust health
     Architecture {
         #[arg(long)]
@@ -100,17 +115,42 @@ enum Commands {
     Doctor {
         #[arg(long)]
         json: bool,
+        /// Run all project pallets in addition to pallets declared in ais.yaml
+        #[arg(long)]
+        all_pallets: bool,
     },
     /// Audit legal-entity isolation boundaries (BND-ENT-001..007)
     EntityIsolation {
         #[arg(long)]
         json: bool,
     },
+    /// Run adversarial AST-evasion autoresearch against AIS rules and AST queries
+    Autoresearch {
+        #[arg(long)]
+        verify_power: bool,
+        #[arg(long, default_value_t = 2)]
+        budget_secs: u64,
+        #[arg(long, default_value_t = 42)]
+        seed: u64,
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 fn main() -> ExitCode {
+    #[cfg(unix)]
+    unsafe {
+        // Restore default SIGPIPE handling so `ais <cmd> | head` exits cleanly without BrokenPipe panic.
+        extern "C" {
+            fn signal(sig: i32, handler: usize) -> usize;
+        }
+        const SIGPIPE: i32 = 13;
+        const SIG_DFL: usize = 0;
+        signal(SIGPIPE, SIG_DFL);
+    }
     let cli = Cli::parse();
-    let root = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let root = ais_core::structure::find_workspace_root(&cwd);
 
     match cli.command {
         Commands::Metrics { json } => run_metrics(&root, json),
@@ -122,18 +162,34 @@ fn main() -> ExitCode {
             batch,
             rule,
             limit,
-        } => run_heal(&root, apply, auto_commit, sandbox, batch, rule, limit),
+            disk,
+            dry_run,
+            no_siblings,
+        } => {
+            if disk {
+                run_disk_heal(&root, dry_run, !no_siblings)
+            } else {
+                run_heal(&root, apply, auto_commit, sandbox, batch, rule, limit)
+            }
+        }
         Commands::Telemetry { log } => run_telemetry(&log),
         Commands::Scan { json, sync_docs } => run_scan(&root, json, sync_docs),
         Commands::Risk { json } => run_risk(&root, json),
         Commands::Churn { days, json } => run_churn(&root, days, json),
         Commands::Mutate { json } => run_mutate(&root, json),
-        Commands::Serve { port } => run_serve(port),
+        Commands::Serve { port } => daemon::run_serve_daemon(&root, port),
+        Commands::Mcp => mcp_stdio::run_mcp_stdio(&root),
         Commands::Architecture { json } => run_architecture(&root, json),
         Commands::Init { force } => run_init(&root, force),
         Commands::CoverageBleed { json } => run_coverage_bleed(&root, json),
-        Commands::Doctor { json } => run_doctor(&root, json),
+        Commands::Doctor { json, all_pallets } => run_doctor(&root, json, all_pallets),
         Commands::EntityIsolation { json } => run_entity_isolation(&root, json),
+        Commands::Autoresearch {
+            verify_power,
+            budget_secs,
+            seed,
+            json,
+        } => run_autoresearch(&root, verify_power, budget_secs, seed, json),
     }
 }
 
@@ -352,6 +408,17 @@ fn collect_workspace_findings(root: &Path) -> Vec<Finding> {
     let struct_report = ais_core::scan_codebase_structure(root);
     findings.extend(struct_report.findings);
     findings.extend(ais_core::scan_entity_isolation(root));
+    findings.extend(ais_core::scan_workspace_boundaries(root));
+
+    let inv = ais_core::structure::WorkspaceInventory::discover(root);
+    for abs_path in inv.collect_canonical_files(root) {
+        if abs_path.extension().and_then(|e| e.to_str()) == Some("rs") {
+            if let Ok(content) = std::fs::read_to_string(&abs_path) {
+                let qv = ais_core::ast_queries::scan_rust_declarative_queries(&abs_path, &content);
+                findings.extend(ais_core::ast_queries::convert_to_findings(qv));
+            }
+        }
+    }
 
     let rust_health = ais_core::analyze_workspace_rust_health(root, 0);
     if rust_health.production_unwraps > 0 {
@@ -482,8 +549,10 @@ fn run_ratchet(root: &Path, ci: bool, update: bool) -> ExitCode {
     } else {
         valid_root.join(".ais/ratchet_baseline.json")
     };
+    let pallets = ais_core::pallets::active_pallets(&valid_root);
     let baseline = ais_core::load_ratchet_baseline(&baseline_path);
-    let (evals, regressions) = ais_core::evaluate_ratchet_metrics(&current, &baseline);
+    let (evals, regressions) =
+        ais_core::evaluate_ratchet_metrics_for_pallets(&current, &baseline, &pallets);
 
     println!("╔══════════════════════════════════════════════════════════════════╗");
     println!("║   AIS STANDALONE UNIVERSAL RATCHET                               ║");
@@ -495,8 +564,9 @@ fn run_ratchet(root: &Path, ci: bool, update: bool) -> ExitCode {
         );
     }
     if update {
-        let updated = ais_core::update_ratchet_baseline_monotonic(&baseline, &current);
-        ais_core::save_ratchet_baseline(&baseline_path, &updated);
+        let updated =
+            ais_core::update_ratchet_baseline_monotonic_for_pallets(&baseline, &current, &pallets);
+        ais_core::save_ratchet_baseline_for_pallets(&baseline_path, &updated, &pallets);
         println!(
             "\n✅ Monotonic baseline saved to {}",
             baseline_path.display()
@@ -550,15 +620,19 @@ fn run_heal(
     ExitCode::SUCCESS
 }
 
-fn run_serve(port: u16) -> ExitCode {
-    let addr = format!("127.0.0.1:{}", port);
-    println!("╔══════════════════════════════════════════════════════════════════╗");
-    println!("║   AIS STUDIO (Native Rust)                                       ║");
-    println!("╚══════════════════════════════════════════════════════════════════╝");
-    println!("🚀 Launching AIS Studio on http://{}", addr);
+fn run_disk_heal(root: &Path, dry_run: bool, scan_siblings: bool) -> ExitCode {
+    let cfg = ais_core::disk_healer::DiskHealConfig {
+        dry_run,
+        scan_sibling_repos: scan_siblings,
+        ..ais_core::disk_healer::DiskHealConfig::default()
+    };
+    let report = ais_core::disk_healer::heal_disk_space(root, &cfg);
     println!(
-        "Use `cargo xtask serve --port={}` to run dashboard server.",
-        port
+        "Disk Heal (dry_run={}): reclaimed {}, free {} -> {}",
+        dry_run,
+        ais_core::disk_healer::format_disk_bytes(report.total_reclaimed_bytes),
+        ais_core::disk_healer::format_disk_bytes(report.snapshot_before.available_bytes),
+        ais_core::disk_healer::format_disk_bytes(report.snapshot_after.available_bytes),
     );
     ExitCode::SUCCESS
 }
@@ -587,14 +661,59 @@ fn run_telemetry(log_path: &Path) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+fn collect_standalone_ast_findings(root: &Path) -> Vec<Finding> {
+    let mut ast_findings = Vec::new();
+    let inv = ais_core::structure::WorkspaceInventory::discover(root);
+    let manifest_excludes = ais_core::pallets::compile_manifest_excludes(root);
+    for abs_path in inv.collect_canonical_files(root) {
+        if abs_path.extension().and_then(|e| e.to_str()) == Some("rs")
+            && !ais_core::pallets::is_manifest_excluded(root, &abs_path, manifest_excludes.as_ref())
+        {
+            if let Ok(content) = std::fs::read_to_string(&abs_path) {
+                let qv = ais_core::ast_queries::scan_rust_declarative_queries(&abs_path, &content);
+                ast_findings.extend(ais_core::ast_queries::convert_to_findings(qv));
+            }
+        }
+    }
+    ast_findings
+}
+
 fn run_scan(root: &Path, json: bool, sync_docs: bool) -> ExitCode {
     let report = scan_codebase_metrics(root);
     if json {
+        let rust_health = ais_core::analyze_workspace_rust_health(root, 0);
+        let ast_findings = collect_standalone_ast_findings(root);
+        let (_g, taint_findings) = ais_core::scan_taint_violations(root);
+        let struct_report = ais_core::scan_codebase_structure(root);
+        let ent_findings = ais_core::scan_entity_isolation(root);
+        let bnd_findings = ais_core::scan_workspace_boundaries(root);
+        let pot_ok = rust_health.production_unwraps == 0 && ast_findings.is_empty();
+        let ok = pot_ok
+            && taint_findings.is_empty()
+            && ent_findings.is_empty()
+            && bnd_findings.is_empty()
+            && struct_report.total_violations == 0;
         println!(
-            "{{\"status\":\"ok\",\"files_scanned\":{},\"total_loc\":{},\"avg_ccn\":{:.1},\"avg_mi\":{:.1}}}",
-            report.files_scanned, report.total_loc, report.avg_ccn, report.avg_mi
+            "{}",
+            serde_json::json!({
+                "status": if ok { "ok" } else { "fail" },
+                "files_scanned": report.files_scanned,
+                "total_loc": report.total_loc,
+                "avg_ccn": (report.avg_ccn * 10.0).round() / 10.0,
+                "avg_mi": (report.avg_mi * 10.0).round() / 10.0,
+                "production_unwraps": rust_health.production_unwraps,
+                "ast_violations": ast_findings.len(),
+                "taint_findings": taint_findings.len(),
+                "entity_violations": ent_findings.len(),
+                "boundary_violations": bnd_findings.len(),
+                "structural_violations": struct_report.total_violations,
+            })
         );
-        return ExitCode::SUCCESS;
+        return if ok {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
     }
 
     println!("╔══════════════════════════════════════════════════════════════════╗");
@@ -608,18 +727,27 @@ fn run_scan(root: &Path, json: bool, sync_docs: bool) -> ExitCode {
     println!("\n🔍 Running AIS Code Quality & Compliance Gates...");
     let has_xtask = root.join("xtask/Cargo.toml").exists();
 
-    // Check 1: Code Formatting
-    print!("  • Code Formatting (rustfmt)... ");
-    let fmt_status = Command::new("cargo")
-        .args(["fmt", "--all", "--", "--check"])
-        .current_dir(root)
-        .status();
-    let fmt_ok = fmt_status.map(|s| s.success()).unwrap_or(false);
-    if fmt_ok {
-        println!("✅ PASS");
+    // Check 1: Code Formatting (only when Cargo.toml exists)
+    let fmt_ok = if root.join("Cargo.toml").exists() {
+        print!("  • Code Formatting (rustfmt)... ");
+        let fmt_status = Command::new("cargo")
+            .args(["fmt", "--all", "--", "--check"])
+            .current_dir(root)
+            .status();
+        let ok = fmt_status.map(|s| s.success()).unwrap_or(false);
+        if ok {
+            println!("✅ PASS");
+        } else {
+            println!("❌ FAIL (formatting diffs detected, run `cargo fmt --all`)");
+        }
+        ok
     } else {
-        println!("❌ FAIL (formatting diffs detected, run `cargo fmt --all`)");
-    }
+        true
+    };
+
+    let rust_health = ais_core::analyze_workspace_rust_health(root, 0);
+    let ast_findings = collect_standalone_ast_findings(root);
+    let ast_ok = rust_health.production_unwraps == 0 && ast_findings.is_empty();
 
     let (comp_ok, audit_ok, pot_ok, recon_ok) = if has_xtask {
         // Check 2: Architecture, Security & Design Compliance
@@ -644,20 +772,45 @@ fn run_scan(root: &Path, json: bool, sync_docs: bool) -> ExitCode {
             .args(["xtask", "pot"])
             .current_dir(root)
             .status();
-        let pot_ok = pot_status.map(|s| s.success()).unwrap_or(false);
-
-        (comp_ok, audit_ok, pot_ok, true)
-    } else {
-        let rust_health = ais_core::analyze_workspace_rust_health(root, 0);
-        let pot_ok = rust_health.production_unwraps == 0;
+        let xtask_pot_ok = pot_status.map(|s| s.success()).unwrap_or(false);
         println!(
-            "  • Standalone Rust Health Gate... {} (unwraps={}, expects={}, unsafe={})",
-            if pot_ok { "✅ PASS" } else { "❌ FAIL" },
+            "  • Rust Health & Declarative AST Gate... {} (unwraps={}, expects={}, unsafe={}, ast_violations={})",
+            if ast_ok { "✅ PASS" } else { "❌ FAIL" },
             rust_health.production_unwraps,
             rust_health.production_expects,
-            rust_health.unsafe_blocks
+            rust_health.unsafe_blocks,
+            ast_findings.len()
         );
-        (true, true, pot_ok, true)
+        for af in &ast_findings {
+            eprintln!(
+                "    - [{}] {}:{}: {}",
+                af.rule_code,
+                af.file.display(),
+                af.line,
+                af.message
+            );
+        }
+
+        (comp_ok, audit_ok, xtask_pot_ok && ast_ok, true)
+    } else {
+        println!(
+            "  • Standalone Rust Health & AST Gate... {} (unwraps={}, expects={}, unsafe={}, ast_violations={})",
+            if ast_ok { "✅ PASS" } else { "❌ FAIL" },
+            rust_health.production_unwraps,
+            rust_health.production_expects,
+            rust_health.unsafe_blocks,
+            ast_findings.len()
+        );
+        for af in &ast_findings {
+            eprintln!(
+                "    - [{}] {}:{}: {}",
+                af.rule_code,
+                af.file.display(),
+                af.line,
+                af.message
+            );
+        }
+        (true, true, ast_ok, true)
     };
 
     // Check 5: Inter-Procedural Semantic Callgraph & Taint-Flow Analysis
@@ -733,6 +886,11 @@ fn run_scan(root: &Path, json: bool, sync_docs: bool) -> ExitCode {
             mutation_report.mutants_caught + mutation_report.mutants_missed,
             mutation_report.total_mutation_sites
         );
+    } else if mutation_report.stale_outcomes_present {
+        println!(
+            "⚠️  STALE EMPIRICAL OUTCOMES -> heuristic fallback ({:.1}% static proxy across {} sites; re-run cargo-mutants)",
+            mutation_report.mutation_efficacy_score, mutation_report.total_mutation_sites
+        );
     } else {
         println!(
             "⚠️  HEURISTIC ({:.1}% static site-coverage proxy across {} sites; run cargo-mutants for empirical kill rate)",
@@ -799,23 +957,30 @@ fn run_scan(root: &Path, json: bool, sync_docs: bool) -> ExitCode {
         }
     }
 
-    if fmt_ok && comp_ok && audit_ok && pot_ok && taint_ok && recon_ok {
-        let ent_findings = ais_core::scan_entity_isolation(root);
-        if !ent_findings.is_empty() {
+    let ent_findings = ais_core::scan_entity_isolation(root);
+    let bnd_findings = ais_core::scan_workspace_boundaries(root);
+    if !ent_findings.is_empty() || !bnd_findings.is_empty() || struct_report.total_violations > 0 {
+        eprintln!(
+            "\n🛑 AIS SCAN FAILED: {} entity-isolation, {} boundary, {} structure violation(s):",
+            ent_findings.len(),
+            bnd_findings.len(),
+            struct_report.total_violations
+        );
+        for f in ent_findings
+            .iter()
+            .chain(bnd_findings.iter())
+            .chain(struct_report.findings.iter())
+        {
             eprintln!(
-                "\n🛑 AIS SCAN FAILED: {} legal-entity isolation violation(s):",
-                ent_findings.len()
+                "    - [{}] {}: {}",
+                f.rule_code,
+                f.file.display(),
+                f.message
             );
-            for f in &ent_findings {
-                eprintln!(
-                    "    - [{}] {}: {}",
-                    f.rule_code,
-                    f.file.display(),
-                    f.message
-                );
-            }
-            return ExitCode::FAILURE;
         }
+        return ExitCode::FAILURE;
+    }
+    if fmt_ok && comp_ok && audit_ok && pot_ok && taint_ok && recon_ok {
         println!("\n✅ Incremental AST & compliance scan completed with zero regression blocks.");
         ExitCode::SUCCESS
     } else {
@@ -825,7 +990,7 @@ fn run_scan(root: &Path, json: bool, sync_docs: bool) -> ExitCode {
 }
 
 fn run_entity_isolation(root: &Path, json: bool) -> ExitCode {
-    let findings = ais_core::scan_entity_isolation(root);
+    let findings = ais_core::scan_entity_isolation_unconditional(root);
     if json {
         println!(
             "{}",
@@ -1085,8 +1250,13 @@ fn run_coverage_bleed(root: &Path, json: bool) -> ExitCode {
     }
 }
 
-fn run_doctor(root: &Path, json: bool) -> ExitCode {
-    let report = ais_core::doctor::run_ais_doctor_diagnostics(root);
+fn run_doctor(root: &Path, json: bool, all_pallets: bool) -> ExitCode {
+    let report = if all_pallets {
+        let all = ais_core::pallets::all_pallets();
+        ais_core::doctor::run_ais_doctor_diagnostics_with_pallets(root, &all)
+    } else {
+        ais_core::doctor::run_ais_doctor_diagnostics(root)
+    };
     if json {
         println!(
             "{}",
@@ -1102,6 +1272,10 @@ fn run_doctor(root: &Path, json: bool) -> ExitCode {
     println!("╔══════════════════════════════════════════════════════════════════╗");
     println!("║   AIS ADVERSARIAL SELF-DIAGNOSTIC & FAULT-INJECTION ENGINE (DTC) ║");
     println!("╚══════════════════════════════════════════════════════════════════╝\n");
+    println!(
+        "Active Pallets:                 {}",
+        report.active_pallets.join(", ")
+    );
     println!("Total OBD-II Diagnostic Probes: {}", report.total_tests);
     println!("Passed Sensors & Watchmen:      {} 🟢", report.passed_tests);
     println!(
@@ -1130,6 +1304,55 @@ fn run_doctor(root: &Path, json: bool) -> ExitCode {
         println!(
             "\n❌ DIAGNOSTIC FAULTS DETECTED: AIS watchmen failed to catch injected sabotage."
         );
+        ExitCode::FAILURE
+    }
+}
+
+fn run_autoresearch(
+    root: &Path,
+    verify_power: bool,
+    budget_secs: u64,
+    seed: u64,
+    json: bool,
+) -> ExitCode {
+    let report = ais_core::autoresearch_scanner::run_scanner_autoresearch(
+        root,
+        budget_secs,
+        seed,
+        !verify_power,
+    );
+    let passed =
+        report.false_positives == 0 && report.true_positives == report.total_evasion_probes;
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&report).unwrap_or_default()
+        );
+    } else {
+        println!("╔══════════════════════════════════════════════════════════════════╗");
+        println!("║   AIS ADVERSARIAL SCANNER EVASION AUTORESEARCH                   ║");
+        println!("╚══════════════════════════════════════════════════════════════════╝\n");
+        println!("evaluator_sha256: {}", report.evaluator_sha256);
+        println!(
+            "true_positives:   {}/{}",
+            report.true_positives, report.total_evasion_probes
+        );
+        println!(
+            "false_positives:  {}/{}",
+            report.false_positives, report.total_clean_probes
+        );
+        println!("recall:           {:.4}", report.recall);
+        println!("precision:        {:.4}", report.precision);
+        println!("score:            {:.4}", report.score);
+        if !report.missed_probes.is_empty() {
+            for m in &report.missed_probes {
+                eprintln!("  ❌ MISSED [{}]: expected {}", m.id, m.expected_rule);
+            }
+        }
+    }
+    if passed {
+        ExitCode::SUCCESS
+    } else {
         ExitCode::FAILURE
     }
 }

@@ -67,6 +67,7 @@ pub fn analyze_workspace_churn(root: &Path, days: usize) -> ChurnAnalysisReport 
     };
 
     let log_str = String::from_utf8_lossy(&out.stdout);
+    let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
     let mut file_commits: HashMap<PathBuf, usize> = HashMap::new();
     let mut file_authors: HashMap<PathBuf, HashMap<String, usize>> = HashMap::new();
     let mut current_author = String::new();
@@ -85,7 +86,10 @@ pub fn analyze_workspace_churn(root: &Path, days: usize) -> ChurnAnalysisReport 
         }
 
         let p = PathBuf::from(trimmed);
-        if !is_code_source_file(&p) || (!p.is_file() && !root.join(&p).is_file()) {
+        if !is_code_source_file(&p)
+            || crate::pallets::is_manifest_excluded(root, &p, manifest_excludes.as_ref())
+            || (!p.is_file() && !root.join(&p).is_file())
+        {
             continue;
         }
 
@@ -107,7 +111,7 @@ pub fn analyze_workspace_churn(root: &Path, days: usize) -> ChurnAnalysisReport 
     {
         let status_str = String::from_utf8_lossy(&status_output.stdout);
         for line in status_str.lines() {
-            let trimmed = line.trim();
+            let trimmed = line.trim_end();
             if trimmed.len() > 3 {
                 let status_code = &trimmed[..2];
                 if status_code.contains('M') || status_code.contains('A') {

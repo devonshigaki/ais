@@ -19,10 +19,60 @@ pub enum GoalTier {
     SoftVendorEconomics,
 }
 
-/// Exhaustive canonical North-Star Goals, Polarities, and Governance Tiers for all 69 ratchet dimensions
+/// Exhaustive canonical North-Star Goals, Polarities, and Governance Tiers for AIS Core metrics
+/// (commercial FreshCredit unit-economics specs are isolated in `PalletKind::FreshCredit`).
 pub fn canonical_metric_spec(name: &str) -> (f64, MetricDirection, GoalTier) {
+    let core = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    canonical_metric_spec_for_pallets(name, &core)
+}
+
+/// Pallet-scoped North-Star Goals, Polarities, and Governance Tiers.
+/// Universal engineering metrics belong to `Core`; commercial unit-economics
+/// belong strictly to `PalletKind::FreshCredit`.
+pub fn canonical_metric_spec_for_pallets(
+    name: &str,
+    pallets: &std::collections::BTreeSet<crate::pallets::PalletKind>,
+) -> (f64, MetricDirection, GoalTier) {
+    use crate::pallets::PalletKind;
     use GoalTier::{HardEngineering, SoftVendorEconomics};
     use MetricDirection::{HigherIsBetter, LowerIsBetter};
+
+    if pallets.contains(&PalletKind::FreshCredit) {
+        match name {
+            "unit_cost_user_onboarding_usd_max" => {
+                return (4.50, LowerIsBetter, SoftVendorEconomics);
+            }
+            "unit_cost_user_monthly_active_usd_max" => {
+                return (0.50, LowerIsBetter, SoftVendorEconomics);
+            }
+            "unit_cost_user_phone_lifecycle_usd_max" => {
+                return (9.50, LowerIsBetter, SoftVendorEconomics);
+            }
+            "unit_cost_user_credit_card_lifecycle_usd_max" => {
+                return (12.00, LowerIsBetter, SoftVendorEconomics);
+            }
+            "unit_cost_user_education_lifecycle_usd_max" => {
+                return (25.00, LowerIsBetter, SoftVendorEconomics);
+            }
+            "unit_cost_user_car_lifecycle_usd_max" => {
+                return (65.00, LowerIsBetter, SoftVendorEconomics);
+            }
+            "unit_cost_user_business_lifecycle_usd_max" => {
+                return (60.00, LowerIsBetter, SoftVendorEconomics);
+            }
+            "unit_cost_user_home_lifecycle_usd_max" => {
+                return (450.00, LowerIsBetter, SoftVendorEconomics);
+            }
+            "infra_projected_monthly_usd_max" => {
+                return (1200.00, LowerIsBetter, SoftVendorEconomics);
+            }
+            "infra_satellite_projected_monthly_usd_max" => {
+                return (500.00, LowerIsBetter, SoftVendorEconomics);
+            }
+            _ => {}
+        }
+    }
+
     match name {
         // Pillar A. Static Correctness & Power of Ten
         "maintainability_index_avg" => (90.0, HigherIsBetter, HardEngineering),
@@ -73,19 +123,7 @@ pub fn canonical_metric_spec(name: &str) -> (f64, MetricDirection, GoalTier) {
         "structural_gaps_total_max" => (0.0, LowerIsBetter, HardEngineering),
         "unmapped_workspace_findings_max" => (0.0, LowerIsBetter, HardEngineering),
 
-        // Pillar D. FinOps Unit Economics & Cloud Infrastructure (SoftVendorEconomics)
-        "unit_cost_user_onboarding_usd_max" => (4.50, LowerIsBetter, SoftVendorEconomics),
-        "unit_cost_user_monthly_active_usd_max" => (0.50, LowerIsBetter, SoftVendorEconomics),
-        "unit_cost_user_phone_lifecycle_usd_max" => (9.50, LowerIsBetter, SoftVendorEconomics),
-        "unit_cost_user_credit_card_lifecycle_usd_max" => {
-            (12.00, LowerIsBetter, SoftVendorEconomics)
-        }
-        "unit_cost_user_education_lifecycle_usd_max" => (25.00, LowerIsBetter, SoftVendorEconomics),
-        "unit_cost_user_car_lifecycle_usd_max" => (65.00, LowerIsBetter, SoftVendorEconomics),
-        "unit_cost_user_business_lifecycle_usd_max" => (60.00, LowerIsBetter, SoftVendorEconomics),
-        "unit_cost_user_home_lifecycle_usd_max" => (450.00, LowerIsBetter, SoftVendorEconomics),
-        "infra_projected_monthly_usd_max" => (1200.00, LowerIsBetter, SoftVendorEconomics),
-        "infra_satellite_projected_monthly_usd_max" => (500.00, LowerIsBetter, SoftVendorEconomics),
+        // Pillar D. Engineering Performance & Build Envelope
         "db_performance_high" => (0.0, LowerIsBetter, HardEngineering),
         "build_duration_seconds_max" => (300.00, LowerIsBetter, HardEngineering),
 
@@ -93,6 +131,9 @@ pub fn canonical_metric_spec(name: &str) -> (f64, MetricDirection, GoalTier) {
         "coverage_line_min" => (100.0, HigherIsBetter, HardEngineering),
         "coverage_branch_min" => (100.0, HigherIsBetter, HardEngineering),
         "mutation_score_min" => (100.0, HigherIsBetter, HardEngineering),
+        "heuristic_file_coverage_pct" => (100.0, HigherIsBetter, HardEngineering),
+        "heuristic_branch_density_pct" => (100.0, HigherIsBetter, HardEngineering),
+        "heuristic_mutation_site_pct" => (100.0, HigherIsBetter, HardEngineering),
         "discovery_coverage_pct_min" => (100.0, HigherIsBetter, HardEngineering),
         "scorecard_min_health_pct" => (100.0, HigherIsBetter, HardEngineering),
         "pattern_handler_comparison_coverage_pct" => (100.0, HigherIsBetter, HardEngineering),
@@ -181,12 +222,21 @@ pub fn load_ratchet_baseline(path: &Path) -> BTreeMap<String, f64> {
 }
 
 pub fn save_ratchet_baseline(path: &Path, metrics: &BTreeMap<String, f64>) {
+    let core = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    save_ratchet_baseline_for_pallets(path, metrics, &core);
+}
+
+pub fn save_ratchet_baseline_for_pallets(
+    path: &Path,
+    metrics: &BTreeMap<String, f64>,
+    pallets: &std::collections::BTreeSet<crate::pallets::PalletKind>,
+) {
     if let Some(parent) = path.parent() {
         let _ = fs::create_dir_all(parent);
     }
     let mut goals = BTreeMap::new();
     for k in metrics.keys() {
-        let (g, _, _) = canonical_metric_spec(k);
+        let (g, _, _) = canonical_metric_spec_for_pallets(k, pallets);
         goals.insert(k.clone(), g);
     }
     let payload = RatchetPayload {
@@ -209,9 +259,18 @@ pub fn update_ratchet_baseline_monotonic(
     baseline: &BTreeMap<String, f64>,
     current: &BTreeMap<String, f64>,
 ) -> BTreeMap<String, f64> {
+    let core = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    update_ratchet_baseline_monotonic_for_pallets(baseline, current, &core)
+}
+
+pub fn update_ratchet_baseline_monotonic_for_pallets(
+    baseline: &BTreeMap<String, f64>,
+    current: &BTreeMap<String, f64>,
+    pallets: &std::collections::BTreeSet<crate::pallets::PalletKind>,
+) -> BTreeMap<String, f64> {
     let mut updated = baseline.clone();
     for (name, curr_val) in current {
-        let (_, direction, _) = canonical_metric_spec(name);
+        let (_, direction, _) = canonical_metric_spec_for_pallets(name, pallets);
         let is_higher_better = direction == MetricDirection::HigherIsBetter;
 
         let new_val = if let Some(base_val) = baseline.get(name) {
@@ -232,12 +291,21 @@ pub fn evaluate_ratchet_metrics(
     current: &BTreeMap<String, f64>,
     baseline: &BTreeMap<String, f64>,
 ) -> (Vec<MetricEvaluation>, usize) {
+    let core = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    evaluate_ratchet_metrics_for_pallets(current, baseline, &core)
+}
+
+pub fn evaluate_ratchet_metrics_for_pallets(
+    current: &BTreeMap<String, f64>,
+    baseline: &BTreeMap<String, f64>,
+    pallets: &std::collections::BTreeSet<crate::pallets::PalletKind>,
+) -> (Vec<MetricEvaluation>, usize) {
     let mut evaluations = Vec::new();
     let mut regressions = 0;
 
     for (name, curr_val) in current {
         let base_val = baseline.get(name).copied().unwrap_or(*curr_val);
-        let (goal, direction, tier) = canonical_metric_spec(name);
+        let (goal, direction, tier) = canonical_metric_spec_for_pallets(name, pallets);
         let is_higher_better = direction == MetricDirection::HigherIsBetter;
 
         let delta = if is_higher_better {
@@ -302,8 +370,19 @@ mod tests {
         assert_eq!(dir_ccn, MetricDirection::LowerIsBetter);
         assert_eq!(tier_ccn, GoalTier::HardEngineering);
 
-        let (goal_phone, _, tier_phone) =
+        let (goal_phone_core, _, tier_phone_core) =
             canonical_metric_spec("unit_cost_user_phone_lifecycle_usd_max");
+        assert_eq!(goal_phone_core, 0.0);
+        assert_eq!(tier_phone_core, GoalTier::HardEngineering);
+
+        let fc_pallets = std::collections::BTreeSet::from([
+            crate::pallets::PalletKind::Core,
+            crate::pallets::PalletKind::FreshCredit,
+        ]);
+        let (goal_phone, _, tier_phone) = canonical_metric_spec_for_pallets(
+            "unit_cost_user_phone_lifecycle_usd_max",
+            &fc_pallets,
+        );
         assert_eq!(goal_phone, 9.50);
         assert_eq!(tier_phone, GoalTier::SoftVendorEconomics);
 

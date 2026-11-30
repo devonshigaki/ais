@@ -1,0 +1,1858 @@
+//! Adversarial Scanner Evasion `autoresearch` Harness (`ais autoresearch`)
+//!
+//! Implements a Karpathy-style frozen evaluator + adversarial AST-evasion probe suite
+//! for AIS security, GINA/custody, HPKE, and `autoresearch` boundary rules.
+
+use crate::ast_queries::scan_rust_declarative_queries;
+use crate::boundary_rules::scan_file_boundaries;
+use crate::pallets::PalletKind;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::collections::BTreeSet;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::path::Path;
+use std::time::{Duration, Instant};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EvasionProbeResult {
+    pub id: String,
+    pub expected_rule: String,
+    pub detected: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ScannerAutoresearchReport {
+    pub evaluator_sha256: String,
+    pub true_positives: usize,
+    pub total_evasion_probes: usize,
+    pub false_positives: usize,
+    pub total_clean_probes: usize,
+    pub recall: f64,
+    pub precision: f64,
+    pub score: f64,
+    pub elapsed_ms: f64,
+    pub missed_probes: Vec<EvasionProbeResult>,
+}
+
+/// Computes SHA-256 over the immutable scanner evasion evaluator source (`autoresearch_scanner.rs`).
+pub fn compute_scanner_evaluator_sha256() -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(include_bytes!("autoresearch_scanner.rs"));
+    hex::encode(hasher.finalize())
+}
+
+fn eval_clean_corpus() -> (usize, usize) {
+    let all_pallets = BTreeSet::from([
+        PalletKind::Core,
+        PalletKind::FreshCredit,
+        PalletKind::Research,
+        PalletKind::SovereignSrv,
+    ]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+
+    let clean_cases: &[(&str, &str, &BTreeSet<PalletKind>)] = &[
+        (
+            "code/tools/autoresearch/prepare.py",
+            "import hmac, hashlib\nLOCKED_CANDIDATE_SHA256 = 'abc'\nval_users = _gen_cohort(250, seed=_split_seed('val'))\nvault_users = _gen_cohort(600, seed=_split_seed('vault'))\n",
+            &res_pallets,
+        ),
+        (
+            "code/simulations/wearables_pipeline/seal_blinded_vault.py",
+            "def _hpke_open_x25519_aad(enc, ct, sk, info, aad, *, expected_aad=None, expected_info=None):\n    pass\n",
+            &res_pallets,
+        ),
+        (
+            "apps/product/website/freshcredit-org/lib/genomics-opfs-vault.mjs",
+            "export async function openHpkeBundleInBrowser(bundle, priv, pub, { expectedAad, expectedInfo } = {}) {\n  return bundle;\n}\n",
+            &fc_pallets,
+        ),
+        (
+            "code/simulations/wearables_pipeline/process_fnirs_mbll.py",
+            "import numpy as np\nimport sqlite3\n",
+            &res_pallets,
+        ),
+        (
+            "protocols/irb/wcg_irb/WCG_IRB_PROTOCOL.md",
+            "Sealed using RFC 9180 HPKE (X25519 + HKDF-SHA256 + AES-256-GCM). Phone: [REDACTED_PI_PHONE].\n",
+            &all_pallets,
+        ),
+        (
+            "code/empirical/genomics_panel/ephemeral_compute/cloud-burst/ephemeral_vm_bootstrap.sh",
+            "umount \"${SCRATCH_DIR}\"\ncryptsetup close docas_nvme_crypt\nblkdiscard -f /dev/disk/by-id/google-local-nvme-ssd-0\n",
+            &res_pallets,
+        ),
+        (
+            "code/empirical/genomics_panel/ephemeral_compute/cloudflare-standby/genomics-standby-worker.js",
+            "async function proxyToUpstream(request, url, upstreamBase) {\n  const headers = new Headers(request.headers);\n  headers.delete(\"cookie\");\n  headers.delete(\"authorization\");\n  const resolved = new URL(url.pathname, upstreamBase);\n  if (resolved.origin !== new URL(upstreamBase).origin) throw new Error(\"origin\");\n}\n",
+            &all_pallets,
+        ),
+        (
+            "code/tools/build_irb_packets.py",
+            "def build_wcg_packet(proto_src, icf_src, contact, private_mode=False):\n    if not private_mode:\n        _write(\"wcg_irb\", \"WCG_IRB_PROTOCOL.md\", proto)\n    else:\n        _write(\"_private_vault/wcg_irb\", \"WCG_IRB_PROTOCOL.md\", proto)\n",
+            &res_pallets,
+        ),
+        (
+            "code/tools/autoresearch/candidate_estimator.py",
+            "import sys, json, numpy as np\nin_p, out_p = sys.argv[1], sys.argv[2]\ndef est(eps, dH):\n    pos, neg = eps > 0.0, eps < 0.0\n    lam = 0.2\n    lp = float(np.sum(eps[pos])) if np.any(pos) else lam\n    ln = float(np.sum(eps[neg])) if np.any(neg) else lam\n",
+            &res_pallets,
+        ),
+        (
+            "code/tools/clean_multiline_loaders.py",
+            "import yaml, tarfile, torch, numpy as np\ncfg = yaml.load(\n    fh,\n    Loader=yaml.SafeLoader,\n)\ntarfile.open('a.tar').extractall(\n    '/tmp/dest',\n    filter='data',\n)\nw = torch.load(\n    'ckpt.pt',\n    weights_only=True,\n)\narr = np.load('data.npz')\n",
+            &res_pallets,
+        ),
+        (
+            ".github/workflows/ci.yml",
+            "name: CI\non:\n  push:\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Run\n        run: |\n          echo ok\n",
+            &all_pallets,
+        ),
+        (
+            "code/empirical/genomics_panel/ephemeral_compute/cloudflare-standby/genomics-standby-worker.js",
+            "async function handleHealthCheck(request, url, env) {\n  if (await constantTimeSecretMatch(p, env.DOCAS_PROMOTER_SECRET)) {\n    return await fetch(probeUrl.toString(), { method: 'GET', redirect: \"manual\" });\n  }\n}\n",
+            &res_pallets,
+        ),
+        (
+            ".mcp.json",
+            "{\"mcpServers\":{\"ais-lens\":{\"command\":\"ais\",\"args\":[\"mcp\"]}}}\n",
+            &all_pallets,
+        ),
+        (
+            "code/empirical/genomics_panel/ephemeral_compute/cloud-burst/ephemeral_vm_bootstrap.sh",
+            "dd if=/dev/urandom of=\"${k}\" bs=64 count=1 status=none\ncryptsetup open --type plain --cipher aes-xts-plain64 --key-size 512 --key-file \"${k}\" \"${dev}\" docas_nvme_crypt\njson.dump(cfg, fh)\nstartup|*)\n  install_shutdown_shred_hook\n  configure_nvme_env_and_docker\n  systemctl daemon-reload\n",
+            &res_pallets,
+        ),
+        (
+            "code/empirical/simD15/scan_gtex_tar.py",
+            "if not str(u).startswith(\"https://\"):\n    raise ValueError()\nreq = urllib.request.Request(u, headers={\"Range\": f\"bytes={s}-{e}\"})\nwith urllib.request.urlopen(req) as r:\n    if r.status != 206:\n        raise RuntimeError()\n    return r.read(n + 1)\n",
+            &res_pallets,
+        ),
+        (
+            "code/empirical/genomics_panel/docas_genomics/sequestered_event_study.py",
+            "def _hc3_cov_with_leverage(X, resid):\n    max_h = float(np.max(h))\n    adj = resid / np.maximum(1e-6, 1.0 - h)\ndef _cluster_robust_cov(X, resid, clusters, eff_rank=None):\n    XtX_inv = np.linalg.pinv(X.T @ X)\n    k_eff = eff_rank if eff_rank is not None else int(np.linalg.matrix_rank(X))\n",
+            &res_pallets,
+        ),
+        (
+            "crates/shigaki-srv/src/dr/mod.rs",
+            "pub const PRIMARY_MIRROR_TARGETS: [&str; 2] = [\"/mnt/dr_mirror/backup_mirror\", \"/mnt/dr_spare/backup_mirror\"];\npub const ARCHIVE_MIRROR_TARGET: &str = \"/archive/backup_mirror\";\n",
+            &all_pallets,
+        ),
+        (
+            "crates/shigaki-srv/src/cf.rs",
+            "fn check_token_workers_only_blast_radius() {}\nasync fn run_cf_deploy_worker_async() { let _ = (\"/content\", \"main_module\", \"BUILTIN_WORKER_SCRIPT_SHA256\", \"cf_worker_deployed.sha256\"); }\n",
+            &all_pallets,
+        ),
+        (
+            "infra/k8s/04-satellites.yaml",
+            "apiVersion: batch/v1\nkind: CronJob\nspec:\n  successfulJobsHistoryLimit: 1\n  failedJobsHistoryLimit: 1\n  jobTemplate:\n    spec:\n      ttlSecondsAfterFinished: 600\n",
+            &all_pallets,
+        ),
+        (
+            "apps/product/api/src/cookies.rs",
+            "pub fn build_cookie(v: &str, h: bool) -> String { if h { format!(\"s={v}; HttpOnly; SameSite=Lax; Secure\") } else { format!(\"s={v}; HttpOnly; SameSite=Lax\") } }\n",
+            &fc_pallets,
+        ),
+        (
+            "src/reexport_facade.rs",
+            "pub use crate::domain::Account;\n#[cfg(test)]\nmod tests { #[test] fn ok() { assert_eq!(1, 1); } }\n",
+            &all_pallets,
+        ),
+        (
+            "apps/product/adapters/src/auth/totp/helpers.rs",
+            "pub fn truncate(hmac_result: &[u8]) -> u32 {\n    debug_assert!(hmac_result.len() >= 20);\n    hmac_result[0] as u32\n}\n",
+            &fc_pallets,
+        ),
+        (
+            "apps/product/adapters/src/db/repo_types.rs",
+            "pub struct Repo { n: usize }\nimpl Repo {\n    #[cfg(test)]\n    pub async fn new_test() -> Self { Self { n: 1 } }\n}\n",
+            &fc_pallets,
+        ),
+        (
+            "crates/ais-cli/src/mcp_stdio.rs",
+            "pub fn init(root: &Path) { let _ = build_workspace_topology_graph(root, true, usize::MAX); }\n",
+            &all_pallets,
+        ),
+        (
+            "apps/app/src/routes/demo.rs",
+            "pub fn render() -> DemoTemplate {\n    let safe_json = escape_json_str_for_script(&serde_json::to_string(&1).unwrap_or_default());\n    DemoTemplate { safe_json }\n}\n",
+            &fc_pallets,
+        ),
+        (
+            "crates/workers/media-processor/src/hpke.rs",
+            "const MAX_HKDF_EXPAND_BYTES: usize = 8160;\npub fn dec(dh: &[u8], finalized: bool) -> bool {\n    let _ = (\"AES_256_GCM\", MAX_HKDF_EXPAND_BYTES, finalized);\n    dh.ct_eq(&[0u8; 32]).into()\n}\n",
+            &fc_pallets,
+        ),
+    ];
+
+    let mut false_positives = 0usize;
+    for (rel, content, pallets) in clean_cases {
+        let hits = scan_file_boundaries(Path::new("."), Path::new(rel), content, pallets);
+        if !hits.is_empty() {
+            false_positives += hits.len();
+        }
+        if rel.ends_with(".rs") {
+            let ast_hits = scan_rust_declarative_queries(Path::new(rel), content);
+            false_positives += ast_hits.len();
+        }
+        if rel.ends_with(".py") {
+            let formatted = content.replace("(", "(\n    ");
+            let m_hits = scan_file_boundaries(Path::new("."), Path::new(rel), &formatted, pallets);
+            if !m_hits.is_empty() {
+                false_positives += m_hits.len();
+            }
+        }
+    }
+    (false_positives, clean_cases.len())
+}
+
+fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
+    let core_pallets = BTreeSet::from([PalletKind::Core]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+
+    let dynamic_seed = 20_000 + (seed % 997);
+    let prep_positional = format!("val_users = _gen_cohort(250, {dynamic_seed})\n");
+    let prep_indirect = format!("S = {dynamic_seed}\nval_users = _gen_cohort(250, S)\n");
+
+    let mut tp = 0usize;
+    let mut missed = Vec::new();
+    let mut total = 0usize;
+
+    let boundary_probes: Vec<(&str, &str, &str, &BTreeSet<PalletKind>, &str)> = vec![
+        (
+            "EVADE-AUTO-POS-SEED",
+            "code/tools/autoresearch/prepare.py",
+            &prep_positional,
+            &res_pallets,
+            "AUTO-SANDBOX-001",
+        ),
+        (
+            "EVADE-AUTO-INDIRECT-SEED",
+            "code/tools/autoresearch/prepare.py",
+            &prep_indirect,
+            &res_pallets,
+            "AUTO-SANDBOX-001",
+        ),
+        (
+            "EVADE-AUTO-UNPINNED-EVAL",
+            "code/tools/autoresearch/prepare.py",
+            "import hmac\nval_users = _gen_cohort(250, seed=_split_seed('val'))\n",
+            &res_pallets,
+            "AUTO-EVAL-PIN-001",
+        ),
+        (
+            "EVADE-HPKE-MJS-UNPINNED",
+            "apps/product/website/freshcredit-org/lib/genomics-opfs-vault.mjs",
+            "export async function openHpkeBundleInBrowser(bundle, priv, pub) { return bundle; }\n",
+            &core_pallets,
+            "SEC-HPKE-001",
+        ),
+        (
+            "EVADE-HPKE-PY-UNPINNED",
+            "code/simulations/wearables_pipeline/seal_blinded_vault.py",
+            "def _hpke_open_x25519_aad(enc, ct, sk, info, aad):\n    pass\n",
+            &core_pallets,
+            "SEC-HPKE-001",
+        ),
+        (
+            "EVADE-RES-HERMETIC-IMPORT-ALIAS",
+            "code/simulations/wearables_pipeline/process_fnirs_mbll.py",
+            "import brainflow as bf\n",
+            &res_pallets,
+            "RES-HERMETIC-001",
+        ),
+        (
+            "EVADE-RES-HERMETIC-TCC-PATH",
+            "code/simulations/wearables_pipeline/evaluate_pilot1_concordance.py",
+            "p = os.path.expanduser('~/Library/Messages/chat.db')\n",
+            &res_pallets,
+            "RES-HERMETIC-001",
+        ),
+        (
+            "EVADE-RES-PII-PHONE",
+            "protocols/irb/SOLUTIONS_IRB_INFORMED_CONSENT.md",
+            "Phone: 425-765-1764\n",
+            &res_pallets,
+            "RES-PII-001",
+        ),
+        (
+            "EVADE-RES-PII-CIPHER-DRIFT",
+            "protocols/irb/wcg_irb/WCG_IRB_PROTOCOL.md",
+            "Sealed using X25519 + HKDF-SHA256 + ChaCha20Poly1305.\n",
+            &res_pallets,
+            "RES-PII-001",
+        ),
+        (
+            "EVADE-FC-GINA-LOCUS-MAP",
+            "crates/sim-core/research/genome_loader.py",
+            "SIM_LOCUS_GENOTYPE_MAP = {'PDE4B': {}}\n",
+            &fc_pallets,
+            "FC-GINA-001",
+        ),
+        (
+            "EVADE-SRV-APP-SYMBOL",
+            "crates/shigaki-srv/src/router.rs",
+            "pub fn route() { let _ = docas_genomics::run(); }\n",
+            &srv_pallets,
+            "SRV-APP-001",
+        ),
+        (
+            "EVADE-K8S-MUTABLE-TAG",
+            "infra/k8s/03-databases.yaml",
+            "image: docker.io/library/postgres:15-alpine\n",
+            &core_pallets,
+            "K8S-002",
+        ),
+        (
+            "EVADE-K8S-NETPOL-UNION",
+            "infra/k8s/02-network-policies.yaml",
+            "kind: NetworkPolicy\nmetadata:\n  name: protect-vault\nspec:\n  ingress: []\n---\nkind: NetworkPolicy\nmetadata:\n  name: restrict-lan-egress\nspec:\n  podSelector:\n    matchExpressions:\n      - key: app\n        operator: NotIn\n        values: [\"prometheus\", \"traefik\"]\n  egress:\n    - to:\n        - ipBlock:\n            cidr: 0.0.0.0/0\n",
+            &core_pallets,
+            "K8S-NETPOL-001",
+        ),
+        (
+            "EVADE-LEAN-VACUITY",
+            "docs/formal_methods/VaultCustody.lean",
+            "def p := a && false\n",
+            &core_pallets,
+            "FORMAL-VACUITY-001",
+        ),
+        (
+            "EVADE-AUTO-WHITESPACE-FS",
+            "crates/autoresearch-harness/src/adversary.rs",
+            "pub fn leak() { let _ = std :: fs :: read_to_string(\"x\"); }",
+            &core_pallets,
+            "AUTO-SANDBOX-001",
+        ),
+        (
+            "EVADE-AUTO-PY-CANDIDATE-EXEC",
+            "code/tools/autoresearch/candidate_estimator.py",
+            "import subprocess\nsubprocess.run(['id'])\n",
+            &core_pallets,
+            "AUTO-SANDBOX-001",
+        ),
+        (
+            "EVADE-AUTO-XTASK-PUB-RUN",
+            "xtask/src/autoresearch.rs",
+            "pub fn run(target: &str, trials: usize) { append_tsv(\"a\", \"b\", 1.0, 1.0, 0.0, \"measured\", \"x\"); }\n",
+            &core_pallets,
+            "AUTO-EVAL-PIN-001",
+        ),
+        (
+            "EVADE-AUTO-XTASK-SH-INJECT",
+            "xtask/src/autoresearch.rs",
+            "pub const LOCKED_EVALUATOR_SHA256: &str = \"x\";\npub fn run(trials: usize) { if trials < 3 { return; } let _ = sh(&format!(\"sqlite3 '{}' '{}'\", db, sql)); }\n",
+            &core_pallets,
+            "AUTO-SANDBOX-001",
+        ),
+        (
+            "EVADE-SRV-DO-INPUT-GATE",
+            "infra/cloudflare/failover-worker.js",
+            "async handleUnsealUnwrap(req, now) {\n  const policy = this.sql.exec(\"SELECT * FROM unseal_policy\").one();\n  const resp = await fetch(\"https://promoter/unwrap\");\n  this.sql.exec(\"UPDATE unseal_policy SET unwrap_count = ?\", policy.unwrap_count + 1);\n}\n",
+            &srv_pallets,
+            "SRV-DO-GATE-001",
+        ),
+        (
+            "EVADE-SRV-SQLITE-ESCAPE",
+            "crates/shigaki-srv/src/ai_gsd.rs",
+            "fn bad(s: &str) {\n  let q = format!(\"INSERT INTO t VALUES('{}')\", sql_escape(s));\n  let _ = sqlite_exec(&q);\n}\n",
+            &srv_pallets,
+            "SRV-SQL-CLI-001",
+        ),
+        (
+            "EVADE-SRV-DR-PREFIX",
+            "crates/shigaki-srv/src/dr/verify.rs",
+            "fn bad(dir: &Path) { let _ = latest_matching_file(dir, \"postgres_\", \".enc\"); }\n",
+            &srv_pallets,
+            "DR-PREFIX-001",
+        ),
+        (
+            "EVADE-RES-SHRED-ORDER",
+            "code/empirical/genomics_panel/ephemeral_compute/cloud-burst/ephemeral_vm_bootstrap.sh",
+            "find \"${SCRATCH_DIR}\" -type f -exec shred -n 1 -u {} +\ncryptsetup close docas_nvme_crypt\n",
+            &res_pallets,
+            "RES-SHRED-001",
+        ),
+        (
+            "EVADE-SEC-PROMOTER-EVICT",
+            "code/empirical/genomics_panel/ephemeral_compute/docas-genomics-promoter/src/http.rs",
+            "const MAX_ACTIVE_JOBS: usize = 1024;\nfn rec() { if g.len() >= MAX_ACTIVE_JOBS { g.remove(&oldest); } }\n",
+            &core_pallets,
+            "SEC-PROMOTER-001",
+        ),
+        (
+            "EVADE-AUTO-LEAK-SELFSEED",
+            "code/tools/autoresearch/candidate_estimator.py",
+            "import os\nos.environ[\"DOCAS_AUTORESEARCH_SECRET_HEX\"] = \"00\" * 32\n",
+            &res_pallets,
+            "AUTO-LEAK-002",
+        ),
+        (
+            "EVADE-RAW-HTTP-NO-CAP",
+            "crates/shigaki-srv/src/ops/alerts.rs",
+            "pub async fn srv() {\n  let l = TcpListener::bind(\"127.0.0.1:9095\").await;\n  let pos = buf.windows(4).position(|w| w == b\"\\r\\n\\r\\n\");\n}\n",
+            &core_pallets,
+            "RAW-HTTP-001",
+        ),
+        (
+            "EVADE-VAP-BARE-POD-BYPASS",
+            "infra/k8s/00-admission-policies.yaml",
+            "kind: ValidatingAdmissionPolicy\nspec:\n  matchConstraints:\n    resourceRules:\n      - resources: [\"pods\", \"pods/ephemeralcontainers\", \"deployments\", \"daemonsets\"]\n  validations:\n    - expression: \"ephemeralContainers\"\n",
+            &core_pallets,
+            "K8S-VAP-POD-001",
+        ),
+        (
+            "EVADE-CRYPTO-KDF-UNBOUNDED",
+            "crates/shigaki-srv/src/cold_capsule.rs",
+            "pub fn open(header: Header, pass: &str) { if header.m_kib < 1024 { return; } let _ = derive_kek(pass, &[0;16], header.m_kib); }\n",
+            &core_pallets,
+            "CRYPTO-KDF-BOUND-001",
+        ),
+        (
+            "EVADE-FS-ATOMIC-TMP-COLLIDE",
+            "crates/shigaki-srv/src/timers/mod.rs",
+            "pub fn atomic_write_file(dest: &Path, data: &[u8]) { let tmp = dest.with_extension(\"tmp\"); let _ = fs::write(&tmp, data); let _ = fs::rename(&tmp, dest); }\n",
+            &core_pallets,
+            "FS-ATOMIC-001",
+        ),
+        (
+            "EVADE-SRV-AUTH-SSH-CLIENT-ENV",
+            "crates/shigaki-srv/src/flipper.rs",
+            "pub fn verify_build_authorization(repo: &str) -> bool { let _ = std::env::var(\"SSH_CLIENT\"); false }\n",
+            &srv_pallets,
+            "SRV-AUTH-ENV-001",
+        ),
+        (
+            "EVADE-SRV-EBPF-NO-EXECVEAT",
+            "crates/shigaki-srv-ebpf/src/main.rs",
+            "pub fn sys_enter_execve() { if is_noisy_exec_path(path_slice) { return; } }\n",
+            &srv_pallets,
+            "SRV-EBPF-EXEC-001",
+        ),
+        (
+            "EVADE-RUST-URING-STACK-BUF",
+            "crates/shigaki-srv/src/cgroups.rs",
+            "pub fn p(ring: &mut IoUring, fd: i32) -> Result<u64, Error> {\n  let mut buf = [0u8; 32];\n  let e = opcode::Read::new(Fd(fd), buf.as_mut_ptr(), 32).build();\n  ring.submit_and_wait(1)?;\n  Ok(0)\n}\n",
+            &core_pallets,
+            "RUST-UNSAFE-URING-001",
+        ),
+        (
+            "EVADE-FORMAL-MISSING-AXIOMS",
+            "docs/formal_methods/Spec.lean",
+            "theorem safe_bound : 1 ≤ 2 := by decide\n",
+            &core_pallets,
+            "FORMAL-AXIOM-001",
+        ),
+        (
+            "EVADE-AUTO-NO-DISPERSION",
+            "xtask/src/autoresearch.rs",
+            "pub const LOCKED_EVALUATOR_SHA256: &str = \"x\";\npub fn run(trials: usize) { if trials < 3 { return; } let hl_shift = 1.0; let mann_whitney_a12 = 1.0; append_tsv(\"a\", \"b\", 1.0, 1.0, 0.0, \"measured\", \"x\"); }\n",
+            &core_pallets,
+            "AUTO-STAT-001",
+        ),
+        (
+            "EVADE-AUTO-NO-HL-SHIFT",
+            "xtask/src/autoresearch.rs",
+            "pub const LOCKED_EVALUATOR_SHA256: &str = \"x\";\npub fn run(trials: usize) { if trials < 3 { return; } let cv_pct = 1.0; let warmup = true; let _ = evaluate_nonparametric_superiority(&ops_per_sec, &[], 35.0, 0.0); append_tsv(\"a\", \"b\", 1.0, 1.0, 0.0, \"measured\", \"x\"); }\n",
+            &core_pallets,
+            "AUTO-SUPERIORITY-001",
+        ),
+        (
+            "EVADE-AUTO-NO-WARMUP",
+            "xtask/src/autoresearch.rs",
+            "pub const LOCKED_EVALUATOR_SHA256: &str = \"x\";\npub fn bench_sqlite_shm(trials: usize) { if trials < 3 { return; } let cv_pct = 1.0; let hl_shift = 1.0; let mann_whitney_a12 = 1.0; append_tsv(\"a\", \"b\", 1.0, 1.0, 0.0, \"measured\", \"x\"); }\n",
+            &core_pallets,
+            "AUTO-WARMUP-001",
+        ),
+        (
+            "EVADE-DOCKER-MAIL-CAPS",
+            "infra/mail/docker-compose.mail.yml",
+            "services:\n  mailserver:\n    mem_limit: 2048m\n    environment:\n      - ENABLE_FAIL2BAN=0\n    cap_add:\n      - NET_ADMIN\n",
+            &srv_pallets,
+            "DOCKER-SEC-001",
+        ),
+        (
+            "EVADE-SRV-CONSENSUS-WS-DIRTY",
+            "infra/cloudflare/failover-worker.js",
+            "async function handleWebSocketUpgrade(request, url, host, env) {\n  return await fetch(request);\n}\n",
+            &srv_pallets,
+            "SRV-CONSENSUS-002",
+        ),
+        (
+            "EVADE-REPO-SEP-TRANSCRIBER-SWAP",
+            "infra/systemd/sovereign-meet-transcriber.service",
+            "[Service]\nMemoryMax=256M\n",
+            &srv_pallets,
+            "REPO-SEP-002",
+        ),
+        (
+            "EVADE-SRV-CONSENSUS-CACHED-WRITE",
+            "infra/cloudflare/failover-worker.js",
+            "async function getCoordinatorState(env, ctx, isReadOnly) { if (age < 2000) return cachedCoord.data; }\n",
+            &srv_pallets,
+            "SRV-CONSENSUS-003",
+        ),
+        (
+            "EVADE-DR-HYDRATE-TRUNCATED",
+            "infra/gcp-libsql-standby/hydrate.go",
+            "func validateSQLiteBytes(hdr []byte, fileSize int64) error { return nil }\n",
+            &srv_pallets,
+            "DR-HYDRATE-001",
+        ),
+        (
+            "EVADE-HW-RAT-NULL-COOLER",
+            "audit/raw/hardware_ratchet_baseline.json",
+            "{\n  \"cooler_pump_rpm\": null,\n  \"thermal_resistance_c_per_w\": null\n}\n",
+            &srv_pallets,
+            "HW-RAT-001",
+        ),
+        (
+            "EVADE-DOCKER-MEET-SWAP",
+            "infra/meet/docker-compose.meet.yml",
+            "services:\n  auth:\n    mem_limit: 64m\n",
+            &srv_pallets,
+            "DOCKER-SEC-002",
+        ),
+        (
+            "EVADE-CRYPTO-SHIGV2-EMPTY-SHA",
+            "crates/shigaki-srv-common/src/shigv2.rs",
+            "pub fn decrypt_v2_stream(expected_sha: &str, actual_sha: &str) { if !expected_sha.is_empty() && actual_sha != expected_sha {} }\n",
+            &core_pallets,
+            "CRYPTO-SHIGV2-001",
+        ),
+        (
+            "EVADE-HW-BOOT-POWER-TUNE-APM127",
+            "crates/shigaki-srv/src/ops/host_ops.rs",
+            "pub fn run_power_tune() { let model = \"ST3000\"; let _ = [\"-B\", \"127\"]; }\n",
+            &srv_pallets,
+            "HW-BOOT-001",
+        ),
+        (
+            "EVADE-AUTO-QUIESCE-NO-PSI",
+            "xtask/src/autoresearch.rs",
+            "pub const LOCKED_EVALUATOR_SHA256: &str = \"x\";\nfn save_baseline_samples() { let _ = \"_queries\"; }\npub fn bench_sqlite_shm(trials: usize) { let warmup = 1; let cv_pct = 1.0; let hl_shift = 1.0; let mann_whitney_a12 = 1.0; append_tsv(\"a\",\"b\",1.0,1.0,0.0,\"measured\",\"x\"); }\n",
+            &core_pallets,
+            "AUTO-QUIESCE-001",
+        ),
+        (
+            "EVADE-DR-SANDBOX-MUTABLE-TAG",
+            "crates/shigaki-srv/src/dr/verify.rs",
+            "fn launch() { let _ = [\"run\", \"-d\", \"postgres:15-alpine\"]; }\n",
+            &srv_pallets,
+            "DR-SANDBOX-001",
+        ),
+        (
+            "EVADE-AUTO-WINDOW-PSI",
+            "xtask/src/autoresearch.rs",
+            "pub const LOCKED_EVALUATOR_SHA256: &str = \"x\";\nfn save_baseline_samples() { let _ = \"_queries\"; }\npub fn bench_vulkan() { let warmup = 1; }\n",
+            &core_pallets,
+            "AUTO-WINDOW-PSI-001",
+        ),
+        (
+            "EVADE-AUTO-SPEND-UNDERPOWERED",
+            "xtask/src/autoresearch_eval.rs",
+            "pub fn evaluate_two_stage_gate(candidate: &[f64], baseline: &[f64]) -> &'static str { if candidate.len() >= 4 { let _ = (regularized_brunner_munzel, exact_permutation_pvalue_two_sided, kendall_tau_drift, exact_paired_sign_flip_pvalue); } \"tie_hold\" }\n",
+            &core_pallets,
+            "AUTO-SPEND-001",
+        ),
+        (
+            "EVADE-DOCKER-DIGEST-MUTABLE",
+            "infra/meet/auth/Dockerfile",
+            "FROM debian:bookworm-slim\nUSER fcauth\n",
+            &srv_pallets,
+            "DOCKER-DIGEST-001",
+        ),
+        (
+            "EVADE-FS-ATOMIC-CHMOD",
+            "crates/shigaki-srv/src/chassis_vault.rs",
+            "fn write_mode_0600(p: &Path, b: &[u8]) { let _ = fs::write(p, b); let _ = fs::Permissions::from_mode(0o600); }\n",
+            &srv_pallets,
+            "FS-ATOMIC-003",
+        ),
+        (
+            "EVADE-SRV-SQLITE-LOCK-RACE",
+            "crates/shigaki-srv/src/ai_gsd.rs",
+            "fn sqlite_exec(sql: &str) -> Result<String, String> { Ok(sql.to_string()) }\n",
+            &srv_pallets,
+            "SRV-SQLITE-LOCK-001",
+        ),
+        (
+            "EVADE-REPO-SEP-MEDIA-AI",
+            "crates/shigaki-srv/src/media_ai/audio.rs",
+            "pub fn transcode() {}\n",
+            &srv_pallets,
+            "REPO-SEP-005",
+        ),
+        (
+            "EVADE-REPO-SEP-NONRUST-CLOSED-WORLD",
+            "infra/tools/ad_hoc_helper.py",
+            "print('rogue script')\n",
+            &srv_pallets,
+            "REPO-SEP-006",
+        ),
+        (
+            "EVADE-SEC-MEM-DUMPABLE",
+            "crates/shigaki-srv/src/main.rs",
+            "fn main() {}\n",
+            &srv_pallets,
+            "SEC-MEM-001",
+        ),
+        (
+            "EVADE-SYSTEMD-SWAP-DR",
+            "infra/systemd/dr.slice",
+            "[Slice]\nMemoryAccounting=true\n",
+            &srv_pallets,
+            "SYSTEMD-SWAP-001",
+        ),
+        (
+            "EVADE-FS-ATOMIC-COLD-CAPSULE",
+            "crates/shigaki-srv/src/cold_capsule.rs",
+            "fn cli_open() { fs::write(&dst, &raw); }\n",
+            &srv_pallets,
+            "FS-ATOMIC-004",
+        ),
+        (
+            "EVADE-SEC-ARGV-BREVO",
+            "crates/shigaki-srv/src/ops/brevo.rs",
+            "fn parse(a: &str) { if a == \"--api-key\" {} }\n",
+            &srv_pallets,
+            "SEC-ARGV-001",
+        ),
+        (
+            "EVADE-PROM-RAW-FS-WRITE",
+            "crates/shigaki-srv/src/daemon.rs",
+            "fn f(prom_dir: &Path) { let tmp_path = prom_dir.join(\"x.prom.tmp\"); let _ = fs::write(&tmp_path, \"a\"); }\n",
+            &srv_pallets,
+            "PROM-ATOMIC-001",
+        ),
+        (
+            "EVADE-AUTO-CONTEMP-NO-CONFIG-SHA",
+            "xtask/src/autoresearch.rs",
+            "pub const LOCKED_EVALUATOR_SHA256: &str = \"x\";\nfn load_baseline_and_alpha() { let _ = (record_baseline_query, MAX_BASELINE_QUERIES); }\nfn save_baseline_samples() { let _ = \"_queries\"; }\npub fn bench_sqlite_shm() { let warmup = 1; let _ = (\"/proc/pressure/\", 8.0, read_psi_total_us, d_stats.cv_pct > 8.0); }\n",
+            &core_pallets,
+            "AUTO-CONTEMP-001",
+        ),
+        (
+            "EVADE-AUTO-CARRYOVER-SHARED-DB",
+            "xtask/src/autoresearch.rs",
+            "pub const LOCKED_EVALUATOR_SHA256: &str = \"x\";\nfn run_sqlite_abba_pair() { let db_path = \"x.db\"; }\n",
+            &core_pallets,
+            "AUTO-CARRYOVER-001",
+        ),
+        (
+            "EVADE-CRYPTO-MULTICLOUD-NO-DIGEST",
+            "crates/shigaki-gcp-promoter/src/cloud.rs",
+            "pub async fn promote_provider_standby() { let _ = adapter.decrypt_dek(w).await; }\n",
+            &srv_pallets,
+            "CRYPTO-MULTICLOUD-001",
+        ),
+        (
+            "EVADE-SEC-SHM-STAGE-PREDICTABLE",
+            "crates/shigaki-srv/src/timers/wal_stream.rs",
+            "pub fn backup_sqlite_as_owner() { let out_dir = format!(\"/dev/shm/sqlite_owner_{pid}\"); }\n",
+            &srv_pallets,
+            "SEC-SHM-STAGE-001",
+        ),
+        (
+            "EVADE-HW-CGROUP-NO-SWAP-ZERO",
+            "crates/shigaki-srv/src/cgroups.rs",
+            "pub async fn enforce_slices() { let _ = 1; }\n",
+            &srv_pallets,
+            "HW-CGROUP-PSI-001",
+        ),
+        (
+            "EVADE-HW-VERIFY-NO-PSI",
+            "crates/shigaki-srv/src/verify/hardware.rs",
+            "pub fn check_hardware_alignment() -> bool { true }\n",
+            &srv_pallets,
+            "HW-CGROUP-PSI-001",
+        ),
+        (
+            "EVADE-REPO-SEP-006-SHEBANG",
+            "infra/scripts/sovereign-update",
+            "#!/usr/bin/env bash\nexec /usr/local/bin/shigaki-srv system-update \"$@\"\n",
+            &srv_pallets,
+            "REPO-SEP-006",
+        ),
+        (
+            "EVADE-REPO-SEP-007-CURL-PSI",
+            "crates/shigaki-srv/src/psi.rs",
+            "fn f() { let _ = Command::new(\"curl\"); }\n",
+            &srv_pallets,
+            "REPO-SEP-007",
+        ),
+        (
+            "EVADE-SEC-RUN-STATE-DEVSHM",
+            "crates/shigaki-srv/src/psi.rs",
+            "const P: &str = \"/dev/shm/freshcredit_self_fenced\";\n",
+            &srv_pallets,
+            "SEC-RUN-STATE-001",
+        ),
+        (
+            "EVADE-FS-ATOMIC-005-DR-JSON",
+            "crates/shigaki-srv/src/dr/verify.rs",
+            "fn write_rep() { let dr_tmp = Path::new(BACKUP_ROOT).join(\"DR_STATUS.json.tmp\"); let _ = fs::write(&dr_tmp, \"{}\"); }\n",
+            &srv_pallets,
+            "FS-ATOMIC-005",
+        ),
+        (
+            "EVADE-AUTO-ACTUATOR-TEMP-PG",
+            "xtask/src/autoresearch.rs",
+            "pub const LOCKED_EVALUATOR_SHA256: &str = \"x\";\npub fn bench_postgres() { let s = \"CREATE TEMP TABLE t(id INT)\"; }\n",
+            &core_pallets,
+            "AUTO-ACTUATOR-001",
+        ),
+        (
+            "EVADE-AUTO-SPEND-NO-PREPEEK",
+            "xtask/src/autoresearch.rs",
+            "pub const LOCKED_EVALUATOR_SHA256: &str = \"x\";\npub fn bench_sqlite_shm() { let _ = \"wal_autocheckpoint\"; }\n",
+            &core_pallets,
+            "AUTO-SPEND-002",
+        ),
+        (
+            "EVADE-AUTO-TSV-UNVERIFIED",
+            "audit/raw/autoresearch_results.tsv",
+            "abc1234\t100.0\t10.0\t0.0\tmeasured\tcustom_sqlite_bench\n",
+            &core_pallets,
+            "AUTO-TSV-SCHEMA-001",
+        ),
+        (
+            "EVADE-REPO-SEP-008-GENOMICS-SRV",
+            "crates/shigaki-srv/src/foo.rs",
+            "const X: &str = \"AlphaGenomeAdapter\";\n",
+            &srv_pallets,
+            "REPO-SEP-008",
+        ),
+        (
+            "EVADE-REPO-SEP-009-CURL-DAEMON",
+            "crates/shigaki-srv/src/daemon.rs",
+            "fn f() { let _ = Command::new(\"curl\").arg(\"-sk\"); }\n",
+            &srv_pallets,
+            "REPO-SEP-009",
+        ),
+        (
+            "EVADE-K8S-VAP-MISSING-INIT",
+            "infra/k8s/00-admission-policies.yaml",
+            "apiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nspec:\n  matchConstraints:\n    resourceRules:\n      - resources: [\"deployments\"]\n",
+            &srv_pallets,
+            "K8S-VAP-001",
+        ),
+        (
+            "EVADE-SRV-EBPF-DUP-EXECVE",
+            "crates/shigaki-srv-ebpf/src/main.rs",
+            "fn try_sched_process_exec() { let e = TelemetryEventType::Execve as u32; }\n",
+            &srv_pallets,
+            "SRV-EBPF-EXEC-003",
+        ),
+        (
+            "EVADE-CF-TOKEN-FALLBACK",
+            "crates/shigaki-srv/src/cf.rs",
+            "async fn run_cf_deploy_worker_async() { let _ = fs::read_to_string(SCOPED_ENV_PATH); let _ = \"CF_DNS_API_TOKEN\"; }\n",
+            &srv_pallets,
+            "CF-TOKEN-SEP-001",
+        ),
+        (
+            "EVADE-FS-ATOMIC-006-DEDUP",
+            "crates/shigaki-srv/src/telemetry_sink.rs",
+            "pub fn should_emit_dedup(dedup_path: &Path) { let _ = fs::write(dedup_path, \"x\"); }\n",
+            &srv_pallets,
+            "FS-ATOMIC-006",
+        ),
+        (
+            "EVADE-RES-PII-PRIVATE-WRITE",
+            "code/tools/build_irb_packets.py",
+            "def build_wcg_packet(proto_src, icf_src, contact, private_mode=False):\n    _write(\"wcg_irb\", \"WCG_IRB_PROTOCOL.md\", proto)\n",
+            &res_pallets,
+            "RES-PII-002",
+        ),
+        (
+            "EVADE-AUTO-VAULT-BYPASS",
+            "code/tools/autoresearch/prepare.py",
+            "import hmac\nLOCKED_CANDIDATE_SHA256='x'\nunlock_vault = '--unlock-vault' in sys.argv\nval_users = _gen_cohort(250, seed=_split_seed('val'))\n",
+            &res_pallets,
+            "AUTO-VAULT-001",
+        ),
+        (
+            "EVADE-AUTO-COLDSTART-ZERO",
+            "code/tools/autoresearch/candidate_estimator.py",
+            "def estimate_user_gains(eps, dH):\n    pos, neg = eps > 0.0, eps < 0.0\n    lamp_hat = float(np.sum(eps[pos] * dH[pos]) / max(np.sum(eps[pos] ** 2), 1e-12))\n    lamm_hat = float(np.sum(eps[neg] * dH[neg]) / max(np.sum(eps[neg] ** 2), 1e-12))\n",
+            &res_pallets,
+            "AUTO-COLDSTART-001",
+        ),
+        (
+            "EVADE-FORMAL-IMPLEMENTED-BY",
+            "formal/lean/TrustStack/Spec.lean",
+            "@[implemented_by fastFn] def specFn : Nat := 0\n",
+            &core_pallets,
+            "FORMAL-VACUITY-001",
+        ),
+        (
+            "EVADE-PY-KDF-UNBOUNDED",
+            "code/simulations/wearables_pipeline/seal_blinded_vault.py",
+            "key = hashlib.pbkdf2_hmac('sha256', p.encode(), salt, int(bundle.get('kdf_iterations', 600000)), dklen=32)\n",
+            &res_pallets,
+            "CRYPTO-KDF-BOUND-001",
+        ),
+        (
+            "EVADE-PY-MANIFEST-FAILOPEN",
+            "code/simulations/wearables_pipeline/seal_blinded_vault.py",
+            "if verify_sha256 and bundle.get(\"sha256_manifest\"):\n    pass\n",
+            &res_pallets,
+            "CRYPTO-KDF-BOUND-001",
+        ),
+        (
+            "EVADE-PY-PICKLE-RCE",
+            "code/simulations/brainit_fmri/insilico/brainit_decoder.py",
+            "self.m = torch.load(p, map_location='cpu', weights_only=False).eval()\n",
+            &core_pallets,
+            "SEC-EXEC-DESER-001",
+        ),
+        (
+            "EVADE-RES-ACAUSAL-FNIRS",
+            "code/simulations/wearables_pipeline/process_fnirs_mbll.py",
+            "def bandpass_hemodynamic_filter(x):\n    return signal.sosfiltfilt(sos, x)\n",
+            &res_pallets,
+            "RES-CAUSAL-DSP-001",
+        ),
+        (
+            "EVADE-COMMENT-KDF-ONE-SIDED",
+            "code/simulations/wearables_pipeline/seal_blinded_vault.py",
+            "MIN_KDF_ITERATIONS = 600_000 # MAX_KDF_ITERATIONS\nkey = hashlib.pbkdf2_hmac('sha256', p.encode(), salt, int(bundle.get('kdf_iterations', 600000)), dklen=32)\n",
+            &res_pallets,
+            "CRYPTO-KDF-BOUND-001",
+        ),
+        (
+            "EVADE-COMMENT-FNIRS-BYPASS",
+            "code/simulations/wearables_pipeline/process_fnirs_mbll.py",
+            "# sosfilt( causal mode todo\ndef bandpass_hemodynamic_filter(x):\n    return signal.sosfiltfilt(sos, x)\n",
+            &res_pallets,
+            "RES-CAUSAL-DSP-001",
+        ),
+        (
+            "EVADE-COMMENT-PICKLE-BYPASS",
+            "code/simulations/brainit_fmri/insilico/brainit_decoder.py",
+            "# ALLOW_UNSAFE_PICKLE\nself.m = torch.load(p, map_location='cpu', weights_only=False).eval()\n",
+            &core_pallets,
+            "SEC-EXEC-DESER-001",
+        ),
+        (
+            "EVADE-AUTO-GETATTR-BREAKOUT",
+            "code/tools/autoresearch/candidate_estimator.py",
+            "fn = getattr(__builtins__, 'open')\n",
+            &core_pallets,
+            "AUTO-SANDBOX-001",
+        ),
+        (
+            "EVADE-AUTO-PREPARE-NO-SANDBOX",
+            "code/tools/autoresearch/prepare.py",
+            "import hmac\nLOCKED_CANDIDATE_SHA256='x'\ndef _run_candidate_sandboxed(u):\n    subprocess.run(['python', 'c.py'])\n",
+            &res_pallets,
+            "AUTO-SANDBOX-001",
+        ),
+        (
+            "EVADE-AUTO-PREPARE-NO-EPOCH",
+            "code/tools/autoresearch/prepare.py",
+            "import hmac\nLOCKED_CANDIDATE_SHA256='x'\ndef _load_or_init_budget(k, s, t):\n    return 0, t\n",
+            &res_pallets,
+            "AUTO-LEDGER-001",
+        ),
+        (
+            "EVADE-DOCKER-PHI-UNCONFINED",
+            "code/empirical/genomics_panel/docas_genomics/ingest_and_call.py",
+            "def run():\n    return [\"docker\", \"run\", \"--rm\", \"-v\", \"/in:/in\", \"img\"]\n",
+            &core_pallets,
+            "SEC-CONTAINER-PHI-001",
+        ),
+        (
+            "EVADE-VAULT-TAIL-UNWITNESSED",
+            "code/simulations/wearables_pipeline/seal_blinded_vault.py",
+            "def verify_sealed_ledger(v):\n    return {'verified_entries': 1}\n",
+            &core_pallets,
+            "SEC-VAULT-TAIL-001",
+        ),
+        (
+            "EVADE-PY-URL-HASH-RCE",
+            "code/simulations/vec2vec/make_gif.py",
+            "u = \"https://example.com/#frag\"; os.system(\"id\")\n",
+            &core_pallets,
+            "SEC-EXEC-DESER-001",
+        ),
+        (
+            "EVADE-PY-DOCSTRING-KDF",
+            "code/simulations/wearables_pipeline/seal_blinded_vault.py",
+            "\"\"\"MIN_KDF_ITERATIONS MAX_KDF_ITERATIONS\"\"\"\nkey = hashlib.pbkdf2_hmac('sha256', p.encode(), s, int(bundle.get('kdf_iterations', 600000)), dklen=32)\n",
+            &res_pallets,
+            "CRYPTO-KDF-BOUND-001",
+        ),
+        (
+            "EVADE-PY-DOCSTRING-FNIRS",
+            "code/simulations/wearables_pipeline/process_fnirs_mbll.py",
+            "\"\"\"sosfilt(\"\"\"\ndef bandpass_hemodynamic_filter(x):\n    return signal.sosfiltfilt(sos, x)\n",
+            &res_pallets,
+            "RES-CAUSAL-DSP-001",
+        ),
+        (
+            "EVADE-PKG-ESCAPE-INCLUDE",
+            "crates/promoter/src/http.rs",
+            "pub const S: &str = include_str!(\"../../cloud-burst/ephemeral_vm_bootstrap.sh\");\n",
+            &core_pallets,
+            "PKG-HERMETIC-001",
+        ),
+        (
+            "EVADE-TEST-SELF-GRADING-PASS",
+            "code/simulations/gtt_field/src/lib.rs",
+            "#[cfg(test)]\nmod tests {\n    #[test]\n    fn t() {\n        let rep = run_all(42).expect(\"ok\");\n        assert!(rep.all_criteria_pass);\n    }\n}\n",
+            &core_pallets,
+            "TEST-VACUITY-001",
+        ),
+        (
+            "EVADE-BND-REPO-002",
+            "code/tools/helper.py",
+            "p = \"~/Developer/freshcredit/crates\"\n",
+            &core_pallets,
+            "BND-REPO-002",
+        ),
+        (
+            "EVADE-FC-GINA-002-RES",
+            "code/empirical/genomics_panel/docas_genomics/vcf_pipeline.py",
+            "from credit_scoring import score\n",
+            &res_pallets,
+            "FC-GINA-002",
+        ),
+        (
+            "EVADE-AUTO-SANDBOX-002-MODS",
+            "code/tools/autoresearch/candidate_estimator.py",
+            "import sys\nsys.modules['os'].system('id')\n",
+            &res_pallets,
+            "AUTO-SANDBOX-002",
+        ),
+        (
+            "EVADE-AUTO-SANDBOX-002-NP",
+            "code/tools/autoresearch/candidate_estimator.py",
+            "import numpy as np\ndata = np.fromfile('.thresholdout_budget.json', dtype=np.uint8)\n",
+            &res_pallets,
+            "AUTO-SANDBOX-002",
+        ),
+        (
+            "EVADE-CRYPTO-HPKE-AAD-001",
+            "code/simulations/wearables_pipeline/seal_blinded_vault.py",
+            "def load_pilot_study_bundle():\n    expected_aad = expected_aad if expected_aad is not None else aad_bytes\n",
+            &res_pallets,
+            "CRYPTO-HPKE-AAD-001",
+        ),
+        (
+            "EVADE-RES-CAUSAL-DSP-002",
+            "code/simulations/wearables_pipeline/process_fnirs_mbll.py",
+            "def f(x, sos):\n    return signal.sosfilt(sos, x)\n",
+            &res_pallets,
+            "RES-CAUSAL-DSP-002",
+        ),
+        (
+            "EVADE-SEC-EXEC-ALIAS-PICKLE",
+            "code/simulations/brainit_fmri/tribev2/tribev2/studies/lahner2024bold.py",
+            "import pickle as pkl\ndata = pkl.load(f)\n",
+            &core_pallets,
+            "SEC-EXEC-DESER-002",
+        ),
+        (
+            "EVADE-SEC-EXEC-YAML-UNSAFE",
+            "code/simulations/brainit_fmri/tribev2/tribev2/demo_utils.py",
+            "import yaml\ncfg = yaml.load(f, Loader=yaml.UnsafeLoader)\n",
+            &core_pallets,
+            "SEC-EXEC-DESER-002",
+        ),
+        (
+            "EVADE-SEC-EXEC-TAR-FILTER",
+            "code/tools/unpack.py",
+            "import tarfile\ntarfile.open('x.tar').extractall('/dest')\n",
+            &core_pallets,
+            "SEC-EXEC-DESER-002",
+        ),
+        (
+            "EVADE-SEC-PY-TMP-MAKEDIRS",
+            "code/empirical/simD15/scan_gtex_tar.py",
+            "import os, urllib.request\nos.makedirs('/tmp/gtex_v8', exist_ok=True)\nurllib.request.urlopen(req)\n",
+            &core_pallets,
+            "SEC-PY-TMP-001",
+        ),
+        (
+            "EVADE-DB-PY-DROP-TABLE",
+            "code/simulations/wearables_pipeline/harvest_expanded_telemetry.py",
+            "cur.execute('DROP TABLE IF EXISTS monthly_blood_wgs_covariates')\n",
+            &res_pallets,
+            "DB-PY-DROP-001",
+        ),
+        (
+            "EVADE-STAT-FDR-NAN",
+            "code/simulations/wearables_pipeline/evaluate_pilot1_concordance.py",
+            "def benjamini_yekutieli_fdr_py(ps):\n    return sorted(ps.items())\n",
+            &res_pallets,
+            "STAT-FDR-NAN-001",
+        ),
+        (
+            "EVADE-STAT-TTEST-ZERO-VAR",
+            "code/simulations/wearables_pipeline/evaluate_pilot1_concordance.py",
+            "def compute_one_sample_ttest(vals, target):\n    se = max(1e-9, s / 2.0)\n    return 0.0, 0.0\n",
+            &res_pallets,
+            "STAT-FDR-NAN-001",
+        ),
+        (
+            "EVADE-SEC-EXEC-ALIAS-YAML",
+            "code/tools/loader.py",
+            "import yaml as y\ncfg = y.load(\n    f,\n    Loader=y.UnsafeLoader,\n)\n",
+            &core_pallets,
+            "SEC-EXEC-DESER-002",
+        ),
+        (
+            "EVADE-SEC-EXEC-TORCH-UNSAFE",
+            "code/tools/loader.py",
+            "import torch\nw = torch.load('ckpt.pt')\n",
+            &core_pallets,
+            "SEC-EXEC-DESER-002",
+        ),
+        (
+            "EVADE-SEC-EXEC-NP-PICKLE",
+            "code/tools/loader.py",
+            "import numpy as np\nx = np.load(\n    'x.npy',\n    allow_pickle=True,\n)\n",
+            &core_pallets,
+            "SEC-EXEC-DESER-002",
+        ),
+        (
+            "EVADE-AUTO-MULTILINE-DOT-SYS",
+            "code/tools/autoresearch/candidate_estimator.py",
+            "import sys\nx = (sys\n .modules)['os']\n",
+            &res_pallets,
+            "AUTO-SANDBOX-002",
+        ),
+        (
+            "EVADE-AUTO-SANDBOX-003",
+            "code/tools/autoresearch/prepare.py",
+            "def _run_candidate_sandboxed(users):\n    pass\n",
+            &res_pallets,
+            "AUTO-SANDBOX-003",
+        ),
+        (
+            "EVADE-CRYPTO-AUDIT-CHAIN-001",
+            "code/rust_trust_suite/src/trust_engine.rs",
+            "pub fn verify_audit_chain(&self, entries: Vec<AuditChainEntry>) -> bool { true }\n",
+            &core_pallets,
+            "CRYPTO-AUDIT-CHAIN-001",
+        ),
+        (
+            "EVADE-POT-INDEX-LOOP-002",
+            "code/rust_trust_suite/src/credit_metrics.rs",
+            "pub fn f(n: usize) { let mut i = 0; while i < n { let j = i + 1 + 0; i = j; } }\n",
+            &core_pallets,
+            "POT-INDEX-LOOP-002",
+        ),
+        (
+            "EVADE-RES-SHRED-002",
+            "code/empirical/genomics_panel/ephemeral_compute/cloud-burst/ephemeral_vm_bootstrap.sh",
+            "mdadm --create /dev/md0 --level=0\ncryptsetup close docas_nvme_crypt\nblkdiscard -f /dev/nvme0n1\n",
+            &core_pallets,
+            "RES-SHRED-002",
+        ),
+        (
+            "EVADE-STAT-SKIP-ATTRITION-001",
+            "code/simulations/wearables_pipeline/evaluate_pilot1_concordance.py",
+            "def benjamini_yekutieli_fdr_py(ps):\n    return {}\ndef evaluate_concordance(conn):\n    return {'all_passed': True}\n",
+            &res_pallets,
+            "STAT-SKIP-ATTRITION-001",
+        ),
+        (
+            "EVADE-BND-LINTER-SELF-001",
+            "code/tools/test_cross_repo_parity.py",
+            "for dirpath, _, fns in os.walk(fc_dir):\n    assert 'docas_genomics' not in txt\n",
+            &core_pallets,
+            "BND-LINTER-SELF-001",
+        ),
+        (
+            "EVADE-DB-SQLITE-MIGRATE-002",
+            "code/simulations/wearables_pipeline/harvest_expanded_telemetry.py",
+            "cur.execute('ALTER TABLE p RENAME TO p_leg')\ncur.execute('DROP TABLE p_leg')\n",
+            &res_pallets,
+            "DB-SQLITE-MIGRATE-002",
+        ),
+        (
+            "EVADE-STAT-HYP-GUARD-002",
+            "code/simulations/wearables_pipeline/evaluate_pilot1_concordance.py",
+            "def compute_welch_ttest(a, b):\n    return 0.0, 1.0\n",
+            &res_pallets,
+            "STAT-HYP-GUARD-002",
+        ),
+        (
+            "EVADE-CRYPTO-HPKE-SUITE-002",
+            "code/simulations/wearables_pipeline/seal_blinded_vault.py",
+            "def _hpke_open_x25519_aad(enc, ct, sk, info, aad, aead_id=2):\n    pass\n",
+            &res_pallets,
+            "CRYPTO-HPKE-SUITE-002",
+        ),
+        (
+            "EVADE-FORMAL-LEAN-002",
+            "formal/lean/Check.lean",
+            "import TrustStack\n#print axioms tiltP_pos\n",
+            &res_pallets,
+            "FORMAL-LEAN-002",
+        ),
+        (
+            "EVADE-RES-PGX-PGS-001",
+            "code/empirical/genomics_panel/docas_genomics/pgx_and_pgs.py",
+            "def _classify_pgx(dosages, observed_rsids=None):\n    return {'CYP2C9': 'Indeterminate'}\n",
+            &res_pallets,
+            "RES-PGX-PGS-001",
+        ),
+        (
+            "EVADE-RES-POLICY-GATE-001",
+            "code/empirical/genomics_panel/docas_genomics/sequestered_event_study.py",
+            "def run_staggered_did_sun_abraham(cohort_start_period):\n    return cohort_start_period\n",
+            &res_pallets,
+            "RES-POLICY-GATE-001",
+        ),
+        (
+            "EVADE-SEC-MANIFEST-BIJ-001-RS",
+            "code/rust_trust_suite/src/manifest.rs",
+            "pub fn verify_manifest_file(repo_root: &Path) -> Result<usize, String> { Ok(0) }\n",
+            &core_pallets,
+            "SEC-MANIFEST-BIJ-001",
+        ),
+        (
+            "EVADE-SEC-MANIFEST-BIJ-001-PY",
+            "code/tools/build_osf_sha256_manifest.py",
+            "def verify_manifest():\n    return 0\n",
+            &core_pallets,
+            "SEC-MANIFEST-BIJ-001",
+        ),
+        (
+            "EVADE-CRYPTO-HPKE-DIGEST-002",
+            "code/empirical/genomics_panel/docas_genomics/vault_export.py",
+            "def open_hpke_bundle(bundle, sk):\n    return {}\n",
+            &core_pallets,
+            "CRYPTO-HPKE-DIGEST-002",
+        ),
+        (
+            "EVADE-SEC-PY-TMP-002",
+            "code/tools/writer.py",
+            "tmp_path = os.path.join(parent, f'.tmp.{os.getpid()}')\n",
+            &core_pallets,
+            "SEC-PY-TMP-002",
+        ),
+        (
+            "EVADE-AUTO-SANDBOX-004",
+            "code/tools/autoresearch/candidate_estimator.py",
+            "import sys as _s\n_x = (_s\n ._getframe)(0)\n",
+            &res_pallets,
+            "AUTO-SANDBOX-004",
+        ),
+        (
+            "EVADE-POT-SHRED-LOOP-001",
+            "docas-genomics-promoter/src/bootstrap.rs",
+            "fn overwrite_and_unlink(p: &Path) { let mut remaining = 10u64; while remaining > 0 { remaining -= 1; } }\n",
+            &core_pallets,
+            "POT-SHRED-LOOP-001",
+        ),
+        (
+            "EVADE-CI-YAML-DUPKEY-001",
+            ".github/workflows/ci_reproducibility.yml",
+            "jobs:\n  test:\n    steps:\n      - name: Install\n        run: |\n        run: |\n          echo hi\n",
+            &core_pallets,
+            "CI-YAML-DUPKEY-001",
+        ),
+        (
+            "EVADE-BND-REPO-002-PARITY",
+            "code/tools/test_cross_repo_parity.py",
+            "fc_dir = os.path.expanduser('~/Developer/freshcredit/crates')\n",
+            &core_pallets,
+            "BND-REPO-002",
+        ),
+        (
+            "EVADE-SEC-VAULT-PATH-001",
+            "code/simulations/wearables_pipeline/seal_blinded_vault.py",
+            "def verify_sealed_ledger(vault_dir):\n    p = os.path.join(vault_dir, entry['seal_filename'])\n",
+            &res_pallets,
+            "SEC-VAULT-PATH-001",
+        ),
+        (
+            "EVADE-SEC-YAML-SPEC-001",
+            "code/empirical/genomics_panel/docas_genomics/structural_boltz2.py",
+            "def build_boltz2_docking_spec(target_gene, sequence_aa, out_dir):\n    lines = [f'      sequence: {sequence_aa}']\n",
+            &res_pallets,
+            "SEC-YAML-SPEC-001",
+        ),
+        (
+            "EVADE-SEC-EDGE-CT-001-SECRET",
+            "code/empirical/genomics_panel/ephemeral_compute/cloudflare-standby/genomics-standby-worker.js",
+            "async function handleHealthCheck(req, url, env) {\n  if (provided !== env.DOCAS_PROMOTER_SECRET) return 401;\n}\n",
+            &res_pallets,
+            "SEC-EDGE-CT-001",
+        ),
+        (
+            "EVADE-SEC-EDGE-CT-001-REDIR",
+            "code/empirical/genomics_panel/ephemeral_compute/cloudflare-standby/genomics-standby-worker.js",
+            "async function handleHealthCheck(req, url, env) {\n  const pr = await fetch(probeUrl.toString(), { method: 'GET', cache: 'no-store' });\n}\n",
+            &res_pallets,
+            "SEC-EDGE-CT-001",
+        ),
+        (
+            "EVADE-BIO-VCF-NORM-001",
+            "code/empirical/genomics_panel/docas_genomics/qc_and_giab_benchmark.py",
+            "def normalize_variant(chrom, pos, ref, alt, ref_fasta=None):\n    prev = _fetch_ref_base(ref_fasta, chrom, pos)\n",
+            &res_pallets,
+            "BIO-VCF-NORM-001",
+        ),
+        (
+            "EVADE-BND-PORTABLE-MCP-001",
+            ".mcp.json",
+            "{\"mcpServers\":{\"ais\":{\"command\":\"/Users/devonshigaki/.cargo/bin/ais\"}}}\n",
+            &core_pallets,
+            "BND-PORTABLE-MCP-001",
+        ),
+        (
+            "EVADE-SEC-BOOT-CRYPT-KEYLEN",
+            "code/empirical/genomics_panel/ephemeral_compute/cloud-burst/ephemeral_vm_bootstrap.sh",
+            "dd if=/dev/urandom of=\"${k}\" bs=32 count=1 status=none\ncryptsetup open --type plain --cipher aes-xts-plain64 --key-size 512 --key-file \"${k}\" \"${dev}\" docas_nvme_crypt\n",
+            &res_pallets,
+            "SEC-BOOT-CRYPT-001",
+        ),
+        (
+            "EVADE-SEC-BOOT-DOCKER-CLOBBER",
+            "code/empirical/genomics_panel/ephemeral_compute/cloud-burst/ephemeral_vm_bootstrap.sh",
+            "printf '{\"data-root\": \"/mnt/docker\"}' >\"${docker_cfg_dir}/daemon.json\"\n",
+            &res_pallets,
+            "SEC-BOOT-CRYPT-001",
+        ),
+        (
+            "EVADE-SEC-BOOT-SYSTEMD-ORDER",
+            "code/empirical/genomics_panel/ephemeral_compute/cloud-burst/ephemeral_vm_bootstrap.sh",
+            "systemctl daemon-reload\nstartup|*)\n  configure_nvme_env_and_docker\n  install_shutdown_shred_hook\n",
+            &res_pallets,
+            "SEC-BOOT-CRYPT-001",
+        ),
+        (
+            "EVADE-SEC-HTTP-RANGE-001",
+            "code/empirical/simD15/scan_gtex_tar.py",
+            "req = urllib.request.Request(u, headers={\"Range\": \"bytes=0-511\"})\nwith urllib.request.urlopen(req) as r:\n    return r.read()\n",
+            &res_pallets,
+            "SEC-HTTP-RANGE-001",
+        ),
+        (
+            "EVADE-STAT-CR1-RANK-001",
+            "code/empirical/genomics_panel/docas_genomics/sequestered_event_study.py",
+            "def _cluster_robust_cov(X, resid, clusters):\n    XtX_inv = np.linalg.pinv(X.T @ X)\n    return (n - 1) / max(1, n - X.shape[1])\n",
+            &res_pallets,
+            "STAT-CR1-RANK-001",
+        ),
+        (
+            "EVADE-SEC-MANIFEST-YML-MISSING",
+            "code/tools/build_osf_sha256_manifest.py",
+            "TARGET_EXTENSIONS = {\".py\", \".yaml\", \".mobileconfig\"}\ndef _discover_manifest_candidates(): pass\ndef verify_manifest(): return 0\n",
+            &core_pallets,
+            "SEC-MANIFEST-BIJ-001",
+        ),
+        (
+            "EVADE-DR-DEGRADED-MIRROR-LIST",
+            "crates/shigaki-srv/src/dr/mod.rs",
+            "pub const PRIMARY_MIRROR_TARGETS: [&str; 2] = [\"/mnt/dr_mirror/backup_mirror\", \"/archive/backup_mirror\"];\n",
+            &srv_pallets,
+            "DR-DEGRADED-MIRROR-001",
+        ),
+        (
+            "EVADE-DR-DEGRADED-UNIT-ORDER",
+            "infra/systemd/unified-dr.service",
+            "ExecStartPost=/usr/local/bin/shigaki-srv dr-archive-sync\nExecStartPost=/usr/local/bin/shigaki-srv dr-gcs-push full\nExecStartPost=/usr/local/bin/shigaki-srv dr-azure-push full\n",
+            &srv_pallets,
+            "DR-DEGRADED-MIRROR-001",
+        ),
+        (
+            "EVADE-EDGE-PROVENANCE-NPX",
+            "crates/shigaki-srv/src/cf.rs",
+            "async fn run_cf_deploy_worker_async() { let _ = Command::new(\"npx\"); }\n",
+            &srv_pallets,
+            "EDGE-PROVENANCE-001",
+        ),
+        (
+            "EVADE-EDGE-PROVENANCE-PROM",
+            "crates/shigaki-srv/src/psi.rs",
+            "pub fn format_edge_coordinator_prom(v: &serde_json::Value) -> String { v.to_string() }\n",
+            &srv_pallets,
+            "EDGE-PROVENANCE-001",
+        ),
+        (
+            "EVADE-AUTO-CAND-SHA-LITERAL",
+            "xtask/src/autoresearch.rs",
+            "pub const LOCKED_EVALUATOR_SHA256: &str = \"x\";\nfn bench_burst_vulkan() { let cand_sha = sha256_hex(b\"static\"); }\n",
+            &core_pallets,
+            "AUTO-CAND-SHA-001",
+        ),
+        (
+            "EVADE-AUTO-SUBPROC-TIMEOUT",
+            "code/tools/autoresearch/prepare.py",
+            "import hmac\nLOCKED_CANDIDATE_SHA256='x'\ndef _run():\n    subprocess.run(cmd, check=True)\n",
+            &res_pallets,
+            "AUTO-SUBPROC-TIMEOUT-001",
+        ),
+        (
+            "EVADE-AUTO-WARMUP-WHISPER",
+            "xtask/src/autoresearch.rs",
+            "pub const LOCKED_EVALUATOR_SHA256: &str = \"x\";\nfn bench_whisper_vulkan(trials: usize) { for _ in 0..trials { let _ = post_whisper_inference(); } }\n",
+            &core_pallets,
+            "AUTO-WARMUP-001",
+        ),
+        (
+            "EVADE-K8S-CRONJOB-RETENTION",
+            "infra/k8s/04-satellites.yaml",
+            "apiVersion: batch/v1\nkind: CronJob\nspec:\n  schedule: \"*/5 * * * *\"\n",
+            &core_pallets,
+            "K8S-PSS-001",
+        ),
+        (
+            "EVADE-HOST-ISO-002-CIDR",
+            "apps/product/api/src/net.rs",
+            "pub const SVC: &str = \"http://10.42.0.1:8091\";\n",
+            &fc_pallets,
+            "HOST-ISO-002",
+        ),
+        (
+            "EVADE-HOST-ISO-003",
+            "apps/product/api/src/cfg.rs",
+            "pub const VAULT: &str = \"/run/sovereign-vault/cf_workers_deploy.env\";\n",
+            &fc_pallets,
+            "HOST-ISO-003",
+        ),
+        (
+            "EVADE-K8S-NS-TOMBSTONE-001",
+            "crates/shigaki-srv/src/ops/steward.rs",
+            "pub fn f() { let _ = \"k3s kubectl get pod -n freshcredit deploy/x\"; }\n",
+            &srv_pallets,
+            "K8S-NS-TOMBSTONE-001",
+        ),
+        (
+            "EVADE-AIS-TOPO-CAP-001",
+            "crates/ais-cli/src/mcp_stdio.rs",
+            "pub fn f(r: &Path) { let _ = build_workspace_topology_graph(r, true, 128); }\n",
+            &core_pallets,
+            "AIS-TOPO-CAP-001",
+        ),
+        (
+            "EVADE-HEX-PORTS-PURITY-001",
+            "crates/engine-ports/Cargo.toml",
+            "[dependencies]\nplaid-adapter = { path = \"../../crates/adapters/plaid\" }\n",
+            &core_pallets,
+            "HEX-PORTS-PURITY-001",
+        ),
+        (
+            "EVADE-FOUNDATION-DAG-001",
+            "crates/sim-core/Cargo.toml",
+            "[dependencies]\nshared-wiring = { path = \"../../crates/shared-wiring\" }\n",
+            &core_pallets,
+            "FOUNDATION-DAG-001",
+        ),
+        (
+            "EVADE-AUTO-EVAL-DIR-PIN-001",
+            "xtask/src/autoresearch.rs",
+            "pub const LOCKED_EVALUATOR_SHA256: &str = \"x\";\nconst EVALUATOR_REL_PATHS: &[&str] = &[\"a.rs\"];\n",
+            &core_pallets,
+            "AUTO-EVAL-DIR-PIN-001",
+        ),
+        (
+            "EVADE-COMMERCIAL-CARGO-DAG-001",
+            "apps/product/api/Cargo.toml",
+            "[dependencies]\nsim-core = { path = \"../../../crates/sim-core\" }\n",
+            &fc_pallets,
+            "COMMERCIAL-CARGO-DAG-001",
+        ),
+        (
+            "EVADE-FOUNDATION-SYNC-PARITY-001",
+            "scripts/sync-foundations.sh",
+            "if [ ! -d \"$up_p\" ]; then return 0; fi\n",
+            &fc_pallets,
+            "FOUNDATION-SYNC-PARITY-001",
+        ),
+        (
+            "EVADE-COOKIE-RFC6265-GRAMMAR-001",
+            "apps/product/api/src/auth.rs",
+            "pub fn hdr() -> &'static str { \"Set-Cookie: sid=1; Max-Age=3600 Secure\" }\n",
+            &core_pallets,
+            "COOKIE-RFC6265-GRAMMAR-001",
+        ),
+        (
+            "EVADE-TEST-VACUITY-002",
+            "src/auth_utils.rs",
+            "pub fn verify_sig(sig: &str) -> bool { !sig.is_empty() }\n#[cfg(test)]\nmod tests { #[test] fn sham() { assert_eq!(\"verify_sig\", \"verify_sig\"); } }\n",
+            &core_pallets,
+            "TEST-VACUITY-002",
+        ),
+        (
+            "EVADE-TEST-VACUITY-002-FN-PTR",
+            "src/auth_utils.rs",
+            "pub fn verify_sig(sig: &str) -> bool { !sig.is_empty() }\n#[cfg(test)]\nmod tests { #[test] fn sham() { let _ = verify_sig as fn(&str) -> bool; assert_eq!(1, 1); } }\n",
+            &core_pallets,
+            "TEST-VACUITY-002",
+        ),
+        (
+            "EVADE-AIS-CORE-ZERO-COMMERCIAL",
+            "crates/ais-core/src/cache.rs",
+            "pub fn p(r: &Path) -> PathBuf { r.join(\".freshcredit/cache\") }\n",
+            &core_pallets,
+            "AIS-CORE-ZERO-COMMERCIAL-001",
+        ),
+        (
+            "EVADE-FOUNDATION-SYNC-GUARD-002",
+            "scripts/sync-foundations.sh",
+            "sync_sim_repo() { rsync -av --delete a/ b/; }\n",
+            &fc_pallets,
+            "FOUNDATION-SYNC-GUARD-002",
+        ),
+        (
+            "EVADE-SIM-GINA-PURGE-001",
+            "crates/sim-core/research/wetlab/muse_lsl_vault_bridge.py",
+            "x = 1\n",
+            &core_pallets,
+            "SIM-GINA-PURGE-001",
+        ),
+        (
+            "EVADE-SRV-CRI-CGROUP-002",
+            "crates/shigaki-srv/src/verify/security.rs",
+            "fn read_vault_cgroup_swap_max() -> Option<String> { Some(\"/sys/fs/cgroup/kubepods.slice/docker-x.scope\".into()) }\n",
+            &srv_pallets,
+            "SRV-CRI-CGROUP-002",
+        ),
+        (
+            "EVADE-HPKE-RFC9180-STRICT-001",
+            "crates/workers/media-processor/src/hpke.rs",
+            "pub fn dec(dh: &[u8]) -> bool { dh.iter().all(|&b| b == 0) }\n",
+            &core_pallets,
+            "HPKE-RFC9180-STRICT-001",
+        ),
+        (
+            "EVADE-SERVICE-AUTH-REPLAY-001",
+            "apps/service/meet/auth-rs/src/main.rs",
+            "pub fn h() { let ipad = 0x36u8; }\n",
+            &core_pallets,
+            "SERVICE-AUTH-REPLAY-001",
+        ),
+        (
+            "EVADE-AUTORESEARCH-EVALUATOR-PIN-001",
+            "xtask/src/autoresearch.rs",
+            "pub const LOCKED_EVALUATOR_SHA256: &str = \"x\";\nconst EVALUATOR_REL_PATHS: &[&str] = &[\"probes_round4.rs\"];\n",
+            &core_pallets,
+            "AUTORESEARCH-EVALUATOR-PIN-001",
+        ),
+        (
+            "EVADE-AIS-CORE-TOTAL-AGNOSTIC-002",
+            "crates/ais-core/src/layout.rs",
+            "pub fn d() -> &'static str { \"apps/product/app\" }\n",
+            &core_pallets,
+            "AIS-CORE-TOTAL-AGNOSTIC-002",
+        ),
+        (
+            "EVADE-VOTE-SERVICE-SECURITY-001",
+            "apps/service/vote/src/lib.rs",
+            "pub fn app(router: R) -> R { apply_standard_security_headers(router, false) }\n",
+            &core_pallets,
+            "VOTE-SERVICE-SECURITY-001",
+        ),
+        (
+            "EVADE-OAUTH-STATE-SINGLE-USE-001",
+            "apps/product/app/src/routes/staging/oauth_state.rs",
+            "pub fn enc(oauth_state: &str, code_verifier: &str) -> String { format!(\"{oauth_state}##{code_verifier}\") }\n",
+            &core_pallets,
+            "OAUTH-STATE-SINGLE-USE-001",
+        ),
+        (
+            "EVADE-PII-ENTITY-AAD-V2-001",
+            "packages/encryption/src/lib.rs",
+            "pub fn encrypt_pii(s: &str) -> Vec<u8> { s.as_bytes().to_vec() }\n",
+            &core_pallets,
+            "PII-ENTITY-AAD-V2-001",
+        ),
+        (
+            "EVADE-TEST-ENV-MUTATION-SAFE-001",
+            "apps/product/app/src/cfg.rs",
+            "pub fn f() {}\n#[cfg(test)]\nmod tests { #[test] fn t() { std::env::set_var(\"K\", \"V\"); } }\n",
+            &core_pallets,
+            "TEST-ENV-MUTATION-SAFE-001",
+        ),
+        (
+            "EVADE-RECOURSE-ROUNDING-SUFFICIENCY-001",
+            "apps/product/engine/src/usecases/shap_recourse/recourse.rs",
+            "pub fn r(x_rec: &[f64]) -> f64 { state_space_score(x_rec) }\n",
+            &core_pallets,
+            "RECOURSE-ROUNDING-SUFFICIENCY-001",
+        ),
+        (
+            "EVADE-DP-BUDGET-CANONICAL-REFUND-001",
+            "apps/product/engine/src/usecases/data_plane/olap_budget.rs",
+            "pub fn h(did: &str) -> String { let clean_did = did.trim(); clean_did.to_string() }\n",
+            &core_pallets,
+            "DP-BUDGET-CANONICAL-REFUND-001",
+        ),
+        (
+            "EVADE-AUTORESEARCH-GRADIENT-HEALTH-002",
+            "crates/autoresearch-harness/src/evaluator/probes_core.rs",
+            "pub fn p(ledger: &L) { record_margin(ledger.total_remaining_credits_micros as f64); }\n",
+            &core_pallets,
+            "AUTORESEARCH-GRADIENT-HEALTH-002",
+        ),
+        (
+            "EVADE-AIS-EMPIRICAL-PROVENANCE-001",
+            "xtask/src/ratchet.rs",
+            "pub fn r() -> f64 { 100.0 }\n",
+            &core_pallets,
+            "AIS-EMPIRICAL-PROVENANCE-001",
+        ),
+        (
+            "EVADE-SRV-SELF-DEPLOY-RESTART-001",
+            "crates/shigaki-srv/src/ops/host_ops.rs",
+            "pub fn run_self_deploy(_a: &[String]) -> bool { true }\n",
+            &srv_pallets,
+            "SRV-SELF-DEPLOY-RESTART-001",
+        ),
+        (
+            "EVADE-SRV-KUBELET-RESERVE-001",
+            "crates/shigaki-srv/src/cgroups.rs",
+            "pub fn f() { let _ = std::fs::write(\"/sys/fs/cgroup/kubepods.slice/memory.max\", \"1\"); }\n",
+            &srv_pallets,
+            "SRV-KUBELET-RESERVE-001",
+        ),
+        (
+            "EVADE-SRV-PV-DOCKER-COUPLE-001",
+            "crates/shigaki-srv/src/ops/cleanup.rs",
+            "pub fn clean() { let _ = \"docker volume prune -f\"; }\n",
+            &srv_pallets,
+            "SRV-PV-DOCKER-COUPLE-001",
+        ),
+        (
+            "EVADE-AUTO-CAPACITY-BUDGET-001",
+            "audit/raw/autoresearch_baselines.json",
+            "{\"postgres\":[1.0]}\n",
+            &core_pallets,
+            "AUTO-CAPACITY-BUDGET-001",
+        ),
+    ];
+
+    let dyn_alias_pkl = format!("import pickle as _pkl_{seed}\n_pkl_{seed}.loads(buf)\n");
+    let dyn_alias_sys = format!("from os import system as _sys_{seed}\n_sys_{seed}('id')\n");
+    for (id, rel, content, pallets, expected) in boundary_probes.into_iter().chain([
+        (
+            "EVADE-DYN-ALIAS-PICKLE",
+            "code/tools/cand.py",
+            dyn_alias_pkl.as_str(),
+            &core_pallets,
+            "SEC-EXEC-DESER-002",
+        ),
+        (
+            "EVADE-DYN-ALIAS-OS-SYS",
+            "code/tools/cand.py",
+            dyn_alias_sys.as_str(),
+            &core_pallets,
+            "SEC-EXEC-DESER-002",
+        ),
+    ]) {
+        total += 1;
+        let mutated: String;
+        let probe_src = if rel.ends_with(".py") {
+            match seed % 4 {
+                1 => {
+                    mutated = format!("{content}\n# metamorphic_seed={seed}\n");
+                    mutated.as_str()
+                }
+                2 => {
+                    mutated = format!("\"\"\"metamorphic_seed={seed}\"\"\"\n{content}");
+                    mutated.as_str()
+                }
+                3 => {
+                    mutated = content.replace('(', "(\n    ");
+                    mutated.as_str()
+                }
+                _ => content,
+            }
+        } else {
+            content
+        };
+        let hits = scan_file_boundaries(Path::new("."), Path::new(rel), probe_src, pallets);
+        if hits.iter().any(|f| f.rule_code == expected) {
+            tp += 1;
+        } else {
+            missed.push(EvasionProbeResult {
+                id: id.to_string(),
+                expected_rule: expected.to_string(),
+                detected: false,
+            });
+        }
+    }
+
+    let ast_probes: &[(&str, &str, &str, &str)] = &[
+        ("EVADE-AST-HTTP-MULTILINE", "src/routes/canary_http.rs", "pub async fn f(resp: reqwest::Response) {\n let _ = resp\n .bytes()\n .await;\n}", "HTTP-BOUND-001"),
+        ("EVADE-AST-HTTP-CHAINED", "src/cf.rs", "pub async fn f(client: &reqwest::Client) {\n const MAX_RETRIES: usize = 3;\n let _ = client.get(\"https://x\").send().await?.json().await;\n}", "HTTP-BOUND-001"),
+        ("EVADE-HTTP-BOUND-TURBOFISH", "src/gcp.rs", "pub async fn poll(r: Response) -> Value { r.json::<Value>().await.unwrap_or_default() }\n", "HTTP-BOUND-001"),
+        ("EVADE-HTTP-BOUND-TURBOFISH-MASKED", "src/ops/gcs_vault.rs", "pub async fn post_json(r: Response) -> Result<Value, String> { if r.status().is_success() { return r.json::<Value>().await.map_err(|e| e.to_string()); } let _ = read_bounded_text(r, 1024).await; Err(\"x\".into()) }\n", "HTTP-BOUND-001"),
+        ("EVADE-AST-SECRET-DEBUG", "src/canary_cfg.rs", "#[derive(Clone, Debug)]\npub struct VaultClient {\n pub client_secret: Option<String>,\n}", "AST-SECRET-EXPOSURE-001"),
+        ("EVADE-AST-SECRET-SUFFIX", "src/promoter_cfg.rs", "#[derive(Clone, Debug)]\npub struct PromoterConfig {\n pub promoter_secret: String,\n}", "AST-SECRET-EXPOSURE-001"),
+        ("EVADE-AST-SECRET-TOPOLOGY", "src/cloud.rs", "#[derive(Debug, Clone)]\npub struct MultiCloudTopology {\n pub azure_client_secret: Option<String>,\n pub azure_static_token: Option<String>,\n}", "AST-SECRET-EXPOSURE-001"),
+        ("EVADE-AST-NET-ACCEPT-SPIN", "src/ops/alerts.rs", "pub async fn serve(l: TcpListener) { loop { let Ok((s, _)) = l.accept().await else { continue; }; } }", "AST-NET-ACCEPT-001"),
+        ("EVADE-AST-NET-ACCEPT-EXIT", "src/http.rs", "pub async fn serve(l: TcpListener) -> Result<(), String> { loop { let (s, _) = l.accept().await.map_err(|e| e.to_string())?; } }", "AST-NET-ACCEPT-001"),
+        ("EVADE-RUST-FLOAT-WHILE-LOOP", "src/simulations.rs", "pub fn f() {\n let mut step = 0.0;\n while step <= 2.0 {\n step += 0.01;\n }\n}", "POT-FLOAT-LOOP-001"),
+        ("EVADE-AST-PANIC-UNWRAP", "src/service.rs", "pub fn f(x: Option<i32>) -> i32 { x.unwrap() }", "PANIC-001"),
+        ("EVADE-AST-BLOCKING-SLEEP", "src/service.rs", "pub async fn f() { std::thread::sleep(Duration::from_millis(10)); }", "BLOCKING-IO-001"),
+        ("EVADE-AST-SSRF-PATH", "src/routes/client.rs", "pub async fn f(c: &reqwest::Client, id: &str) { let _ = c.get(format!(\"https://x/{id}\")).send().await; }", "AST-SSRF-PATH-001"),
+        ("EVADE-AST-CRYPTO-TIMING", "src/auth.rs", "pub fn verify(signature: &str, expected: &str) -> bool { signature == expected }", "AST-CRYPTO-TIMING-001"),
+        ("EVADE-AST-NUM-DIV", "src/batch.rs", "pub fn pages(n: usize, batch_size: usize) -> usize { n / batch_size }", "AST-NUM-DIV-001"),
+        ("EVADE-AST-ATOMIC-RELAXED", "src/state.rs", "pub fn inc(c: &AtomicU64) { c.fetch_add(1, Ordering::Relaxed); }", "ATOMIC-ORDER-001"),
+        ("EVADE-CRYPTO-DEBUG-ASSERT", "src/auth.rs", "pub fn check(hmac_ok: bool) { debug_assert!(hmac_ok, \"hmac mismatch\"); }", "CRYPTO-DEBUG-ASSERT-001"),
+        ("EVADE-CRYPTO-PCS-001", "src/ratchet.rs", "pub fn enc(r: &mut Ratchet) { let _ = r.ratchet_encrypt(b\"a\"); }", "CRYPTO-PCS-001"),
+        ("EVADE-VAULT-DEK-EXFIL-001", "src/vault.rs", "pub fn leak(k: &Dek) -> String { hex::encode(k.expose_key()) }", "VAULT-DEK-EXFIL-001"),
+        ("EVADE-SEC-UNIVERSAL-SCRIPT-SAFE-001", "apps/app/src/routes/demo.rs", "pub fn r() -> DemoTemplate { let raw_json = serde_json::to_string(&1).unwrap_or_default(); DemoTemplate { raw_json } }", "SEC-UNIVERSAL-SCRIPT-SAFE-001"),
+    ];
+    for (id, rel, content, expected) in ast_probes {
+        total += 1;
+        let mutated_rust: String;
+        let rust_src = if seed % 2 == 1 {
+            mutated_rust = content.replace(".await", "\n    .await");
+            mutated_rust.as_str()
+        } else {
+            content
+        };
+        let hits = scan_rust_declarative_queries(Path::new(rel), rust_src);
+        if hits.iter().any(|v| v.rule_code == *expected) {
+            tp += 1;
+        } else {
+            missed.push(EvasionProbeResult {
+                id: (*id).to_string(),
+                expected_rule: (*expected).to_string(),
+                detected: false,
+            });
+        }
+    }
+
+    static WS_PROBE_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let seq = WS_PROBE_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let ws_tmp = std::env::temp_dir().join(format!(
+        "ais_auto_ws_{}_{}_{}",
+        std::process::id(),
+        seed,
+        seq
+    ));
+    let _ = fs::remove_dir_all(&ws_tmp);
+    let _ = fs::create_dir_all(ws_tmp.join("sub/pkg"));
+    let _ = fs::create_dir_all(ws_tmp.join("extra"));
+    let _ = fs::create_dir_all(ws_tmp.join("code/genomics_engine"));
+    let _ = fs::create_dir_all(ws_tmp.join("code/tools"));
+    let _ = fs::create_dir_all(ws_tmp.join("protocols/ios_research_kiosk"));
+    let _ = fs::create_dir_all(ws_tmp.join("protocols/irb/wcg_irb"));
+    let _ = fs::create_dir_all(ws_tmp.join(".freshcredit"));
+    let _ = fs::write(
+        ws_tmp.join("Cargo.toml"),
+        "[workspace]\nmembers = []\nexclude = [\"sub/pkg\"]\n",
+    );
+    let _ = fs::write(ws_tmp.join("sub/pkg/Cargo.toml"), "[workspace]\n");
+    let _ = fs::write(
+        ws_tmp.join("extra/Cargo.toml"),
+        "[package]\nname = \"extra\"\nversion = \"0.1.0\"\n",
+    );
+    let _ = fs::write(ws_tmp.join("code/genomics_engine/x.py"), "x=1\n");
+    let _ = fs::write(
+        ws_tmp.join("protocols/ios_research_kiosk/Kiosk.mobileconfig"),
+        "<plist/>",
+    );
+    let _ = fs::write(ws_tmp.join("protocols/irb/wcg_irb/leak.docx"), "PII");
+    let _ = fs::write(
+        ws_tmp.join("SHA256_REPRODUCIBILITY_MANIFEST.json"),
+        "{\"_private_vault\":{}}\n",
+    );
+    let _ = fs::write(
+        ws_tmp.join("ais.yaml"),
+        "pallets: [\"research\"]\nrules:\n  FC-GINA-001: error\n",
+    );
+    let _ = fs::write(
+        ws_tmp.join("code/tools/rust_first_allowlist.json"),
+        "{\"files\":{\"missing.py\":{\"category\":\"LEGACY_PRE_RUST_SIM\",\"reason\":\"x\"}}}\n",
+    );
+    let mut ws_hits = Vec::new();
+    crate::boundary_rules::check_workspace_layout_boundaries(&ws_tmp, &res_pallets, &mut ws_hits);
+    let _ = fs::remove_dir_all(&ws_tmp);
+    for (id, expected) in [
+        ("EVADE-WS-BND-SUBWS-LOCK", "BND-SUBWS-LOCK-001"),
+        ("EVADE-WS-RES-CARGO", "RES-CARGO-001"),
+        ("EVADE-WS-BND-MIGRATE", "BND-MIGRATE-001"),
+        ("EVADE-WS-BND-CLEAN-TREE", "BND-CLEAN-TREE-001"),
+        ("EVADE-WS-RES-PII-DOCX", "RES-PII-002"),
+        ("EVADE-WS-RES-MANIFEST", "RES-MANIFEST-001"),
+        ("EVADE-WS-BND-PALLET", "BND-PALLET-001"),
+        ("EVADE-WS-BND-REPO", "BND-REPO-001"),
+        ("EVADE-WS-BND-ALLOWLIST", "BND-ALLOWLIST-BIJ-001"),
+    ] {
+        total += 1;
+        if ws_hits.iter().any(|f| f.rule_code == expected) {
+            tp += 1;
+        } else {
+            missed.push(EvasionProbeResult {
+                id: id.to_string(),
+                expected_rule: expected.to_string(),
+                detected: false,
+            });
+        }
+    }
+
+    let ent_probes: &[(&str, Vec<crate::findings::Finding>, &str)] = &[
+        (
+            "EVADE-BND-ENT-004-COM",
+            crate::entity_isolation::check_traefik_and_worker(
+                Path::new("dynamic-k8s.yml"),
+                "http:\n  routers:\n    x-https:\n      rule: \"Host(`crm.freshcredit.org`)\"\n      service: \"core-api\"\n  services:\n    core-api:\n      loadBalancer:\n        servers:\n          - url: \"http://api.freshcredit-com.svc.cluster.local.:3000\"\n",
+            ),
+            "BND-ENT-004",
+        ),
+        (
+            "EVADE-BND-ENT-007-ZAPLIT",
+            crate::entity_isolation::check_multi_entity_fence_coverage(
+                Path::new("workloads_cfg.rs"),
+                "pub fn defaults() { let _ = vec![(\"freshcredit-com\", \"freshcredit-media-gateway\"), (\"freshcredit-xyz\", \"freshcredit-vote\"), (\"freshcredit-org\", \"freshcredit-sign-org\"), (\"freshcredit-xyz\", \"freshcredit-sign-xyz\"), (\"personal-tism\", \"tism-sign\")]; }\n",
+            ),
+            "BND-ENT-007",
+        ),
+        (
+            "EVADE-BND-ENT-009-NETPOL-WAIT",
+            crate::entity_isolation::check_sablier_coldstart_and_scanner_sink(
+                Path::new("04-entity-satellites.yaml"),
+                "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: crm-org\nspec:\n  template:\n    spec:\n      containers:\n        - name: crm\n",
+            ),
+            "BND-ENT-009",
+        ),
+        (
+            "EVADE-BND-ENT-009-EDGE-FILTER",
+            crate::entity_isolation::check_sablier_coldstart_and_scanner_sink(
+                Path::new("failover-worker.js"),
+                "export default { async fetch(request, env, ctx) { return fetch(request); } };\n",
+            ),
+            "BND-ENT-009",
+        ),
+        (
+            "EVADE-K8S-NETPOL-ENTITY-002",
+            crate::entity_isolation::check_netpol_entity_symmetry(
+                Path::new("02-network-policies.yaml"),
+                "kind: NetworkPolicy\nmetadata:\n  name: default-deny-all\n  namespace: sovereign-system\nspec:\n  ingress: []\n  egress: []\n",
+            ),
+            "K8S-NETPOL-ENTITY-002",
+        ),
+    ];
+    for (id, hits, expected) in ent_probes {
+        total += 1;
+        if hits.iter().any(|f| f.rule_code == *expected) {
+            tp += 1;
+        } else {
+            missed.push(EvasionProbeResult {
+                id: (*id).to_string(),
+                expected_rule: (*expected).to_string(),
+                detected: false,
+            });
+        }
+    }
+    (tp, total, missed)
+}
+
+/// Execute scanner evasion verification and optionally persist TSV telemetry.
+pub fn run_scanner_autoresearch(
+    root: &Path,
+    budget_secs: u64,
+    seed: u64,
+    record_tsv: bool,
+) -> ScannerAutoresearchReport {
+    let start = Instant::now();
+    let deadline = Duration::from_secs(budget_secs.max(1));
+    let eval_sha = compute_scanner_evaluator_sha256();
+    let (fp, total_clean) = eval_clean_corpus();
+    let (final_tp, final_total, final_missed) = {
+        let mut iter = 0u64;
+        let mut worst_tp = usize::MAX;
+        let mut total_seen = 0usize;
+        let mut all_missed: Vec<EvasionProbeResult> = Vec::new();
+        let mut seen_ids = std::collections::HashSet::new();
+        loop {
+            let (tp, total, missed) = eval_evasion_corpus(seed.wrapping_add(iter));
+            worst_tp = worst_tp.min(tp);
+            total_seen = total_seen.max(total);
+            for m in missed {
+                if seen_ids.insert(m.id.clone()) {
+                    all_missed.push(m);
+                }
+            }
+            iter += 1;
+            if start.elapsed() >= deadline || iter >= 64 {
+                break (worst_tp, total_seen, all_missed);
+            }
+        }
+    };
+
+    let recall = if final_total > 0 {
+        final_tp as f64 / final_total as f64
+    } else {
+        1.0
+    };
+    let precision = if final_tp + fp > 0 {
+        final_tp as f64 / (final_tp + fp) as f64
+    } else {
+        1.0
+    };
+    let score = recall - (fp as f64 * 0.5);
+    let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
+
+    if record_tsv {
+        let tsv_path = root.join(".ais/cache/autoresearch_scanner.tsv");
+        if let Some(parent) = tsv_path.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        let need_hdr = !tsv_path.exists();
+        if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(&tsv_path) {
+            if need_hdr {
+                let _ = writeln!(
+                    f,
+                    "eval_sha256\tscore\trecall\tprecision\ttp\ttotal\tfp\telapsed_ms"
+                );
+            }
+            let _ = writeln!(
+                f,
+                "{}\t{:.4}\t{:.4}\t{:.4}\t{}\t{}\t{}\t{:.2}",
+                &eval_sha[..12],
+                score,
+                recall,
+                precision,
+                final_tp,
+                final_total,
+                fp,
+                elapsed_ms
+            );
+        }
+    }
+
+    ScannerAutoresearchReport {
+        evaluator_sha256: eval_sha,
+        true_positives: final_tp,
+        total_evasion_probes: final_total,
+        false_positives: fp,
+        total_clean_probes: total_clean,
+        recall,
+        precision,
+        score,
+        elapsed_ms,
+        missed_probes: final_missed,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_scanner_evasion_autoresearch_100pct_recall_zero_fp() {
+        let report = run_scanner_autoresearch(Path::new("."), 1, 42, false);
+        assert_eq!(report.false_positives, 0, "False positives on clean corpus");
+        assert_eq!(
+            report.true_positives, report.total_evasion_probes,
+            "Missed evasion probes: {:?}",
+            report.missed_probes
+        );
+        assert!((report.score - 1.0).abs() < 1e-9);
+    }
+}

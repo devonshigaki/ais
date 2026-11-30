@@ -12,16 +12,33 @@ pub struct DecisionParticipant {
 
 impl DecisionParticipant {
     pub fn new(id: &str, name: &str, accuracy: f64, experience: f64) -> Self {
+        let safe_acc = if accuracy.is_finite() {
+            accuracy.clamp(0.01, 1.0)
+        } else {
+            0.01
+        };
+        let safe_exp = if experience.is_finite() {
+            experience.max(1.0)
+        } else {
+            1.0
+        };
         Self {
             id: id.to_string(),
             name: name.to_string(),
-            track_record_score: accuracy.clamp(0.01, 1.0),
-            domain_experience_weight: experience.max(1.0),
+            track_record_score: safe_acc,
+            domain_experience_weight: safe_exp,
         }
     }
 
     pub fn believability_score(&self) -> f64 {
-        self.track_record_score.powf(1.5) * self.domain_experience_weight
+        if self.track_record_score.is_finite()
+            && self.track_record_score >= 0.0
+            && self.domain_experience_weight.is_finite()
+        {
+            self.track_record_score.powf(1.5) * self.domain_experience_weight
+        } else {
+            0.0
+        }
     }
 }
 
