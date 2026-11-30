@@ -329,30 +329,57 @@ fn is_out_of_line_test_mod_decl(tail: &str) -> bool {
     false
 }
 
+fn cfg_test_attaches_to_test_suite(tail: &str) -> bool {
+    let mut saw_test_attr = false;
+    for line in tail.lines().skip(1) {
+        let t = line.trim();
+        if t.is_empty() || t.starts_with("//") {
+            continue;
+        }
+        if t.starts_with("#[test]") || t.starts_with("#[tokio::test") {
+            saw_test_attr = true;
+            continue;
+        }
+        if t.starts_with("#[") {
+            continue;
+        }
+        if (t.starts_with("mod ") || t.starts_with("pub mod ") || t.starts_with("pub(crate) mod "))
+            && !t.ends_with(';')
+        {
+            return true;
+        }
+        return saw_test_attr && (t.starts_with("fn ") || t.starts_with("async fn "));
+    }
+    false
+}
+
 fn split_inline_rust_test_block(content: &str) -> Option<(&str, &str)> {
     let cleaned = strip_rust_strings_and_comments(content);
     let mut offset = 0usize;
+    let mut clean_offset = 0usize;
     for (line, clean_line) in content
         .split_inclusive('\n')
         .zip(cleaned.split_inclusive('\n'))
     {
         let trimmed = clean_line.trim();
-        if !trimmed.is_empty()
-            && (trimmed.starts_with("#[cfg(test")
-                || ((trimmed.starts_with("mod tests")
-                    || trimmed.starts_with("pub mod tests")
-                    || trimmed.starts_with("pub(crate) mod tests"))
-                    && !trimmed.ends_with(';')))
-        {
+        let is_cfg_test = trimmed.starts_with("#[cfg(test");
+        let is_mod_tests = (trimmed.starts_with("mod tests")
+            || trimmed.starts_with("pub mod tests")
+            || trimmed.starts_with("pub(crate) mod tests"))
+            && !trimmed.ends_with(';');
+        if !trimmed.is_empty() && (is_cfg_test || is_mod_tests) {
             let tail = &content[offset..];
             let has_test_mod_or_fn = tail.contains("mod tests")
                 || tail.contains("#[test]")
                 || tail.contains("#[tokio::test");
-            if !is_out_of_line_test_mod_decl(tail) && has_test_mod_or_fn {
+            let attached_ok =
+                !is_cfg_test || cfg_test_attaches_to_test_suite(&cleaned[clean_offset..]);
+            if attached_ok && !is_out_of_line_test_mod_decl(tail) && has_test_mod_or_fn {
                 return Some((&content[..offset], tail));
             }
         }
         offset += line.len();
+        clean_offset += clean_line.len();
     }
     None
 }

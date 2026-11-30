@@ -1190,6 +1190,115 @@ fn check_srv_atomic_and_mem(
                 1,
             ));
         }
+        if prod.contains("fn encrypt_and_upload_gz(")
+            && (!prod.contains("upload_live_wal_if_configured")
+                || prod.contains("let _ = mirror_wal_artifacts(")
+                || !prod.contains("sync_data()"))
+        {
+            findings.push(make_finding(
+                "SRV-WAL-MULTICLOUD-ISOLATION-001",
+                Severity::High,
+                "wal_stream.rs must mirror live-wal to Azure Blob when configured, fail closed on local /mnt/dr_mirror failure, and sync_data() shipped logs",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+        if prod.contains("fn backup_sqlite_as_owner(")
+            && (prod.contains("fs::rename(&tmp_out, out_db)")
+                || !prod.contains("commit_staged_sqlite_backup"))
+        {
+            findings.push(make_finding(
+                "FS-RENAME-SIBLING-007",
+                Severity::Critical,
+                "wal_stream.rs backup_sqlite_as_owner must commit staged SQLite backups via commit_staged_sqlite_backup (no cross-mount EXDEV rename)",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/dr/pitr.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if !prod.contains("verify_wal_chain_contiguity") || !prod.contains("segment_start_lsn") {
+            findings.push(make_finding(
+                "SRV-PITR-CONTIGUITY-001",
+                Severity::High,
+                "dr/pitr.rs must verify gap-free 24-hex WAL segment contiguity and final segment LSN floor before certifying PITR",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/verify/security.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("fn check_dr_status_and_mirrors(")
+            && (!prod.contains("\"wal-stream-push.service\"")
+                || !prod.contains("\"rpo-hourly-db.service\"")
+                || !prod.contains("pg_wal_shipped.list"))
+        {
+            findings.push(make_finding(
+                "SRV-ONESHOT-VERIFY-001",
+                Severity::High,
+                "verify/security.rs must validate Result=success on timer-driven oneshot .service units and check unshipped PG WAL lag",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/verify/telemetry.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("fn check_mail_wg_and_epoch(")
+            && !prod.contains("\"wal-stream-push.service\"")
+        {
+            findings.push(make_finding(
+                "SRV-ONESHOT-VERIFY-001",
+                Severity::High,
+                "verify/telemetry.rs must validate wal-stream-push.service Result=success alongside wal-stream-push.timer",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("infra/systemd/archive-scrub.service")
+        && (content.contains("/bin/bash")
+            || !content.contains("shigaki-srv archive-scrub")
+            || !content.contains("MemorySwapMax=0"))
+    {
+        findings.push(make_finding(
+            "SRV-FIXED-HW-CONTAINMENT-001",
+            Severity::High,
+            "archive-scrub.service must run native `shigaki-srv archive-scrub` with MemorySwapMax=0 (zero inline bash)",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if (rel_str.ends_with("infra/systemd/verify-dr.service")
+        || rel_str.ends_with("infra/systemd/rpo-hourly-db.service")
+        || rel_str.ends_with("infra/systemd/unified-dr.service"))
+        && !content.contains("MemorySwapMax=0")
+    {
+        findings.push(make_finding(
+            "SRV-FIXED-HW-CONTAINMENT-001",
+            Severity::High,
+            format!(
+                "{rel_str} must declare MemorySwapMax=0 for fixed-hardware DR/verify isolation"
+            ),
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/verify/hardware.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("fn check_ebpf_and_storage_alignment(")
+            && !prod.contains("/sys/block/sde/device/timeout")
+        {
+            findings.push(make_finding(
+                "SRV-FIXED-HW-CONTAINMENT-001",
+                Severity::High,
+                "verify/hardware.rs must verify /sys/block/sde/device/timeout >= 30s to prevent premature COMRESET on non-SCT-ERC ST3000DM001",
+                file.to_path_buf(),
+                1,
+            ));
+        }
     }
     if rel_str.starts_with("crates/shigaki-srv/src/") && rel_str.ends_with(".rs") {
         let prod = crate::ast::strip_cfg_test_blocks(content);

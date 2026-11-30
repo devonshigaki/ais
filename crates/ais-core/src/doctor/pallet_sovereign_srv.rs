@@ -734,3 +734,63 @@ pub(super) fn check_dtc_srv_020() -> DiagnosticTroubleCode {
         "One or more Round-4 sovereign-srv capacity/safety watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_021() -> DiagnosticTroubleCode {
+    let pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let oneshot_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/verify/telemetry.rs"),
+        "pub fn check_mail_wg_and_epoch() { let _ = \"wal-stream-push.timer\"; }\n",
+        &pallets,
+    );
+    let pitr_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/dr/pitr.rs"),
+        "pub fn run_pitr_sandbox() -> Result<(), String> { Ok(()) }\n",
+        &pallets,
+    );
+    let pass = oneshot_bad
+        .iter()
+        .any(|f| f.rule_code == "SRV-ONESHOT-VERIFY-001")
+        && pitr_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-PITR-CONTIGUITY-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-021",
+        "[sovereign-srv] Oneshot Service Result Audit & PITR WAL Contiguity Watchman",
+        "Asserts SRV-ONESHOT-VERIFY-001 and SRV-PITR-CONTIGUITY-001 catch timer-only checks and WAL sequence gaps",
+        pass,
+        "SRV-ONESHOT-VERIFY-001 & SRV-PITR-CONTIGUITY-001 verified",
+        "One or more Round-5 DR verification watchmen blind",
+    )
+}
+
+pub(super) fn check_dtc_srv_022() -> DiagnosticTroubleCode {
+    let pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let wal_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/timers/wal_stream.rs"),
+        "async fn encrypt_and_upload_gz() { let _ = mirror_wal_artifacts(d); }\n",
+        &pallets,
+    );
+    let hw_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/systemd/archive-scrub.service"),
+        "[Service]\nExecStart=/bin/bash -ec 'sha256sum -c'\n",
+        &pallets,
+    );
+    let pass = wal_bad
+        .iter()
+        .any(|f| f.rule_code == "SRV-WAL-MULTICLOUD-ISOLATION-001")
+        && hw_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-FIXED-HW-CONTAINMENT-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-022",
+        "[sovereign-srv] Multi-Cloud Live-WAL Isolation & Fixed-Hardware Archive-Scrub Watchman",
+        "Asserts SRV-WAL-MULTICLOUD-ISOLATION-001 and SRV-FIXED-HW-CONTAINMENT-001",
+        pass,
+        "SRV-WAL-MULTICLOUD-ISOLATION-001 & SRV-FIXED-HW-CONTAINMENT-001 verified",
+        "One or more multi-cloud WAL / fixed-hardware containment watchmen blind",
+    )
+}

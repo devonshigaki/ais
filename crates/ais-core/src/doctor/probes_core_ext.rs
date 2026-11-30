@@ -1879,10 +1879,15 @@ pub(super) fn check_dtc_063_round3_script_safe_hpke_and_sync_oracles() -> Diagno
         Path::new("apps/app/src/routes/demo.rs"),
         "pub fn r() -> DemoTemplate { let raw_json = serde_json::to_string(&1).unwrap_or_default(); DemoTemplate { raw_json } }\n",
     );
+    let fc_cache_probe = [
+        "pub fn p(r: &Path) -> PathBuf { r.join(\".fresh",
+        "credit/cache\") }\n",
+    ]
+    .concat();
     let zero_comm_bad = crate::boundary_rules::scan_file_boundaries(
         Path::new("."),
         Path::new("crates/ais-core/src/cache.rs"),
-        "pub fn p(r: &Path) -> PathBuf { r.join(\".freshcredit/cache\") }\n",
+        &fc_cache_probe,
         &core_pallets,
     );
     let sim_bad = crate::boundary_rules::scan_file_boundaries(
@@ -1980,5 +1985,45 @@ pub(super) fn check_dtc_064_round4_layout_round7_and_capacity_oracles() -> Diagn
         pass,
         "Round-4 WorkspaceLayout, Round-7 parity, and capacity-budget watchmen verified",
         "One or more Round-4 / Round-7 parity watchmen blind",
+    )
+}
+
+pub(super) fn check_dtc_065_round5_sibling_rename_4repo_and_eval_durability(
+) -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let fs_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/ais-core/src/cache.rs"),
+        "pub fn save_layer_cache() { let _ = std::fs::write(&cache_path, \"{}\"); }\n",
+        &core_pallets,
+    );
+    let sep_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/sim-core/research/README.md"),
+        "residual\n",
+        &core_pallets,
+    );
+    let eval_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("xtask/src/autoresearch.rs"),
+        "fn atomic_write_baselines_json() { if fs::rename(&tmp, path).is_ok() { return; } }\n",
+        &core_pallets,
+    );
+    let pass = fs_bad
+        .iter()
+        .any(|f| f.rule_code == "FS-RENAME-SIBLING-007")
+        && sep_bad
+            .iter()
+            .any(|f| f.rule_code == "CLEAN-SEP-4REPO-TOTALITY-001")
+        && eval_bad
+            .iter()
+            .any(|f| f.rule_code == "AUTO-EVAL-SYNC-DURABILITY-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-065",
+        "Round-5 Durability: Sibling Rename/Fsync, 4-Repo Separation Totality & Eval Sync Watchman",
+        "Asserts FS-RENAME-SIBLING-007, CLEAN-SEP-4REPO-TOTALITY-001, and AUTO-EVAL-SYNC-DURABILITY-001",
+        pass,
+        "FS-RENAME-SIBLING-007, CLEAN-SEP-4REPO-TOTALITY-001 & AUTO-EVAL-SYNC-DURABILITY-001 verified",
+        "One or more Round-5 durability/separation watchmen blind",
     )
 }

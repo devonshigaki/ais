@@ -90,6 +90,21 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
             "AIS-CORE-TOTAL-AGNOSTIC-002",
             "AIS-PURITY",
         ),
+        (
+            "SRV-ONESHOT-VERIFY-001",
+            "SRV-PITR-CONTIGUITY-001",
+            "SOVEREIGN-DR",
+        ),
+        (
+            "SRV-WAL-MULTICLOUD-ISOLATION-001",
+            "SRV-FIXED-HW-CONTAINMENT-001",
+            "SOVEREIGN-HW",
+        ),
+        (
+            "FS-RENAME-SIBLING-007",
+            "CLEAN-SEP-4REPO-TOTALITY-001",
+            "DURABILITY-SEP",
+        ),
     ];
     let mut seen_ids = std::collections::HashSet::new();
     for &(a, b, domain) in canonical_pairs {
@@ -296,6 +311,66 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
     .filter(|f| f.rule_code == "AIS-CORE-TOTAL-AGNOSTIC-002")
     .map(|f| format!("{}:{}", f.file.display(), f.line))
     .collect::<std::collections::BTreeSet<_>>();
+    let sites_oneshot = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/verify/telemetry.rs"),
+        "fn check_mail_wg_and_epoch() {}\n",
+        &srv_pallets,
+    )
+    .into_iter()
+    .filter(|f| f.rule_code == "SRV-ONESHOT-VERIFY-001")
+    .map(|f| format!("{}:{}", f.file.display(), f.line))
+    .collect::<std::collections::BTreeSet<_>>();
+    let sites_pitr = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/dr/pitr.rs"),
+        "pub fn run_pitr_sandbox() {}\n",
+        &srv_pallets,
+    )
+    .into_iter()
+    .filter(|f| f.rule_code == "SRV-PITR-CONTIGUITY-001")
+    .map(|f| format!("{}:{}", f.file.display(), f.line))
+    .collect::<std::collections::BTreeSet<_>>();
+    let sites_wal_mc = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/timers/wal_stream.rs"),
+        "fn encrypt_and_upload_gz() { let _ = mirror_wal_artifacts(d); }\n",
+        &srv_pallets,
+    )
+    .into_iter()
+    .filter(|f| f.rule_code == "SRV-WAL-MULTICLOUD-ISOLATION-001")
+    .map(|f| format!("{}:{}", f.file.display(), f.line))
+    .collect::<std::collections::BTreeSet<_>>();
+    let sites_fixed_hw = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/systemd/archive-scrub.service"),
+        "[Service]\nExecStart=/bin/bash -ec 'true'\n",
+        &srv_pallets,
+    )
+    .into_iter()
+    .filter(|f| f.rule_code == "SRV-FIXED-HW-CONTAINMENT-001")
+    .map(|f| format!("{}:{}", f.file.display(), f.line))
+    .collect::<std::collections::BTreeSet<_>>();
+    let sites_fs_sib = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/ais-core/src/cache.rs"),
+        "pub fn save_layer_cache(p: &Path) { let _ = std::fs::write(&cache_path, \"{}\"); }\n",
+        &fc_pallets,
+    )
+    .into_iter()
+    .filter(|f| f.rule_code == "FS-RENAME-SIBLING-007")
+    .map(|f| format!("{}:{}", f.file.display(), f.line))
+    .collect::<std::collections::BTreeSet<_>>();
+    let sites_clean_sep = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/sim-core/research/README.md"),
+        "notes\n",
+        &fc_pallets,
+    )
+    .into_iter()
+    .filter(|f| f.rule_code == "CLEAN-SEP-4REPO-TOTALITY-001")
+    .map(|f| format!("{}:{}", f.file.display(), f.line))
+    .collect::<std::collections::BTreeSet<_>>();
     for (ra, sa, rb, sb) in [
         (
             "CRYPTO-KDF-BOUND-001",
@@ -368,6 +443,24 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
             &sites_ais_zero_comm,
             "AIS-CORE-TOTAL-AGNOSTIC-002",
             &sites_ais_total_agn,
+        ),
+        (
+            "SRV-ONESHOT-VERIFY-001",
+            &sites_oneshot,
+            "SRV-PITR-CONTIGUITY-001",
+            &sites_pitr,
+        ),
+        (
+            "SRV-WAL-MULTICLOUD-ISOLATION-001",
+            &sites_wal_mc,
+            "SRV-FIXED-HW-CONTAINMENT-001",
+            &sites_fixed_hw,
+        ),
+        (
+            "FS-RENAME-SIBLING-007",
+            &sites_fs_sib,
+            "CLEAN-SEP-4REPO-TOTALITY-001",
+            &sites_clean_sep,
         ),
     ] {
         if compute_jaccard_overlap(sa, sb) >= 0.25 {

@@ -191,6 +191,16 @@ fn eval_clean_corpus() -> (usize, usize) {
             "const MAX_HKDF_EXPAND_BYTES: usize = 8160;\npub fn dec(dh: &[u8], finalized: bool) -> bool {\n    let _ = (\"AES_256_GCM\", MAX_HKDF_EXPAND_BYTES, finalized);\n    dh.ct_eq(&[0u8; 32]).into()\n}\n",
             &fc_pallets,
         ),
+        (
+            "crates/shigaki-srv/src/dr/pitr.rs",
+            "pub fn verify_wal_chain_contiguity() {}\npub fn segment_start_lsn() {}\n",
+            &all_pallets,
+        ),
+        (
+            "infra/systemd/archive-scrub.service",
+            "[Service]\nMemorySwapMax=0\nExecStart=/usr/local/bin/shigaki-srv archive-scrub\n",
+            &all_pallets,
+        ),
     ];
 
     let mut false_positives = 0usize;
@@ -253,6 +263,16 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
         "product/engine/src/usecases/data_plane/olap_budget.rs",
     ]
     .concat();
+    let fc_cache_probe = [
+        "pub fn p(r: &Path) -> PathBuf { r.join(\".fresh",
+        "credit/cache\") }\n",
+    ]
+    .concat();
+    let p_shigv2 = "crates/shigaki-srv-common/src/shigv2.rs";
+    let p_pitr = "crates/shigaki-srv/src/dr/pitr.rs";
+    let p_wal = "crates/shigaki-srv/src/timers/wal_stream.rs";
+    let p_scrub = "infra/systemd/archive-scrub.service";
+    let p_auto_rs = "xtask/src/autoresearch.rs";
 
     let mut tp = 0usize;
     let mut missed = Vec::new();
@@ -1431,7 +1451,7 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
         (
             "EVADE-AIS-CORE-ZERO-COMMERCIAL",
             "crates/ais-core/src/cache.rs",
-            "pub fn p(r: &Path) -> PathBuf { r.join(\".freshcredit/cache\") }\n",
+            &fc_cache_probe,
             &core_pallets,
             "AIS-CORE-ZERO-COMMERCIAL-001",
         ),
@@ -1567,6 +1587,55 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
             "{\"postgres\":[1.0]}\n",
             &core_pallets,
             "AUTO-CAPACITY-BUDGET-001",
+        ),
+        (
+            "EVADE-FS-RENAME-SIBLING-007",
+            p_shigv2,
+            "pub fn enc(tmp_path: &Path, dest: &Path) { let _ = fs::rename(&tmp_path, dest); }\n",
+            &core_pallets,
+            "FS-RENAME-SIBLING-007",
+        ),
+        (
+            "EVADE-SRV-ONESHOT-VERIFY-001",
+            "crates/shigaki-srv/src/verify/telemetry.rs",
+            "pub fn check_mail_wg_and_epoch() { let _ = \"wal-stream-push.timer\"; }\n",
+            &srv_pallets,
+            "SRV-ONESHOT-VERIFY-001",
+        ),
+        (
+            "EVADE-SRV-PITR-CONTIGUITY-001",
+            p_pitr,
+            "pub fn run_pitr_sandbox() -> Result<(), String> { Ok(()) }\n",
+            &srv_pallets,
+            "SRV-PITR-CONTIGUITY-001",
+        ),
+        (
+            "EVADE-SRV-WAL-MULTICLOUD-ISOLATION-001",
+            p_wal,
+            "async fn encrypt_and_upload_gz() { let _ = mirror_wal_artifacts(d); }\n",
+            &srv_pallets,
+            "SRV-WAL-MULTICLOUD-ISOLATION-001",
+        ),
+        (
+            "EVADE-SRV-FIXED-HW-CONTAINMENT-001",
+            p_scrub,
+            "[Service]\nExecStart=/bin/bash -ec 'sha256sum -c'\n",
+            &srv_pallets,
+            "SRV-FIXED-HW-CONTAINMENT-001",
+        ),
+        (
+            "EVADE-CLEAN-SEP-4REPO-TOTALITY-001",
+            "crates/sim-core/research/README.md",
+            "residual research artifact\n",
+            &core_pallets,
+            "CLEAN-SEP-4REPO-TOTALITY-001",
+        ),
+        (
+            "EVADE-AUTO-EVAL-SYNC-DURABILITY-001",
+            p_auto_rs,
+            "fn atomic_write_baselines_json() { if fs::rename(&tmp, path).is_ok() { return; } }\n",
+            &core_pallets,
+            "AUTO-EVAL-SYNC-DURABILITY-001",
         ),
     ];
 

@@ -627,6 +627,18 @@ fn check_xtask_autoresearch_gates(file: &Path, content: &str, findings: &mut Vec
             1,
         ));
     }
+    if content.contains("fn atomic_write_baselines_json(")
+        && content.contains("fs::rename(&tmp, path)")
+        && !content.contains("sync_all()")
+    {
+        findings.push(make_finding(
+            "AUTO-EVAL-SYNC-DURABILITY-001",
+            Severity::High,
+            "autoresearch atomic_write_baselines_json must sync_all() file and parent directory across fs::rename",
+            file.to_path_buf(),
+            1,
+        ));
+    }
 }
 
 pub(super) fn check_autoresearch_file(

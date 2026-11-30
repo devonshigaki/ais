@@ -176,6 +176,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext::check_dtc_062_round2_parity_and_dag_oracles(),
         probes_core_ext::check_dtc_063_round3_script_safe_hpke_and_sync_oracles(),
         probes_core_ext::check_dtc_064_round4_layout_round7_and_capacity_oracles(),
+        probes_core_ext::check_dtc_065_round5_sibling_rename_4repo_and_eval_durability(),
     ] {
         report.record(dtc);
     }
@@ -202,6 +203,8 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_sovereign_srv::check_dtc_srv_018(),
             pallet_sovereign_srv::check_dtc_srv_019(),
             pallet_sovereign_srv::check_dtc_srv_020(),
+            pallet_sovereign_srv::check_dtc_srv_021(),
+            pallet_sovereign_srv::check_dtc_srv_022(),
         ] {
             report.record(dtc);
         }
@@ -260,7 +263,7 @@ mod tests {
             "Core DTCs failed: {:?}",
             report.dtcs
         );
-        assert_eq!(report.passed_tests, 62);
+        assert_eq!(report.passed_tests, 63);
         assert!(!report
             .dtcs
             .iter()
@@ -285,6 +288,6 @@ mod tests {
             "All-pallet DTCs failed: {:?}",
             report.dtcs
         );
-        assert_eq!(report.passed_tests, 104);
+        assert_eq!(report.passed_tests, 107);
     }
 }

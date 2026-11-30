@@ -33,7 +33,7 @@ pub(super) fn check_all(
     check_host_iso_003(file, rel_str, content, pallets, findings);
     check_cookie_rfc6265_grammar(file, rel_str, content, findings);
     check_hex_ports_and_foundation_dag(file, rel_str, content, findings);
-    check_sim_gina_purge(file, rel_str, findings);
+    check_sim_gina_purge(file, rel_str, pallets, findings);
     check_hpke_and_service_auth_replay(file, rel_str, content, findings);
     check_round7_clean_separation_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
@@ -440,7 +440,22 @@ fn check_hex_ports_and_foundation_dag(
     }
 }
 
-fn check_sim_gina_purge(file: &Path, rel_str: &str, findings: &mut Vec<Finding>) {
+fn check_sim_gina_purge(
+    file: &Path,
+    rel_str: &str,
+    pallets: &BTreeSet<PalletKind>,
+    findings: &mut Vec<Finding>,
+) {
+    if !pallets.contains(&PalletKind::SovereignSrv) && rel_str.contains("crates/shigaki-srv-ebpf/")
+    {
+        findings.push(make_finding(
+            "CLEAN-SEP-4REPO-TOTALITY-001",
+            Severity::High,
+            format!("Stray bare-metal eBPF crate artifact '{rel_str}' in non-sovereign-srv repo"),
+            file.to_path_buf(),
+            1,
+        ));
+    }
     if !rel_str.contains("crates/sim-core/research/") {
         return;
     }
@@ -457,6 +472,16 @@ fn check_sim_gina_purge(file: &Path, rel_str: &str, findings: &mut Vec<Finding>)
             Severity::Critical,
             format!(
                 "Simulator crate retains isolated genomics/wetlab research artifact '{rel_str}'; migrate to research repo"
+            ),
+            file.to_path_buf(),
+            1,
+        ));
+    } else {
+        findings.push(make_finding(
+            "CLEAN-SEP-4REPO-TOTALITY-001",
+            Severity::High,
+            format!(
+                "Simulator crate retains residual crates/sim-core/research/ artifact '{rel_str}'; keep research separated"
             ),
             file.to_path_buf(),
             1,

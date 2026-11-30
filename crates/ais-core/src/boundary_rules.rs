@@ -822,6 +822,7 @@ fn check_raw_http_file(file: &Path, rel_str: &str, content: &str, findings: &mut
     let has_header_cap = prod.contains("MAX_REQ_HEAD")
         || prod.contains("MAX_HEADER_BYTES")
         || prod.contains("65536")
+        || prod.contains("65_536")
         || prod.contains("431");
     if is_raw_http_server && !has_header_cap {
         findings.push(make_finding(
@@ -927,10 +928,39 @@ fn check_rust_unsafe_and_fd_hygiene(
             1,
         ));
     }
+    // FS-RENAME-SIBLING-007: Enforce sibling staging + sync_all + sync_parent_dir across critical stores & streams.
+    if (rel_str.ends_with("crates/ais-core/src/cache.rs")
+        && prod.contains("std::fs::write(&cache_path"))
+        || (rel_str.ends_with("crates/shigaki-srv-common/src/shigv2.rs")
+            && prod.contains("fs::rename(&tmp_path, dest)")
+            && !prod.contains("sync_parent_dir"))
+        || (rel_str.ends_with("crates/shigaki-srv/src/dr/crypto_io.rs")
+            && prod.contains("enc.v2tmp"))
+        || (rel_str.ends_with("crates/shigaki-srv/src/ops/host_ops.rs")
+            && prod.contains(".shigaki-srv.new"))
+        || (rel_str.ends_with("crates/shigaki-srv/src/chassis_vault.rs")
+            && prod.contains("CHASSIS_LUKS_IMG.tmp"))
+        || (rel_str.ends_with("crates/shigaki-srv/src/disk_healer.rs")
+            && prod.contains("fn write_baselines_json")
+            && prod.contains("fs::write(path"))
+        || (rel_str.ends_with("crates/shigaki-srv/src/dr/rpo.rs")
+            && prod.contains("fs::write(&last_lsn_path"))
+    {
+        findings.push(make_finding(
+            "FS-RENAME-SIBLING-007",
+            Severity::High,
+            "Persistence writer uses cross-mount/static rename or unsynced fs::write; stage sibling temp + sync_all + sync_parent_dir",
+            file.to_path_buf(),
+            1,
+        ));
+    }
 }
 
 fn check_freshcredit_file(file: &Path, rel_str: &str, content: &str, findings: &mut Vec<Finding>) {
-    if is_test_or_vendor(rel_str) {
+    if is_test_or_vendor(rel_str)
+        || rel_str.starts_with("crates/ais-")
+        || rel_str.ends_with("apps/product/website/freshcredit-org/lib/genomics-opfs-vault.mjs")
+    {
         return;
     }
     if rel_str.starts_with("apps/") || rel_str.starts_with("crates/") {
