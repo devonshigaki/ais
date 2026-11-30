@@ -137,17 +137,24 @@ enum Commands {
     },
 }
 
-fn main() -> ExitCode {
-    #[cfg(unix)]
-    unsafe {
-        // Restore default SIGPIPE handling so `ais <cmd> | head` exits cleanly without BrokenPipe panic.
-        extern "C" {
-            fn signal(sig: i32, handler: usize) -> usize;
+fn install_broken_pipe_panic_hook() {
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let msg = info
+            .payload()
+            .downcast_ref::<String>()
+            .map(String::as_str)
+            .or_else(|| info.payload().downcast_ref::<&str>().copied())
+            .unwrap_or("");
+        if msg.contains("Broken pipe") {
+            std::process::exit(0);
         }
-        const SIGPIPE: i32 = 13;
-        const SIG_DFL: usize = 0;
-        signal(SIGPIPE, SIG_DFL);
-    }
+        default_hook(info);
+    }));
+}
+
+fn main() -> ExitCode {
+    install_broken_pipe_panic_hook();
     let cli = Cli::parse();
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let root = ais_core::structure::find_workspace_root(&cwd);
