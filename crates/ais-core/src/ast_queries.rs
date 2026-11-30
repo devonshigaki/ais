@@ -860,7 +860,7 @@ fn scan_http_bounded_body(
                         violations.push(ScmQueryViolation {
                             rule_code: "HTTP-BOUND-001",
                             severity: Severity::Medium,
-                            description: "Unbounded HTTP response body buffering (.bytes()/.text().await) without Content-Length or streaming byte cap; use a bounded HTTP body reader (e.g. read_bounded_bytes/text)".to_string(),
+                            description: "Unbounded HTTP response body buffering (.bytes()/.text()/.json().await) without Content-Length or streaming byte cap; use a bounded HTTP body reader (e.g. read_bounded_bytes/text/json)".to_string(),
                             file_path: file.to_path_buf(),
                             line,
                         });
@@ -1244,13 +1244,15 @@ fn scan_crypto_debug_asserts(
                 _ => {}
             }
         }
+        let layout = crate::layout::WorkspaceLayout::cached_or_default();
         let is_pot_bounds_precondition =
             args_txt.contains(".len()") || args_txt.contains(".is_empty()");
-        if line > 0
-            && !is_pot_bounds_precondition
-            && RELEASE_SECURITY_TOKENS.iter().any(|k| args_txt.contains(k))
-            && seen_lines.insert(line)
-        {
+        let has_sec_tok = RELEASE_SECURITY_TOKENS.iter().any(|k| args_txt.contains(k))
+            || layout
+                .hosted_env_vars
+                .iter()
+                .any(|k| args_txt.contains(k.as_str()));
+        if line > 0 && !is_pot_bounds_precondition && has_sec_tok && seen_lines.insert(line) {
             violations.push(ScmQueryViolation {
                 rule_code: "CRYPTO-DEBUG-ASSERT-001",
                 severity: Severity::Critical,
