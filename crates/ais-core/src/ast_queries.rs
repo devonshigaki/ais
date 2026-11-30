@@ -795,6 +795,10 @@ fn scan_http_bounded_body(
                             Some(f)
                         }
                     });
+                    let method_name = field_expr
+                        .and_then(|f| f.child_by_field_name("field"))
+                        .and_then(|m| m.utf8_text(eval_content.as_bytes()).ok())
+                        .unwrap_or("");
                     let receiver = field_expr
                         .and_then(|f| f.child_by_field_name("value"))
                         .and_then(|v| v.utf8_text(eval_content.as_bytes()).ok())
@@ -857,10 +861,63 @@ fn scan_http_bounded_body(
                     if !line_text.contains("HTTP-BOUND-EXEMPT")
                         && !line_text.contains("compliance:ignore")
                     {
+                        let is_foundation_or_port = path_str.contains("packages/sdk/")
+                            || path_str.contains("crates/sim-service/")
+                            || path_str.contains("crates/ais-cli/")
+                            || path_str.contains("crates/engine-ports/")
+                            || path_str.contains("crates/adapters/entra/")
+                            || path_str.contains("crates/adapters/http-client/src/resilient.rs")
+                            || path_str.contains("crates/adapters/plaid/src/")
+                            || path_str.contains("crates/services/notifications/");
+                        let is_oauth_only = path_str.contains("/oidc/")
+                            || path_str.contains("/ucp/identity")
+                            || path_str.contains("/staging/")
+                            || path_str.contains("identity-provider/")
+                            || path_str.contains("_proxy.rs")
+                            || path_str.contains("workflow_runner/impls/actions");
+                        let (rule_code, sev, desc) = if method_name == "json" {
+                            if is_foundation_or_port || path_str.contains("canary_sdk_http_bound") {
+                                (
+                                    "SDK-HTTP-BOUND-001",
+                                    Severity::High,
+                                    "Unbounded .json().await on HTTP response in standalone foundation/port/adapter crate; use bounded chunk reader",
+                                )
+                            } else if is_oauth_only || path_str.contains("canary_oauth_http_bound")
+                            {
+                                (
+                                    "OAUTH-HTTP-BOUND-001",
+                                    Severity::High,
+                                    "Unbounded .json().await on untrusted OAuth/OIDC/UCP/proxy endpoint without Content-Length cap; use read_bounded_bytes + serde_json::from_slice",
+                                )
+                            } else if path_str.contains("canary_http_json_bound")
+                                || path_str.starts_with("apps/")
+                                || path_str.contains("/apps/")
+                                || (path_str.starts_with("crates/")
+                                    && !path_str.contains("shigaki-srv"))
+                            {
+                                (
+                                    "HTTP-JSON-BOUND-001",
+                                    Severity::High,
+                                    "Unbounded .json().await on HTTP response; use bounded read_bounded_json",
+                                )
+                            } else {
+                                (
+                                    "HTTP-BOUND-001",
+                                    Severity::Medium,
+                                    "Unbounded HTTP response body buffering (.bytes()/.text()/.json().await) without Content-Length or streaming byte cap; use a bounded HTTP body reader (e.g. read_bounded_bytes/text/json)",
+                                )
+                            }
+                        } else {
+                            (
+                                "HTTP-BOUND-001",
+                                Severity::Medium,
+                                "Unbounded HTTP response body buffering (.bytes()/.text()/.json().await) without Content-Length or streaming byte cap; use a bounded HTTP body reader (e.g. read_bounded_bytes/text/json)",
+                            )
+                        };
                         violations.push(ScmQueryViolation {
-                            rule_code: "HTTP-BOUND-001",
-                            severity: Severity::Medium,
-                            description: "Unbounded HTTP response body buffering (.bytes()/.text()/.json().await) without Content-Length or streaming byte cap; use a bounded HTTP body reader (e.g. read_bounded_bytes/text/json)".to_string(),
+                            rule_code,
+                            severity: sev,
+                            description: desc.to_string(),
                             file_path: file.to_path_buf(),
                             line,
                         });

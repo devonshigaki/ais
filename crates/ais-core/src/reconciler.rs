@@ -113,6 +113,9 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("AUTORESEARCH-GRADIENT")
         || rule_code.starts_with("AUTO-CAPACITY-BUDGET")
         || rule_code.starts_with("SERVICE-AUTH-REPLAY")
+        || rule_code.starts_with("SDK-HTTP-BOUND")
+        || rule_code.starts_with("OAUTH-HTTP-BOUND")
+        || rule_code.starts_with("HTTP-JSON-BOUND")
         || rule_code.starts_with("SEC-UNIVERSAL-SCRIPT-SAFE")
         || rule_code.starts_with("COMMERCIAL-CARGO-DAG")
         || rule_code.starts_with("FOUNDATION-SYNC")
@@ -520,6 +523,9 @@ mod tests {
             "SRV-KUBELET-RESERVE-001",
             "SRV-PV-DOCKER-COUPLE-001",
             "AUTO-CAPACITY-BUDGET-001",
+            "SDK-HTTP-BOUND-001",
+            "OAUTH-HTTP-BOUND-001",
+            "HTTP-JSON-BOUND-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),
