@@ -180,8 +180,9 @@ fn execute_local_jsonrpc(
         }
         let mut responses = Vec::new();
         for item in items {
-            let topo = ensure_cached_topology(root, item, topo_cache);
-            let (resp, _pulse) = handle_mcp_jsonrpc_with_topology(root, item, registry, topo);
+            let eff_root = resolve_mcp_effective_root(root, item);
+            let topo = ensure_cached_topology(&eff_root, item, topo_cache);
+            let (resp, _pulse) = handle_mcp_jsonrpc_with_topology(&eff_root, item, registry, topo);
             if let Some(r) = resp {
                 responses.push(r);
             }
@@ -192,8 +193,9 @@ fn execute_local_jsonrpc(
             Some(Value::Array(responses))
         }
     } else {
-        let topo = ensure_cached_topology(root, req, topo_cache);
-        let (local_resp, _pulse) = handle_mcp_jsonrpc_with_topology(root, req, registry, topo);
+        let eff_root = resolve_mcp_effective_root(root, req);
+        let topo = ensure_cached_topology(&eff_root, req, topo_cache);
+        let (local_resp, _pulse) = handle_mcp_jsonrpc_with_topology(&eff_root, req, registry, topo);
         local_resp
     }
 }

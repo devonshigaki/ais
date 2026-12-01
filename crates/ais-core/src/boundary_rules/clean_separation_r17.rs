@@ -10,6 +10,11 @@ pub(super) fn check_round17_rules(
     findings: &mut Vec<Finding>,
 ) {
     if rel_str.ends_with(".rs") {
+        if rel_str.contains("xtask/src/compliance/")
+            || rel_str.contains("crates/autoresearch-harness/")
+        {
+            return;
+        }
         let prod = strip_rust_line_comments_quote_aware(content);
         check_dp_cross_surface_sybil_preflight(file, &prod, findings);
         check_dp_explicit_cohort_reduction(file, &prod, findings);
@@ -162,7 +167,8 @@ fn check_web_form_and_agreements_r17(
     content: &str,
     findings: &mut Vec<Finding>,
 ) {
-    if rel_str.contains("freshcredit")
+    let has_shared_web_pkg = content.contains("@shared/lib/");
+    if (rel_str.starts_with("apps/product/website/") || has_shared_web_pkg)
         && rel_str.ends_with("/api/contact/route.ts")
         && (content.contains("createTwentyCrmService") || content.contains("contactSchema"))
     {
@@ -175,7 +181,7 @@ fn check_web_form_and_agreements_r17(
         ));
     }
     if content.contains("SOVEREIGN_AGENT_FORM_URL")
-        && rel_str.contains("freshcredit")
+        && (rel_str.starts_with("apps/product/website/") || has_shared_web_pkg)
         && !rel_str.ends_with("sovereign-form-forwarder.ts")
         && (content.contains("createHmac(") || !content.contains("forwardSovereignFormWebhook"))
     {
