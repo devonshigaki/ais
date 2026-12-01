@@ -66,6 +66,8 @@ pub(super) fn check_round9_and_10_unified_rules(
         ));
     }
     check_round10_unified_rules(file, rel_str, &prod, findings);
+    check_round11_unified_rules(file, rel_str, &prod, findings);
+}
 
 fn check_round10_unified_rules(
     file: &Path,
@@ -244,7 +246,4 @@ fn check_round11_unified_rules(
             1,
         ));
     }
-}
-
-    check_round11_unified_rules(file, rel_str, &prod, findings);
 }

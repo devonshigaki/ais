@@ -400,7 +400,10 @@ mod tests {
             "params": { "name": "ais_lens_file", "arguments": { "path": "Cargo.toml" } }
         });
         assert!(ensure_cached_topology(&root, &lens_req, &mut cache).is_none());
-        assert!(cache.is_none(), "non-topology tools must not build full workspace topology");
+        assert!(
+            cache.is_none(),
+            "non-topology tools must not build full workspace topology"
+        );
     }
 
     #[test]

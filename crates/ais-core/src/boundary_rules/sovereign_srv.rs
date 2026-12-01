@@ -2198,10 +2198,8 @@ fn check_v14_srv_mail_gpu_sablier_deploy(
             let missing_cgroup = !prod.contains("systemd-run")
                 || !prod.contains("MemoryMax")
                 || !prod.contains("get_available_ram_mib");
-            let decls = crate::ast::extract_named_declarations(
-                &prod,
-                crate::ast::SupportedLanguage::Rust,
-            );
+            let decls =
+                crate::ast::extract_named_declarations(&prod, crate::ast::SupportedLanguage::Rust);
             let prod_lines: Vec<&str> = prod.lines().collect();
             let mut containerd_gated_rollout = false;
             for d in &decls {
