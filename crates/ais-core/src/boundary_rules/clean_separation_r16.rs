@@ -157,19 +157,18 @@ fn check_sablier_kv_and_publish_r16(
             1,
         ));
     }
-    if (rel_str.ends_with("ai_gsd.rs") && prod.contains("fn query_llama_schema_on("))
+    if ((rel_str.ends_with("ai_gsd.rs") && prod.contains("fn query_llama_schema_on("))
         || (rel_str.ends_with("ops/steward.rs") && prod.contains("fn query_gpu_ai_on("))
-        || (rel_str.ends_with("inference.rs") && prod.contains("fn chat_json_schema_for("))
+        || (rel_str.ends_with("inference.rs") && prod.contains("fn chat_json_schema_for(")))
+        && !prod.contains("Sovereign Bare-Metal Fintech Trust-Stack Context")
     {
-        if !prod.contains("Sovereign Bare-Metal Fintech Trust-Stack Context") {
-            findings.push(make_finding(
-                "KV-PROMPT-CACHE-SEMANTIC-002",
-                Severity::Medium,
-                "Host and agent llama callers must share the canonical constitutional system preamble for --cache-reuse 128 KV hits",
-                file.to_path_buf(),
-                1,
-            ));
-        }
+        findings.push(make_finding(
+            "KV-PROMPT-CACHE-SEMANTIC-002",
+            Severity::Medium,
+            "Host and agent llama callers must share the canonical constitutional system preamble for --cache-reuse 128 KV hits",
+            file.to_path_buf(),
+            1,
+        ));
     }
     if prod.contains("fn verify_publish_time_guards(")
         && !prod.contains("verify_explicit_statistical_claims")

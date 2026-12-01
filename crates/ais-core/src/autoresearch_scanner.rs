@@ -301,6 +301,21 @@ fn eval_clean_corpus() -> (usize, usize) {
             "export const obj = { name: 'upstreamXyzUrl' };\n",
             &fc_pallets,
         ),
+        (
+            "relocated/svc/clean_scheduler.rs",
+            "pub fn spawn_background_workers() { let mut tick = tokio::time::interval_at(tokio::time::Instant::now() + Duration::from_secs(15), Duration::from_secs(60)); }\nfn emit_eod_rollups(entities: &[EntitySlug], now_unix: u64) { let day = now_unix / 86_400; for &entity in entities { let _ = (day, entity); } }\n",
+            &all_pallets,
+        ),
+        (
+            "relocated/svc/clean_sweeps.rs",
+            "async fn sweep_platform_health() { let _ = fetch_github_engineering_report(&k, &c, \"https://api.github.com\", e, &[\"FreshCredit/simulator\"], &s, 1).await; }\npub fn compute_by_fdr_summary(s: &OutboxStore) { let snips = s.compute_snips_arm_estimates(e); }\n",
+            &all_pallets,
+        ),
+        (
+            "infra/k8s/dynamic-k8s.yml",
+            "  routers:\n    sovereign-agent-http:\n      rule: \"Host(`webhooks.freshcredit.com`) && PathPrefix(`/webhooks/agreements/request/`)\"\n      middlewares: [\"edge-limits\"]\n    sovereign-agent-media-fc-com-http:\n      rule: \"(Host(`freshcredit.com`) || Host(`www.freshcredit.com`)) && PathRegexp(`^/media/[0-9a-f]{64}\\\\.png$`)\"\n      priority: 120\n  middlewares:\n    sablier-crm-org:\n      plugin:\n        sablier:\n          sablierUrl: \"http://sablier:10000\"\n          sessionDuration: \"5m\"\n          ignoreUserAgent: [\"^$\", \"(?i)bot\"]\n",
+            &all_pallets,
+        ),
     ];
 
     let mut false_positives = 0usize;
@@ -2847,6 +2862,66 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
             "BANDIT-TRIAL-CONSERVATION-BY-003",
         ),
         (
+            "EVADE-ROUND17-WEB-PREVENTDEFAULT-FORM",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("components/sections/contact.tsx"),
+                "export function C() { return <form onSubmit={(e) => e.preventDefault()} />; }\n",
+                &core_pallets,
+            ),
+            "WEB-ENTITY-FORM-PARITY-001",
+        ),
+        (
+            "EVADE-ROUND17-WEB-FEED-DOUBLEQUOTE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("lib/posts.ts"),
+                "const b = process.env.SOVEREIGN_AGENT_FEED_URL; fetch(b, { cache: \"no-store\" });\n",
+                &core_pallets,
+            ),
+            "WEB-AGENT-FEED-SAFE-002",
+        ),
+        (
+            "EVADE-ROUND17-CAL-V2-OBJECT-BLIND",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/lead.rs"),
+                "pub async fn audit_cal_bookings_and_slots() { let _ = val[\"data\"].as_array(); }\n",
+                &core_pallets,
+            ),
+            "CAL-V2-ENVELOPE-AND-MONOTONIC-LIFT-002",
+        ),
+        (
+            "EVADE-ROUND17-STAT-EXP-PSEUDO-PVAL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-service/src/sweeps_ext.rs"),
+                "pub fn f() { let p = (-0.5 * z.max(0.0) * z.max(0.0)).exp(); }\n",
+                &core_pallets,
+            ),
+            "STAT-EXACT-BINOMIAL-TAIL-001",
+        ),
+        (
+            "EVADE-ROUND17-BETA-CANARY-NO-SHA",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/ops/beta_deploy.rs"),
+                "fn probe_beta_canary() -> (u16, u16) { (200, 200) }\n",
+                &srv_pallets,
+            ),
+            "SRV-BETA-CANARY-SHA-VERIFY-002",
+        ),
+        (
+            "EVADE-ROUND17-K8S-SABLIER-REPLICA1",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/k8s/04-satellites.yaml"),
+                "kind: Deployment\nmetadata:\n  labels:\n    sablierapp.dev/enable: \"true\"\nspec:\n  replicas: 1\n",
+                &srv_pallets,
+            ),
+            "K8S-SABLIER-ZERO-REPLICA-SPEC-001",
+        ),
+        (
             "EVADE-ROUND14-GOV-TOKEN-OPTIONAL",
             crate::boundary_rules::scan_file_boundaries(
                 Path::new("."),
@@ -2921,6 +2996,36 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
                 &core_pallets,
             ),
             "AGENT-PROBE-FAIL-NOISY-001",
+        ),
+        (
+            "EVADE-ROUND19-BOOT-T0-INTERVAL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-service/src/scheduler.rs"),
+                "pub fn spawn_background_workers() { let mut tick = tokio::time::interval(Duration::from_secs(900)); }\n",
+                &core_pallets,
+            ),
+            "AGENT-BOOT-JITTER-AND-CADENCE-001",
+        ),
+        (
+            "EVADE-ROUND19-GITHUB-AIRGAP-SLUG",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-service/src/sweeps_ext.rs"),
+                "async fn sweep() { let _ = fetch_github_engineering_report(&k, &c, \"https://api.github.com\", e, &[\"devonshigaki/shigaki-srv\"], &s, 1).await; }\n",
+                &core_pallets,
+            ),
+            "AGENT-GITHUB-REMOTE-GROUNDED-001",
+        ),
+        (
+            "EVADE-ROUND19-SABLIER-15M-EMPTY-UA",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/k8s/dynamic-k8s.yml"),
+                "    sablier-crm-org:\n      plugin:\n        sablier:\n          sablierUrl: \"http://sablier:10000\"\n          sessionDuration: \"15m\"\n          ignoreUserAgent: [\"(?i)bot\"]\n",
+                &srv_pallets,
+            ),
+            "SABLIER-SLIDING-SESSION-AND-EMPTY-UA-001",
         ),
         (
             "EVADE-ROUND13-BLOG-NO-CHILDREN",

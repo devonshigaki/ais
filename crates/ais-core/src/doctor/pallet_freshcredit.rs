@@ -366,3 +366,55 @@ pub(super) fn check_dtc_fc_011(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-10 FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_012(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let olap_rel = ["apps/", "product/engine/src/usecases/data_plane/olap.rs"].concat();
+    if !ws.join(&olap_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-012",
+            "[freshcredit] Cross-Surface DP, Unified Plaid & Shared Website Form Watchman",
+            "Verifies cross-surface DP preflight/redaction, unified Plaid verifier, and shared website form forwarder",
+            true,
+            "Round-17 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "Round-17 FreshCredit invariant missing",
+        );
+    }
+    let mcp_b_rel = ["apps/", "product/mcp/src/db/budget.rs"].concat();
+    let kyc_core_rel = ["apps/", "product/api/src/routes/kyc/handlers/core.rs"].concat();
+    let web_fwd_rel = [
+        "apps/",
+        "product/website/shared/lib/sovereign-form-forwarder.ts",
+    ]
+    .concat();
+    let web_com_contact_rel = [
+        "apps/",
+        "product/website/freshcredit-com/app/api/contact/route.ts",
+    ]
+    .concat();
+
+    let olap_ok = std::fs::read_to_string(ws.join(&olap_rel)).is_ok_and(|s| {
+        s.contains("reserve_budget_step_with_preflight_async")
+            && !s.contains("Canonical cohort size {}")
+            && !s.contains("for tenant {did}")
+    });
+    let mcp_ok = std::fs::read_to_string(ws.join(&mcp_b_rel)).is_ok_and(|s| {
+        !s.contains("for tenant '{canon}'") && !s.contains("Current spent: {current_spent")
+    });
+    let plaid_ok = std::fs::read_to_string(ws.join(&kyc_core_rel)).is_ok_and(|s| {
+        s.contains("verify_plaid_webhook_jwt_header")
+            && !s.contains("PLAID_WEBHOOK_VERIFICATION_DISABLED")
+    });
+    let web_ok = ws.join(&web_fwd_rel).is_file()
+        && std::fs::read_to_string(ws.join(&web_com_contact_rel))
+            .is_ok_and(|s| s.contains("@shared/lib/contact-handler"));
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-012",
+        "[freshcredit] Cross-Surface DP, Unified Plaid & Shared Website Form Watchman",
+        "Verifies cross-surface DP preflight/redaction, unified Plaid verifier, and shared website form forwarder",
+        olap_ok && mcp_ok && plaid_ok && web_ok,
+        "Cross-surface DP preflight/redaction, unified Plaid verifier, and shared website form forwarder verified",
+        "One or more Round-17 FreshCredit invariants missing",
+    )
+}

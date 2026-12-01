@@ -112,6 +112,8 @@ pub fn is_ignored_directory_name(name: &str) -> bool {
             | "scripts-backup"
             | ".lake"
             | ".tools"
+            | ".pytest_cache"
+            | ".mypy_cache"
             | "mutants.out"
             | "mutants.out.old"
             | "states"

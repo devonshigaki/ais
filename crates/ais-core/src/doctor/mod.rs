@@ -192,6 +192,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext::check_dtc_081_round14_beta_ingress_firewall_and_bandit(),
         probes_core_ext::check_dtc_082_round15_kepler_sablier_kv_and_reachability(),
         probes_core_ext::check_dtc_083_round16_failclosed_gov_recycle_stat_and_bandit(),
+        probes_core_ext::check_dtc_085_round17_entity_forms_cal_v2_stat_beta_and_sablier_zero(),
         probes_core_ext::check_dtc_078_v15_closedloop_outbox_bearer_ingress(),
         probes_core_ext::check_dtc_079_v15_sqlite_feed_sandbox_tlc_cal(),
         probes_core_ext::check_dtc_080_v15_typed_fn_ptr_and_autoresearch_holdout(),
@@ -199,6 +200,10 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext::check_dtc_082_v16_nomt_ipfs_ddl_and_sim_nested(),
         probes_core_ext::check_dtc_083_v16_bandit_simplex_publish_beta_and_cst_decoy(),
         probes_core_ext::check_dtc_084_v16_autoresearch_v4_subtractive_holdout(),
+        probes_core_ext::check_dtc_089_v17_edge_ntp_idempotency_fs(),
+        probes_core_ext::check_dtc_090_v17_same_name_impl_shadowing_cst(),
+        probes_core_ext::check_dtc_091_v17_autoresearch_v5_holdout(),
+        probes_core_ext::check_dtc_092_v18_subtree_prune_boot_github_sablier(),
     ] {
         report.record(dtc);
     }
@@ -254,6 +259,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_freshcredit::check_dtc_fc_009(root),
             pallet_freshcredit::check_dtc_fc_010(root),
             pallet_freshcredit::check_dtc_fc_011(root),
+            pallet_freshcredit::check_dtc_fc_012(root),
         ] {
             report.record(dtc);
         }
@@ -297,7 +303,7 @@ mod tests {
             "Core DTCs failed: {:?}",
             report.dtcs
         );
-        assert_eq!(report.passed_tests, 85);
+        assert_eq!(report.passed_tests, 90);
         assert!(!report
             .dtcs
             .iter()
@@ -322,6 +328,6 @@ mod tests {
             "All-pallet DTCs failed: {:?}",
             report.dtcs
         );
-        assert_eq!(report.passed_tests, 141);
+        assert_eq!(report.passed_tests, 147);
     }
 }

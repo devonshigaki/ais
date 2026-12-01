@@ -172,6 +172,7 @@ pub struct CodebaseDiscoveryPlan {
 /// Discovers all manifest projects across ANY repository root without hardcoded service assumptions
 pub fn discover_manifests(root: &Path) -> Vec<ManifestMetadata> {
     let mut manifests = Vec::new();
+    let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
 
     for entry in walkdir::WalkDir::new(root)
         .follow_links(false)
@@ -179,6 +180,7 @@ pub fn discover_manifests(root: &Path) -> Vec<ManifestMetadata> {
         .filter_entry(|e| {
             let name = e.file_name().to_string_lossy();
             !crate::structure::is_ignored_directory_name(&name)
+                && !crate::pallets::is_manifest_excluded(root, e.path(), manifest_excludes.as_ref())
         })
         .flatten()
     {
@@ -330,12 +332,14 @@ pub fn collect_git_tracked_files(root: &Path) -> Vec<PathBuf> {
 
     // Fallback if git is unavailable
     let mut files = Vec::new();
+    let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
     for entry in walkdir::WalkDir::new(root)
         .follow_links(false)
         .into_iter()
         .filter_entry(|e| {
             let name = e.file_name().to_string_lossy();
             !crate::structure::is_ignored_directory_name(&name)
+                && !crate::pallets::is_manifest_excluded(root, e.path(), manifest_excludes.as_ref())
         })
         .flatten()
     {

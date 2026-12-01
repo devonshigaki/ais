@@ -225,8 +225,9 @@ fn check_round14_downstream_confluence(
             && (!content.contains("sanitizeXyzUrl")
                 || (content.contains("<a") && !content.contains("noopener noreferrer")));
         let missing_array = content.contains("blocks_json") && !content.contains("Array.isArray");
-        let bad_flag =
-            content.contains("cache: 'no-store'") || content.contains("as unknown as string");
+        let bad_flag = content.contains("cache: 'no-store'")
+            || content.contains("cache: \"no-store\"")
+            || content.contains("as unknown as string");
         if missing_xyz || missing_array || bad_flag {
             findings.push(make_finding(
                 "WEB-AGENT-FEED-SAFE-001",

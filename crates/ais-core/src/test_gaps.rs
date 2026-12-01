@@ -1525,17 +1525,22 @@ pub fn compute_branch_coverage_ratio(root: &Path) -> f64 {
     let mut total_test_fns = 0;
     let mut branched_or_asserted_test_fns = 0;
 
+    let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
     for entry in walkdir::WalkDir::new(root)
+        .follow_links(false)
         .into_iter()
+        .filter_entry(|e| {
+            if e.file_type().is_dir()
+                && crate::structure::is_ignored_directory_name(&e.file_name().to_string_lossy())
+            {
+                return false;
+            }
+            !crate::pallets::is_manifest_excluded(root, e.path(), manifest_excludes.as_ref())
+        })
         .filter_map(Result::ok)
         .filter(|e| {
             let p = e.path().to_string_lossy();
-            !p.contains("target")
-                && !p.contains("node_modules")
-                && !p.contains(".git")
-                && !p.contains(".cargo")
-                && !p.contains(".rustup")
-                && !p.contains("fixtures")
+            !p.contains("fixtures")
                 && !p.contains("/xtask/")
                 && !p.starts_with("xtask/")
                 && !p.contains("/scripts/")

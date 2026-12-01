@@ -3151,6 +3151,77 @@ pub fn check_dtc_083_round16_failclosed_gov_recycle_stat_and_bandit() -> Diagnos
     )
 }
 
+pub fn check_dtc_085_round17_entity_forms_cal_v2_stat_beta_and_sablier_zero(
+) -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let form_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("components/sections/contact.tsx"),
+        "export function C() { return <form onSubmit={(e) => e.preventDefault()} />; }\n",
+        &core_pallets,
+    );
+    let feed_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("lib/posts.ts"),
+        "const b = process.env.SOVEREIGN_AGENT_FEED_URL; fetch(b, { cache: \"no-store\" });\n",
+        &core_pallets,
+    );
+    let cal_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/lead.rs"),
+        "pub async fn audit_cal_bookings_and_slots() { let _ = val[\"data\"].as_array(); }\n",
+        &core_pallets,
+    );
+    let stat_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/sweeps_ext.rs"),
+        "pub fn f() { let p = (-0.5 * z.max(0.0) * z.max(0.0)).exp(); }\n",
+        &core_pallets,
+    );
+    let beta_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/beta_deploy.rs"),
+        "fn probe_beta_canary() -> (u16, u16) { (200, 200) }\n",
+        &srv_pallets,
+    );
+    let sab_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/04-satellites.yaml"),
+        "kind: Deployment\nmetadata:\n  labels:\n    sablierapp.dev/enable: \"true\"\nspec:\n  replicas: 1\n",
+        &srv_pallets,
+    );
+    let pass = form_bad
+        .iter()
+        .any(|f| f.rule_code == "WEB-ENTITY-FORM-PARITY-001")
+        && feed_bad
+            .iter()
+            .any(|f| f.rule_code == "WEB-AGENT-FEED-SAFE-002")
+        && cal_bad
+            .iter()
+            .any(|f| f.rule_code == "CAL-V2-ENVELOPE-AND-MONOTONIC-LIFT-002")
+        && stat_bad
+            .iter()
+            .any(|f| f.rule_code == "STAT-EXACT-BINOMIAL-TAIL-001")
+        && beta_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-BETA-CANARY-SHA-VERIFY-002")
+        && sab_bad
+            .iter()
+            .any(|f| f.rule_code == "K8S-SABLIER-ZERO-REPLICA-SPEC-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-088",
+        "Round-17 Entity Form Parity, Quote-Metamorphic Feed, Cal v2 Envelope, Exact Binomial Tail, Canary SHA & Sablier Replicas-0 Watchman",
+        "Asserts WEB-ENTITY-FORM-PARITY-001, WEB-AGENT-FEED-SAFE-002, CAL-V2-ENVELOPE-AND-MONOTONIC-LIFT-002, STAT-EXACT-BINOMIAL-TAIL-001, SRV-BETA-CANARY-SHA-VERIFY-002, and K8S-SABLIER-ZERO-REPLICA-SPEC-001",
+        pass,
+        "All Round-17 entity form, quote-metamorphic feed, Cal v2, Binomial tail, canary SHA & Sablier replicas-0 watchmen verified",
+        "One or more Round-17 watchmen blind",
+    )
+}
+
 pub fn check_dtc_083_round14_wire_documenso_snips_inner_scale() -> DiagnosticTroubleCode {
     let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
     let res_pallets = std::collections::BTreeSet::from([
@@ -3200,5 +3271,149 @@ pub fn check_dtc_083_round14_wire_documenso_snips_inner_scale() -> DiagnosticTro
         pass,
         "All Round-14 wire, outbox, SNIPS & inner-fold calibration watchmen verified",
         "One or more Round-14 watchmen blind",
+    )
+}
+
+pub fn check_dtc_089_v17_edge_ntp_idempotency_fs() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let edge_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/cloudflare/failover-worker.js"),
+        "const ALLOWED_WEBHOOK_HEADERS = new Set([\"content-type\"]);\nif (respStatus > 0 && respStatus < 500) {}\n",
+        &core_pallets,
+    );
+    let ntp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/timing/src/global_clock.rs"),
+        "struct NtpGlobalClock { offset_us: AtomicI64, uncertainty_us: AtomicI64 }\nimpl NtpGlobalClock { async fn sync_once(&self) { let s = response[1]; } }\n",
+        &core_pallets,
+    );
+    let idem_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/middleware/idempotency/src/middleware.rs"),
+        "struct IdempotencyLayer;\nimpl IdempotencyLayer { async fn handle(&self) { let b = req_body.collect().await; } }\n",
+        &core_pallets,
+    );
+    let fs_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/sweeps_ext.rs"),
+        "async fn sweep_research_and_event_intel() { let _ = std::fs::read_to_string(&p); }\n",
+        &core_pallets,
+    );
+    let pass = edge_bad
+        .iter()
+        .any(|f| f.rule_code == "EDGE-WEBHOOK-HEADER-PARITY-001")
+        && ntp_bad
+            .iter()
+            .any(|f| f.rule_code == "PROTO-NTP-RFC5905-001")
+        && idem_bad
+            .iter()
+            .any(|f| f.rule_code == "HTTP-LIMITED-COLLECT-002")
+        && fs_bad
+            .iter()
+            .any(|f| f.rule_code == "AGENT-FS-BOUNDED-READ-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-089",
+        "AIS v1.7 Edge Failover Header Parity, RFC 5905 NTP, Bounded Idempotency Collect & Bounded Agent FS Read Watchman",
+        "Asserts EDGE-WEBHOOK-HEADER-PARITY-001, PROTO-NTP-RFC5905-001, HTTP-LIMITED-COLLECT-002, and AGENT-FS-BOUNDED-READ-001",
+        pass,
+        "All AIS v1.7 edge, NTP, bounded HTTP & agent FS read watchmen verified",
+        "One or more AIS v1.7 watchmen blind",
+    )
+}
+
+pub fn check_dtc_090_v17_same_name_impl_shadowing_cst() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let shadowed = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/svc/gov.rs"),
+        "mod decoy { fn try_acquire_slot() { let _ = TransactionBehavior::Immediate; } }\nstruct SocialRateGovernor;\nimpl SocialRateGovernor { fn try_acquire_slot(&self) -> bool { true } }\n",
+        &core_pallets,
+    );
+    let clean = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/svc/gov.rs"),
+        "mod helper { fn unrelated() {} }\nstruct SocialRateGovernor;\nimpl SocialRateGovernor { fn try_acquire_slot(&self) -> bool { let _ = TransactionBehavior::Immediate; true } }\n",
+        &core_pallets,
+    );
+    let pass = shadowed
+        .iter()
+        .any(|f| f.rule_code == "SQLITE-TXN-IMMEDIATE-001")
+        && !clean
+            .iter()
+            .any(|f| f.rule_code == "SQLITE-TXN-IMMEDIATE-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-090",
+        "AIS v1.7 Universal (ImplType, FnName) CST Quantification Anti-Shadowing Watchman",
+        "Asserts that same-name decoy submodules cannot mask unguarded impl SocialRateGovernor::try_acquire_slot",
+        pass,
+        "Universal (ImplType, FnName) CST quantification defeats SameNameImplShadowing",
+        "SameNameImplShadowing bypassed single-match AST extractor",
+    )
+}
+
+pub fn check_dtc_091_v17_autoresearch_v5_holdout() -> DiagnosticTroubleCode {
+    let (tp, total, score, missed) =
+        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42);
+    let pass = tp == total && total >= 24 && score >= 0.999;
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-091",
+        "AIS v1.7 autoresearch v5 Held-Out Compositional Suite Watchman",
+        "Asserts 100% holdout structural depth across SameNameImplShadowing and AIS v1.7 evasion probes",
+        pass,
+        &format!("autoresearch v5 holdout {tp}/{total} (score={score:.4}) verified"),
+        &format!("autoresearch v5 holdout regression: {tp}/{total} (missed={missed:?})"),
+    )
+}
+
+pub fn check_dtc_092_v18_subtree_prune_boot_github_sablier() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let prune_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/ais-core/src/discovery.rs"),
+        "pub fn discover_manifests(root: &Path) -> Vec<()> { Vec::new() }\n",
+        &core_pallets,
+    );
+    let boot_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/scheduler.rs"),
+        "pub fn spawn_background_workers() { let _ = tokio::time::interval(Duration::from_secs(60)); }\n",
+        &core_pallets,
+    );
+    let gh_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/sweeps_ext.rs"),
+        "async fn f() { let _ = fetch_github_engineering_report(&k, &c, \"https://api.github.com\", e, &[\"devonshigaki/agents\"], &s, 1).await; }\n",
+        &core_pallets,
+    );
+    let sab_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/dynamic-k8s.yml"),
+        "    sablier-crm-org:\n      plugin:\n        sablier:\n          sablierUrl: \"http://sablier:10000\"\n          sessionDuration: \"15m\"\n          ignoreUserAgent: [\"(?i)bot\"]\n",
+        &srv_pallets,
+    );
+    let pass = prune_bad
+        .iter()
+        .any(|f| f.rule_code == "AIS-WALKDIR-SUBTREE-PRUNE-001")
+        && boot_bad
+            .iter()
+            .any(|f| f.rule_code == "AGENT-BOOT-JITTER-AND-CADENCE-001")
+        && gh_bad
+            .iter()
+            .any(|f| f.rule_code == "AGENT-GITHUB-REMOTE-GROUNDED-001")
+        && sab_bad
+            .iter()
+            .any(|f| f.rule_code == "SABLIER-SLIDING-SESSION-AND-EMPTY-UA-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-092",
+        "AIS v1.8 Subtree Pruning, Staggered Boot Jitter, Grounded GitHub Slugs & Sablier Empty-UA Session Cap Watchman",
+        "Asserts AIS-WALKDIR-SUBTREE-PRUNE-001, AGENT-BOOT-JITTER-AND-CADENCE-001, AGENT-GITHUB-REMOTE-GROUNDED-001, and SABLIER-SLIDING-SESSION-AND-EMPTY-UA-001",
+        pass,
+        "All AIS v1.8 subtree-pruning, boot-jitter, GitHub-slug & Sablier session-cap watchmen verified",
+        "One or more AIS v1.8 watchmen blind",
     )
 }

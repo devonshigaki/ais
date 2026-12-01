@@ -204,13 +204,8 @@ pub fn analyze_workspace_rust_health(
             {
                 return false;
             }
-            if let Some(ref ex) = manifest_excludes {
-                if let Ok(rel) = e.path().strip_prefix(root) {
-                    let rel_s = rel.to_string_lossy().replace('\\', "/");
-                    if !rel_s.is_empty() && ex.is_match(&rel_s) {
-                        return false;
-                    }
-                }
+            if crate::pallets::is_manifest_excluded(root, e.path(), manifest_excludes.as_ref()) {
+                return false;
             }
             !is_ignored_path(e.path())
         })
@@ -401,14 +396,14 @@ fn count_unique_cargo_crates(root: &Path) -> usize {
             {
                 return false;
             }
+            if crate::pallets::is_manifest_excluded(root, e.path(), manifest_excludes.as_ref()) {
+                return false;
+            }
             !is_ignored_path(e.path())
         })
         .filter_map(Result::ok)
     {
-        if !entry.file_type().is_file()
-            || entry.file_name().to_string_lossy() != "Cargo.lock"
-            || crate::pallets::is_manifest_excluded(root, entry.path(), manifest_excludes.as_ref())
-        {
+        if !entry.file_type().is_file() || entry.file_name().to_string_lossy() != "Cargo.lock" {
             continue;
         }
         if let Ok(lock_content) = fs::read_to_string(entry.path()) {

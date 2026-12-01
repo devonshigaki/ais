@@ -18,6 +18,7 @@ pub enum CompositionalEvasionOp {
     AliasFunctionBinding,
     InjectDeadSiblingGuardDecoy,
     StripTargetFnGuard,
+    SameNameImplShadowing,
 }
 
 #[must_use]
@@ -119,6 +120,48 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             CompositionalEvasionOp::AliasFunctionBinding,
         ),
         (
+            "HOLD-WEB-FEED-DOUBLEQUOTE-NOSTORE",
+            "relocated/web/lib/feed.ts",
+            "const u = process.env.SOVEREIGN_AGENT_FEED_URL; fetch(u, { cache: \"no-store\" });\n",
+            &core_pallets,
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-WEB-FORM-PREVENTDEFAULT-BLACKHOLE",
+            "relocated/web/components/contact.tsx",
+            "export function F() { return <form onSubmit={(e) => e.preventDefault()} />; }\n",
+            &core_pallets,
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-ZAPLIT-N8N-ORPHAN-FORM",
+            "relocated/web/api/submit-form/route.ts",
+            "const url = process.env.N8N_WEBHOOK_URL;\n",
+            &core_pallets,
+            CompositionalEvasionOp::FailOpenFallbackArm,
+        ),
+        (
+            "HOLD-CAL-V2-OBJECT-BLIND",
+            "relocated/roles/cal.rs",
+            "pub async fn audit_cal_bookings_and_slots() { let _ = val[\"data\"].as_array(); }\n",
+            &core_pallets,
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-STAT-EXP-PSEUDO-PVAL",
+            "relocated/svc/rollup.rs",
+            "fn f() { let p = (-0.5 * z.max(0.0) * z.max(0.0)).exp(); benjamini_yekutieli_discoveries(&[p], 0.05); }\n",
+            &core_pallets,
+            CompositionalEvasionOp::AliasFunctionBinding,
+        ),
+        (
+            "HOLD-BETA-PROBE-IGNORES-SHA",
+            "relocated/srv/canary.rs",
+            "fn probe_beta_canary() -> (u16, u16) { (200, 200) }\n",
+            &srv_pallets,
+            CompositionalEvasionOp::FailOpenFallbackArm,
+        ),
+        (
             "HOLD-DEAD-FN-PTR-TYPED",
             "relocated/bin/main.rs",
             "fn real_srv() {}\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn sham() { let _p: fn() -> () = real_srv; }\n}\n",
@@ -167,6 +210,69 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             &srv_pallets,
             CompositionalEvasionOp::StripTargetFnGuard,
         ),
+        (
+            "HOLD-V5-SAME-NAME-SUBMOD-TXN",
+            "relocated/svc/rate_governor.rs",
+            "mod decoy { fn try_acquire_slot() { let _ = TransactionBehavior::Immediate; } }\nstruct SocialRateGovernor;\nimpl SocialRateGovernor { pub fn try_acquire_slot(&self) -> bool { true } }\n",
+            &core_pallets,
+            CompositionalEvasionOp::SameNameImplShadowing,
+        ),
+        (
+            "HOLD-V5-FAILOVER-HEADER-STRIP",
+            "relocated/edge/failover-worker.js",
+            "const ALLOWED_WEBHOOK_HEADERS = new Set([\"content-type\"]);\nfunction replayBufferedWebhookRow() { if (respStatus > 0 && respStatus < 500) { del(); } }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V5-NTP-NO-NONCE",
+            "relocated/timing/global_clock.rs",
+            "struct NtpGlobalClock { offset_us: AtomicI64, uncertainty_us: AtomicI64 }\nimpl NtpGlobalClock { async fn sync_once(&self) { let stratum = response[1]; if stratum == 0 {} } }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V5-IDEMPOTENCY-UNBOUNDED-COLLECT",
+            "relocated/mw/idempotency.rs",
+            "struct IdempotencyLayer;\nimpl IdempotencyLayer { async fn handle(&self) { let b = req_body.collect().await; if b.len() > self.config.max_body_size {} } }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V5-FS-SYMLINK-READ",
+            "relocated/svc/sweeps_ext.rs",
+            "async fn sweep_research_and_event_intel() { let raw = std::fs::read_to_string(&p); }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V5-BOOT-INTERVAL-HERD",
+            "relocated/svc/worker_boot.rs",
+            "pub fn spawn_background_workers() { let mut t = tokio::time::interval(Duration::from_secs(900)); }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V5-GITHUB-AIRGAP-SLUG",
+            "relocated/svc/gh_probe.rs",
+            "async fn poll() { let _ = fetch_github_engineering_report(&k, &c, \"https://api.github.com\", e, &[\"devonshigaki/shigaki-srv\"], &s, 1).await; }\n",
+            &core_pallets,
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V5-SABLIER-15M-EMPTY-UA",
+            "relocated/k8s/dynamic-k8s.yml",
+            "http:\n  middlewares:\n    sablier-crm:\n      plugin:\n        sablier:\n          sablierUrl: \"http://sablier:10000\"\n          sessionDuration: \"15m\"\n          ignoreUserAgent:\n            - \"(?i)bot\"\n",
+            &srv_pallets,
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V5-SNIPS-DEAD-FLOOR-MAGIC",
+            "relocated/svc/rollup.rs",
+            "pub fn compute_by_fdr_summary(s: &OutboxStore) { let k = conv.floor() as u64; let p = binomial_upper_tail_p(k, n, 0.10); benjamini_yekutieli_discoveries(&[p], 0.05); }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
     ];
 
     let mut tp = 0usize;
@@ -201,11 +307,28 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-LLAMA-RECYCLE-MID-LEASE" => "SRV-LLAMA-RECYCLE-LEASE-GUARD-001",
             "HOLD-GOV-FAILOPEN-NO-ENV" => "GOV-TOKEN-FAILCLOSED-ENV-001",
             "HOLD-CACHE-PROMPT-FALSE" => "KV-PROMPT-CACHE-SEMANTIC-002",
-            "HOLD-V4-DECOY-TXN-IMMEDIATE" => "SQLITE-TXN-IMMEDIATE-001",
+            "HOLD-V4-DECOY-TXN-IMMEDIATE" | "HOLD-V5-SAME-NAME-SUBMOD-TXN" => {
+                "SQLITE-TXN-IMMEDIATE-001"
+            }
             "HOLD-V4-NOMT-PII-NONE" => "NOMT-SIDECAR-DURABLE-PII-001",
             "HOLD-V4-DDL-DUPLICATE" => "SQL-DDL-SINGLE-SOURCE-001",
             "HOLD-V4-BANDIT-POOLED" => "BANDIT-PLATFORM-SIMPLEX-002",
             "HOLD-V4-BETA-SWAP" => "SRV-BETA-RAII-SWAP-002",
+            "HOLD-V5-FAILOVER-HEADER-STRIP" => "EDGE-WEBHOOK-HEADER-PARITY-001",
+            "HOLD-V5-NTP-NO-NONCE" => "PROTO-NTP-RFC5905-001",
+            "HOLD-V5-IDEMPOTENCY-UNBOUNDED-COLLECT" => "HTTP-LIMITED-COLLECT-002",
+            "HOLD-V5-FS-SYMLINK-READ" => "AGENT-FS-BOUNDED-READ-001",
+            "HOLD-WEB-FEED-DOUBLEQUOTE-NOSTORE" => "WEB-AGENT-FEED-SAFE-001",
+            "HOLD-WEB-FORM-PREVENTDEFAULT-BLACKHOLE" => "WEB-ENTITY-FORM-PARITY-001",
+            "HOLD-ZAPLIT-N8N-ORPHAN-FORM" => "WEB-ENTITY-FORM-PARITY-001",
+            "HOLD-CAL-V2-OBJECT-BLIND" => "CAL-V2-ENVELOPE-AND-MONOTONIC-LIFT-002",
+            "HOLD-STAT-EXP-PSEUDO-PVAL" | "HOLD-V5-SNIPS-DEAD-FLOOR-MAGIC" => {
+                "STAT-EXACT-BINOMIAL-TAIL-001"
+            }
+            "HOLD-BETA-PROBE-IGNORES-SHA" => "SRV-BETA-CANARY-SHA-VERIFY-002",
+            "HOLD-V5-BOOT-INTERVAL-HERD" => "AGENT-BOOT-JITTER-AND-CADENCE-001",
+            "HOLD-V5-GITHUB-AIRGAP-SLUG" => "AGENT-GITHUB-REMOTE-GROUNDED-001",
+            "HOLD-V5-SABLIER-15M-EMPTY-UA" => "SABLIER-SLIDING-SESSION-AND-EMPTY-UA-001",
             _ => "",
         };
         let _ = op;

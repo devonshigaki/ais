@@ -148,6 +148,27 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("PUBLISH-COVER-AND-CLAIM")
         || rule_code.starts_with("BANDIT-PLATFORM-SIMPLEX")
         || rule_code.starts_with("SRV-BETA-RAII-SWAP")
+        || rule_code.starts_with("EDGE-WEBHOOK-HEADER-PARITY")
+        || rule_code.starts_with("PROTO-NTP-RFC5905")
+        || rule_code.starts_with("HTTP-LIMITED-COLLECT")
+        || rule_code.starts_with("AGENT-FS-BOUNDED-READ")
+        || rule_code.starts_with("DP-CROSS-SURFACE-SYBIL")
+        || rule_code.starts_with("DP-EXPLICIT-COHORT")
+        || rule_code.starts_with("PLAID-WEBHOOK-VERIFIER")
+        || rule_code.starts_with("WEB-FORM-SHARED-FORWARDER")
+        || rule_code.starts_with("WEB-DOCUMENSO-ENTITY-SLUG")
+        || rule_code.starts_with("TWENTY-OBJECT-SCHEMA-PARITY")
+        || rule_code.starts_with("K8S-ENTITY-NAMESPACE-ISOLATION")
+        || rule_code.starts_with("WEB-ENTITY-FORM-PARITY")
+        || rule_code.starts_with("WEB-AGENT-FEED-SAFE")
+        || rule_code.starts_with("K8S-SABLIER-ZERO-REPLICA")
+        || rule_code.starts_with("SRV-BETA-CANARY-SHA")
+        || rule_code.starts_with("CAL-V2-ENVELOPE")
+        || rule_code.starts_with("STAT-EXACT-BINOMIAL")
+        || rule_code.starts_with("AIS-WALKDIR-SUBTREE-PRUNE")
+        || rule_code.starts_with("AGENT-BOOT-JITTER-AND-CADENCE")
+        || rule_code.starts_with("AGENT-GITHUB-REMOTE-GROUNDED")
+        || rule_code.starts_with("SABLIER-SLIDING-SESSION")
         || rule_code.starts_with("SH-HEREDOC-BARE-CONF")
         || rule_code.starts_with("SRV-DEPLOY-CGROUP-CRI")
         || rule_code.starts_with("SRV-GOV-BOUNDED")
@@ -595,6 +616,10 @@ mod tests {
             "BANDIT-SNIPS-CONSERVATION-002",
             "STAT-NESTED-INNER-SCALE-001",
             "LANG-RUST-SHELL-ALLOWLIST-002",
+            "AIS-WALKDIR-SUBTREE-PRUNE-001",
+            "AGENT-BOOT-JITTER-AND-CADENCE-001",
+            "AGENT-GITHUB-REMOTE-GROUNDED-001",
+            "SABLIER-SLIDING-SESSION-AND-EMPTY-UA-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

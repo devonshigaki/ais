@@ -8,6 +8,10 @@ mod clean_separation_r14;
 mod clean_separation_r15;
 #[path = "clean_separation_r16.rs"]
 mod clean_separation_r16;
+#[path = "clean_separation_r17.rs"]
+mod clean_separation_r17;
+#[path = "clean_separation_r18.rs"]
+mod clean_separation_r18;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -59,6 +63,8 @@ pub(super) fn check_all(
     clean_separation_r14::check_round14_rules(file, rel_str, content, findings);
     clean_separation_r15::check_round15_rules(file, rel_str, content, findings);
     clean_separation_r16::check_round16_rules(file, rel_str, content, findings);
+    clean_separation_r17::check_round17_rules(file, rel_str, content, findings);
+    clean_separation_r18::check_round18_rules(file, rel_str, content, findings);
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
         check_commercial_cargo_dag(file, rel_str, content, findings);
@@ -1851,28 +1857,81 @@ fn check_v1_6_agent_gov_imap_bandit(
     }
 }
 
-fn extract_rust_fn_span(prod: &str, fn_name: &str) -> Option<String> {
-    let mut parser = tree_sitter::Parser::new();
-    parser.set_language(&tree_sitter_rust::language()).ok()?;
-    let tree = parser.parse(prod, None)?;
-    let mut stack = vec![tree.root_node()];
-    while let Some(node) = stack.pop() {
-        if node.kind() == "function_item" {
-            if let Some(name_node) = node.child_by_field_name("name") {
-                if name_node.utf8_text(prod.as_bytes()).ok() == Some(fn_name) {
-                    return node
-                        .utf8_text(prod.as_bytes())
-                        .ok()
-                        .map(ToString::to_string);
+fn collect_rust_fn_spans_in_node(
+    node: tree_sitter::Node<'_>,
+    bytes: &[u8],
+    enclosing_impl: Option<&str>,
+    target_impl: Option<&str>,
+    fn_name: &str,
+    out: &mut Vec<String>,
+) {
+    let next_impl = if node.kind() == "impl_item" {
+        node.child_by_field_name("type")
+            .and_then(|n| n.utf8_text(bytes).ok())
+            .or(enclosing_impl)
+    } else {
+        enclosing_impl
+    };
+    if node.kind() == "function_item" {
+        if let Some(name_node) = node.child_by_field_name("name") {
+            if name_node.utf8_text(bytes).ok() == Some(fn_name) {
+                let impl_ok = match target_impl {
+                    Some(req) => next_impl.is_some_and(|actual| actual.contains(req)),
+                    None => true,
+                };
+                if impl_ok {
+                    if let Ok(txt) = node.utf8_text(bytes) {
+                        out.push(txt.to_string());
+                    }
                 }
             }
         }
-        let mut cursor = node.walk();
-        for child in node.children(&mut cursor) {
-            stack.push(child);
+    }
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        collect_rust_fn_spans_in_node(child, bytes, next_impl, target_impl, fn_name, out);
+    }
+}
+
+fn extract_all_rust_fn_spans(prod: &str, impl_type: Option<&str>, fn_name: &str) -> Vec<String> {
+    if !prod.contains(fn_name) {
+        return Vec::new();
+    }
+    if let Some(ty) = impl_type {
+        if !prod.contains(ty) {
+            return Vec::new();
         }
     }
-    None
+    thread_local! {
+        static RUST_SPAN_PARSER: std::cell::RefCell<Option<tree_sitter::Parser>> =
+            const { std::cell::RefCell::new(None) };
+    }
+    RUST_SPAN_PARSER.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        if slot.is_none() {
+            let mut p = tree_sitter::Parser::new();
+            if p.set_language(&tree_sitter_rust::language()).is_err() {
+                return Vec::new();
+            }
+            *slot = Some(p);
+        }
+        let Some(parser) = slot.as_mut() else {
+            return Vec::new();
+        };
+        let Some(tree) = parser.parse(prod, None) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        collect_rust_fn_spans_in_node(
+            tree.root_node(),
+            prod.as_bytes(),
+            None,
+            impl_type,
+            fn_name,
+            &mut out,
+        );
+        out
+    })
 }
 
 fn check_v1_7_closedloop_outbox_auth_and_feed_rules(
@@ -1881,9 +1940,10 @@ fn check_v1_7_closedloop_outbox_auth_and_feed_rules(
     content: &str,
     findings: &mut Vec<Finding>,
 ) {
+    check_v1_9_edge_ntp_idempotency_and_agent_rules(file, rel_str, content, findings);
     if rel_str.ends_with(".rs") {
         let prod = strip_rust_line_comments_quote_aware(content);
-        if let Some(wh_body) = extract_rust_fn_span(&prod, "webhook_twenty_approval") {
+        for wh_body in extract_all_rust_fn_spans(&prod, None, "webhook_twenty_approval") {
             if wh_body.contains("execute_approved_outbox_job(") {
                 findings.push(make_finding(
                     "OUTBOX-SINGLE-FLIGHT-002",
@@ -1895,10 +1955,13 @@ fn check_v1_7_closedloop_outbox_auth_and_feed_rules(
             }
         }
         if prod.contains("struct OutboxStore") && prod.contains("fn claim_due_jobs(") {
-            let fn_body = extract_rust_fn_span(&prod, "claim_due_jobs").unwrap_or_default();
-            if !fn_body.contains("TransactionBehavior::Immediate")
-                || (!fn_body.contains("status = 'Publishing'")
-                    && !fn_body.contains("status='Publishing'"))
+            let spans = extract_all_rust_fn_spans(&prod, Some("OutboxStore"), "claim_due_jobs");
+            if spans.is_empty()
+                || spans.iter().any(|fn_body| {
+                    !fn_body.contains("TransactionBehavior::Immediate")
+                        || (!fn_body.contains("status = 'Publishing'")
+                            && !fn_body.contains("status='Publishing'"))
+                })
             {
                 findings.push(make_finding(
                     "OUTBOX-SINGLE-FLIGHT-002",
@@ -1918,7 +1981,7 @@ fn check_v1_7_closedloop_outbox_auth_and_feed_rules(
                 1,
             ));
         }
-        if let Some(agr_body) = extract_rust_fn_span(&prod, "webhook_agreements_request") {
+        for agr_body in extract_all_rust_fn_spans(&prod, None, "webhook_agreements_request") {
             if !agr_body.contains("verify_agreements_webhook(") {
                 findings.push(make_finding(
                     "INGRESS-ROUTE-BIJECTION-001",
@@ -1930,12 +1993,17 @@ fn check_v1_7_closedloop_outbox_auth_and_feed_rules(
             }
         }
         if prod.contains("struct SocialRateGovernor") && prod.contains("fn try_acquire_slot(") {
-            let fn_body = extract_rust_fn_span(&prod, "try_acquire_slot").unwrap_or_default();
-            if !fn_body.contains("TransactionBehavior::Immediate") {
+            let spans =
+                extract_all_rust_fn_spans(&prod, Some("SocialRateGovernor"), "try_acquire_slot");
+            if spans.is_empty()
+                || spans
+                    .iter()
+                    .any(|fn_body| !fn_body.contains("TransactionBehavior::Immediate"))
+            {
                 findings.push(make_finding(
                     "SQLITE-TXN-IMMEDIATE-001",
                     Severity::High,
-                    "SocialRateGovernor::try_acquire_slot must use TransactionBehavior::Immediate inside its function body",
+                    "SocialRateGovernor::try_acquire_slot must use TransactionBehavior::Immediate inside its impl function body",
                     file.to_path_buf(),
                     1,
                 ));
@@ -1972,8 +2040,7 @@ fn check_v1_8_nomt_ddl_bandit_and_beta_rules(
     prod: &str,
     findings: &mut Vec<Finding>,
 ) {
-    if prod.contains("fn verify_hash_with_key(") {
-        let fn_body = extract_rust_fn_span(prod, "verify_hash_with_key").unwrap_or_default();
+    for fn_body in extract_all_rust_fn_spans(prod, None, "verify_hash_with_key") {
         if fn_body.contains("None => true") {
             findings.push(make_finding(
                 "NOMT-SIDECAR-DURABLE-PII-001",
@@ -2000,9 +2067,11 @@ fn check_v1_8_nomt_ddl_bandit_and_beta_rules(
         ));
     }
     if prod.contains("struct NativeNomtStorage") && prod.contains("fn persist_metadata(") {
-        let persist_body = extract_rust_fn_span(prod, "persist_metadata").unwrap_or_default();
-        if !persist_body.contains("sync_all")
-            || !persist_body.contains("rename(")
+        let spans = extract_all_rust_fn_spans(prod, Some("NativeNomtStorage"), "persist_metadata");
+        if spans.is_empty()
+            || spans
+                .iter()
+                .any(|b| !b.contains("sync_all") || !b.contains("rename("))
             || prod.contains("serde_json::from_str(&content).unwrap_or_default()")
         {
             findings.push(make_finding(
@@ -2059,7 +2128,7 @@ fn check_v1_8_nomt_ddl_bandit_and_beta_rules(
             1,
         ));
     }
-    if let Some(rec_body) = extract_rust_fn_span(prod, "record_interventional_bandit_decision") {
+    for rec_body in extract_all_rust_fn_spans(prod, None, "record_interventional_bandit_decision") {
         if rec_body.contains("load_bandit_arms_for_entity(")
             || !rec_body.contains("load_bandit_arms_for_entity_platform")
         {
@@ -2072,7 +2141,7 @@ fn check_v1_8_nomt_ddl_bandit_and_beta_rules(
             ));
         }
     }
-    if let Some(res_body) = extract_rust_fn_span(prod, "resolve_pending_bandit_decisions") {
+    for res_body in extract_all_rust_fn_spans(prod, None, "resolve_pending_bandit_decisions") {
         if !res_body.contains("k_overlap") {
             findings.push(make_finding(
                 "BANDIT-PLATFORM-SIMPLEX-002",
@@ -2094,5 +2163,79 @@ fn check_v1_8_nomt_ddl_bandit_and_beta_rules(
             file.to_path_buf(),
             1,
         ));
+    }
+}
+
+fn check_v1_9_edge_ntp_idempotency_and_agent_rules(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    if rel_str.ends_with("failover-worker.js") {
+        let missing_hdr = content.contains("ALLOWED_WEBHOOK_HEADERS")
+            && [
+                "x-twenty-webhook-timestamp",
+                "x-twenty-webhook-signature",
+                "x-sovereign-form-timestamp",
+                "x-sovereign-form-signature",
+                "x-documenso-secret",
+                "x-github-delivery",
+                "x-github-event",
+            ]
+            .iter()
+            .any(|h| !content.contains(h));
+        let deletes_on_404 = content.contains("if (respStatus > 0 && respStatus < 500)");
+        if missing_hdr || deletes_on_404 {
+            findings.push(make_finding(
+                "EDGE-WEBHOOK-HEADER-PARITY-001",
+                Severity::Critical,
+                "failover-worker.js must preserve all sovereign-agent HMAC/nonce headers and never delete buffered agent webhooks on 401/404",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if !rel_str.ends_with(".rs") {
+        return;
+    }
+    let prod = strip_rust_line_comments_quote_aware(content);
+    if prod.contains("struct NtpGlobalClock") && prod.contains("fn sync_once(") {
+        let has_nonce = prod.contains("xmt_nonce") || prod.contains("response[24..32]");
+        let has_checks = prod.contains("stratum >= 16") && prod.contains("mode != 4");
+        let torn_atomics =
+            prod.contains("offset_us: AtomicI64") && prod.contains("uncertainty_us: AtomicI64");
+        if !has_nonce || !has_checks || torn_atomics {
+            findings.push(make_finding(
+                "PROTO-NTP-RFC5905-001",
+                Severity::High,
+                "NtpGlobalClock must verify RFC 5905 xmt->org nonce, LI/Mode/Stratum bounds, and store (offset_us, uncertainty_us) atomically",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if prod.contains("struct IdempotencyLayer")
+        && prod.contains(".collect().await")
+        && !prod.contains("http_body_util::Limited::new(")
+    {
+        findings.push(make_finding(
+            "HTTP-LIMITED-COLLECT-002",
+            Severity::High,
+            "IdempotencyLayer must bound request/response body streaming with http_body_util::Limited::new before .collect().await",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    for body in extract_all_rust_fn_spans(&prod, None, "sweep_research_and_event_intel") {
+        if body.contains("read_to_string(") && !body.contains("symlink_metadata(") {
+            findings.push(make_finding(
+                "AGENT-FS-BOUNDED-READ-001",
+                Severity::High,
+                "sweep_research_and_event_intel must verify symlink_metadata + size cap before fs::read_to_string",
+                file.to_path_buf(),
+                1,
+            ));
+        }
     }
 }

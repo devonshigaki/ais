@@ -710,8 +710,10 @@ pub fn check_manifest_entity_cohesion(root: &Path) -> Vec<Finding> {
         .follow_links(false)
         .into_iter()
         .filter_entry(|e| {
-            !e.file_type().is_dir()
-                || !crate::structure::is_ignored_directory_name(&e.file_name().to_string_lossy())
+            let allow_dir = !e.file_type().is_dir()
+                || !crate::structure::is_ignored_directory_name(&e.file_name().to_string_lossy());
+            allow_dir
+                && !crate::pallets::is_manifest_excluded(root, e.path(), manifest_excludes.as_ref())
         })
         .filter_map(Result::ok)
     {

@@ -103,20 +103,19 @@ fn check_host_ai_and_kv_cache_r15(
     prod: &str,
     findings: &mut Vec<Finding>,
 ) {
-    if (rel_str.ends_with("shigaki-srv/src/ai_gsd.rs")
+    if ((rel_str.ends_with("shigaki-srv/src/ai_gsd.rs")
         && prod.contains("fn query_llama_schema_on("))
         || (rel_str.ends_with("shigaki-srv/src/ops/steward.rs")
-            && prod.contains("fn query_gpu_ai_on("))
+            && prod.contains("fn query_gpu_ai_on(")))
+        && (!prod.contains("rent_host_slot_sync") || !prod.contains("cache_prompt"))
     {
-        if !prod.contains("rent_host_slot_sync") || !prod.contains("cache_prompt") {
-            findings.push(make_finding(
-                "SRV-HOST-AI-GOVERNED-001",
-                Severity::High,
-                "Host llama/burst calls in ai_gsd.rs and steward.rs must acquire/release :8097 GPU slots and pass cache_prompt: true",
-                file.to_path_buf(),
-                1,
-            ));
-        }
+        findings.push(make_finding(
+            "SRV-HOST-AI-GOVERNED-001",
+            Severity::High,
+            "Host llama/burst calls in ai_gsd.rs and steward.rs must acquire/release :8097 GPU slots and pass cache_prompt: true",
+            file.to_path_buf(),
+            1,
+        ));
     }
     if rel_str.ends_with("agent-core/src/inference.rs")
         && prod.contains("fn chat_json_schema_for(")
