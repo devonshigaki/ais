@@ -510,6 +510,9 @@ pub fn check_ais_isolation(root: &Path, findings: &mut Vec<Finding>) -> usize {
             {
                 return false;
             }
+            if p != root && p.join("ais.yaml").is_file() {
+                return false;
+            }
             true
         })
         .flatten()

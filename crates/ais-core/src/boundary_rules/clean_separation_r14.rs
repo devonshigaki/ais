@@ -1,0 +1,208 @@
+use super::{make_finding, strip_rust_line_comments_quote_aware};
+use crate::findings::{Finding, Severity};
+use std::path::Path;
+
+pub(super) fn check_round14_rules(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    check_beta_zero_clone_and_sim_layout(file, rel_str, content, findings);
+    check_ingress_cloudflared_bijection(file, rel_str, content, findings);
+    check_agent_publish_and_bandit_r14(file, rel_str, content, findings);
+    check_cal_gov_and_twenty_cli_r14(file, rel_str, content, findings);
+}
+
+fn check_beta_zero_clone_and_sim_layout(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    if rel_str.contains("/beta/") && rel_str.ends_with(".rs") {
+        let prod = strip_rust_line_comments_quote_aware(content);
+        if prod.contains("Router::new")
+            || prod.contains(".route(")
+            || prod.contains("sqlx::migrate")
+        {
+            findings.push(make_finding(
+                "REPO-BETA-ZERO-CLONE-001",
+                Severity::High,
+                "Beta overlay crate must not duplicate app/API routers or SQL migrations; compile single trunk codebase per branch",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("scripts/sync-foundations.sh")
+        && content.contains("${DEV_DIR}/simulator")
+        && !content.contains("research/simulator")
+    {
+        findings.push(make_finding(
+            "CLEAN-SEP-SIM-IN-RESEARCH-002",
+            Severity::High,
+            "sync-foundations.sh SIM_DIR must point to canonical ${DEV_DIR}/research/simulator",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if (rel_str.ends_with("ais.yaml") || rel_str.ends_with(".sh") || rel_str.ends_with(".toml"))
+        && (content.contains("ollama-models") || content.contains("/Developer/freshcredit-beta"))
+    {
+        findings.push(make_finding(
+            "REPO-BETA-ZERO-CLONE-001",
+            Severity::High,
+            "Workspace manifest or script references retired top-level /ollama-models or /freshcredit-beta directory",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+}
+
+fn check_ingress_cloudflared_bijection(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    if !rel_str.ends_with("dynamic-k8s.yml") {
+        return;
+    }
+    if let Some(pos) = content.find("sovereign-agent-http:") {
+        let block: String = content[pos..].chars().take(420).collect();
+        if block.contains("redirect-to-https") {
+            findings.push(make_finding(
+                "INGRESS-CLOUDFLARED-BIJECTION-001",
+                Severity::Critical,
+                "sovereign-agent-http (:80 behind cloudflared) must use edge-limits, never redirect-to-https (301 loop)",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    for line in content.lines() {
+        let t = line.trim();
+        if t.starts_with("sovereign-agent-media-") && t.ends_with("-https:") {
+            let http_router = t.replacen("-https:", "-http:", 1);
+            if !content.contains(&http_router) {
+                findings.push(make_finding(
+                    "INGRESS-CLOUDFLARED-BIJECTION-001",
+                    Severity::Critical,
+                    format!(
+                        "HTTPS media router `{t}` lacks matching `:80` (`web`) router `{http_router}` for cloudflared"
+                    ),
+                    file.to_path_buf(),
+                    1,
+                ));
+            }
+        }
+    }
+}
+
+fn check_agent_publish_and_bandit_r14(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    if !rel_str.ends_with(".rs") {
+        return;
+    }
+    let prod = strip_rust_line_comments_quote_aware(content);
+    if rel_str.ends_with("agent-roles/src/lead.rs")
+        && prod.contains("fn execute_approved_outbox_job(")
+        && !prod.contains("verify_publish_time_guards")
+    {
+        findings.push(make_finding(
+            "AGENT-PUBLISH-FIREWALL-001",
+            Severity::Critical,
+            "execute_approved_outbox_job must enforce publish-time verify_publish_time_guards (closing CRM human-edit bypass)",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("agent-service/src/lib.rs") && prod.contains("fn webhook_documenso(") {
+        let sec = prod.split("fn webhook_documenso(").nth(1).unwrap_or("");
+        let body: String = sec.chars().take(2400).collect();
+        if !body.contains("enqueue_approved") || !body.contains("envelopeId") {
+            findings.push(make_finding(
+                "AGENT-PUBLISH-FIREWALL-001",
+                Severity::Critical,
+                "webhook_documenso must persist via durable OutboxStore::enqueue_approved and extract Documenso envelopeId",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("agent-core/src/outbox.rs")
+        && prod.contains("fn load_latest_bandit_context(")
+        && (!prod.contains("entity_cal_snapshots")
+            || !prod.contains("record_bandit_observation_weighted"))
+    {
+        findings.push(make_finding(
+            "BANDIT-PROPENSITY-BASELINE-002",
+            Severity::High,
+            "OutboxStore must source bandit baselines from entity_cal_snapshots and attribute credit via record_bandit_observation_weighted",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("agent-service/src/scheduler.rs")
+        && prod.contains("fn record_interventional_bandit_decision(")
+        && !prod.contains("estimate_chosen_arm_propensity")
+    {
+        findings.push(make_finding(
+            "BANDIT-PROPENSITY-BASELINE-002",
+            Severity::High,
+            "record_interventional_bandit_decision must log estimate_chosen_arm_propensity for the actual published format",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+}
+
+fn check_cal_gov_and_twenty_cli_r14(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    if rel_str.ends_with(".sh") && content.contains("twenty deploy") {
+        findings.push(make_finding(
+            "TWENTY-CLI-APPLY-002",
+            Severity::Medium,
+            "Use bounded `twenty app plan` / `twenty app apply` instead of deprecated `twenty deploy`",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if !rel_str.ends_with(".rs") {
+        return;
+    }
+    let prod = strip_rust_line_comments_quote_aware(content);
+    if rel_str.ends_with("agent-roles/src/lead.rs")
+        && prod.contains("/api/v1/bookings")
+        && !prod.contains("\"apiKey\"")
+    {
+        findings.push(make_finding(
+            "CAL-API-V1-V2-AUTH-PARITY-001",
+            Severity::High,
+            "Cal.com /api/v1/bookings fallback must authenticate via ?apiKey= query parameter, not Bearer header",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if prod.contains("/v1/gpu/rent")
+        && (!prod.contains("x-governor-token")
+            || prod.contains("async fn rent_governor_slot(\n    cfg: &TranscriberConfig,\n    lane: &str,\n    est_tokens: u64,\n) -> Option<String>"))
+    {
+        findings.push(make_finding(
+            "SRV-GOV-TOKEN-MANDATORY-002",
+            Severity::Critical,
+            "Every /v1/gpu/rent caller must send x-governor-token and fail closed on denied/unreachable governor leases",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+}

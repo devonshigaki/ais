@@ -2723,3 +2723,184 @@ pub fn check_dtc_077_round13_contract_bandit_kepler_netpol() -> DiagnosticTroubl
         "One or more Round-13 watchmen blind",
     )
 }
+
+pub fn check_dtc_078_v15_closedloop_outbox_bearer_ingress() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let gov_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/gpu_governor.rs"),
+        "struct GovernorInner { last_temps_c: [f64; 2] } impl GovernorInner { fn try_rent_slot(&mut self) {} }\n",
+        &srv_pallets,
+    );
+    let outbox_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/outbox.rs"),
+        "async fn webhook_twenty_approval() { let _ = execute_approved_outbox_job().await; }\n",
+        &core_pallets,
+    );
+    let bearer_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/reports.rs"),
+        "fn verify_reports_bearer(st: &AppState) { let _ = st.keyring.reports_api_token(); }\n",
+        &core_pallets,
+    );
+    let ingress_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/dynamic-k8s.yml"),
+        "sovereign-agent-https:\n  rule: PathPrefix(`/webhooks/forms/`)\n",
+        &srv_pallets,
+    );
+    let pass = gov_bad
+        .iter()
+        .any(|f| f.rule_code == "GOV-THERMAL-CLOSEDLOOP-001")
+        && outbox_bad
+            .iter()
+            .any(|f| f.rule_code == "OUTBOX-SINGLE-FLIGHT-002")
+        && bearer_bad
+            .iter()
+            .any(|f| f.rule_code == "SEC-ENTITY-BEARER-SCOPE-001")
+        && ingress_bad
+            .iter()
+            .any(|f| f.rule_code == "INGRESS-ROUTE-BIJECTION-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-078",
+        "AIS v1.5 Closed-Loop Thermal Governor, Single-Flight Outbox, Entity Bearer & Ingress Bijection Watchman",
+        "Asserts GOV-THERMAL-CLOSEDLOOP-001, OUTBOX-SINGLE-FLIGHT-002, SEC-ENTITY-BEARER-SCOPE-001, and INGRESS-ROUTE-BIJECTION-001",
+        pass,
+        "All AIS v1.5 thermal governor, single-flight outbox, scoped bearer & ingress bijection watchmen verified",
+        "One or more AIS v1.5 thermal/outbox/auth/ingress watchmen missed",
+    )
+}
+
+pub fn check_dtc_079_v15_sqlite_feed_sandbox_tlc_cal() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let res_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Research,
+    ]);
+    let txn_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/social.rs"),
+        "struct SocialRateGovernor; impl SocialRateGovernor { fn try_acquire_slot(&self) {} }\n",
+        &core_pallets,
+    );
+    let feed_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/blog/page.tsx"),
+        "const u = process.env.SOVEREIGN_AGENT_FEED_URL; export default function P() { return <a href={post.upstreamXyzUrl}>X</a>; }\n",
+        &core_pallets,
+    );
+    let prep_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("code/tools/autoresearch/prepare.py"),
+        "def _check_candidate_ast_node(n): pass\n",
+        &res_pallets,
+    );
+    let tlc_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("formal/Spec.cfg"),
+        "SYMMETRY sym\nPROPERTY EventualLiveness\n",
+        &res_pallets,
+    );
+    let cal_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("code/empirical/credit_panel/val.py"),
+        "oof_gtt_calibrated = np.zeros(1)\nfor tr_idx, va_idx in skf.split(df, y):\n    cal_g = LogisticRegression(C=1e6).fit(logit_gtt[tr_idx], y[tr_idx])\n",
+        &res_pallets,
+    );
+    let pass = txn_bad
+        .iter()
+        .any(|f| f.rule_code == "SQLITE-TXN-IMMEDIATE-001")
+        && feed_bad
+            .iter()
+            .any(|f| f.rule_code == "WEB-AGENT-FEED-SAFE-001")
+        && prep_bad
+            .iter()
+            .any(|f| f.rule_code == "AUTO-SANDBOX-OPEN-ALIAS-006")
+        && tlc_bad
+            .iter()
+            .any(|f| f.rule_code == "FORMAL-TLC-BOUND-001")
+        && cal_bad
+            .iter()
+            .any(|f| f.rule_code == "STAT-CAL-SPLIT-INDEP-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-079",
+        "AIS v1.5 SQLite Immediate, Web Feed XSS, Open-Alias Sandbox, TLC Liveness & Nested Platt Watchman",
+        "Asserts SQLITE-TXN-IMMEDIATE-001, WEB-AGENT-FEED-SAFE-001, AUTO-SANDBOX-OPEN-ALIAS-006, FORMAL-TLC-BOUND-001, and STAT-CAL-SPLIT-INDEP-001",
+        pass,
+        "All AIS v1.5 SQLite, feed XSS, AST open-alias sandbox, TLC, and nested Platt watchmen verified",
+        "One or more AIS v1.5 watchmen missed",
+    )
+}
+
+pub fn check_dtc_080_v15_typed_fn_ptr_and_autoresearch_holdout() -> DiagnosticTroubleCode {
+    let sham_typed_fn_ptr = "fn serve_real() {}\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn sham() { let _p: fn() = serve_real; }\n}\n";
+    let caught_fn_ptr = crate::test_gaps::is_tautological_inline_rust_test_block(sham_typed_fn_ptr);
+    let (hold_tp, hold_total, depth, missed) =
+        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42);
+    let pass = caught_fn_ptr && hold_tp == hold_total && depth >= 0.99 && missed.is_empty();
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-080",
+        "AIS v1.5 Typed Dead Fn-Pointer Test & Held-Out Compositional Autoresearch v3 Watchman",
+        "Asserts AIS-CALL-INVOCATION-TEST-005 typed fn-pointer stripping and autoresearch_holdout 100% recall + structural_depth_score",
+        pass,
+        "Typed dead fn-pointer test trap and autoresearch v3 compositional holdout verified",
+        "Typed dead fn-pointer trap or autoresearch v3 compositional holdout failed",
+    )
+}
+
+pub fn check_dtc_081_round14_beta_ingress_firewall_and_bandit() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let beta_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("apps/beta/src/lib.rs"),
+        "pub fn r() { let _ = Router::new().route(\"/v1/x\", get(h)); }\n",
+        &core_pallets,
+    );
+    let ingress_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/dynamic-k8s.yml"),
+        "  routers:\n    sovereign-agent-http:\n      middlewares: [\"redirect-to-https\"]\n",
+        &srv_pallets,
+    );
+    let pub_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/lead.rs"),
+        "pub async fn execute_approved_outbox_job() { store.upsert_published_post(&post); }\n",
+        &core_pallets,
+    );
+    let bandit_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-core/src/outbox.rs"),
+        "impl OutboxStore { pub fn load_latest_bandit_context(&self) -> (u64, usize) { (0, 1) } }\n",
+        &core_pallets,
+    );
+    let pass = beta_bad
+        .iter()
+        .any(|f| f.rule_code == "REPO-BETA-ZERO-CLONE-001")
+        && ingress_bad
+            .iter()
+            .any(|f| f.rule_code == "INGRESS-CLOUDFLARED-BIJECTION-001")
+        && pub_bad
+            .iter()
+            .any(|f| f.rule_code == "AGENT-PUBLISH-FIREWALL-001")
+        && bandit_bad
+            .iter()
+            .any(|f| f.rule_code == "BANDIT-PROPENSITY-BASELINE-002");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-081",
+        "Round-14 Zero-Clone Beta, Cloudflared Ingress Bijection, Publish Firewall & Causal Snapshot Watchman",
+        "Asserts REPO-BETA-ZERO-CLONE-001, INGRESS-CLOUDFLARED-BIJECTION-001, AGENT-PUBLISH-FIREWALL-001, and BANDIT-PROPENSITY-BASELINE-002",
+        pass,
+        "All Round-14 beta-gate, ingress bijection, publish firewall & causal snapshot watchmen verified",
+        "One or more Round-14 watchmen blind",
+    )
+}

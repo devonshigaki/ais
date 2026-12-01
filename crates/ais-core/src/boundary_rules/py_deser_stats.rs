@@ -269,6 +269,19 @@ pub(super) fn check_py_deser_tmp_drop_and_stats(
                 ln,
             ));
         }
+        if prod_py.contains("oof_gtt_calibrated")
+            && prod_py.contains("logit_gtt")
+            && prod_py.contains("cal_g = LogisticRegression(")
+            && !prod_py.contains("in_logit_g")
+        {
+            findings.push(make_finding(
+                "STAT-CAL-SPLIT-INDEP-001",
+                Severity::High,
+                "Post-hoc OOF Platt calibration must fit on nested inner-fold logits (in_logit_g) rather than reusing pooled outer OOF splits",
+                file.to_path_buf(),
+                1,
+            ));
+        }
         let compact_stat: String = prod_py.chars().filter(|c| !c.is_whitespace()).collect();
         if compact_stat.contains("cross_val_score(")
             && (compact_stat.contains("StandardScaler().fit_transform(")

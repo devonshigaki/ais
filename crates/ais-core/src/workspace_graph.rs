@@ -470,10 +470,12 @@ fn place_crate_ring(
         }
         .to_string();
 
+        let color_group = color_group_for_member(&rel, c.archetype);
+
         out_clusters.push(TopologyCluster {
             id: format!("crate:{}", c.crate_name),
-            name: c.crate_name.clone(),
-            path: rel.clone(),
+            name: c.crate_name.to_owned(),
+            path: rel,
             archetype: archetype_str,
             instability: (c.instability * 1000.0).round() / 1000.0,
             ca_inbound: c.ca_inbound,
@@ -481,7 +483,7 @@ fn place_crate_ring(
             x: ring_r * theta.cos(),
             y: ring_r * theta.sin(),
             radius: cluster_rad,
-            color_group: color_group_for_member(&rel, c.archetype),
+            color_group,
         });
     }
     ring_r + max_rad + 140.0
@@ -548,8 +550,8 @@ fn append_pnpm_clusters(
         };
         clusters.push(TopologyCluster {
             id: format!("crate:{}", pkg.name),
-            name: pkg.name.clone(),
-            path: pkg.rel_dir.clone(),
+            name: pkg.name.to_owned(),
+            path: pkg.rel_dir.to_owned(),
             archetype: archetype.to_string(),
             instability: (inst * 1000.0).round() / 1000.0,
             ca_inbound: ca,
@@ -564,7 +566,7 @@ fn append_pnpm_clusters(
             .iter()
             .filter(|d| pnpm_names.contains(*d) && **d != pkg.name)
         {
-            pnpm_edges.push((pkg.name.clone(), dep.clone()));
+            pnpm_edges.push((pkg.name.to_owned(), dep.to_owned()));
         }
     }
     pnpm_edges
@@ -577,12 +579,12 @@ fn add_cluster_dep_edge(
     allowed_crate_deps: &mut HashMap<String, HashSet<String>>,
     edges: &mut Vec<TopologyEdge>,
 ) {
-    *degree_map.entry(src_id.clone()).or_insert(0) += 1;
-    *degree_map.entry(dst_id.clone()).or_insert(0) += 1;
+    *degree_map.entry(src_id.to_owned()).or_insert(0) += 1;
+    *degree_map.entry(dst_id.to_owned()).or_insert(0) += 1;
     allowed_crate_deps
-        .entry(src_id.clone())
+        .entry(src_id.to_owned())
         .or_default()
-        .insert(dst_id.clone());
+        .insert(dst_id.to_owned());
     edges.push(TopologyEdge {
         source: src_id,
         target: dst_id,

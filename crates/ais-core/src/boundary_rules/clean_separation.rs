@@ -2,6 +2,8 @@
 mod clean_separation_r10;
 #[path = "clean_separation_r13.rs"]
 mod clean_separation_r13;
+#[path = "clean_separation_r14.rs"]
+mod clean_separation_r14;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -50,6 +52,8 @@ pub(super) fn check_all(
     check_v1_5_hardening_rules(file, rel_str, content, findings);
     check_v1_6_round12_rules(file, rel_str, content, findings);
     clean_separation_r13::check_round13_rules(root, file, rel_str, content, pallets, findings);
+    clean_separation_r14::check_round14_rules(file, rel_str, content, findings);
+    check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
         check_commercial_cargo_dag(file, rel_str, content, findings);
         check_foundation_sync_parity(file, rel_str, content, findings);
@@ -1819,6 +1823,113 @@ fn check_v1_6_agent_gov_imap_bandit(
                 "BND-PROD-BETA-NETPOL-001",
                 Severity::High,
                 "Production agent-service scheduler must not couple BETA_API_URL with production SQLD_URL_COM",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+}
+
+fn check_v1_7_closedloop_outbox_auth_and_feed_rules(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    if rel_str.ends_with(".rs") {
+        let prod = strip_rust_line_comments_quote_aware(content);
+        if prod.contains("fn webhook_twenty_approval(")
+            && prod.contains("execute_approved_outbox_job(")
+        {
+            findings.push(make_finding(
+                "OUTBOX-SINGLE-FLIGHT-002",
+                Severity::Critical,
+                "webhook_twenty_approval must enqueue/trigger process_due_outbox_jobs instead of calling execute_approved_outbox_job directly",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+        if prod.contains("struct OutboxStore")
+            && prod.contains("fn claim_due_jobs(")
+            && (!prod.contains("TransactionBehavior::Immediate")
+                || (!prod.contains("status = 'Publishing'")
+                    && !prod.contains("status='Publishing'")))
+        {
+            findings.push(make_finding(
+                "OUTBOX-SINGLE-FLIGHT-002",
+                Severity::Critical,
+                "OutboxStore::claim_due_jobs must use TransactionBehavior::Immediate and reclaim stale Publishing leases",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+        if prod.contains("fn verify_reports_bearer(") && prod.contains(".reports_api_token()") {
+            findings.push(make_finding(
+                "SEC-ENTITY-BEARER-SCOPE-001",
+                Severity::Critical,
+                "verify_reports_bearer must scope bearer tokens per entity via reports_api_token(entity)",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+        if prod.contains("fn webhook_agreements_request(")
+            && !prod.contains("verify_agreements_webhook(")
+        {
+            findings.push(make_finding(
+                "INGRESS-ROUTE-BIJECTION-001",
+                Severity::Critical,
+                "webhook_agreements_request must verify HMAC + ReplayGuard under dedicated agreements scope via verify_agreements_webhook",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+        if prod.contains("struct SocialRateGovernor")
+            && prod.contains("fn try_acquire_slot(")
+            && !prod.contains("TransactionBehavior::Immediate")
+        {
+            findings.push(make_finding(
+                "SQLITE-TXN-IMMEDIATE-001",
+                Severity::High,
+                "SocialRateGovernor::try_acquire_slot must use TransactionBehavior::Immediate",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+        if prod.contains("let _ = select_arm_thompson_with_propensity(") {
+            findings.push(make_finding(
+                "BANDIT-CLOSED-LOOP-001",
+                Severity::High,
+                "Scheduler must persist and use select_arm_thompson_with_propensity decision instead of discarding it",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+        if prod.contains("struct GovernorInner")
+            && prod.contains("try_rent_slot")
+            && (!prod.contains("current_thermal_mode") || prod.contains("last_temps_c: [f64; 2]"))
+        {
+            findings.push(make_finding(
+                "GOV-THERMAL-CLOSEDLOOP-001",
+                Severity::Critical,
+                "GovernorInner must gate slots on live current_thermal_mode and Option<[f64; 2]> cold-boot temperatures",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if (rel_str.ends_with(".ts") || rel_str.ends_with(".tsx"))
+        && (content.contains("SOVEREIGN_AGENT_FEED_URL") || content.contains("upstreamXyzUrl"))
+    {
+        let missing_xyz = content.contains("upstreamXyzUrl")
+            && (!content.contains("freshcredit\\.xyz\\/") && !content.contains("sanitizeXyzUrl")
+                || (content.contains("<a") && !content.contains("noopener noreferrer")));
+        let missing_array_guard =
+            content.contains("blocks_json") && !content.contains("Array.isArray");
+        if missing_xyz || missing_array_guard {
+            findings.push(make_finding(
+                "WEB-AGENT-FEED-SAFE-001",
+                Severity::High,
+                "Agent blog feed renderer must validate https://freshcredit.xyz/ links (noopener noreferrer) and Array.isArray(blocks_json)",
                 file.to_path_buf(),
                 1,
             ));

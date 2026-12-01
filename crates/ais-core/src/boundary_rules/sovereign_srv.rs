@@ -1085,11 +1085,11 @@ fn check_srv_host_hw_and_cf(
     if rel_str.ends_with("infra/k8s/dynamic-k8s.yml") {
         if let Some(pos) = content.find("sovereign-agent-http:") {
             let slice: String = content[pos..].chars().take(480).collect();
-            if !slice.contains("redirect-to-https") {
+            if !slice.contains("edge-limits") && !slice.contains("edge-core-limits") {
                 findings.push(make_finding(
                     "BND-ENT-011",
                     Severity::High,
-                    "dynamic-k8s.yml sovereign-agent-http router must enforce redirect-to-https",
+                    "dynamic-k8s.yml sovereign-agent-http router must enforce edge-limits (never redirect-to-https behind cloudflared)",
                     file.to_path_buf(),
                     1,
                 ));
@@ -2237,6 +2237,32 @@ fn check_v14_srv_mail_gpu_sablier_deploy(
                 file.to_path_buf(),
                 1,
             ));
+        }
+        if !prod.contains("current_thermal_mode")
+            || !prod.contains("Option<[f64; 2]>")
+            || !prod.contains("is_valid_governor_tenant")
+        {
+            findings.push(make_finding(
+                "GOV-THERMAL-CLOSEDLOOP-001",
+                Severity::Critical,
+                "gpu_governor.rs must gate rent/lease/wake on current_thermal_mode, initialize Option<[f64; 2]> temps, and allowlist tenants",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("infra/k8s/dynamic-k8s.yml") {
+        if let Some(pos) = content.find("sovereign-agent-https:") {
+            let slice: String = content[pos..].chars().take(480).collect();
+            if !slice.contains("/webhooks/agreements/request/") {
+                findings.push(make_finding(
+                    "INGRESS-ROUTE-BIJECTION-001",
+                    Severity::High,
+                    "dynamic-k8s.yml sovereign-agent-https router missing /webhooks/agreements/request/",
+                    file.to_path_buf(),
+                    1,
+                ));
+            }
         }
     }
     if rel_str.ends_with("infra/k8s/02-network-policies.yaml") {

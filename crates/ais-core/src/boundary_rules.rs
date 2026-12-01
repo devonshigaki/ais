@@ -80,6 +80,7 @@ fn is_test_or_vendor(rel_str: &str) -> bool {
         || lower.contains("crates/ais-core/src/doctor/")
         || lower.contains("crates/ais-core/src/boundary_rules")
         || lower.ends_with("crates/ais-core/src/autoresearch_scanner.rs")
+        || lower.ends_with("crates/ais-core/src/autoresearch_holdout.rs")
         || lower.ends_with("_test.rs")
         || lower.ends_with("_tests.rs")
 }
@@ -97,6 +98,7 @@ pub fn scan_file_boundaries(
 
     check_k8s_manifest_file(file, &rel_str, content, &mut findings);
     check_lean_formal_file(root, file, &rel_str, content, &mut findings);
+    check_tlc_formal_file(file, &rel_str, content, &mut findings);
     check_hpke_pinning_file(file, &rel_str, content, &mut findings);
     check_raw_http_file(file, &rel_str, content, &mut findings);
     check_rust_unsafe_and_fd_hygiene(file, &rel_str, content, &mut findings);
@@ -470,6 +472,70 @@ fn check_toolchain_parity_and_split_brain(
             Severity::High,
             "Both ais-core and sim-core vendored without scripts/sync-foundations.sh parity contract",
             root.join("crates/ais-core/src/lib.rs"),
+            1,
+        ));
+    }
+    if has_ais {
+        let lib_ok = fs::read_to_string(root.join("crates/ais-core/src/lib.rs"))
+            .is_ok_and(|s| s.contains("AIS_SOURCE_MERKLE_HEX"));
+        if !lib_ok || !root.join("crates/ais-core/build.rs").is_file() {
+            findings.push(make_finding(
+                "AIS-SPLIT-BRAIN-LOCK-002",
+                Severity::High,
+                "crates/ais-core must pin AIS_SOURCE_MERKLE_HEX via build.rs for split-brain lock verification",
+                root.join("crates/ais-core/src/lib.rs"),
+                1,
+            ));
+        }
+    }
+    let is_repo_root = root.join(".git").exists()
+        && (root.join("Cargo.toml").is_file() || root.join("package.json").is_file());
+    if is_repo_root {
+        if !root.join("ais.yaml").is_file() {
+            findings.push(make_finding(
+                "CLEAN-SEP-9REPO-TOTALITY-001",
+                Severity::High,
+                "Managed repository root missing governance ais.yaml manifest",
+                root.join("ais.yaml"),
+                1,
+            ));
+        }
+        if let Ok(gi) = fs::read_to_string(root.join(".gitignore")) {
+            if !gi.contains(".ais") {
+                findings.push(make_finding(
+                    "CLEAN-SEP-9REPO-TOTALITY-001",
+                    Severity::Medium,
+                    ".gitignore must ignore .ais/ runtime cache directory",
+                    root.join(".gitignore"),
+                    1,
+                ));
+            }
+        }
+    }
+}
+
+fn check_tlc_formal_file(file: &Path, rel_str: &str, content: &str, findings: &mut Vec<Finding>) {
+    if rel_str.ends_with(".cfg")
+        && content.contains("SYMMETRY")
+        && (content.contains("PROPERTY") || content.contains("Eventual"))
+    {
+        findings.push(make_finding(
+            "FORMAL-TLC-BOUND-001",
+            Severity::High,
+            "TLC .cfg combines SYMMETRY with temporal PROPERTY liveness (unsound under TLC symmetry reduction)",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with(".tla")
+        && content.contains("ByzantineInjectMsg")
+        && !content.contains("msg \\notin networkMsgs")
+    {
+        findings.push(make_finding(
+            "FORMAL-TLC-BOUND-001",
+            Severity::High,
+            "ByzantineInjectMsg must deduplicate (msg \\notin networkMsgs) and bound redundant unattested packets to avoid TLC state explosion",
+            file.to_path_buf(),
             1,
         ));
     }
@@ -1469,6 +1535,7 @@ fn check_rust_pkg_and_test_vacuity(
         || lower.contains("crates/ais-core/src/doctor/")
         || lower.contains("crates/ais-core/src/boundary_rules")
         || lower.ends_with("crates/ais-core/src/autoresearch_scanner.rs")
+        || lower.ends_with("crates/ais-core/src/autoresearch_holdout.rs")
         || lower.ends_with("crates/ais-core/src/meta.rs")
         || !rel_str.ends_with(".rs")
     {

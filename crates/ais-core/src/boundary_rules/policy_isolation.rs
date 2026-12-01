@@ -22,6 +22,7 @@ pub(super) fn check_cross_repo_and_hpke_and_dsp(
         && !is_test_or_vendor(rel_str)
         && !rel_str.contains("crates/ais-core/src/boundary_rules")
         && !rel_str.ends_with("crates/ais-core/src/autoresearch_scanner.rs")
+        && !rel_str.ends_with("crates/ais-core/src/autoresearch_holdout.rs")
         && !rel_str.starts_with("crates/ais-core/src/doctor/")
     {
         let scan_text = if rel_str.ends_with(".py") {
@@ -251,6 +252,19 @@ fn check_python_hpke_sandbox_and_gina(
             "AUTO-SANDBOX-004",
             Severity::High,
             "Autoresearch prepare.py PEP 578 BANNED_EV must block sys._getframe, gc.get_*, os.fwalk, and glob.glob",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+
+    if fname == "prepare.py"
+        && prod_py.contains("def _check_candidate_ast_node(")
+        && (!prod_py.contains("allowed_open_call_ids") || !prod_py.contains("(deny file-write*)"))
+    {
+        findings.push(make_finding(
+            "AUTO-SANDBOX-OPEN-ALIAS-006",
+            Severity::Critical,
+            "prepare.py must block first-class open() aliases / in_path reassignment and enforce XNU (deny file-write*)",
             file.to_path_buf(),
             1,
         ));

@@ -24,8 +24,12 @@ pub struct EvasionProbeResult {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ScannerAutoresearchReport {
     pub evaluator_sha256: String,
+    pub holdout_sha256: String,
     pub true_positives: usize,
     pub total_evasion_probes: usize,
+    pub holdout_true_positives: usize,
+    pub holdout_total: usize,
+    pub structural_depth_score: f64,
     pub false_positives: usize,
     pub total_clean_probes: usize,
     pub recall: f64,
@@ -2566,6 +2570,122 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
             "AI-LOCAL-CORPUS-ENFORCE-002",
         ),
         (
+            "EVADE-ROUND14-BETA-DUPLICATE-ROUTER",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("apps/beta/src/lib.rs"),
+                "pub fn r() { let _ = Router::new().route(\"/v1/x\", get(h)); }\n",
+                &core_pallets,
+            ),
+            "REPO-BETA-ZERO-CLONE-001",
+        ),
+        (
+            "EVADE-ROUND14-SIM-DIR-STALE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("scripts/sync-foundations.sh"),
+                "SIM_DIR=\"${DEV_DIR}/simulator\"\n",
+                &core_pallets,
+            ),
+            "CLEAN-SEP-SIM-IN-RESEARCH-002",
+        ),
+        (
+            "EVADE-ROUND14-INGRESS-CLOUDFLARED-LOOP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/k8s/dynamic-k8s.yml"),
+                "  routers:\n    sovereign-agent-http:\n      entryPoints: [\"web\"]\n      middlewares: [\"redirect-to-https\"]\n",
+                &srv_pallets,
+            ),
+            "INGRESS-CLOUDFLARED-BIJECTION-001",
+        ),
+        (
+            "EVADE-ROUND14-INGRESS-MEDIA-BIJECTION",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/k8s/dynamic-k8s.yml"),
+                "  routers:\n    sovereign-agent-media-fc-com-https:\n      entryPoints: [\"websecure\"]\n",
+                &srv_pallets,
+            ),
+            "INGRESS-CLOUDFLARED-BIJECTION-001",
+        ),
+        (
+            "EVADE-ROUND14-PUBLISH-FIREWALL-BYPASS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/lead.rs"),
+                "pub async fn execute_approved_outbox_job() { store.upsert_published_post(&post); }\n",
+                &core_pallets,
+            ),
+            "AGENT-PUBLISH-FIREWALL-001",
+        ),
+        (
+            "EVADE-ROUND14-DOCUMENSO-EPHEMERAL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-service/src/lib.rs"),
+                "async fn webhook_documenso() { let _ = st.report_tx.try_send(env); }\n",
+                &core_pallets,
+            ),
+            "AGENT-PUBLISH-FIREWALL-001",
+        ),
+        (
+            "EVADE-ROUND14-BANDIT-FAKE-BASELINE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-core/src/outbox.rs"),
+                "impl OutboxStore { pub fn load_latest_bandit_context(&self) -> (u64, usize) { (0, 1) } }\n",
+                &core_pallets,
+            ),
+            "BANDIT-PROPENSITY-BASELINE-002",
+        ),
+        (
+            "EVADE-ROUND14-CAL-V1-BEARER",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/lead.rs"),
+                "pub async fn audit() { let _ = client.get(format!(\"{u}/api/v1/bookings\")).bearer_auth(tok); }\n",
+                &core_pallets,
+            ),
+            "CAL-API-V1-V2-AUTH-PARITY-001",
+        ),
+        (
+            "EVADE-ROUND14-GOV-TOKEN-OPTIONAL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/meet/src/main.rs"),
+                "async fn rent() -> Option<String> { let _ = format!(\"{u}/v1/gpu/rent\"); None }\n",
+                &core_pallets,
+            ),
+            "SRV-GOV-TOKEN-MANDATORY-002",
+        ),
+        (
+            "EVADE-ROUND14-TWENTY-DEPLOY-CLI",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("scripts/deploy-local.sh"),
+                "npx twenty deploy\n",
+                &core_pallets,
+            ),
+            "TWENTY-CLI-APPLY-002",
+        ),
+        (
+            "EVADE-ROUND14-NETPOL-CRM-INGRESS",
+            crate::entity_isolation::check_netpol_entity_symmetry(
+                Path::new("02-network-policies.yaml"),
+                "kind: NetworkPolicy\nmetadata:\n  name: entity-strict-isolation\n  namespace: freshcredit-org\nspec:\n  egress:\n    - to:\n        - podSelector: { matchLabels: { app: sovereign-agent } }\n      ports: [{ port: 8080 }]\n---\nkind: NetworkPolicy\nmetadata:\n  name: protect-sovereign-agent\n  namespace: sovereign-system\nspec:\n  ingress:\n    - from:\n        - podSelector: { matchLabels: { app: traefik } }\n  egress: []\n",
+            ),
+            "K8S-NETPOL-EGRESS-BIJECTION-001",
+        ),
+        (
+            "EVADE-ROUND14-MARKETING-SECRET-MISSING",
+            crate::entity_isolation::check_marketing_form_secret_pairing(
+                Path::new("07-marketing.yaml"),
+                "apiVersion: apps/v1\nkind: Deployment\nspec:\n  template:\n    spec:\n      containers:\n        - env:\n            - name: SOVEREIGN_AGENT_FORM_URL\n              value: \"http://sovereign-agent:8080\"\n",
+            ),
+            "K8S-NETPOL-EGRESS-BIJECTION-001",
+        ),
+        (
             "EVADE-ROUND13-GOV-NO-TOKEN-TIMEOUT",
             crate::boundary_rules::scan_file_boundaries(
                 Path::new("."),
@@ -2679,7 +2799,10 @@ pub fn run_scanner_autoresearch(
     let start = Instant::now();
     let deadline = Duration::from_secs(budget_secs.max(1));
     let eval_sha = compute_scanner_evaluator_sha256();
+    let holdout_sha = crate::autoresearch_holdout::compute_holdout_evaluator_sha256();
     let (fp, total_clean) = eval_clean_corpus();
+    let (hold_tp, hold_total, structural_depth_score, hold_missed) =
+        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(seed);
     let (final_tp, final_total, final_missed) = {
         let mut iter = 0u64;
         let mut worst_tp = usize::MAX;
@@ -2702,17 +2825,27 @@ pub fn run_scanner_autoresearch(
         }
     };
 
-    let recall = if final_total > 0 {
-        final_tp as f64 / final_total as f64
+    let mut all_missed = final_missed;
+    for hid in hold_missed {
+        all_missed.push(EvasionProbeResult {
+            id: hid,
+            expected_rule: "HOLDOUT-V3".to_string(),
+            detected: false,
+        });
+    }
+    let total_tp_all = final_tp + hold_tp;
+    let total_probes_all = final_total + hold_total;
+    let recall = if total_probes_all > 0 {
+        total_tp_all as f64 / total_probes_all as f64
     } else {
         1.0
     };
-    let precision = if final_tp + fp > 0 {
-        final_tp as f64 / (final_tp + fp) as f64
+    let precision = if total_tp_all + fp > 0 {
+        total_tp_all as f64 / (total_tp_all + fp) as f64
     } else {
         1.0
     };
-    let score = recall - (fp as f64 * 0.5);
+    let score = (0.7 * recall + 0.3 * structural_depth_score) - (fp as f64 * 0.5);
     let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
 
     if record_tsv {
@@ -2725,18 +2858,20 @@ pub fn run_scanner_autoresearch(
             if need_hdr {
                 let _ = writeln!(
                     f,
-                    "eval_sha256\tscore\trecall\tprecision\ttp\ttotal\tfp\telapsed_ms"
+                    "eval_sha256\tholdout_sha256\tscore\tdepth\trecall\tprecision\ttp\ttotal\tfp\telapsed_ms"
                 );
             }
             let _ = writeln!(
                 f,
-                "{}\t{:.4}\t{:.4}\t{:.4}\t{}\t{}\t{}\t{:.2}",
+                "{}\t{}\t{:.4}\t{:.4}\t{:.4}\t{:.4}\t{}\t{}\t{}\t{:.2}",
                 &eval_sha[..12],
+                &holdout_sha[..12],
                 score,
+                structural_depth_score,
                 recall,
                 precision,
-                final_tp,
-                final_total,
+                total_tp_all,
+                total_probes_all,
                 fp,
                 elapsed_ms
             );
@@ -2745,15 +2880,19 @@ pub fn run_scanner_autoresearch(
 
     ScannerAutoresearchReport {
         evaluator_sha256: eval_sha,
+        holdout_sha256: holdout_sha,
         true_positives: final_tp,
         total_evasion_probes: final_total,
+        holdout_true_positives: hold_tp,
+        holdout_total: hold_total,
+        structural_depth_score,
         false_positives: fp,
         total_clean_probes: total_clean,
         recall,
         precision,
         score,
         elapsed_ms,
-        missed_probes: final_missed,
+        missed_probes: all_missed,
     }
 }
 

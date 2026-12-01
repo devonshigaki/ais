@@ -639,6 +639,8 @@ pub fn scan_entity_isolation_unconditional(root: &Path) -> Vec<Finding> {
             findings.extend(check_sablier_coldstart_and_scanner_sink(p, &content));
         } else if p.file_name().and_then(|n| n.to_str()) == Some("04-entity-satellites.yaml") {
             findings.extend(check_sablier_coldstart_and_scanner_sink(p, &content));
+        } else if p.file_name().and_then(|n| n.to_str()) == Some("07-marketing.yaml") {
+            findings.extend(check_marketing_form_secret_pairing(p, &content));
         }
     }
 
@@ -1027,6 +1029,67 @@ pub fn check_netpol_entity_symmetry(path: &Path, content: &str) -> Vec<Finding> 
                     "K8S-NETPOL-EGRESS-BIJECTION-001",
                     Severity::High,
                     "protect-sovereign-agent permits egress to freshcredit-org/substrate-node-bob:9944 without reciprocal ingress in protect-substrate-bob",
+                    path.to_path_buf(),
+                    1,
+                )
+                .with_confidence(Confidence::new(0.97)),
+            );
+        }
+    }
+    if content.contains("name: protect-sovereign-agent")
+        && content.contains("entity-strict-isolation")
+    {
+        if let Some(agent_pol) = docs.iter().find(|d| {
+            yaml_has_exact_kv(d, "kind", "NetworkPolicy")
+                && yaml_has_exact_kv(d, "name", "protect-sovereign-agent")
+        }) {
+            let ingress_sec = agent_pol
+                .split("ingress:")
+                .nth(1)
+                .and_then(|s| s.split("egress:").next())
+                .unwrap_or("");
+            for (ns, req_app) in [
+                ("freshcredit-org", "crm-org"),
+                ("freshcredit-xyz", "crm-xyz"),
+                ("zaplit", "crm-zaplit"),
+                ("personal-tism", "crm-tism"),
+            ] {
+                let ns_egresses = docs.iter().any(|d| {
+                    yaml_has_exact_kv(d, "name", "entity-strict-isolation")
+                        && yaml_has_exact_kv(d, "namespace", ns)
+                        && d.contains("sovereign-agent")
+                        && d.contains("8080")
+                });
+                if ns_egresses && !ingress_sec.contains(req_app) {
+                    findings.push(
+                        Finding::new(
+                            "K8S-NETPOL-EGRESS-BIJECTION-001",
+                            Severity::Critical,
+                            format!(
+                                "Namespace `{ns}` egresses to sovereign-agent:8080 without reciprocal `{req_app}` ingress in protect-sovereign-agent"
+                            ),
+                            path.to_path_buf(),
+                            1,
+                        )
+                        .with_confidence(Confidence::new(0.98)),
+                    );
+                }
+            }
+        }
+    }
+    findings
+}
+
+/// Checks `07-marketing.yaml` for `SOVEREIGN_AGENT_FORM_URL` <-> `FORMS_WEBHOOK_SECRET` pairing.
+pub fn check_marketing_form_secret_pairing(path: &Path, content: &str) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    for doc in content.split("\n---") {
+        if doc.contains("SOVEREIGN_AGENT_FORM_URL") && !doc.contains("FORMS_WEBHOOK_SECRET") {
+            findings.push(
+                Finding::new(
+                    "K8S-NETPOL-EGRESS-BIJECTION-001",
+                    Severity::High,
+                    "Deployment configures SOVEREIGN_AGENT_FORM_URL without FORMS_WEBHOOK_SECRET (webhook forwarder stays disabled)",
                     path.to_path_buf(),
                     1,
                 )

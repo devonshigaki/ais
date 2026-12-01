@@ -1328,8 +1328,9 @@ fn run_autoresearch(
         seed,
         !verify_power,
     );
-    let passed =
-        report.false_positives == 0 && report.true_positives == report.total_evasion_probes;
+    let passed = report.false_positives == 0
+        && report.true_positives == report.total_evasion_probes
+        && report.holdout_true_positives == report.holdout_total;
     if json {
         println!(
             "{}",
@@ -1340,10 +1341,15 @@ fn run_autoresearch(
         println!("║   AIS ADVERSARIAL SCANNER EVASION AUTORESEARCH                   ║");
         println!("╚══════════════════════════════════════════════════════════════════╝\n");
         println!("evaluator_sha256: {}", report.evaluator_sha256);
+        println!("holdout_sha256:   {}", report.holdout_sha256);
         println!(
-            "true_positives:   {}/{}",
-            report.true_positives, report.total_evasion_probes
+            "true_positives:   {}/{} (holdout: {}/{})",
+            report.true_positives,
+            report.total_evasion_probes,
+            report.holdout_true_positives,
+            report.holdout_total
         );
+        println!("structural_depth: {:.4}", report.structural_depth_score);
         println!(
             "false_positives:  {}/{}",
             report.false_positives, report.total_clean_probes

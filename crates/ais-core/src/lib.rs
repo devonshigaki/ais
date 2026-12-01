@@ -31,6 +31,8 @@ pub use rust_health::*;
 
 pub mod allure;
 pub use allure::*;
+pub mod autoresearch_holdout;
+pub use autoresearch_holdout::*;
 pub mod autoresearch_scanner;
 pub use autoresearch_scanner::*;
 pub mod boundary_rules;

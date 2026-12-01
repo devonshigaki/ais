@@ -554,7 +554,10 @@ fn strip_dead_fn_pointer_bindings(clean_test: &str) -> String {
     let mut out = String::with_capacity(clean_test.len());
     for stmt in clean_test.split_inclusive(';') {
         let t = stmt.trim();
-        if t.contains("as fn(") || t.contains("as unsafe fn(") {
+        if t.contains("as fn(")
+            || t.contains("as unsafe fn(")
+            || ((t.contains(": fn(") || t.contains(": unsafe fn(")) && t.contains('='))
+        {
             continue;
         }
         out.push_str(stmt);
