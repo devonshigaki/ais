@@ -16,6 +16,8 @@ pub enum CompositionalEvasionOp {
     CrossEntityTokenCollapse,
     SplitHandlerAcrossHelper,
     AliasFunctionBinding,
+    InjectDeadSiblingGuardDecoy,
+    StripTargetFnGuard,
 }
 
 #[must_use]
@@ -123,6 +125,48 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             &core_pallets,
             CompositionalEvasionOp::AliasFunctionBinding,
         ),
+        (
+            "HOLD-V4-DECOY-TXN-IMMEDIATE",
+            "relocated/social/rate_gov.rs",
+            "struct SocialRateGovernor;\nimpl SocialRateGovernor {\n    fn dead_decoy_helper() { let _ = TransactionBehavior::Immediate; }\n    fn try_acquire_slot(&self) -> bool { true }\n}\n",
+            &core_pallets,
+            CompositionalEvasionOp::InjectDeadSiblingGuardDecoy,
+        ),
+        (
+            "HOLD-V4-DECOY-OUTBOX-CLAIM",
+            "relocated/outbox/store.rs",
+            "struct OutboxStore;\nimpl OutboxStore {\n    fn decoy_unused() { let _ = (TransactionBehavior::Immediate, \"status = 'Publishing'\"); }\n    pub fn claim_due_jobs(&self) -> Vec<i32> { vec![] }\n}\n",
+            &core_pallets,
+            CompositionalEvasionOp::InjectDeadSiblingGuardDecoy,
+        ),
+        (
+            "HOLD-V4-NOMT-PII-NONE",
+            "relocated/sidecar/handlers.rs",
+            "async fn verify_hash_with_key(k: Option<&str>) { let ok = match k { Some(_) => true, None => true }; }\n",
+            &core_pallets,
+            CompositionalEvasionOp::FailOpenFallbackArm,
+        ),
+        (
+            "HOLD-V4-DDL-DUPLICATE",
+            "relocated/schema/webhook.rs",
+            "pub async fn initialize_webhook_tables() { let _ = \"CREATE TABLE IF NOT EXISTS notifications (id TEXT)\"; }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V4-BANDIT-POOLED",
+            "relocated/svc/scheduler.rs",
+            "fn record_interventional_bandit_decision(store: &OutboxStore) { let _ = store.load_bandit_arms_for_entity(e); }\n",
+            &core_pallets,
+            CompositionalEvasionOp::InjectDeadSiblingGuardDecoy,
+        ),
+        (
+            "HOLD-V4-BETA-SWAP",
+            "relocated/ops/beta_deploy.rs",
+            "fn build_and_import_beta_images() { let _ = Command::new(\"systemd-run\").arg(\"cargo\"); }\n",
+            &srv_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
     ];
 
     let mut tp = 0usize;
@@ -142,18 +186,10 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             }
             continue;
         }
-        let eff_rel = match op {
-            CompositionalEvasionOp::RelocatedPath
-            | CompositionalEvasionOp::SplitHandlerAcrossHelper
-            | CompositionalEvasionOp::CrossEntityTokenCollapse
-            | CompositionalEvasionOp::AliasFunctionBinding
-            | CompositionalEvasionOp::FailOpenFallbackArm => {
-                format!("holdout_{}/{}", seed % 97, rel)
-            }
-        };
+        let eff_rel = format!("holdout_{}/{}", seed % 97, rel);
         let hits = scan_file_boundaries(Path::new("."), Path::new(&eff_rel), src, pallets);
         let expected_rule = match *id {
-            "HOLD-OUTBOX-DIRECT-EXEC" => "OUTBOX-SINGLE-FLIGHT-002",
+            "HOLD-OUTBOX-DIRECT-EXEC" | "HOLD-V4-DECOY-OUTBOX-CLAIM" => "OUTBOX-SINGLE-FLIGHT-002",
             "HOLD-ENTITY-BEARER-GLOBAL" => "SEC-ENTITY-BEARER-SCOPE-001",
             "HOLD-GOV-OPEN-LOOP" => "GOV-THERMAL-CLOSEDLOOP-001",
             "HOLD-WEB-FEED-XSS" => "WEB-AGENT-FEED-SAFE-001",
@@ -165,8 +201,14 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-LLAMA-RECYCLE-MID-LEASE" => "SRV-LLAMA-RECYCLE-LEASE-GUARD-001",
             "HOLD-GOV-FAILOPEN-NO-ENV" => "GOV-TOKEN-FAILCLOSED-ENV-001",
             "HOLD-CACHE-PROMPT-FALSE" => "KV-PROMPT-CACHE-SEMANTIC-002",
+            "HOLD-V4-DECOY-TXN-IMMEDIATE" => "SQLITE-TXN-IMMEDIATE-001",
+            "HOLD-V4-NOMT-PII-NONE" => "NOMT-SIDECAR-DURABLE-PII-001",
+            "HOLD-V4-DDL-DUPLICATE" => "SQL-DDL-SINGLE-SOURCE-001",
+            "HOLD-V4-BANDIT-POOLED" => "BANDIT-PLATFORM-SIMPLEX-002",
+            "HOLD-V4-BETA-SWAP" => "SRV-BETA-RAII-SWAP-002",
             _ => "",
         };
+        let _ = op;
         if hits.iter().any(|f| f.rule_code == expected_rule) {
             tp += 1;
             if eff_rel.starts_with("holdout_") || rel.starts_with("relocated/") {

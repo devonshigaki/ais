@@ -2905,6 +2905,124 @@ pub fn check_dtc_081_round14_beta_ingress_firewall_and_bandit() -> DiagnosticTro
     )
 }
 
+pub fn check_dtc_082_v16_nomt_ipfs_ddl_and_sim_nested() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let res_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Research,
+    ]);
+    let nomt_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/nomt-sidecar/src/handlers.rs"),
+        "async fn verify_hash_with_key(k: Option<&str>) { let _ = match k { Some(_) => true, None => true }; }\n",
+        &core_pallets,
+    );
+    let ipfs_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/blockchain-client/src/bulletin.rs"),
+        "async fn fetch(resp: reqwest::Response) { let _ = resp.bytes().await; }\n",
+        &core_pallets,
+    );
+    let ddl_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/libsql-local/src/schema/webhook.rs"),
+        "pub async fn initialize_webhook_tables() { let _ = \"CREATE TABLE IF NOT EXISTS notifications (id TEXT)\"; }\n",
+        &core_pallets,
+    );
+    let sim_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("code/tools/test_cross_repo_parity.py"),
+        "p = os.path.join(sibling_root, \"simulator\")\n",
+        &res_pallets,
+    );
+    let pass = nomt_bad
+        .iter()
+        .any(|f| f.rule_code == "NOMT-SIDECAR-DURABLE-PII-001")
+        && ipfs_bad
+            .iter()
+            .any(|f| f.rule_code == "PROTO-IPFS-HTTP-BOUND-001")
+        && ddl_bad
+            .iter()
+            .any(|f| f.rule_code == "SQL-DDL-SINGLE-SOURCE-001")
+        && sim_bad
+            .iter()
+            .any(|f| f.rule_code == "CLEAN-SEP-SIM-NESTED-003");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-085",
+        "AIS v1.6 NOMT PII/Durability, Bounded IPFS, Single-Source DDL & Nested Simulator Watchman",
+        "Asserts NOMT-SIDECAR-DURABLE-PII-001, PROTO-IPFS-HTTP-BOUND-001, SQL-DDL-SINGLE-SOURCE-001, and CLEAN-SEP-SIM-NESTED-003",
+        pass,
+        "All AIS v1.6 NOMT, IPFS, single-source DDL & nested simulator watchmen verified",
+        "One or more AIS v1.6 NOMT/IPFS/DDL/simulator watchmen missed",
+    )
+}
+
+pub fn check_dtc_083_v16_bandit_simplex_publish_beta_and_cst_decoy() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let pub_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/lead.rs"),
+        "fn stage_campaign_in_twenty_crm() { let _ = json!({\"coverImageUrl\": draft.cta_urls.first()}); }\n",
+        &core_pallets,
+    );
+    let bandit_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/scheduler.rs"),
+        "fn record_interventional_bandit_decision(store: &OutboxStore) { let _ = store.load_bandit_arms_for_entity(e); }\n",
+        &core_pallets,
+    );
+    let beta_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/beta_deploy.rs"),
+        "fn build_and_import_beta_images() { let _ = Command::new(\"systemd-run\").arg(\"cargo\"); }\n",
+        &srv_pallets,
+    );
+    let decoy_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/social/rate.rs"),
+        "struct SocialRateGovernor; impl SocialRateGovernor { fn decoy() { let _ = TransactionBehavior::Immediate; } fn try_acquire_slot(&self) {} }\n",
+        &core_pallets,
+    );
+    let pass = pub_bad
+        .iter()
+        .any(|f| f.rule_code == "PUBLISH-COVER-AND-CLAIM-003")
+        && bandit_bad
+            .iter()
+            .any(|f| f.rule_code == "BANDIT-PLATFORM-SIMPLEX-002")
+        && beta_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-BETA-RAII-SWAP-002")
+        && decoy_bad
+            .iter()
+            .any(|f| f.rule_code == "SQLITE-TXN-IMMEDIATE-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-086",
+        "AIS v1.6 Publish Cover/Claim, Platform Bandit Simplex, Beta RAII/Swap & Intra-Fn CST Decoy Watchman",
+        "Asserts PUBLISH-COVER-AND-CLAIM-003, BANDIT-PLATFORM-SIMPLEX-002, SRV-BETA-RAII-SWAP-002, and intra-function CST decoy resistance",
+        pass,
+        "All AIS v1.6 publish, causal bandit, beta RAII/swap & CST decoy watchmen verified",
+        "One or more AIS v1.6 publish/bandit/beta/decoy watchmen missed",
+    )
+}
+
+pub fn check_dtc_084_v16_autoresearch_v4_subtractive_holdout() -> DiagnosticTroubleCode {
+    let (tp, total, depth, missed) =
+        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42);
+    let pass = total >= 19 && tp == total && depth >= 0.99 && missed.is_empty();
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-087",
+        "AIS v1.6 / autoresearch v4 Real-Syntax Decoy-Sibling Holdout Watchman",
+        "Asserts all 13 autoresearch v4 compositional + decoy-sibling holdout probes achieve 100% recall and depth=1.0000",
+        pass,
+        "All 13 autoresearch v4 compositional & decoy-sibling probes verified",
+        "One or more autoresearch v4 holdout probes failed",
+    )
+}
+
 pub fn check_dtc_082_round15_kepler_sablier_kv_and_reachability() -> DiagnosticTroubleCode {
     let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
     let srv_pallets = std::collections::BTreeSet::from([

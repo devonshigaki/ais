@@ -659,6 +659,7 @@ pub fn build_daemon_router(state: DaemonState) -> Router {
         .route("/api/agents/pulse", post(agent_pulse_handler))
         .route("/events/pulse", get(pulse_sse_handler))
         .route("/mcp", get(mcp_get_handler).post(mcp_http_handler))
+        .layer(axum::extract::DefaultBodyLimit::max(MAX_DAEMON_BODY_BYTES))
         .layer(RequestBodyLimitLayer::new(MAX_DAEMON_BODY_BYTES))
         .layer(cors)
         .layer(middleware::from_fn(loopback_guard_middleware))

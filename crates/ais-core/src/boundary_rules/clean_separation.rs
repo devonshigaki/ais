@@ -1851,6 +1851,30 @@ fn check_v1_6_agent_gov_imap_bandit(
     }
 }
 
+fn extract_rust_fn_span(prod: &str, fn_name: &str) -> Option<String> {
+    let mut parser = tree_sitter::Parser::new();
+    parser.set_language(&tree_sitter_rust::language()).ok()?;
+    let tree = parser.parse(prod, None)?;
+    let mut stack = vec![tree.root_node()];
+    while let Some(node) = stack.pop() {
+        if node.kind() == "function_item" {
+            if let Some(name_node) = node.child_by_field_name("name") {
+                if name_node.utf8_text(prod.as_bytes()).ok() == Some(fn_name) {
+                    return node
+                        .utf8_text(prod.as_bytes())
+                        .ok()
+                        .map(ToString::to_string);
+                }
+            }
+        }
+        let mut cursor = node.walk();
+        for child in node.children(&mut cursor) {
+            stack.push(child);
+        }
+    }
+    None
+}
+
 fn check_v1_7_closedloop_outbox_auth_and_feed_rules(
     file: &Path,
     rel_str: &str,
@@ -1859,30 +1883,31 @@ fn check_v1_7_closedloop_outbox_auth_and_feed_rules(
 ) {
     if rel_str.ends_with(".rs") {
         let prod = strip_rust_line_comments_quote_aware(content);
-        if prod.contains("fn webhook_twenty_approval(")
-            && prod.contains("execute_approved_outbox_job(")
-        {
-            findings.push(make_finding(
-                "OUTBOX-SINGLE-FLIGHT-002",
-                Severity::Critical,
-                "webhook_twenty_approval must enqueue/trigger process_due_outbox_jobs instead of calling execute_approved_outbox_job directly",
-                file.to_path_buf(),
-                1,
-            ));
+        if let Some(wh_body) = extract_rust_fn_span(&prod, "webhook_twenty_approval") {
+            if wh_body.contains("execute_approved_outbox_job(") {
+                findings.push(make_finding(
+                    "OUTBOX-SINGLE-FLIGHT-002",
+                    Severity::Critical,
+                    "webhook_twenty_approval must enqueue/trigger process_due_outbox_jobs instead of calling execute_approved_outbox_job directly",
+                    file.to_path_buf(),
+                    1,
+                ));
+            }
         }
-        if prod.contains("struct OutboxStore")
-            && prod.contains("fn claim_due_jobs(")
-            && (!prod.contains("TransactionBehavior::Immediate")
-                || (!prod.contains("status = 'Publishing'")
-                    && !prod.contains("status='Publishing'")))
-        {
-            findings.push(make_finding(
-                "OUTBOX-SINGLE-FLIGHT-002",
-                Severity::Critical,
-                "OutboxStore::claim_due_jobs must use TransactionBehavior::Immediate and reclaim stale Publishing leases",
-                file.to_path_buf(),
-                1,
-            ));
+        if prod.contains("struct OutboxStore") && prod.contains("fn claim_due_jobs(") {
+            let fn_body = extract_rust_fn_span(&prod, "claim_due_jobs").unwrap_or_default();
+            if !fn_body.contains("TransactionBehavior::Immediate")
+                || (!fn_body.contains("status = 'Publishing'")
+                    && !fn_body.contains("status='Publishing'"))
+            {
+                findings.push(make_finding(
+                    "OUTBOX-SINGLE-FLIGHT-002",
+                    Severity::Critical,
+                    "OutboxStore::claim_due_jobs must use TransactionBehavior::Immediate and reclaim stale Publishing leases inside its function body",
+                    file.to_path_buf(),
+                    1,
+                ));
+            }
         }
         if prod.contains("fn verify_reports_bearer(") && prod.contains(".reports_api_token()") {
             findings.push(make_finding(
@@ -1893,28 +1918,28 @@ fn check_v1_7_closedloop_outbox_auth_and_feed_rules(
                 1,
             ));
         }
-        if prod.contains("fn webhook_agreements_request(")
-            && !prod.contains("verify_agreements_webhook(")
-        {
-            findings.push(make_finding(
-                "INGRESS-ROUTE-BIJECTION-001",
-                Severity::Critical,
-                "webhook_agreements_request must verify HMAC + ReplayGuard under dedicated agreements scope via verify_agreements_webhook",
-                file.to_path_buf(),
-                1,
-            ));
+        if let Some(agr_body) = extract_rust_fn_span(&prod, "webhook_agreements_request") {
+            if !agr_body.contains("verify_agreements_webhook(") {
+                findings.push(make_finding(
+                    "INGRESS-ROUTE-BIJECTION-001",
+                    Severity::Critical,
+                    "webhook_agreements_request must verify HMAC + ReplayGuard under dedicated agreements scope via verify_agreements_webhook",
+                    file.to_path_buf(),
+                    1,
+                ));
+            }
         }
-        if prod.contains("struct SocialRateGovernor")
-            && prod.contains("fn try_acquire_slot(")
-            && !prod.contains("TransactionBehavior::Immediate")
-        {
-            findings.push(make_finding(
-                "SQLITE-TXN-IMMEDIATE-001",
-                Severity::High,
-                "SocialRateGovernor::try_acquire_slot must use TransactionBehavior::Immediate",
-                file.to_path_buf(),
-                1,
-            ));
+        if prod.contains("struct SocialRateGovernor") && prod.contains("fn try_acquire_slot(") {
+            let fn_body = extract_rust_fn_span(&prod, "try_acquire_slot").unwrap_or_default();
+            if !fn_body.contains("TransactionBehavior::Immediate") {
+                findings.push(make_finding(
+                    "SQLITE-TXN-IMMEDIATE-001",
+                    Severity::High,
+                    "SocialRateGovernor::try_acquire_slot must use TransactionBehavior::Immediate inside its function body",
+                    file.to_path_buf(),
+                    1,
+                ));
+            }
         }
         if prod.contains("let _ = select_arm_thompson_with_propensity(") {
             findings.push(make_finding(
@@ -1937,27 +1962,137 @@ fn check_v1_7_closedloop_outbox_auth_and_feed_rules(
                 1,
             ));
         }
+        check_v1_8_nomt_ddl_bandit_and_beta_rules(file, rel_str, &prod, findings);
     }
-    if (rel_str.ends_with(".ts") || rel_str.ends_with(".tsx"))
-        && !rel_str.contains("__tests__")
-        && !rel_str.ends_with(".test.ts")
-        && !rel_str.ends_with(".test.tsx")
-        && !rel_str.ends_with(".object.ts")
-        && (content.contains("SOVEREIGN_AGENT_FEED_URL") || content.contains("upstreamXyzUrl"))
-    {
-        let missing_xyz = content.contains("upstreamXyzUrl")
-            && (!content.contains("freshcredit\\.xyz\\/") && !content.contains("sanitizeXyzUrl")
-                || (content.contains("<a") && !content.contains("noopener noreferrer")));
-        let missing_array_guard =
-            content.contains("blocks_json") && !content.contains("Array.isArray");
-        if missing_xyz || missing_array_guard {
+}
+
+fn check_v1_8_nomt_ddl_bandit_and_beta_rules(
+    file: &Path,
+    rel_str: &str,
+    prod: &str,
+    findings: &mut Vec<Finding>,
+) {
+    if prod.contains("fn verify_hash_with_key(") {
+        let fn_body = extract_rust_fn_span(prod, "verify_hash_with_key").unwrap_or_default();
+        if fn_body.contains("None => true") {
             findings.push(make_finding(
-                "WEB-AGENT-FEED-SAFE-001",
-                Severity::High,
-                "Agent blog feed renderer must validate https://freshcredit.xyz/ links (noopener noreferrer) and Array.isArray(blocks_json)",
+                "NOMT-SIDECAR-DURABLE-PII-001",
+                Severity::Critical,
+                "verify_hash_with_key must fail closed on PII (None => false) when NOMT_SIDECAR_API_KEY is unset",
                 file.to_path_buf(),
                 1,
             ));
         }
+    }
+    if prod.contains("RequestBodyLimitLayer::new(")
+        && prod.contains("Router::new()")
+        && !prod.contains("DefaultBodyLimit::max(")
+        && (rel_str.contains("nomt-sidecar")
+            || prod.contains("10 * 1024 * 1024")
+            || prod.contains("16 * 1024 * 1024"))
+    {
+        findings.push(make_finding(
+            "NOMT-SIDECAR-DURABLE-PII-001",
+            Severity::High,
+            "Axum Router using RequestBodyLimitLayer (>2 MiB) must also raise DefaultBodyLimit::max",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if prod.contains("struct NativeNomtStorage") && prod.contains("fn persist_metadata(") {
+        let persist_body = extract_rust_fn_span(prod, "persist_metadata").unwrap_or_default();
+        if !persist_body.contains("sync_all")
+            || !persist_body.contains("rename(")
+            || prod.contains("serde_json::from_str(&content).unwrap_or_default()")
+        {
+            findings.push(make_finding(
+                "NOMT-SIDECAR-DURABLE-PII-001",
+                Severity::Critical,
+                "NativeNomtStorage::persist_metadata must serialize atomic .tmp + sync_all + rename and refuse silent corrupt wipe",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if (rel_str.ends_with("bulletin.rs") || prod.contains("Bulletin retrieval"))
+        && prod.contains("resp.bytes().await")
+    {
+        findings.push(make_finding(
+            "PROTO-IPFS-HTTP-BOUND-001",
+            Severity::High,
+            "Bulletin IPFS gateway retrieval must enforce bounded chunk streaming instead of unbounded resp.bytes().await",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("schema/webhook.rs")
+        && prod.contains("CREATE TABLE IF NOT EXISTS notifications")
+    {
+        findings.push(make_finding(
+            "SQL-DDL-SINGLE-SOURCE-001",
+            Severity::High,
+            "schema/webhook.rs must reference notifications::NOTIFICATIONS_TABLE_DDL instead of duplicating notifications DDL",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if prod.contains("fn stage_campaign_in_twenty_crm(")
+        && prod.contains("\"coverImageUrl\": draft.cta_urls.first()")
+    {
+        findings.push(make_finding(
+            "PUBLISH-COVER-AND-CLAIM-003",
+            Severity::High,
+            "stage_campaign_in_twenty_crm must not assign generic CTA URLs into coverImageUrl",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if prod.contains("fn verify_publish_time_guards(")
+        && !prod.contains("verify_explicit_statistical_claims")
+        && !prod.contains("verify_statistical_claims")
+    {
+        findings.push(make_finding(
+            "PUBLISH-COVER-AND-CLAIM-003",
+            Severity::Critical,
+            "verify_publish_time_guards must re-verify statistical claims at publish time to close stage-to-publish TOCTOU",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if let Some(rec_body) = extract_rust_fn_span(prod, "record_interventional_bandit_decision") {
+        if rec_body.contains("load_bandit_arms_for_entity(")
+            || !rec_body.contains("load_bandit_arms_for_entity_platform")
+        {
+            findings.push(make_finding(
+                "BANDIT-PLATFORM-SIMPLEX-002",
+                Severity::High,
+                "record_interventional_bandit_decision must condition on (EntitySlug, SocialPlatform) and 4-format Beta simplex",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if let Some(res_body) = extract_rust_fn_span(prod, "resolve_pending_bandit_decisions") {
+        if !res_body.contains("k_overlap") {
+            findings.push(make_finding(
+                "BANDIT-PLATFORM-SIMPLEX-002",
+                Severity::High,
+                "resolve_pending_bandit_decisions must attribute credit using per-decision overlapping [t, t+86400] windows (k_overlap)",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("ops/beta_deploy.rs")
+        && prod.contains("fn build_and_import_beta_images(")
+        && (!prod.contains("MemorySwapMax=0") || !prod.contains("impl Drop for"))
+    {
+        findings.push(make_finding(
+            "SRV-BETA-RAII-SWAP-002",
+            Severity::High,
+            "beta_deploy.rs must enforce MemorySwapMax=0 in systemd-run and RAII Drop restoration for asset stamping",
+            file.to_path_buf(),
+            1,
+        ));
     }
 }

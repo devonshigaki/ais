@@ -516,10 +516,68 @@ fn check_toolchain_parity_and_split_brain(
                 ));
             }
         }
+        if !root.join(".mcp.json").is_file() && !root.join(".vscode/mcp.json").is_file() {
+            findings.push(make_finding(
+                "MCP-LENS-PARITY-001",
+                Severity::Low,
+                "Managed repository root missing .mcp.json AIS Lens registration",
+                root.join(".mcp.json"),
+                1,
+            ));
+        }
+        if let Some(parent) = root.parent() {
+            let auth_dir = parent.join("_archive/socialmedia-agent/auth");
+            if auth_dir.is_dir() {
+                for f in [
+                    "linkedin_auth.json",
+                    "instagram_auth.json",
+                    "partiful_auth.json",
+                    "facebook_auth.json",
+                ] {
+                    let p = auth_dir.join(f);
+                    if p.is_file() {
+                        findings.push(make_finding(
+                            "ARCHIVE-SECRET-HYGIENE-001",
+                            Severity::Critical,
+                            format!(
+                                "Cleartext Playwright cookie file present in sibling archive: {}",
+                                p.display()
+                            ),
+                            p,
+                            1,
+                        ));
+                    }
+                }
+            }
+        }
     }
 }
 
 fn check_tlc_formal_file(file: &Path, rel_str: &str, content: &str, findings: &mut Vec<Finding>) {
+    if (rel_str.ends_with(".py") || rel_str.ends_with(".sh"))
+        && (content.contains("os.path.join(sibling_root, \"simulator\")")
+            || content.contains("DEV_DIR}/simulator\""))
+    {
+        findings.push(make_finding(
+            "CLEAN-SEP-SIM-NESTED-003",
+            Severity::High,
+            "Scripts must reference canonical research/simulator instead of retired sibling ../simulator fallback",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("scripts/sync-foundations.sh")
+        && content.contains("PROTO_DIR")
+        && !content.contains("fresh-protocol")
+    {
+        findings.push(make_finding(
+            "PROTO-SYNC-STATUS-001",
+            Severity::Medium,
+            "sync-foundations.sh must verify freshprotocol git parity status",
+            file.to_path_buf(),
+            1,
+        ));
+    }
     if rel_str.ends_with(".cfg")
         && content.contains("SYMMETRY")
         && (content.contains("PROPERTY") || content.contains("Eventual"))
