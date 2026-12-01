@@ -65,7 +65,12 @@ pub struct AisProcessSingleton {
 impl Drop for AisProcessSingleton {
     fn drop(&mut self) {
         #[allow(clippy::incompatible_msrv)]
-        let _ = self._file.unlock();
+        if let Err(err) = self._file.unlock() {
+            eprintln!(
+                "ais-singleton unlock warning ({}): {err}",
+                self.lock_path.display()
+            );
+        }
     }
 }
 

@@ -38,10 +38,11 @@ fn check_web_form_and_feed_r18(
             1,
         ));
     }
-    if (content.contains("function hashIP(") || content.contains("function hashEmail("))
-        && content.contains("throw new Error")
-        && content.contains("IP_HASH_SALT")
-    {
+    let hash_throws_on_salt = content.split("function hash").skip(1).any(|blk| {
+        let head: String = blk.chars().take(480).collect();
+        head.contains("IP_HASH_SALT") && head.contains("throw new Error")
+    });
+    if hash_throws_on_salt {
         findings.push(make_finding(
             "WEB-ENTITY-FORM-PARITY-001",
             Severity::Critical,
