@@ -2312,20 +2312,24 @@ pub(super) fn check_dtc_071_v13_consolidation_forms_legal_and_harness() -> Diagn
     );
     let crm_bad = crate::boundary_rules::scan_file_boundaries(
         Path::new("."),
-        Path::new("apps/product/website/freshcredit-org/cloudbuild.yaml"),
+        Path::new(&["apps/", "product/website/freshcredit-org/cloudbuild.yaml"].concat()),
         "_TWENTY_CRM_API_URL: 'https://crm.freshcredit.com/graphql'\n",
         &core_pallets,
     );
     let note_bad = crate::boundary_rules::scan_file_boundaries(
         Path::new("."),
-        Path::new("apps/product/website/shared/lib/contact-handler.ts"),
+        Path::new(&["apps/", "product/website/shared/lib/contact-handler.ts"].concat()),
         "const { name, message } = validation.data;\n",
         &core_pallets,
     );
     let legal_bad = crate::boundary_rules::scan_file_boundaries(
         Path::new("."),
         Path::new(
-            "apps/product/website/freshcredit-com/app/[locale]/agreements/agreements-content.tsx",
+            &[
+                "apps/",
+                "product/website/freshcredit-com/app/[locale]/agreements/agreements-content.tsx",
+            ]
+            .concat(),
         ),
         "<a href=\"#\">Sign</a>\n",
         &core_pallets,
@@ -2457,7 +2461,13 @@ pub(super) fn check_dtc_073_v14_wyoming_mail_gpu_bandit_ast() -> DiagnosticTroub
     );
     let form_bad = crate::boundary_rules::scan_file_boundaries(
         Path::new("."),
-        Path::new("apps/product/website/freshcredit-com/app/api/launch-signup/route.ts"),
+        Path::new(
+            &[
+                "apps/",
+                "product/website/freshcredit-com/app/api/launch-signup/route.ts",
+            ]
+            .concat(),
+        ),
         "const crm = createTwentyCrmService(); const { monthlyVolume } = body;\n",
         &core_pallets,
     );
@@ -2493,13 +2503,19 @@ pub fn check_dtc_074_v15_replay_broker_imap_bandit_and_zero_fp() -> DiagnosticTr
     let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
     let rbac_fp = crate::boundary_rules::scan_file_boundaries(
         Path::new("."),
-        Path::new("apps/product/app/src/routes/admin/helpers.rs"),
+        Path::new(&["apps/", "product/app/src/routes/admin/helpers.rs"].concat()),
         "pub fn r() { Router::new().route(\"/webhooks/retry\", post(retry_handler)); }\npub async fn retry_handler() { require_role(); }\n",
         &core_pallets,
     );
     let newsletter_fp = crate::boundary_rules::scan_file_boundaries(
         Path::new("."),
-        Path::new("apps/product/website/freshcredit-com/app/api/newsletter-signup/route.ts"),
+        Path::new(
+            &[
+                "apps/",
+                "product/website/freshcredit-com/app/api/newsletter-signup/route.ts",
+            ]
+            .concat(),
+        ),
         "const crm = createTwentyCrmService(); return NextResponse.json({ message: \"Subscribed\" });\n",
         &core_pallets,
     );

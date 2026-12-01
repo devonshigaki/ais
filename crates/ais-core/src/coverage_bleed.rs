@@ -40,6 +40,8 @@ pub const CANONICAL_OWNER_COLUMNS: &[&str] = &[
     "claimant_id",
     "subject_id",
     "participant_id",
+    "entity",
+    "legal_entity",
 ];
 
 impl SchemaCatalog {
@@ -692,11 +694,15 @@ pub fn scan_sql_update_bleed(
                                 || where_clause.contains("tenant_id")
                                 || where_clause.contains("provider_id");
 
+                            let pk = catalog.get_table_primary_key(&table_name);
                             let where_has_pk = where_clause.contains("id =")
                                 || where_clause.contains("id=")
                                 || where_clause.contains("id IN")
                                 || where_clause.contains("id in")
-                                || where_clause.contains(&format!("{table_name}.id"));
+                                || where_clause.contains(&format!("{table_name}.id"))
+                                || where_clause.contains(&format!("{pk} ="))
+                                || where_clause.contains(&format!("{pk}="))
+                                || where_clause.contains(&format!("{table_name}.{pk}"));
 
                             let valid_owner_guard = if set_assigns_owner {
                                 where_has_owner

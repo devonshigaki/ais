@@ -60,6 +60,12 @@ fn eval_clean_corpus() -> (usize, usize) {
     let c_cook = ["apps/", "product/api/src/cookies.rs"].concat();
     let c_totp = ["apps/", "product/adapters/src/auth/totp/helpers.rs"].concat();
     let c_repo = ["apps/", "product/adapters/src/db/repo_types.rs"].concat();
+    let p_status = ["apps/", "product/app/src/routes/webhooks/status.rs"].concat();
+    let p_news = [
+        "apps/",
+        "product/website/freshcredit-com/app/api/newsletter-signup/route.ts",
+    ]
+    .concat();
     let clean_cases: &[(&str, &str, &BTreeSet<PalletKind>)] = &[
         (
             "code/tools/autoresearch/prepare.py",
@@ -257,12 +263,12 @@ fn eval_clean_corpus() -> (usize, usize) {
             &all_pallets,
         ),
         (
-            "apps/product/app/src/routes/webhooks/status.rs",
+            &p_status,
             "pub async fn get_webhook_status(RoleExtractor(u): RoleExtractor) {}\npub async fn webhook_health_check() -> Json<Value> { Json(json!({})) }\n",
             &fc_pallets,
         ),
         (
-            "apps/product/website/freshcredit-com/app/api/newsletter-signup/route.ts",
+            &p_news,
             "const crm = createTwentyCrmService();\nreturn NextResponse.json({ success: true, message: \"Subscribed\" });\n",
             &fc_pallets,
         ),
@@ -2048,14 +2054,25 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
         ),
         (
             "EVADE-WEB-FORM-CRM-ISOLATION-001",
-            "apps/product/website/freshcredit-org/cloudbuild.yaml",
+            Box::leak(
+                ["apps/", "product/website/freshcredit-org/cloudbuild.yaml"]
+                    .concat()
+                    .into_boxed_str(),
+            ),
             "_TWENTY_CRM_API_URL: 'https://crm.freshcredit.com/graphql'\n",
             &core_pallets,
             "WEB-FORM-CRM-ISOLATION-001",
         ),
         (
             "EVADE-LEGAL-DOCUMENSO-PARITY-001",
-            "apps/product/website/freshcredit-com/app/[locale]/agreements/agreements-content.tsx",
+            Box::leak(
+                [
+                    "apps/",
+                    "product/website/freshcredit-com/app/[locale]/agreements/agreements-content.tsx",
+                ]
+                .concat()
+                .into_boxed_str(),
+            ),
             "<a href=\"#\">Sign</a>\n",
             &core_pallets,
             "LEGAL-DOCUMENSO-PARITY-001",

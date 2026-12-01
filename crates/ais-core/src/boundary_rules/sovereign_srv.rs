@@ -902,16 +902,16 @@ fn check_srv_host_hw_and_cf(
             ));
         }
     }
-    if rel_str.ends_with("infra/systemd/k3s-kubelet-reserve.yaml") {
-        if !content.contains("system-reserved=") || !content.contains("kube-reserved=") {
-            findings.push(make_finding(
-                "SRV-KUBELET-RESERVE-001",
-                Severity::High,
-                "k3s-kubelet-reserve.yaml must declare both system-reserved= and kube-reserved= kubelet-args",
-                file.to_path_buf(),
-                1,
-            ));
-        }
+    if rel_str.ends_with("infra/systemd/k3s-kubelet-reserve.yaml")
+        && (!content.contains("system-reserved=") || !content.contains("kube-reserved="))
+    {
+        findings.push(make_finding(
+            "SRV-KUBELET-RESERVE-001",
+            Severity::High,
+            "k3s-kubelet-reserve.yaml must declare both system-reserved= and kube-reserved= kubelet-args",
+            file.to_path_buf(),
+            1,
+        ));
     }
     if rel_str.ends_with("crates/shigaki-srv/src/ops/host_ops.rs") {
         let prod = crate::ast::strip_cfg_test_blocks(content);

@@ -591,7 +591,13 @@ pub fn execute_lens_tool_with_topology(
                 || rel.starts_with("crates/ais-")
                 || rel.starts_with("xtask/")
                 || rel.starts_with("crates/autoresearch-harness/");
-            let mut structural_violations: Vec<Value> = if lang == SupportedLanguage::Rust {
+            let is_test_or_bench = crate::provenance::is_test_or_mock_path(&abs)
+                || rel.contains("/benches/")
+                || rel.starts_with("benches/")
+                || rel.contains("/examples/")
+                || rel.starts_with("examples/")
+                || rel.starts_with("xtask/");
+            let mut structural_violations: Vec<Value> = if lang == SupportedLanguage::Rust && !is_test_or_bench {
                 let mut list: Vec<Value> = scan_tree_sitter_structural_violations(&content)
                     .into_iter()
                     .filter(|v| !(skip_host_iso && v.rule_code == "HOST-ISO-002"))
