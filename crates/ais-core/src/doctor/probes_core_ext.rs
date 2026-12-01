@@ -2963,6 +2963,76 @@ pub fn check_dtc_082_round15_kepler_sablier_kv_and_reachability() -> DiagnosticT
     )
 }
 
+pub fn check_dtc_083_round16_failclosed_gov_recycle_stat_and_bandit() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let ws_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("scripts/check.sh"),
+        "DIR=\"/Developer/_archive/socialmedia-agent\"\n",
+        &core_pallets,
+    );
+    let gov_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/systemd/server-sync.service"),
+        "[Service]\nExecStart=/usr/local/bin/shigaki-srv server-sync\n",
+        &srv_pallets,
+    );
+    let llama_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/daemon.rs"),
+        "fn should_recycle_idle_llama(m: u64) -> bool { m > 3_400_000_000 }\n",
+        &srv_pallets,
+    );
+    let sablier_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/lib.rs"),
+        "async fn h(st: &AppState) { let _ = st.governor.request_sablier_wake_permit(\"o\", \"s\").await; }\n",
+        &core_pallets,
+    );
+    let stat_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-core/src/verifier.rs"),
+        "pub fn verify_publish_time_guards() {}\n",
+        &core_pallets,
+    );
+    let bandit_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-core/src/outbox.rs"),
+        "pub fn resolve_pending_bandit_decisions() { let outcome_credit = 1.0; }\n",
+        &core_pallets,
+    );
+    let pass = ws_bad
+        .iter()
+        .any(|f| f.rule_code == "WS-TOPLEVEL-CANONICAL-001")
+        && gov_bad
+            .iter()
+            .any(|f| f.rule_code == "GOV-TOKEN-FAILCLOSED-ENV-001")
+        && llama_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-LLAMA-RECYCLE-LEASE-GUARD-001")
+        && sablier_bad
+            .iter()
+            .any(|f| f.rule_code == "SABLIER-READY-HEADER-AND-RELEASE-002")
+        && stat_bad
+            .iter()
+            .any(|f| f.rule_code == "AGENT-PUBLISH-STAT-GROUND-002")
+        && bandit_bad
+            .iter()
+            .any(|f| f.rule_code == "BANDIT-TRIAL-CONSERVATION-BY-003");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-084",
+        "Round-16 Canonical Paths, Fail-Closed :8097 Env, Safe Llama Recycle, Sablier Header, Publish Stat & Trial Conservation Watchman",
+        "Asserts WS-TOPLEVEL-CANONICAL-001, GOV-TOKEN-FAILCLOSED-ENV-001, SRV-LLAMA-RECYCLE-LEASE-GUARD-001, SABLIER-READY-HEADER-AND-RELEASE-002, AGENT-PUBLISH-STAT-GROUND-002, and BANDIT-TRIAL-CONSERVATION-BY-003",
+        pass,
+        "All Round-16 canonical paths, fail-closed :8097, safe llama recycle, Sablier header, publish stat & trial conservation watchmen verified",
+        "One or more Round-16 watchmen blind",
+    )
+}
+
 pub fn check_dtc_083_round14_wire_documenso_snips_inner_scale() -> DiagnosticTroubleCode {
     let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
     let res_pallets = std::collections::BTreeSet::from([

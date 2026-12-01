@@ -21,7 +21,12 @@ fn check_kepler_governor_r15(file: &Path, rel_str: &str, prod: &str, findings: &
     if !rel_str.ends_with("gpu_governor.rs") || !prod.contains("fn try_rent_slot(") {
         return;
     }
-    if !prod.contains("cross_lane_conflict")
+    let has_real_cross_lane_guard = prod.contains("SlotLane::HeavyExclusive")
+        && prod.contains("SlotLane::Gpu0Fast")
+        && prod.contains("SlotLane::Gpu1Fast")
+        && prod.contains("lane_active_count")
+        && !prod.contains("cross_lane_conflict = false");
+    if !has_real_cross_lane_guard
         || prod.contains("Self::Gpu0Fast => 15")
         || prod.contains("Self::Gpu1Fast => 30")
     {

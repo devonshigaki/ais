@@ -12,6 +12,7 @@ pub(super) fn check_round14_rules(
     check_ingress_cloudflared_bijection(file, rel_str, content, findings);
     check_agent_publish_and_bandit_r14(file, rel_str, content, findings);
     check_cal_gov_and_twenty_cli_r14(file, rel_str, content, findings);
+    check_round14_downstream_confluence(file, rel_str, content, findings);
 }
 
 fn check_beta_zero_clone_and_sim_layout(
@@ -201,6 +202,106 @@ fn check_cal_gov_and_twenty_cli_r14(
             "SRV-GOV-TOKEN-MANDATORY-002",
             Severity::Critical,
             "Every /v1/gpu/rent caller must send x-governor-token and fail closed on denied/unreachable governor leases",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+}
+
+fn check_round14_downstream_confluence(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    let is_ts = (rel_str.ends_with(".ts") || rel_str.ends_with(".tsx"))
+        && !rel_str.contains("__tests__")
+        && !rel_str.ends_with(".test.ts")
+        && !rel_str.ends_with(".test.tsx")
+        && !rel_str.ends_with(".object.ts");
+    if is_ts && (content.contains("SOVEREIGN_AGENT_FEED_URL") || content.contains("upstreamXyzUrl"))
+    {
+        let missing_xyz = content.contains("upstreamXyzUrl")
+            && (!content.contains("sanitizeXyzUrl")
+                || (content.contains("<a") && !content.contains("noopener noreferrer")));
+        let missing_array = content.contains("blocks_json") && !content.contains("Array.isArray");
+        let bad_flag =
+            content.contains("cache: 'no-store'") || content.contains("as unknown as string");
+        if missing_xyz || missing_array || bad_flag {
+            findings.push(make_finding(
+                "WEB-AGENT-FEED-SAFE-001",
+                Severity::High,
+                "Website agent feed must sanitize upstreamXyzUrl/links, guard Array.isArray(blocks_json), avoid no-store ISR override, and forbid unsafe casts",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if !rel_str.ends_with(".rs") {
+        return;
+    }
+    let prod = strip_rust_line_comments_quote_aware(content);
+    if rel_str.ends_with("transcriber-rs/src/crm.rs")
+        && (!prod.contains("resolve_entity_crm_credentials")
+            || !prod.contains("is_valid_participant_email"))
+    {
+        findings.push(make_finding(
+            "MEET-ENTITY-CRM-ISOLATION-001",
+            Severity::Critical,
+            "Meet CRM sync must isolate per-entity Twenty credentials and validate participant emails before lookup",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("adapters/src/plaid_webhook.rs")
+        && (!prod.contains("PLAID_JWK_CACHE")
+            || !prod.contains("PLAID_NEGATIVE_KID_CACHE")
+            || !prod.contains("resolve_plaid_environment"))
+    {
+        findings.push(make_finding(
+            "PLAID-JWK-SINGLETON-CACHE-001",
+            Severity::Critical,
+            "Canonical adapters/src/plaid_webhook.rs must provide bounded JWK cache, negative-kid cooldown, and unified env resolution",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if (rel_str.ends_with("api/src/utils/plaid_webhook.rs")
+        || rel_str.ends_with("routes/webhooks/plaid.rs")
+        || rel_str.ends_with("kyc/handlers/webhook.rs"))
+        && (prod.contains("async fn fetch_plaid_jwk")
+            || prod.contains("async fn fetch_and_validate_plaid_jwk")
+            || prod.contains("pub fn verify_plaid_webhook_signature("))
+    {
+        findings.push(make_finding(
+            "PLAID-JWK-SINGLETON-CACHE-001",
+            Severity::Critical,
+            "Plaid webhook handlers must delegate to canonical cached adapters::plaid_webhook without duplicate JWK fetchers",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("mcp/src/tools/dataplane.rs")
+        && (prod.contains("if canonical_humans < 5")
+            || !prod.contains("split_mcp_dp_epsilons")
+            || !prod.contains("reserve_privacy_budget_no_query_increment_with_preflight"))
+    {
+        findings.push(make_finding(
+            "DP-MCP-PUBLIC-BOUND-001",
+            Severity::Critical,
+            "MCP dataplane must preflight full eps before canonical_cohort_count and use public dedup_cohort bounds",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("jobs/webhook_processor_providers.rs")
+        && prod.contains("fn process_entra_event")
+        && !prod.contains("WHERE user_id IN (SELECT value FROM json_each")
+    {
+        findings.push(make_finding(
+            "OUTBOX-BATCH-REVOCATION-001",
+            Severity::High,
+            "Scheduler process_entra_event must batch revocation via json_each instead of N+1 SQL loops",
             file.to_path_buf(),
             1,
         ));

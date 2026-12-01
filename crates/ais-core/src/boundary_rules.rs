@@ -77,12 +77,17 @@ fn is_test_or_vendor(rel_str: &str) -> bool {
         || lower.contains("/.venv/")
         || lower.contains("/fixtures/")
         || lower.contains("/tests/")
+        || lower.contains("/__tests__/")
         || lower.contains("crates/ais-core/src/doctor/")
         || lower.contains("crates/ais-core/src/boundary_rules")
         || lower.ends_with("crates/ais-core/src/autoresearch_scanner.rs")
         || lower.ends_with("crates/ais-core/src/autoresearch_holdout.rs")
         || lower.ends_with("_test.rs")
         || lower.ends_with("_tests.rs")
+        || lower.ends_with(".test.ts")
+        || lower.ends_with(".test.tsx")
+        || lower.ends_with(".spec.ts")
+        || lower.ends_with(".spec.tsx")
 }
 
 /// Scans a single file against Core + active pallet boundary rules (used by `ais_preflight_check` & workspace scan).

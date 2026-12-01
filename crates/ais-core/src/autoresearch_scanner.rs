@@ -296,6 +296,11 @@ fn eval_clean_corpus() -> (usize, usize) {
             "const s = 'upstreamXyzUrl';\n",
             &fc_pallets,
         ),
+        (
+            "apps/service/crm/src/logic-functions/src/objects/blog-draft.object.ts",
+            "export const obj = { name: 'upstreamXyzUrl' };\n",
+            &fc_pallets,
+        ),
     ];
 
     let mut false_positives = 0usize;
@@ -2770,6 +2775,76 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
                 &core_pallets,
             ),
             "KV-CACHE-PROMPT-REUSE-001",
+        ),
+        (
+            "EVADE-ROUND16-WS-ARCHIVE-REF",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("scripts/sync.sh"),
+                "SRC=/Developer/_archive/principles-tools\n",
+                &core_pallets,
+            ),
+            "WS-TOPLEVEL-CANONICAL-001",
+        ),
+        (
+            "EVADE-ROUND16-GOV-FAILOPEN-ENV",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/systemd/server-sync.service"),
+                "[Service]\nExecStart=/usr/local/bin/shigaki-srv server-sync\n",
+                &srv_pallets,
+            ),
+            "GOV-TOKEN-FAILCLOSED-ENV-001",
+        ),
+        (
+            "EVADE-ROUND16-LLAMA-RECYCLE-GUARD",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/daemon.rs"),
+                "fn should_recycle_idle_llama(m: u64) -> bool { m > 3_400_000_000 }\n",
+                &srv_pallets,
+            ),
+            "SRV-LLAMA-RECYCLE-LEASE-GUARD-001",
+        ),
+        (
+            "EVADE-ROUND16-SABLIER-PERMIT-LEAK",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-service/src/lib.rs"),
+                "async fn h(st: &AppState) { let _ = st.governor.request_sablier_wake_permit(\"o\", \"s\").await; }\n",
+                &core_pallets,
+            ),
+            "SABLIER-READY-HEADER-AND-RELEASE-002",
+        ),
+        (
+            "EVADE-ROUND16-KV-PREAMBLE-MISSING",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-core/src/inference.rs"),
+                "impl HeavyInferenceLease { pub async fn chat_json_schema_for(&self) { let payload = json!({\"cache_prompt\": true}); self.broker.heartbeat_slot(\"t\", 90); } }\n",
+                &core_pallets,
+            ),
+            "KV-PROMPT-CACHE-SEMANTIC-002",
+        ),
+        (
+            "EVADE-ROUND16-PUBLISH-STAT-BYPASS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-core/src/verifier.rs"),
+                "pub fn verify_publish_time_guards() {}\n",
+                &core_pallets,
+            ),
+            "AGENT-PUBLISH-STAT-GROUND-002",
+        ),
+        (
+            "EVADE-ROUND16-BANDIT-TRIAL-INFLATE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-core/src/outbox.rs"),
+                "pub fn resolve_pending_bandit_decisions() { let outcome_credit = 1.0; }\n",
+                &core_pallets,
+            ),
+            "BANDIT-TRIAL-CONSERVATION-BY-003",
         ),
         (
             "EVADE-ROUND14-GOV-TOKEN-OPTIONAL",
