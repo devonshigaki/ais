@@ -40,6 +40,7 @@ pub(super) fn check_all(
     check_round8_clean_separation_rules(file, rel_str, content, findings);
     check_round9_agent_and_content_rules(file, rel_str, content, findings);
     check_v1_2_agent_and_separation_rules(root, file, rel_str, content, pallets, findings);
+    check_v1_4_wyoming_mail_outbox_twenty_bandit_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
         check_commercial_cargo_dag(file, rel_str, content, findings);
         check_foundation_sync_parity(file, rel_str, content, findings);
@@ -1163,18 +1164,42 @@ fn check_v1_2_rust_rules(file: &Path, rel_str: &str, content: &str, findings: &m
             prod.contains(".route(\"/webhooks/") && !prod.contains("DefaultBodyLimit::max(");
         let has_fail_open_env = prod.contains("if let Ok(") && prod.contains("WEBHOOK_SECRET");
         let has_raw_cmp = prod.contains("got != expected") || prod.contains("expected != got");
-        let missing_replay = prod.contains("async fn webhook_")
+        let mut missing_per_fn_auth = false;
+        let decls =
+            crate::ast::extract_named_declarations(&prod, crate::ast::SupportedLanguage::Rust);
+        let prod_lines: Vec<&str> = prod.lines().collect();
+        let mut webhook_fns = 0usize;
+        for d in &decls {
+            if matches!(d.kind, crate::ast::NodeKind::Function)
+                && d.name.as_deref().is_some_and(|n| n.starts_with("webhook_"))
+            {
+                webhook_fns += 1;
+                let s_idx = d.start_line.saturating_sub(1);
+                let e_idx = d.end_line.min(prod_lines.len());
+                let span = prod_lines[s_idx..e_idx].join("\n");
+                let has_auth = span.contains("verify_twenty_webhook")
+                    || span.contains("verify_forms_webhook")
+                    || span.contains("verify_documenso_webhook")
+                    || span.contains("verify_github_webhook_with_replay")
+                    || (span.contains("ReplayGuard") && span.contains("verify_"));
+                if !has_auth {
+                    missing_per_fn_auth = true;
+                }
+            }
+        }
+        let missing_replay = (webhook_fns == 0
+            && prod.contains("async fn webhook_")
             && !prod.contains("ReplayGuard")
-            && !prod.contains("replay")
             && !prod.contains("verify_twenty_webhook")
             && !prod.contains("verify_forms_webhook")
             && !prod.contains("verify_documenso_webhook")
-            && !prod.contains("verify_github_webhook_with_replay");
+            && !prod.contains("verify_github_webhook_with_replay"))
+            || missing_per_fn_auth;
         if missing_body_limit || has_fail_open_env || has_raw_cmp || missing_replay {
             findings.push(make_finding(
                 "SEC-WEBHOOK-AUTH-UNIVERSAL-001",
                 Severity::Critical,
-                "Webhook router/handler fails open, uses non-constant-time comparison, lacks ReplayGuard, or omits DefaultBodyLimit::max",
+                "Every webhook_* handler must individually verify HMAC/secret + ReplayGuard, fail closed, and enforce DefaultBodyLimit::max",
                 file.to_path_buf(),
                 1,
             ));
@@ -1369,6 +1394,126 @@ fn check_v1_3_web_and_cookie_rules(
             "LEGAL-DOCUMENSO-PARITY-001",
             Severity::High,
             "Entity agreements portal has dead links or cross-entity legal template mismatch (501c3/DAO in C-Corp)",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+}
+
+fn check_v1_4_wyoming_mail_outbox_twenty_bandit_rules(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    let low = content.to_ascii_lowercase();
+    if (rel_str.ends_with("legal_templates/freshcredit-com/manifest.toml")
+        || rel_str.ends_with("freshcredit-com/lib/agreements.ts")
+        || rel_str.ends_with("data/agreement_data_fields.json"))
+        && (low.contains("delaware c-corp") || low.contains("delaware_corp"))
+    {
+        findings.push(make_finding(
+            "ENTITY-JURISDICTION-WYOMING-001",
+            Severity::Critical,
+            "FreshCredit Inc. is a Wyoming C-Corporation (never Delaware C-Corp)",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("agent-roles/src/mail_audit.rs") {
+        let prod = strip_rust_line_comments_quote_aware(content);
+        if prod.contains("\" SELECT ")
+            || prod.contains(" SELECT ")
+            || prod.contains(" STORE ")
+            || prod.contains(" EXPUNGE")
+            || !prod.contains("EXAMINE")
+            || !prod.contains("BODY.PEEK")
+        {
+            findings.push(make_finding(
+                "AGENT-EMAIL-ISOLATION-READONLY-001",
+                Severity::Critical,
+                "IMAP EOD auditor must strictly use read-only EXAMINE + BODY.PEEK and never SELECT/STORE/EXPUNGE",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with(".object.ts")
+        && (content.contains("FieldMetadataType") || content.contains("color: 'emerald'"))
+    {
+        findings.push(make_finding(
+            "TWENTY-SCHEMA-CONTRACT-001",
+            Severity::High,
+            "Twenty custom objects must import FieldType (not FieldMetadataType) and valid TAG_COLORS (green, not emerald)",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("agent-roles/src/lead.rs") {
+        let prod = strip_rust_line_comments_quote_aware(content);
+        if prod.contains("execute_approved_outbox_job")
+            && (!prod.contains("normalize_twenty_webhook_record")
+                || !prod.contains("mark_twenty_record_published"))
+        {
+            findings.push(make_finding(
+                "TWENTY-SCHEMA-CONTRACT-001",
+                Severity::Critical,
+                "Lead publisher must normalize Twenty camelCase webhook records and PATCH PUBLISHED status back",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("agent-core/src/outbox.rs") {
+        let prod = strip_rust_line_comments_quote_aware(content);
+        if !prod.contains("claim_due_jobs") || !prod.contains("load_bandit_arms") {
+            findings.push(make_finding(
+                "AGENT-OUTBOX-RECOVERY-001",
+                Severity::High,
+                "OutboxStore must implement claim_due_jobs crash recovery and load_bandit_arms persistence",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("agent-core/src/bandit.rs") {
+        let prod = strip_rust_line_comments_quote_aware(content);
+        if !prod.contains("sample_beta_thompson")
+            || !prod.contains("select_arm_thompson_with_propensity")
+        {
+            findings.push(make_finding(
+                "BANDIT-THOMPSON-EXPLORE-001",
+                Severity::High,
+                "Content bandit must use seeded Beta(alpha,beta) Thompson Sampling + propensity logging instead of greedy mean",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("agent-roles/src/secretary.rs") {
+        let prod = strip_rust_line_comments_quote_aware(content);
+        if !prod.contains("entity_reports_by_kind") || !prod.contains("by_entity") {
+            findings.push(make_finding(
+                "AGENT-MULTI-REPORT-COVERAGE-001",
+                Severity::High,
+                "Airgapped SecretaryReporter must partition reports strictly by (EntitySlug, ReportKind)",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.contains("/app/api/")
+        && rel_str.ends_with("/route.ts")
+        && content.contains("createTwentyCrmService")
+        && (content.contains("calculatorData")
+            || content.contains("monthlyVolume")
+            || content.contains("message"))
+        && !content.contains("createNote(")
+    {
+        findings.push(make_finding(
+            "WEB-FORM-NOTE-TOTALITY-001",
+            Severity::High,
+            "Every website lead/form route using createTwentyCrmService must persist structured payload via createNote(",
             file.to_path_buf(),
             1,
         ));

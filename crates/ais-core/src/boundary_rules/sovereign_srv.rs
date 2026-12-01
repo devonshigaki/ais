@@ -20,6 +20,7 @@ pub(super) fn check_sovereign_srv_file(
     check_srv_agent_and_gpu_governor(file, rel_str, content, findings);
     check_round10_cni_vap(file, rel_str, content, findings);
     check_round10_ups_promoter(file, rel_str, content, findings);
+    check_v14_srv_mail_gpu_sablier_deploy(file, rel_str, content, findings);
 }
 
 fn check_k8s_ns_tombstone(file: &Path, rel_str: &str, content: &str, findings: &mut Vec<Finding>) {
@@ -2084,5 +2085,76 @@ fn check_round10_ups_promoter(
                 1,
             ));
         }
+    }
+}
+
+fn check_v14_srv_mail_gpu_sablier_deploy(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    if rel_str.ends_with("infra/mail/user-patches.sh")
+        && (!content.contains("%{user | domain}") || !content.contains("user=audit-com lr"))
+    {
+        findings.push(make_finding(
+            "DOVECOT-MASTER-DOMAIN-ACL-001",
+            Severity::Critical,
+            "Dovecot 2.4 user-patches.sh must scope audit master passdb by %{user | domain} and restrict global ACL to lr",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/gpu_governor.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if !prod.contains("read_framed_http_request")
+            || !prod.contains("max_delta_5m_c")
+            || !prod.contains("vruntime_ms")
+            || prod.contains("max_delta_5m_c: 0.0")
+        {
+            findings.push(make_finding(
+                "GPU-SLOT-RENTAL-FAIRNESS-001",
+                Severity::Critical,
+                "gpu_governor.rs must enforce Content-Length TCP framing, live 5m delta-T ring buffer, and vruntime_ms multi-lane rental",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("infra/k8s/11-agent-service.yaml")
+        && (content.contains("https://crm.freshcredit.org")
+            || content.contains("https://crm.freshcredit.xyz")
+            || !content.contains("SABLIER_URL"))
+    {
+        findings.push(make_finding(
+            "SABLIER-BLOCKING-WAKE-001",
+            Severity::Critical,
+            "11-agent-service.yaml must route cold entity CRMs via internal ClusterIPs + SABLIER_URL instead of Sablier dynamic HTML URLs",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/verify/hardware.rs")
+        && (!content.contains("sovereign-gpu-governor")
+            || !content.contains("sovereign-gpu-governor-cni-proxy.socket"))
+    {
+        findings.push(make_finding(
+            "SRV-AGENT-DEPLOY-PARITY-001",
+            Severity::High,
+            "verify/hardware.rs must monitor sovereign-gpu-governor and all CNI proxy .socket units",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.contains("crates/shigaki-srv/src/")
+        && (content.contains("EXAMINE ") || content.contains("BODY.PEEK"))
+    {
+        findings.push(make_finding(
+            "AGENT-EMAIL-ISOLATION-READONLY-001",
+            Severity::Critical,
+            "Pure server-agent shigaki-srv must never perform IMAP mailbox audits (belongs solely in agents)",
+            file.to_path_buf(),
+            1,
+        ));
     }
 }

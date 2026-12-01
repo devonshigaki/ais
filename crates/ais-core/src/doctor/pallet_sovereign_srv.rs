@@ -965,3 +965,51 @@ pub(super) fn check_dtc_srv_025() -> DiagnosticTroubleCode {
         "One or more server-agent/transcriber/gpu-governor watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_028() -> DiagnosticTroubleCode {
+    let pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let mail_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/mail/user-patches.sh"),
+        "passdb { driver = passwd-file }\n",
+        &pallets,
+    );
+    let gpu_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/gpu_governor.rs"),
+        "pub fn eval() { let max_delta_5m_c = 0.0; }\n",
+        &pallets,
+    );
+    let sab_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/11-agent-service.yaml"),
+        "env:\n  - name: TWENTY_URL_ORG\n    value: \"https://crm.freshcredit.org\"\n",
+        &pallets,
+    );
+    let hw_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/verify/hardware.rs"),
+        "pub fn check() {}\n",
+        &pallets,
+    );
+    let pass = mail_bad
+        .iter()
+        .any(|f| f.rule_code == "DOVECOT-MASTER-DOMAIN-ACL-001")
+        && gpu_bad
+            .iter()
+            .any(|f| f.rule_code == "GPU-SLOT-RENTAL-FAIRNESS-001")
+        && sab_bad
+            .iter()
+            .any(|f| f.rule_code == "SABLIER-BLOCKING-WAKE-001")
+        && hw_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-AGENT-DEPLOY-PARITY-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-028",
+        "[sovereign-srv] Dovecot 2.4 Master ACL, GPU Slot Rental, Sablier Blocking Wake & Agent Deploy Watchman",
+        "Asserts DOVECOT-MASTER-DOMAIN-ACL-001, GPU-SLOT-RENTAL-FAIRNESS-001, SABLIER-BLOCKING-WAKE-001, and SRV-AGENT-DEPLOY-PARITY-001",
+        pass,
+        "DOVECOT-MASTER-DOMAIN-ACL-001, GPU-SLOT-RENTAL-FAIRNESS-001, SABLIER-BLOCKING-WAKE-001 & SRV-AGENT-DEPLOY-PARITY-001 verified",
+        "One or more v1.4 server-agent watchmen blind",
+    )
+}

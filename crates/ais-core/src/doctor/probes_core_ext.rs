@@ -2422,3 +2422,69 @@ pub(super) fn check_dtc_072_round10_total_cmp_no_shell_and_sync_guard() -> Diagn
         "One or more Round-10 watchmen failed",
     )
 }
+
+pub(super) fn check_dtc_073_v14_wyoming_mail_gpu_bandit_ast() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let wh_multi = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/lib.rs"),
+        "fn r(){ Router::new().route(\"/webhooks/a\", post(webhook_a)).layer(DefaultBodyLimit::max(1024)); }\nasync fn webhook_a(){ verify_forms_webhook(\"s\",\"1\",\"h\",b\"\",&g,1); }\nasync fn webhook_b(){ let _ = 1; }\n",
+        &core_pallets,
+    );
+    let wyo_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("data/legal_templates/freshcredit-com/manifest.toml"),
+        "jurisdiction = \"Delaware C-Corporation\"\n",
+        &core_pallets,
+    );
+    let mail_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/mail_audit.rs"),
+        "pub async fn scan() { let _ = \"A1 SELECT INBOX\"; }\n",
+        &core_pallets,
+    );
+    let obj_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("src/objects/blog-draft.object.ts"),
+        "import { defineObject, FieldMetadataType } from 'twenty-sdk/define';\n",
+        &core_pallets,
+    );
+    let bandit_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-core/src/bandit.rs"),
+        "pub fn score(a: f64, b: f64) -> f64 { a / (a + b) }\n",
+        &core_pallets,
+    );
+    let form_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("apps/product/website/freshcredit-com/app/api/launch-signup/route.ts"),
+        "const crm = createTwentyCrmService(); const { monthlyVolume } = body;\n",
+        &core_pallets,
+    );
+    let pass = wh_multi
+        .iter()
+        .any(|f| f.rule_code == "SEC-WEBHOOK-AUTH-UNIVERSAL-001")
+        && wyo_bad
+            .iter()
+            .any(|f| f.rule_code == "ENTITY-JURISDICTION-WYOMING-001")
+        && mail_bad
+            .iter()
+            .any(|f| f.rule_code == "AGENT-EMAIL-ISOLATION-READONLY-001")
+        && obj_bad
+            .iter()
+            .any(|f| f.rule_code == "TWENTY-SCHEMA-CONTRACT-001")
+        && bandit_bad
+            .iter()
+            .any(|f| f.rule_code == "BANDIT-THOMPSON-EXPLORE-001")
+        && form_bad
+            .iter()
+            .any(|f| f.rule_code == "WEB-FORM-NOTE-TOTALITY-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-073",
+        "AIS v1.4 Per-Fn AST Webhook Auth, Wyoming C-Corp, Read-Only IMAP, Twenty Schema & Thompson Bandit Watchman",
+        "Asserts SEC-WEBHOOK-AUTH-UNIVERSAL-001 (per-fn AST), ENTITY-JURISDICTION-WYOMING-001, AGENT-EMAIL-ISOLATION-READONLY-001, TWENTY-SCHEMA-CONTRACT-001, BANDIT-THOMPSON-EXPLORE-001, and WEB-FORM-NOTE-TOTALITY-001",
+        pass,
+        "All AIS v1.4 AST & multi-entity watchmen verified",
+        "One or more AIS v1.4 watchmen blind",
+    )
+}

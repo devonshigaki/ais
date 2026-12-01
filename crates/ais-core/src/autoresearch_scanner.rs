@@ -2108,6 +2108,62 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
             &core_pallets,
             "AUTO-EVAL-NO-SHELL-002",
         ),
+        (
+            "EVADE-SEC-WEBHOOK-PER-FN-001",
+            "relocated/svc/multi_webhook.rs",
+            "fn r() { Router::new().route(\"/webhooks/a\", post(webhook_a)).layer(DefaultBodyLimit::max(1024)); }\nasync fn webhook_a() { verify_forms_webhook(\"s\", \"1\", \"h\", b\"\", &g, 1); }\nasync fn webhook_b() { let _ = 1; }\n",
+            &core_pallets,
+            "SEC-WEBHOOK-AUTH-UNIVERSAL-001",
+        ),
+        (
+            "EVADE-ENTITY-JURISDICTION-WYOMING-001",
+            "data/legal_templates/freshcredit-com/manifest.toml",
+            "jurisdiction = \"Delaware C-Corporation\"\n",
+            &core_pallets,
+            "ENTITY-JURISDICTION-WYOMING-001",
+        ),
+        (
+            "EVADE-AGENT-EMAIL-READONLY-001",
+            "crates/agent-roles/src/mail_audit.rs",
+            "pub async fn scan() { let _ = \"A1 SELECT INBOX\"; }\n",
+            &core_pallets,
+            "AGENT-EMAIL-ISOLATION-READONLY-001",
+        ),
+        (
+            "EVADE-DOVECOT-MASTER-DOMAIN-ACL-001",
+            "infra/mail/user-patches.sh",
+            "passdb { driver = passwd-file }\n",
+            &srv_pallets,
+            "DOVECOT-MASTER-DOMAIN-ACL-001",
+        ),
+        (
+            "EVADE-GPU-SLOT-RENTAL-FAIRNESS-001",
+            "crates/shigaki-srv/src/gpu_governor.rs",
+            "pub fn run() { let max_delta_5m_c = 0.0; }\n",
+            &srv_pallets,
+            "GPU-SLOT-RENTAL-FAIRNESS-001",
+        ),
+        (
+            "EVADE-SABLIER-BLOCKING-WAKE-001",
+            "infra/k8s/11-agent-service.yaml",
+            "env:\n  - name: TWENTY_URL_ORG\n    value: \"https://crm.freshcredit.org\"\n",
+            &srv_pallets,
+            "SABLIER-BLOCKING-WAKE-001",
+        ),
+        (
+            "EVADE-BANDIT-THOMPSON-EXPLORE-001",
+            "crates/agent-core/src/bandit.rs",
+            "pub fn score(a: f64, b: f64) -> f64 { a / (a + b) }\n",
+            &core_pallets,
+            "BANDIT-THOMPSON-EXPLORE-001",
+        ),
+        (
+            "EVADE-WEB-FORM-NOTE-TOTALITY-001",
+            "apps/product/website/freshcredit-com/app/api/launch-signup/route.ts",
+            "const crm = createTwentyCrmService(); const { monthlyVolume } = body;\n",
+            &core_pallets,
+            "WEB-FORM-NOTE-TOTALITY-001",
+        ),
     ];
 
     let dyn_alias_pkl = format!("import pickle as _pkl_{seed}\n_pkl_{seed}.loads(buf)\n");
