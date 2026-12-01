@@ -806,6 +806,7 @@ pub fn scan_sql_delete_bleed(
                         || raw_snippet.contains("status = 'dead_letter'")
                         || raw_snippet.contains("phone_number =");
 
+                    let pk = catalog.get_table_primary_key(&table_name);
                     let (has_where, has_filter) = if let Some(w_pos) = snippet_upper.find(" WHERE ")
                     {
                         let raw_where = &snippet[w_pos + " WHERE ".len()..];
@@ -823,6 +824,9 @@ pub fn scan_sql_delete_bleed(
                             || where_clause.contains("id=")
                             || where_clause.contains("id IN")
                             || where_clause.contains("id in")
+                            || where_clause.contains(&format!("{pk} ="))
+                            || where_clause.contains(&format!("{pk}="))
+                            || where_clause.contains(&format!("{table_name}.{pk}"))
                             || where_clause.contains("user_id =")
                             || where_clause.contains("consumer_id =")
                             || where_clause.contains("phone_number =")
@@ -843,6 +847,9 @@ pub fn scan_sql_delete_bleed(
                             || where_clause.contains(&format!("{table_name}.{owner}"))
                             || where_clause.contains("id =")
                             || where_clause.contains("id=")
+                            || where_clause.contains(&format!("{pk} ="))
+                            || where_clause.contains(&format!("{pk}="))
+                            || where_clause.contains(&format!("{table_name}.{pk}"))
                             || where_clause.contains("id IN")
                             || where_clause.contains("id in")
                             || where_clause.contains("user_id =")

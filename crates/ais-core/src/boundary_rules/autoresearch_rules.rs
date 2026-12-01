@@ -883,4 +883,20 @@ pub(super) fn check_autoresearch_file(
             1,
         ));
     }
+
+    if rel_str.ends_with("gpu_autoresearch.rs")
+        && content.contains("fn simulate_24h_kepler_schedule(")
+        && (!content.contains("LOCKED_KEPLER_EVALUATOR_SHA256")
+            || !content.contains("coffin_manson_stress_multiplier")
+            || !content.contains("max_5m_swing_c")
+            || !content.contains("\"simulated\""))
+    {
+        findings.push(make_finding(
+            "AUTO-KEPLER-EVAL-001",
+            Severity::High,
+            "gpu_autoresearch.rs must enforce LOCKED_KEPLER_EVALUATOR_SHA256, 5m slew, Coffin-Manson stress, and 'simulated' provenance",
+            file.to_path_buf(),
+            1,
+        ));
+    }
 }

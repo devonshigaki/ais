@@ -2665,3 +2665,61 @@ pub fn check_dtc_076_round12_shell_gov_imap_bandit_netpol() -> DiagnosticTrouble
         "One or more Round-12 agent watchmen blind",
     )
 }
+
+pub fn check_dtc_077_round13_contract_bandit_kepler_netpol() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let role_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-core/src/inference.rs"),
+        "pub struct HeavyInferenceLease; impl HeavyInferenceLease { pub async fn chat_json_schema_for(&self) { let _ = \"media\"; } }\n",
+        &core_pallets,
+    );
+    let crypto_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-core/src/crypto.rs"),
+        "pub fn verify_twenty_webhook(secret: &str) -> bool { true }\n",
+        &core_pallets,
+    );
+    let bandit_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/scheduler.rs"),
+        "pub async fn run_entity_activity_sweep() { let _ = store.record_bandit_decision(\"id\"); }\n",
+        &core_pallets,
+    );
+    let kepler_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-harness/src/gpu_autoresearch.rs"),
+        "pub fn simulate_24h_kepler_schedule() -> u32 { 1 }\n",
+        &core_pallets,
+    );
+    let netpol_bad = crate::entity_isolation::check_netpol_entity_symmetry(
+        Path::new("02-network-policies.yaml"),
+        "kind: NetworkPolicy\nmetadata:\n  name: protect-sovereign-agent\n  namespace: sovereign-system\nspec:\n  egress:\n    - to:\n        - podSelector: { matchLabels: { app: substrate-node-bob } }\n---\nkind: NetworkPolicy\nmetadata:\n  name: protect-substrate-bob\n  namespace: freshcredit-org\nspec:\n  ingress: []\n",
+    );
+    let pass = role_bad
+        .iter()
+        .any(|f| f.rule_code == "SRV-GOV-CONTRACT-PARITY-001")
+        && role_bad
+            .iter()
+            .any(|f| f.rule_code == "AI-LOCAL-CORPUS-ENFORCE-002")
+        && crypto_bad
+            .iter()
+            .any(|f| f.rule_code == "SEC-WEBHOOK-ENTITY-SCOPE-002")
+        && bandit_bad
+            .iter()
+            .any(|f| f.rule_code == "BANDIT-CAUSAL-SUTVA-001")
+        && kepler_bad
+            .iter()
+            .any(|f| f.rule_code == "AUTO-KEPLER-EVAL-001")
+        && netpol_bad
+            .iter()
+            .any(|f| f.rule_code == "K8S-NETPOL-EGRESS-BIJECTION-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-077",
+        "Round-13 Governor Parity, Entity Webhook Scope, Causal Bandit, Kepler Autoresearch & NetPol Bijection Watchman",
+        "Asserts SRV-GOV-CONTRACT-PARITY-001, AI-LOCAL-CORPUS-ENFORCE-002, SEC-WEBHOOK-ENTITY-SCOPE-002, BANDIT-CAUSAL-SUTVA-001, AUTO-KEPLER-EVAL-001, and K8S-NETPOL-EGRESS-BIJECTION-001",
+        pass,
+        "All Round-13 contract, causal bandit, Kepler autoresearch & NetPol bijection watchmen verified",
+        "One or more Round-13 watchmen blind",
+    )
+}

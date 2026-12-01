@@ -2545,6 +2545,114 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
             ),
             "BND-BETA-ISOLATION-001",
         ),
+        (
+            "EVADE-ROUND13-GOV-ROLE-AGENT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-core/src/inference.rs"),
+                "pub struct HeavyInferenceLease; impl HeavyInferenceLease { pub async fn chat_json_schema(&self) { let _ = self.rent_with_retry(\"e\", \"agent\", InferenceLane::Gpu1Fast, 2, 100); } }\n",
+                &core_pallets,
+            ),
+            "SRV-GOV-CONTRACT-PARITY-001",
+        ),
+        (
+            "EVADE-ROUND13-EXTERNAL-SUPPORT-LLM",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-core/src/inference.rs"),
+                "pub struct HeavyInferenceLease; impl HeavyInferenceLease { pub async fn chat_json_schema_for(&self) { let _ = self.rent_with_retry(\"e\", \"support\", InferenceLane::Gpu1Fast, 2, 100); } }\n",
+                &core_pallets,
+            ),
+            "AI-LOCAL-CORPUS-ENFORCE-002",
+        ),
+        (
+            "EVADE-ROUND13-GOV-NO-TOKEN-TIMEOUT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-harness/src/lib.rs"),
+                "impl GovernorClient { pub async fn wake_satellite_blocking(&self) -> bool { false } }\n",
+                &core_pallets,
+            ),
+            "SRV-GOV-CONTRACT-PARITY-001",
+        ),
+        (
+            "EVADE-ROUND13-WEBHOOK-GLOBAL-FB",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-core/src/crypto.rs"),
+                "pub fn verify_twenty_webhook(secret: &str) -> bool { let _ = \"DOCUMENSO_WEBHOOK_SECRET\"; true }\n",
+                &core_pallets,
+            ),
+            "SEC-WEBHOOK-ENTITY-SCOPE-002",
+        ),
+        (
+            "EVADE-ROUND13-OUTBOX-NO-ENTITY-KEY",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-core/src/outbox.rs"),
+                "impl OutboxStore { pub fn build_idempotency_key(draft_id: &str) -> String { draft_id.into() } }\n",
+                &core_pallets,
+            ),
+            "SEC-WEBHOOK-ENTITY-SCOPE-002",
+        ),
+        (
+            "EVADE-ROUND13-PROBE-SILENT-DEFAULT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/billing.rs"),
+                "pub async fn audit_pending_agreements(bytes: &[u8]) { let _val: Value = serde_json::from_slice(&bytes).unwrap_or_default(); }\n",
+                &core_pallets,
+            ),
+            "AGENT-PROBE-FAIL-NOISY-001",
+        ),
+        (
+            "EVADE-ROUND13-BLOG-NO-CHILDREN",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/lead.rs"),
+                "pub fn markdown_to_blog_blocks(m: &str) -> Vec<Value> { vec![json!({\"type\":\"paragraph\",\"text\":m})] }\n",
+                &core_pallets,
+            ),
+            "AGENT-PROBE-FAIL-NOISY-001",
+        ),
+        (
+            "EVADE-ROUND13-BANDIT-SWEEP-PHANTOM",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-service/src/scheduler.rs"),
+                "pub async fn run_entity_activity_sweep() { let _ = store.record_bandit_decision(\"d\"); }\n",
+                &core_pallets,
+            ),
+            "BANDIT-CAUSAL-SUTVA-001",
+        ),
+        (
+            "EVADE-ROUND13-KEPLER-UNPINNED",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-harness/src/gpu_autoresearch.rs"),
+                "pub fn simulate_24h_kepler_schedule() -> u32 { 1 }\n",
+                &core_pallets,
+            ),
+            "AUTO-KEPLER-EVAL-001",
+        ),
+        (
+            "EVADE-ROUND13-PY-IN-AGENTS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("agents"),
+                Path::new("scripts/legacy_scrape.py"),
+                "print('scrape')\n",
+                &core_pallets,
+            ),
+            "CLEAN-SEP-7REPO-TOTALITY-001",
+        ),
+        (
+            "EVADE-ROUND13-NETPOL-BIJECTION",
+            crate::entity_isolation::check_netpol_entity_symmetry(
+                Path::new("02-network-policies.yaml"),
+                "kind: NetworkPolicy\nmetadata:\n  name: protect-sovereign-agent\n  namespace: sovereign-system\nspec:\n  egress:\n    - to:\n        - podSelector: { matchLabels: { app: substrate-node-bob } }\n---\nkind: NetworkPolicy\nmetadata:\n  name: protect-substrate-bob\n  namespace: freshcredit-org\nspec:\n  ingress: []\n",
+            ),
+            "K8S-NETPOL-EGRESS-BIJECTION-001",
+        ),
     ];
     for (id, hits, expected) in ent_probes {
         total += 1;

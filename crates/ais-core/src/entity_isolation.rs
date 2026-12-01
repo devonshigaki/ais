@@ -1014,6 +1014,26 @@ pub fn check_netpol_entity_symmetry(path: &Path, content: &str) -> Vec<Finding> 
             }
         }
     }
+    if content.contains("name: protect-sovereign-agent") && content.contains("substrate-node-bob") {
+        let bob_allows_agent = docs.iter().any(|d| {
+            yaml_has_exact_kv(d, "kind", "NetworkPolicy")
+                && yaml_has_exact_kv(d, "name", "protect-substrate-bob")
+                && d.contains("sovereign-agent")
+                && d.contains("9944")
+        });
+        if !bob_allows_agent {
+            findings.push(
+                Finding::new(
+                    "K8S-NETPOL-EGRESS-BIJECTION-001",
+                    Severity::High,
+                    "protect-sovereign-agent permits egress to freshcredit-org/substrate-node-bob:9944 without reciprocal ingress in protect-substrate-bob",
+                    path.to_path_buf(),
+                    1,
+                )
+                .with_confidence(Confidence::new(0.97)),
+            );
+        }
+    }
     findings
 }
 

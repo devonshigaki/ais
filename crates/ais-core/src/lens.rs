@@ -597,29 +597,30 @@ pub fn execute_lens_tool_with_topology(
                 || rel.contains("/examples/")
                 || rel.starts_with("examples/")
                 || rel.starts_with("xtask/");
-            let mut structural_violations: Vec<Value> = if lang == SupportedLanguage::Rust && !is_test_or_bench {
-                let mut list: Vec<Value> = scan_tree_sitter_structural_violations(&content)
-                    .into_iter()
-                    .filter(|v| !(skip_host_iso && v.rule_code == "HOST-ISO-002"))
-                    .map(|v| {
-                        json!({
-                            "rule": v.rule_code,
-                            "line": v.start_line,
-                            "message": v.description,
+            let mut structural_violations: Vec<Value> =
+                if lang == SupportedLanguage::Rust && !is_test_or_bench {
+                    let mut list: Vec<Value> = scan_tree_sitter_structural_violations(&content)
+                        .into_iter()
+                        .filter(|v| !(skip_host_iso && v.rule_code == "HOST-ISO-002"))
+                        .map(|v| {
+                            json!({
+                                "rule": v.rule_code,
+                                "line": v.start_line,
+                                "message": v.description,
+                            })
                         })
-                    })
-                    .collect();
-                for qv in crate::ast_queries::scan_rust_declarative_queries(&abs, &content) {
-                    list.push(json!({
-                        "rule": qv.rule_code,
-                        "line": qv.line,
-                        "message": qv.description,
-                    }));
-                }
-                list
-            } else {
-                Vec::new()
-            };
+                        .collect();
+                    for qv in crate::ast_queries::scan_rust_declarative_queries(&abs, &content) {
+                        list.push(json!({
+                            "rule": qv.rule_code,
+                            "line": qv.line,
+                            "message": qv.description,
+                        }));
+                    }
+                    list
+                } else {
+                    Vec::new()
+                };
             for bf in
                 crate::boundary_rules::scan_file_boundaries(root, &abs, &content, &active_pallets)
             {
@@ -974,8 +975,11 @@ pub fn execute_lens_tool_with_topology(
                 paths.push(rel.clone());
                 if let Ok(content) = fs::read_to_string(&abs) {
                     let lang = SupportedLanguage::from_path(&abs);
-                    let is_example_file =
-                        rel.contains("/examples/") || rel.starts_with("examples/");
+                    let is_example_or_test_file = crate::provenance::is_test_or_mock_path(&abs)
+                        || rel.contains("/examples/")
+                        || rel.starts_with("examples/")
+                        || rel.contains("/benches/")
+                        || rel.starts_with("xtask/");
                     let active_pallets = crate::pallets::active_pallets(root);
                     let skip_host_iso = active_pallets
                         .contains(&crate::pallets::PalletKind::SovereignSrv)
@@ -983,7 +987,7 @@ pub fn execute_lens_tool_with_topology(
                         || rel.starts_with("xtask/")
                         || rel.starts_with("crates/autoresearch-harness/");
                     let mut violations_json: Vec<Value> = if lang == SupportedLanguage::Rust {
-                        let mut list: Vec<Value> = if is_example_file {
+                        let mut list: Vec<Value> = if is_example_or_test_file {
                             Vec::new()
                         } else {
                             scan_tree_sitter_structural_violations(&content)
@@ -1039,6 +1043,7 @@ pub fn execute_lens_tool_with_topology(
                                         | "rules"
                                         | "service"
                                         | "socket"
+                                        | "lock"
                                 )
                             );
                             if is_declarative_cfg {

@@ -1,5 +1,7 @@
 #[path = "clean_separation_r10.rs"]
 mod clean_separation_r10;
+#[path = "clean_separation_r13.rs"]
+mod clean_separation_r13;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -47,6 +49,7 @@ pub(super) fn check_all(
     check_v1_4_wyoming_mail_outbox_twenty_bandit_rules(file, rel_str, content, findings);
     check_v1_5_hardening_rules(file, rel_str, content, findings);
     check_v1_6_round12_rules(file, rel_str, content, findings);
+    clean_separation_r13::check_round13_rules(root, file, rel_str, content, pallets, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
         check_commercial_cargo_dag(file, rel_str, content, findings);
         check_foundation_sync_parity(file, rel_str, content, findings);

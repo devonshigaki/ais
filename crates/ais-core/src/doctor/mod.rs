@@ -188,6 +188,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext::check_dtc_074_v15_replay_broker_imap_bandit_and_zero_fp(),
         probes_core_ext::check_dtc_075_round10_parity_and_dual_scanner(),
         probes_core_ext::check_dtc_076_round12_shell_gov_imap_bandit_netpol(),
+        probes_core_ext::check_dtc_077_round13_contract_bandit_kepler_netpol(),
     ] {
         report.record(dtc);
     }
@@ -285,7 +286,7 @@ mod tests {
             "Core DTCs failed: {:?}",
             report.dtcs
         );
-        assert_eq!(report.passed_tests, 74);
+        assert_eq!(report.passed_tests, 75);
         assert!(!report
             .dtcs
             .iter()
@@ -310,6 +311,6 @@ mod tests {
             "All-pallet DTCs failed: {:?}",
             report.dtcs
         );
-        assert_eq!(report.passed_tests, 129);
+        assert_eq!(report.passed_tests, 130);
     }
 }
