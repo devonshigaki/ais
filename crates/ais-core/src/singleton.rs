@@ -54,6 +54,7 @@ impl std::fmt::Display for SingletonConflict {
 impl std::error::Error for SingletonConflict {}
 
 /// OS-kernel-backed process singleton guard using `std::fs::File::try_lock()`.
+/// Dropping `_file` closes the file descriptor and explicitly unlocks the kernel lock.
 pub struct AisProcessSingleton {
     _file: File,
     lock_path: PathBuf,
@@ -213,6 +214,16 @@ pub fn atomic_write_bytes(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Err(e) = std::fs::rename(&tmp_path, path) {
         let _ = std::fs::remove_file(&tmp_path);
         return Err(e);
+    }
+    if let Some(parent) = path.parent() {
+        let parent_dir = if parent.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            parent
+        };
+        if let Ok(dir) = std::fs::File::open(parent_dir) {
+            let _ = dir.sync_all();
+        }
     }
     Ok(())
 }

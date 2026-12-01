@@ -102,11 +102,12 @@ pub fn scan_file_boundaries(
     check_rust_unsafe_and_fd_hygiene(file, &rel_str, content, &mut findings);
     autoresearch_rules::check_autoresearch_file(file, &rel_str, content, &mut findings);
     check_promoter_and_edge_security(file, &rel_str, content, &mut findings);
+    check_agent_hook_security(file, &rel_str, content, &mut findings);
     check_shred_hygiene(file, &rel_str, content, &mut findings);
     check_python_exec_deser_and_kdf(file, &rel_str, content, &mut findings);
     check_rust_pkg_and_test_vacuity(root, file, &rel_str, content, &mut findings);
     ci_and_bio::check_all(file, &rel_str, content, &mut findings);
-    clean_separation::check_all(file, &rel_str, content, pallets, &mut findings);
+    clean_separation::check_all(root, file, &rel_str, content, pallets, &mut findings);
     policy_isolation::check_cross_repo_and_hpke_and_dsp(
         file,
         &rel_str,
@@ -414,9 +415,76 @@ pub fn check_workspace_layout_boundaries(
     autoresearch_rules::check_autoresearch_ledgers(root, findings);
     policy_isolation::check_pallet_manifest_and_orphan_bytecode(root, pallets, findings);
     py_deser_stats::check_subworkspace_lockfiles(root, findings);
+    check_toolchain_parity_and_split_brain(root, pallets, findings);
     if pallets.contains(&PalletKind::Research) {
         py_deser_stats::check_rust_first_allowlist_bijection(root, findings);
     }
+}
+
+fn check_toolchain_parity_and_split_brain(
+    root: &Path,
+    _pallets: &BTreeSet<PalletKind>,
+    findings: &mut Vec<Finding>,
+) {
+    let root_cargo = root.join("Cargo.toml");
+    if let Ok(cargo_str) = fs::read_to_string(&root_cargo) {
+        if cargo_str.contains("[workspace]") {
+            let mut sub_channel: Option<String> = None;
+            for excl in extract_workspace_exclude(&cargo_str) {
+                let tc = root.join(&excl).join("rust-toolchain.toml");
+                if let Ok(tc_str) = fs::read_to_string(&tc) {
+                    if let Some(ch) = extract_toolchain_channel(&tc_str) {
+                        sub_channel = Some(ch);
+                        break;
+                    }
+                }
+            }
+            if let Some(expected_ch) = sub_channel {
+                let root_tc = root.join("rust-toolchain.toml");
+                let actual = fs::read_to_string(&root_tc)
+                    .ok()
+                    .and_then(|s| extract_toolchain_channel(&s));
+                if actual.as_deref() != Some(expected_ch.as_str()) {
+                    findings.push(make_finding(
+                        "PKG-TOOLCHAIN-PARITY-001",
+                        Severity::High,
+                        format!(
+                            "Root rust-toolchain.toml missing or mismatched with excluded sub-workspace channel '{expected_ch}'"
+                        ),
+                        root_tc,
+                        1,
+                    ));
+                }
+            }
+        }
+    }
+    let has_ais = root.join("crates/ais-core/src/lib.rs").is_file();
+    let has_sim = root.join("crates/sim-core/src/lib.rs").is_file();
+    let is_canonical_ais = has_ais && !has_sim && root.join("crates/ais-cli/src/main.rs").is_file();
+    let has_sync_contract = root.join("scripts/sync-foundations.sh").is_file();
+    if has_ais && has_sim && !is_canonical_ais && !has_sync_contract {
+        findings.push(make_finding(
+            "BND-SPLIT-BRAIN-001",
+            Severity::High,
+            "Both ais-core and sim-core vendored without scripts/sync-foundations.sh parity contract",
+            root.join("crates/ais-core/src/lib.rs"),
+            1,
+        ));
+    }
+}
+
+fn extract_toolchain_channel(content: &str) -> Option<String> {
+    for line in content.lines() {
+        let t = line.trim();
+        if let Some(rest) = t.strip_prefix("channel") {
+            let val = rest.trim().strip_prefix('=')?.trim();
+            let clean = val.trim_matches('"').trim_matches('\'');
+            if !clean.is_empty() {
+                return Some(clean.to_string());
+            }
+        }
+    }
+    None
 }
 
 fn extract_workspace_exclude(content: &str) -> Vec<String> {
@@ -623,6 +691,32 @@ fn check_k8s_manifest_file(file: &Path, rel_str: &str, content: &str, findings: 
                     "K8S-PSS-001",
                     Severity::High,
                     "CronJob manifest omits successfulJobsHistoryLimit, failedJobsHistoryLimit, or ttlSecondsAfterFinished retention bounds",
+                    file.to_path_buf(),
+                    1,
+                ));
+            }
+        }
+    }
+
+    if content.contains("kind: Service") {
+        let has_manual_ep =
+            content.contains("kind: Endpoints") || content.contains("kind: EndpointSlice");
+        for doc in content.split("\n---") {
+            let is_svc = doc.lines().any(|l| {
+                let t = l.trim();
+                t == "kind: Service" || t == "kind: \"Service\""
+            });
+            if is_svc
+                && doc.contains("ports:")
+                && !doc.contains("selector:")
+                && !doc.contains("clusterIP: None")
+                && !doc.contains("type: ExternalName")
+                && !has_manual_ep
+            {
+                findings.push(make_finding(
+                    "K8S-SVC-SELECTOR-001",
+                    Severity::Critical,
+                    "Kubernetes Service declares ports without a pod `selector:` (zero EndpointSlices / blackholed traffic)",
                     file.to_path_buf(),
                     1,
                 ));
@@ -928,6 +1022,20 @@ fn check_rust_unsafe_and_fd_hygiene(
             1,
         ));
     }
+    if (rel_str.ends_with("bootstrap.rs") || prod.contains("ALPHAGENOME_API_KEY"))
+        && prod.contains("OpenOptions::new()")
+        && prod.contains(".create(true)")
+        && !prod.contains(".mode(0o600)")
+        && !prod.contains(".mode(0o400)")
+    {
+        findings.push(make_finding(
+            "FS-ATOMIC-008",
+            Severity::Critical,
+            "Secret/bootstrap file created via OpenOptions::new().create(true) without atomic OpenOptionsExt::mode(0o600/0o400) (pre-chmod race)",
+            file.to_path_buf(),
+            1,
+        ));
+    }
     // FS-RENAME-SIBLING-007: Enforce sibling staging + sync_all + sync_parent_dir across critical stores & streams.
     if (rel_str.ends_with("crates/ais-core/src/cache.rs")
         && prod.contains("std::fs::write(&cache_path"))
@@ -959,7 +1067,8 @@ fn check_rust_unsafe_and_fd_hygiene(
 fn check_freshcredit_file(file: &Path, rel_str: &str, content: &str, findings: &mut Vec<Finding>) {
     if is_test_or_vendor(rel_str)
         || rel_str.starts_with("crates/ais-")
-        || rel_str.ends_with("apps/product/website/freshcredit-org/lib/genomics-opfs-vault.mjs")
+        || (rel_str.starts_with("crates/autoresearch-harness/") && !rel_str.contains("genomics"))
+        || rel_str.ends_with("freshcredit-org/lib/genomics-opfs-vault.mjs")
     {
         return;
     }
@@ -1184,6 +1293,32 @@ fn check_research_file(file: &Path, rel_str: &str, content: &str, findings: &mut
                 file.to_path_buf(),
                 1,
             ));
+        }
+        if rel_str.ends_with("muse_lsl_vault_bridge.py")
+            && prod_py.contains("def tddr_motion_correct(")
+            && (!prod_py.contains("sosfilt(") || !prod_py.contains("sosfilt_zi("))
+        {
+            findings.push(make_finding(
+                "RES-CAUSAL-DSP-003",
+                Severity::High,
+                "muse_lsl_vault_bridge TDDR filter runs acausal filtfilt without causal sosfilt + sosfilt_zi online mode",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+        if rel_str.contains("wetlab_hardware/") && prod_py.contains("CREATE TABLE") {
+            let compact_sq: String = prod_py.chars().filter(|c| !c.is_whitespace()).collect();
+            if !compact_sq.contains("credit_decisioning_prohibited")
+                || !compact_sq.contains("CHECK(credit_decisioning_prohibited=1)")
+            {
+                findings.push(make_finding(
+                    "RES-SEQUESTER-DDL-001",
+                    Severity::Critical,
+                    "Wet-lab SQLite schema omits statutory Sequestration Wall column/CHECK (credit_decisioning_prohibited = 1)",
+                    file.to_path_buf(),
+                    1,
+                ));
+            }
         }
     }
 }
@@ -1496,6 +1631,15 @@ fn check_rust_pkg_and_test_vacuity(
             1,
         ));
     }
+    if prod_rs.contains("fn verify_manifest_file(") && !prod_rs.contains("UNSEALED_ASSET") {
+        findings.push(make_finding(
+            "SEC-MANIFEST-BIJ-002",
+            Severity::High,
+            "Rust verify_manifest_file checks only manifest->disk; enforce bidirectional bijection (UNSEALED_ASSET)",
+            file.to_path_buf(),
+            1,
+        ));
+    }
 }
 
 fn check_promoter_and_edge_security(
@@ -1540,6 +1684,52 @@ fn check_promoter_and_edge_security(
                 1,
             ));
         }
+    }
+    if fname.ends_with("standby-worker.js")
+        && content.contains("ALLOWED_GET_PATHS")
+        && content
+            .lines()
+            .any(|l| l.contains("ALLOWED_GET_PATHS") && l.contains("\"/healthz\""))
+    {
+        findings.push(make_finding(
+            "SEC-EDGE-HEALTH-002",
+            Severity::High,
+            "Edge standby worker places `/healthz` in public ALLOWED_GET_PATHS, bypassing handleHealthCheck / REQUIRE_PROBE_AUTH",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+}
+
+fn check_agent_hook_security(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    if is_test_or_vendor(rel_str) || !rel_str.ends_with("hooks.rs") {
+        return;
+    }
+    let prod = crate::ast::strip_cfg_test_blocks(content);
+    if !prod.contains("struct PreToolUseInput") {
+        return;
+    }
+    let has_string_params = prod
+        .find("struct PreToolUseInput")
+        .map(|pos| {
+            let slice: String = prod[pos..].chars().take(300).collect();
+            let end = slice.find('}').unwrap_or(slice.len());
+            slice[..end].contains("BTreeMap<String, String>")
+        })
+        .unwrap_or(false);
+    if has_string_params || prod.contains("serde_json::from_str(raw_stdin).unwrap_or_default()") {
+        findings.push(make_finding(
+            "AGENT-HOOK-FAILCLOSED-001",
+            Severity::Critical,
+            "Agent PreToolUse hook uses BTreeMap<String, String> or unwrap_or_default() on raw_stdin, failing open on JSON arrays or malformed payloads",
+            file.to_path_buf(),
+            1,
+        ));
     }
 }
 

@@ -16,6 +16,7 @@ static BROKEN_COOKIE_DELIM_RE: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 pub(super) fn check_all(
+    root: &Path,
     file: &Path,
     rel_str: &str,
     content: &str,
@@ -33,10 +34,12 @@ pub(super) fn check_all(
     check_host_iso_003(file, rel_str, content, pallets, findings);
     check_cookie_rfc6265_grammar(file, rel_str, content, findings);
     check_hex_ports_and_foundation_dag(file, rel_str, content, findings);
-    check_sim_gina_purge(file, rel_str, pallets, findings);
+    check_sim_gina_purge(root, file, rel_str, pallets, findings);
     check_hpke_and_service_auth_replay(file, rel_str, content, findings);
     check_round7_clean_separation_rules(file, rel_str, content, findings);
     check_round8_clean_separation_rules(file, rel_str, content, findings);
+    check_round9_agent_and_content_rules(file, rel_str, content, findings);
+    check_v1_2_agent_and_separation_rules(root, file, rel_str, content, pallets, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
         check_commercial_cargo_dag(file, rel_str, content, findings);
         check_foundation_sync_parity(file, rel_str, content, findings);
@@ -335,7 +338,10 @@ fn check_foundation_sync_parity(
         for sync_fn in ["sync_ais_repo()", "sync_sim_repo()"] {
             if let Some(pos) = content.find(sync_fn) {
                 let body: String = content[pos..].chars().take(750).collect();
-                if body.contains("--delete") && !body.contains("status --porcelain") {
+                let has_guard = body.contains("status --porcelain")
+                    || (body.contains("guard_clean_repo")
+                        && content.contains("status --porcelain"));
+                if body.contains("--delete") && !has_guard {
                     findings.push(make_finding(
                         "FOUNDATION-SYNC-GUARD-002",
                         Severity::High,
@@ -442,6 +448,7 @@ fn check_hex_ports_and_foundation_dag(
 }
 
 fn check_sim_gina_purge(
+    root: &Path,
     file: &Path,
     rel_str: &str,
     pallets: &BTreeSet<PalletKind>,
@@ -453,6 +460,24 @@ fn check_sim_gina_purge(
             "CLEAN-SEP-4REPO-TOTALITY-001",
             Severity::High,
             format!("Stray bare-metal eBPF crate artifact '{rel_str}' in non-sovereign-srv repo"),
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    let is_agents_repo = !pallets.contains(&PalletKind::Research)
+        && !pallets.contains(&PalletKind::FreshCredit)
+        && !pallets.contains(&PalletKind::SovereignSrv)
+        && (root.file_name().and_then(|n| n.to_str()) == Some("agents")
+            || root.join("crates/agent-loop/Cargo.toml").is_file()
+            || std::fs::read_to_string(root.join("Cargo.toml"))
+                .is_ok_and(|c| c.contains("agent-loop")));
+    if !is_agents_repo && rel_str.contains("agent-loop") && rel_str.ends_with(".rs") {
+        findings.push(make_finding(
+            "CLEAN-SEP-5REPO-002",
+            Severity::High,
+            format!(
+                "Autonomous agent-loop artifact '{rel_str}' belongs solely in `agents` repository"
+            ),
             file.to_path_buf(),
             1,
         ));
@@ -901,6 +926,449 @@ fn check_round8_sec_and_dp(file: &Path, rel_str: &str, prod: &str, findings: &mu
             "DP-ODOMETER-PARITY-001",
             Severity::Critical,
             "RenyiOdometerState must track fractional sub-2 and extended high Rényi orders with backward-compatible serde defaults",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+}
+
+fn strip_rust_line_comments_quote_aware(content: &str) -> String {
+    crate::ast::strip_cfg_test_blocks(content)
+        .lines()
+        .map(|l| {
+            let mut in_str = false;
+            let mut esc = false;
+            let bytes = l.as_bytes();
+            let mut cut = l.len();
+            let mut i = 0;
+            while i < bytes.len() {
+                let b = bytes[i];
+                if esc {
+                    esc = false;
+                } else if b == b'\\' && in_str {
+                    esc = true;
+                } else if b == b'"' {
+                    in_str = !in_str;
+                } else if !in_str && b == b'/' && bytes.get(i + 1) == Some(&b'/') {
+                    cut = i;
+                    break;
+                }
+                i += 1;
+            }
+            &l[..cut]
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn check_round9_agent_and_content_rules(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    if !rel_str.ends_with(".rs") {
+        return;
+    }
+    let prod = strip_rust_line_comments_quote_aware(content);
+    if (rel_str.contains("crates/agent-core/src/")
+        || rel_str.contains("crates/agent-media/src/")
+        || rel_str.contains("crates/agent-roles/src/")
+        || rel_str.contains("crates/agent-service/src/"))
+        && (prod.contains("Command::new(\"systemctl\")")
+            || prod.contains("Command::new(\"kubectl\")")
+            || prod.contains("Command::new(\"docker\")")
+            || prod.contains("\"/srv/")
+            || prod.contains("\"/etc/systemd/"))
+    {
+        findings.push(make_finding(
+            "AGENT-HOST-SEP-001",
+            Severity::Critical,
+            "Portable agent crates must not invoke host systemctl/kubectl/docker or touch host /srv/ paths",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("agent-roles/src/secretary.rs")
+        && (prod.contains("EntityKeyring")
+            || prod.contains("OutboxStore")
+            || prod.contains("reqwest::Client")
+            || prod.contains("social_token")
+            || prod.contains("crm_endpoint"))
+    {
+        findings.push(make_finding(
+            "AGENT-SECRETARY-ISOLATION-001",
+            Severity::Critical,
+            "Secretary agent must remain airgapped from EntityKeyring, OutboxStore, and direct HTTP clients",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("agent-roles/src/lead.rs")
+        && prod.contains("execute_approved_outbox_job")
+        && (!prod.contains("DraftStatus::Approved") || !prod.contains("has_published_xyz_post"))
+    {
+        findings.push(make_finding(
+            if !prod.contains("DraftStatus::Approved") {
+                "SOCIAL-HITL-001"
+            } else {
+                "ENTITY-CASCADE-DAG-001"
+            },
+            Severity::Critical,
+            "Agent lead publisher must enforce DraftStatus::Approved HITL gate and upstream .xyz cascade",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("agent-core/src/verifier.rs")
+        && (!prod.contains("strip_irb_phi_boundaries")
+            || !prod.contains("manifest_sha256")
+            || !prod.contains("upstream_xyz_url"))
+    {
+        findings.push(make_finding(
+            if !prod.contains("upstream_xyz_url") {
+                "ENTITY-CASCADE-DAG-001"
+            } else {
+                "AI-CLAIM-GROUND-001"
+            },
+            Severity::Critical,
+            "Claim verifier must enforce manifest_sha256 provenance, IRB/PHI stripping, and upstream .xyz DAG",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("agent-media/src/lib.rs")
+        && (!prod.contains("load_locked_visual_manifest") || !prod.contains("deterministic_seed"))
+    {
+        findings.push(make_finding(
+            "MEDIA-PROMPT-LOCK-001",
+            Severity::High,
+            "Media generator must lock visual style prompt via load_locked_visual_manifest and deterministic_seed",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("agent-core/src/crypto.rs")
+        && (!prod.contains("ReplayGuard") || !prod.contains("Zeroizing") || !prod.contains("ct_eq"))
+    {
+        findings.push(make_finding(
+            "SEC-SOCIAL-AUTH-001",
+            Severity::Critical,
+            "Social/CRM crypto must enforce ReplayGuard, Zeroizing custody, and constant-time ct_eq",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("agent-core/src/outbox.rs")
+        && prod.contains("record_bandit_observation")
+        && !prod.contains("age_hours < 24.0")
+    {
+        findings.push(make_finding(
+            "AUTORESEARCH-CONTENT-BANDIT-001",
+            Severity::High,
+            "Content bandit outbox must enforce >=24h delayed-feedback censoring before penalizing failure",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+}
+
+fn check_v1_2_agent_and_separation_rules(
+    root: &Path,
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    pallets: &BTreeSet<PalletKind>,
+    findings: &mut Vec<Finding>,
+) {
+    let is_canonical_ais = root.join("crates/ais-cli/src/main.rs").is_file()
+        && !root.join("crates/sim-core/src/lib.rs").is_file();
+    let is_agents_repo = !pallets.contains(&PalletKind::Research)
+        && !pallets.contains(&PalletKind::FreshCredit)
+        && !pallets.contains(&PalletKind::SovereignSrv)
+        && (root.file_name().and_then(|n| n.to_str()) == Some("agents")
+            || root.join("crates/agent-service/Cargo.toml").is_file()
+            || std::fs::read_to_string(root.join("Cargo.toml"))
+                .is_ok_and(|c| c.contains("agent-service")));
+
+    if !pallets.contains(&PalletKind::Research)
+        && !is_canonical_ais
+        && (rel_str.contains("docas_genomics")
+            || rel_str.contains("muse_lsl_vault_bridge")
+            || rel_str.contains("run_evening_station"))
+    {
+        findings.push(make_finding(
+            "CLEAN-SEP-6REPO-001",
+            Severity::Critical,
+            format!("Research genomics/wetlab artifact '{rel_str}' leaked outside `research` repo"),
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if pallets.contains(&PalletKind::Research)
+        && (rel_str.contains("stripe_connect")
+            || rel_str.contains("plaid-adapter")
+            || rel_str.contains("zaplit-sign")
+            || rel_str.contains("tism-sign"))
+    {
+        findings.push(make_finding(
+            "CLEAN-SEP-6REPO-001",
+            Severity::Critical,
+            format!("Commercial product artifact '{rel_str}' leaked into `research` repo"),
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if !is_agents_repo
+        && (rel_str.starts_with("crates/agent-service/")
+            || rel_str.starts_with("crates/agent-roles/")
+            || rel_str.starts_with("crates/agent-media/")
+            || rel_str.starts_with("crates/agent-core/"))
+    {
+        findings.push(make_finding(
+            "CLEAN-SEP-6REPO-001",
+            Severity::High,
+            format!("Autonomous agent crate '{rel_str}' belongs solely in `agents` repository"),
+            file.to_path_buf(),
+            1,
+        ));
+    }
+
+    if rel_str.ends_with(".js")
+        && content.contains("net.createServer")
+        && content.contains("sockPath")
+        && (!content.contains("process.umask(0o077)")
+            || !content.contains("chmodSync(RUN_DIR, 0o700)")
+            || !content.contains("\"sendMessage\""))
+    {
+        findings.push(make_finding(
+            "SEC-IPC-SOCKET-001",
+            Severity::Critical,
+            "Local Unix socket IPC shim must enforce umask(0o077), chmodSync(RUN_DIR, 0o700), and action allowlist",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with(".rs") {
+        check_v1_2_rust_rules(file, rel_str, content, findings);
+    }
+    check_v1_3_web_and_cookie_rules(file, rel_str, content, findings);
+}
+
+fn check_v1_2_rust_rules(file: &Path, rel_str: &str, content: &str, findings: &mut Vec<Finding>) {
+    let prod = strip_rust_line_comments_quote_aware(content);
+
+    if prod.contains(".route(\"/webhooks/") || prod.contains("async fn webhook_") {
+        let missing_body_limit =
+            prod.contains(".route(\"/webhooks/") && !prod.contains("DefaultBodyLimit::max(");
+        let has_fail_open_env = prod.contains("if let Ok(") && prod.contains("WEBHOOK_SECRET");
+        let has_raw_cmp = prod.contains("got != expected") || prod.contains("expected != got");
+        let missing_replay = prod.contains("async fn webhook_")
+            && !prod.contains("ReplayGuard")
+            && !prod.contains("replay")
+            && !prod.contains("verify_twenty_webhook")
+            && !prod.contains("verify_forms_webhook")
+            && !prod.contains("verify_documenso_webhook")
+            && !prod.contains("verify_github_webhook_with_replay");
+        if missing_body_limit || has_fail_open_env || has_raw_cmp || missing_replay {
+            findings.push(make_finding(
+                "SEC-WEBHOOK-AUTH-UNIVERSAL-001",
+                Severity::Critical,
+                "Webhook router/handler fails open, uses non-constant-time comparison, lacks ReplayGuard, or omits DefaultBodyLimit::max",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+
+    if prod.contains("execute_approved_outbox_job") && prod.contains("FreshcreditOrg") {
+        let has_optional_skip = prod.contains("if let Some(upstream_slug)")
+            || prod.contains("if let Some(slug) = payload[\"upstream_xyz_slug\"]");
+        let checks_url_and_media =
+            prod.contains("upstream_xyz_url") && prod.contains("webhooks.freshcredit.com");
+        if has_optional_skip || !checks_url_and_media {
+            findings.push(make_finding(
+                "ENTITY-CASCADE-DAG-002",
+                Severity::Critical,
+                "Entity cascade gate must fail closed on missing upstream_xyz_slug/url and forbid cross-entity webhooks.freshcredit.com cover URLs",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+
+    if prod.contains("attested_numbers") && prod.contains("meta[\"bytes\"]") {
+        findings.push(make_finding(
+            "AI-CLAIM-GROUND-002",
+            Severity::High,
+            "Claim grounder must not insert file byte counts (meta[\"bytes\"]) into attested_numbers",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+
+    if prod.contains("publish_instagram_single_image")
+        && (!prod.contains("is_ascii_digit") || !prod.contains("starts_with(\"https://\")"))
+    {
+        findings.push(make_finding(
+            "AGENT-MEDIA-SSRF-001",
+            Severity::High,
+            "Instagram media publisher must validate numeric ig_user_id and https:// media_url",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if prod.contains("figure_png_path")
+        && prod.contains("load_from_memory")
+        && (!prod.contains("symlink_metadata")
+            || !prod.contains("create_new(true)")
+            || !prod.contains("sync_all"))
+    {
+        findings.push(make_finding(
+            "AGENT-MEDIA-SSRF-001",
+            Severity::High,
+            "Media compositor must check symlink_metadata/size cap on figure_png_path and use create_new(true)+sync_all",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+
+    if prod.contains("Connection::open(")
+        && (rel_str.contains("agent-") || prod.contains("OutboxStore"))
+        && !prod.contains("busy_timeout(")
+    {
+        findings.push(make_finding(
+            "SQLITE-BUSY-002",
+            Severity::High,
+            "Concurrent SQLite Connection::open must configure busy_timeout(...) to avoid SQLITE_BUSY drops",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+
+    if (rel_str.ends_with("agent-core/src/bandit.rs")
+        || rel_str.ends_with("sim-service/src/api/results.rs"))
+        && prod.contains(".partial_cmp(")
+    {
+        findings.push(make_finding(
+            "STAT-TOTAL-CMP-001",
+            Severity::High,
+            "Statistical FDR/leaderboard ranking must use f64::total_cmp and filter non-finite floats instead of partial_cmp",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+
+    if rel_str.ends_with("crates/agent-harness/src/lib.rs")
+        && (!prod.contains("StepJournal") || !prod.contains("ServerGovernorMode::Nominal"))
+    {
+        findings.push(make_finding(
+            "AGENT-CHECKPOINT-DURABILITY-001",
+            Severity::Critical,
+            "agent-harness must enforce SQLite WAL StepJournal and cooperative ServerGovernorMode savepoint yielding",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if (prod.contains("googleapis.com")
+        || prod.contains("api.anthropic.com")
+        || prod.contains("api.openai.com"))
+        && rel_str.contains("crates/agent-")
+        && !prod.contains("sanitize_for_external_llm")
+    {
+        findings.push(make_finding(
+            "AI-EXTERNAL-SANITIZE-001",
+            Severity::Critical,
+            "External LLM calls in agent crates must sanitize payloads through sanitize_for_external_llm",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("crates/socialmedia-agent/src/lib.rs")
+        && (!prod.contains("MAX_INVITES_PER_24H") || !prod.contains("MAX_INVITES_PER_7D"))
+    {
+        findings.push(make_finding(
+            "SOCIAL-RATE-GOVERNOR-001",
+            Severity::Critical,
+            "socialmedia-agent must enforce persistent 24h and 7-day rolling safety ceilings",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+}
+
+fn check_v1_3_web_and_cookie_rules(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    if (rel_str.contains("crates/socialmedia-agent/")
+        || rel_str.contains("crates/eventmanager-agent/"))
+        && rel_str.ends_with(".py")
+    {
+        findings.push(make_finding(
+            "REPO-CONSOLIDATION-001",
+            Severity::Critical,
+            "Consolidated agent crates must be Pure Rust (no legacy Python scrapers)",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if (rel_str.ends_with(".ts") || rel_str.ends_with(".js"))
+        && (content.contains("instagram_auth.json")
+            || content.contains("facebook_auth.json")
+            || content.contains("linkedin_auth.json")
+            || content.contains("storageState:"))
+        && !rel_str.contains("packages/browser-worker")
+    {
+        findings.push(make_finding(
+            "SEC-PLAYWRIGHT-COOKIE-001",
+            Severity::Critical,
+            "Plaintext Playwright storageState/auth JSON cookies forbidden outside sandboxed browser-worker",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if ((rel_str.contains("freshcredit-org/") || rel_str.contains("freshcredit-xyz/"))
+        && (rel_str.ends_with("cloudbuild.yaml") || rel_str.ends_with(".ts"))
+        && content.contains("crm.freshcredit.com"))
+        || (rel_str.ends_with("twenty-crm-service.ts")
+            && content.contains("TWENTY_CRM_API_URL || \"https://crm.freshcredit.com"))
+    {
+        findings.push(make_finding(
+            "WEB-FORM-CRM-ISOLATION-001",
+            Severity::Critical,
+            "Entity websites must never default TWENTY_CRM_API_URL to crm.freshcredit.com",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if (rel_str.ends_with("contact-handler.ts") || rel_str.ends_with("contact/route.ts"))
+        && content.contains("message")
+        && !content.contains("createNote(")
+        && !content.contains("SOVEREIGN_AGENT_FORM_URL")
+    {
+        findings.push(make_finding(
+            "WEB-FORM-CRM-ISOLATION-001",
+            Severity::High,
+            "Website contact handler drops message body; must persist linked CRM Note or forward to agent-service",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if (rel_str.contains("/agreements/")
+        && rel_str.ends_with(".tsx")
+        && (content.contains("href=\"#\"") || content.contains("/agreement?type=")))
+        || (rel_str.ends_with("freshcredit-com/lib/agreements.ts")
+            && (content.contains("ratification-501c3")
+                || content.contains("bylaws-501c3")
+                || content.contains("operating-dao")))
+    {
+        findings.push(make_finding(
+            "LEGAL-DOCUMENSO-PARITY-001",
+            Severity::High,
+            "Entity agreements portal has dead links or cross-entity legal template mismatch (501c3/DAO in C-Corp)",
             file.to_path_buf(),
             1,
         ));

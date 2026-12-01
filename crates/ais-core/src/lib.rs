@@ -112,17 +112,35 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_core_smoke() {
-        let f = Finding::new(
-            "SMOKE-001",
-            Severity::High,
-            "Smoke test",
-            std::path::PathBuf::from("test.rs"),
-            1,
+    fn test_core_risk_routing_and_cfg_test_stripping_invariants() {
+        let f_crit = Finding::new(
+            "CRYPTO-001",
+            Severity::Critical,
+            "Critical crypto flaw",
+            std::path::PathBuf::from("crates/security/mod.rs"),
+            42,
         );
-        let risk = evaluate_risk(&f);
-        assert!(risk.contextual_risk_score > 0.0);
-        let (model, _tier) = route_model("GOF-001", 16, 85.0);
-        assert_eq!(model, "gemini-2.5-pro");
+        let f_low = Finding::new(
+            "STYLE-001",
+            Severity::Low,
+            "Minor style issue",
+            std::path::PathBuf::from("examples/demo.rs"),
+            7,
+        );
+        let risk_crit = evaluate_risk(&f_crit);
+        let risk_low = evaluate_risk(&f_low);
+        assert!(risk_crit.contextual_risk_score > risk_low.contextual_risk_score);
+        assert!(risk_crit.rice.rice_score > 0.0);
+
+        let (model_high, _) = route_model("GOF-001", 16, 85.0);
+        let (model_low, _) = route_model("DOC-001", 1, 99.0);
+        assert_eq!(model_high, "gemini-2.5-pro");
+        assert!(!model_low.is_empty());
+
+        let code_fixture =
+            "pub fn prod() -> usize { 1 }\n#[cfg(test)]\nmod tests {\n    unsafe { }\n}\n";
+        let stripped = strip_cfg_test_blocks(code_fixture);
+        assert!(stripped.contains("pub fn prod()"));
+        assert!(!stripped.contains("unsafe"));
     }
 }

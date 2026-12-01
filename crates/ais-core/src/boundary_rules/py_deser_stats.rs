@@ -250,6 +250,49 @@ pub(super) fn check_py_deser_tmp_drop_and_stats(
                 1,
             ));
         }
+        if prod_py.contains("cross_val_score(")
+            && (prod_py.contains("agent_id")
+                || prod_py.contains("subject_id")
+                || prod_py.contains("groups="))
+            && !prod_py.contains("GroupKFold")
+            && !prod_py.contains("StratifiedGroupKFold")
+        {
+            let ln = content
+                .lines()
+                .position(|l| l.contains("cross_val_score("))
+                .map_or(1, |i| i + 1);
+            findings.push(make_finding(
+                "STAT-GROUP-CV-001",
+                Severity::High,
+                "Longitudinal/repeated-subject cross_val_score leaks agent/subject identities across folds; use GroupKFold/StratifiedGroupKFold",
+                file.to_path_buf(),
+                ln,
+            ));
+        }
+        let compact_stat: String = prod_py.chars().filter(|c| !c.is_whitespace()).collect();
+        if compact_stat.contains("cross_val_score(")
+            && (compact_stat.contains("StandardScaler().fit_transform(")
+                || compact_stat.contains(".scaler.fit_transform("))
+            && !compact_stat.contains("make_pipeline(")
+            && !compact_stat.contains("Pipeline(")
+        {
+            findings.push(make_finding(
+                "STAT-PRECV-SCALE-001",
+                Severity::High,
+                "Pre-CV StandardScaler().fit_transform() leaks validation fold statistics; wrap in sklearn make_pipeline()",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+        if prod_py.contains("np.random.shuffle(") && prod_py.contains(".values") {
+            findings.push(make_finding(
+                "STAT-COW-SHUFFLE-001",
+                Severity::High,
+                "In-place np.random.shuffle() on pandas .values array view crashes under CoW (>=2.2) or mutates source DataFrame; use rng.permutation()",
+                file.to_path_buf(),
+                1,
+            ));
+        }
     }
 }
 

@@ -934,6 +934,28 @@ pub fn execute_lens_tool_with_topology(
                         }
                     }
                 }
+                if raw_paths.is_empty() {
+                    let inv = crate::structure::WorkspaceInventory::discover(root);
+                    let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
+                    for abs_path in inv.collect_canonical_files(root) {
+                        if raw_paths.len() >= 120 {
+                            break;
+                        }
+                        if crate::pallets::is_manifest_excluded(
+                            root,
+                            &abs_path,
+                            manifest_excludes.as_ref(),
+                        ) {
+                            continue;
+                        }
+                        if let Ok(rel) = abs_path.strip_prefix(root) {
+                            let rel_s = rel.to_string_lossy().replace('\\', "/");
+                            if !rel_s.is_empty() && abs_path.is_file() {
+                                raw_paths.push(rel_s);
+                            }
+                        }
+                    }
+                }
             }
 
             let active_pallets = crate::pallets::active_pallets(root);

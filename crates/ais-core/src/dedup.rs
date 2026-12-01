@@ -25,6 +25,13 @@ pub(crate) static FN_DECL_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
     }
 });
 
+pub(crate) static PY_FN_DECL_RE: LazyLock<regex::Regex> = LazyLock::new(
+    || match regex::Regex::new(r#"^\s*(?:async\s+)?def\s+([a-zA-Z0-9_]+)\s*\("#) {
+        Ok(r) => r,
+        Err(e) => panic!("invalid regex: {e}"),
+    },
+);
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SemanticDuplicateCluster {
     pub similarity_pct: f64,
@@ -344,7 +351,7 @@ pub fn scan_workspace_semantic_duplicates(
         let ext = file_path.extension().and_then(|s| s.to_str()).unwrap_or("");
         if !matches!(
             ext,
-            "rs" | "ts" | "tsx" | "js" | "mjs" | "swift" | "kt" | "kts" | "sol"
+            "rs" | "ts" | "tsx" | "js" | "mjs" | "swift" | "kt" | "kts" | "sol" | "py"
         ) {
             continue;
         }
@@ -379,6 +386,50 @@ pub fn scan_workspace_semantic_duplicates(
             content
         };
         let lines: Vec<&str> = stripped_content.lines().collect();
+        if ext == "py" {
+            for (idx, line) in lines.iter().enumerate() {
+                if let Some(cap) = PY_FN_DECL_RE.captures(line) {
+                    if let Some(fn_match) = cap.get(1) {
+                        let fn_name = fn_match.as_str().to_string();
+                        if fn_name.starts_with("test_") {
+                            continue;
+                        }
+                        let def_indent = line.len() - line.trim_start().len();
+                        let mut end_idx = idx + 1;
+                        let mut saw_sig_end = line.trim_end().ends_with(':');
+                        for (curr_idx, curr_line) in lines.iter().enumerate().skip(idx + 1) {
+                            let trimmed = curr_line.trim();
+                            if trimmed.is_empty() || trimmed.starts_with('#') {
+                                continue;
+                            }
+                            if !saw_sig_end {
+                                end_idx = curr_idx + 1;
+                                if trimmed.ends_with(':') {
+                                    saw_sig_end = true;
+                                }
+                                continue;
+                            }
+                            let cur_indent = curr_line.len() - curr_line.trim_start().len();
+                            if cur_indent <= def_indent {
+                                break;
+                            }
+                            end_idx = curr_idx + 1;
+                        }
+                        let fn_code = lines[idx..end_idx].join("\n");
+                        let fn_loc = fn_code.lines().filter(|l| !l.trim().is_empty()).count();
+                        if fn_loc >= 10 && fn_code.len() >= 180 {
+                            fingerprints.push(fingerprint_code_snippet(
+                                rel_path.clone(),
+                                fn_name,
+                                idx + 1,
+                                &fn_code,
+                            ));
+                        }
+                    }
+                }
+            }
+            continue;
+        }
         for (idx, line) in lines.iter().enumerate() {
             if let Some(cap) = FN_DECL_RE.captures(line) {
                 if let Some(fn_match) = cap.get(1) {
@@ -440,6 +491,7 @@ pub fn scan_workspace_semantic_duplicates(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     #[test]
     fn test_minhash_detects_semantic_clones() {
@@ -524,6 +576,36 @@ mod tests {
         assert!(
             sim < 90.0,
             "Distinct domain checks must not false-positive >=90% similarity, got {sim:.1}%"
+        );
+    }
+
+    #[test]
+    fn test_minhash_detects_python_def_clones() {
+        let tmp = std::env::temp_dir().join(format!("ais_dedup_py_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(tmp.join("src")).expect("mkdir");
+        let py_fn = r#"
+def run_pipeline_clone(vcf_path, recipient_pub, sample_id="s1"):
+    evaluate_policy(sample_id, hpke_sealed=True)
+    qc = compute_vcf_qc(vcf_path)
+    pgx = extract_pgx_pgs(vcf_path, sample_id=sample_id)
+    summary = {"sample_id": sample_id, "qc": qc, "pgx": pgx}
+    if qc.total_variants > 0:
+        summary["flag"] = True
+    else:
+        summary["flag"] = False
+    sealed = seal_json_to_user_opfs(summary, recipient_pub)
+    return {"status": "sealed", "bundle": sealed}
+"#;
+        fs::write(tmp.join("src/a.py"), py_fn).expect("write a.py");
+        fs::write(tmp.join("src/b.py"), py_fn).expect("write b.py");
+        let clusters = scan_workspace_semantic_duplicates(&tmp, 85.0);
+        let _ = fs::remove_dir_all(&tmp);
+        assert_eq!(
+            clusters.len(),
+            1,
+            "Expected Python def clone cluster: {:?}",
+            clusters
         );
     }
 }

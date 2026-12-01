@@ -8,6 +8,34 @@ pub(super) fn check_all(file: &Path, rel_str: &str, content: &str, findings: &mu
     if is_test_or_vendor(rel_str) {
         return;
     }
+    if rel_str.contains(".github/workflows/")
+        && (rel_str.ends_with(".yml") || rel_str.ends_with(".yaml"))
+    {
+        if (content.contains("run_all_formal_verifications.py")
+            || content.contains("verify_discovered_estimator"))
+            && !content.contains("run_tier1_tier2_suite.py")
+        {
+            findings.push(make_finding(
+                "AUTO-CI-WIRE-001",
+                Severity::High,
+                "CI workflow verifies formal/research stack without running run_tier1_tier2_suite.py (autoresearch & parity suite)",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+        if content.contains("rust_trust_suite")
+            && !content.contains("rust-first-check")
+            && !content.contains("ais scan")
+        {
+            findings.push(make_finding(
+                "CI-ENFORCER-WIRE-001",
+                Severity::High,
+                "CI workflow tests rust_trust_suite without invoking `rust-first-check` or `ais scan`",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
     check_ci_yaml_dup_keys(file, rel_str, content, findings);
     check_portable_mcp_config(file, rel_str, content, findings);
     check_edge_worker_security(file, rel_str, content, findings);

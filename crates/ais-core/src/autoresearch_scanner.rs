@@ -201,11 +201,62 @@ fn eval_clean_corpus() -> (usize, usize) {
             "[Service]\nMemorySwapMax=0\nExecStart=/usr/local/bin/shigaki-srv archive-scrub\n",
             &all_pallets,
         ),
+        (
+            "code/tools/autoresearch/prepare.py",
+            "LOCKED_CANDIDATE_SHA256 = 'abc'\nMAX_AST_NODES = 750\ndef _verify_candidate_ast_sandbox(p):\n    BANNED_SUBMODULES = {'ctypeslib', 'f2py', 'distutils', 'odr'}\n",
+            &res_pallets,
+        ),
+        (
+            "code/simulations/docas_legacy/genome_docas_mapper.py",
+            "from sklearn.pipeline import make_pipeline\nfrom sklearn.preprocessing import StandardScaler\nfrom sklearn.model_selection import cross_val_score\npipe = make_pipeline(StandardScaler(), Ridge())\ncv = cross_val_score(pipe, X, y, cv=5)\n",
+            &res_pallets,
+        ),
+        (
+            "code/simulations/docas_legacy/emergence_metrics.py",
+            "s = rng.permutation(np.asarray(df['a'].values).copy())\n",
+            &res_pallets,
+        ),
+        (
+            "code/tools/wetlab_hardware/run_evening_station.py",
+            "SCHEMA = \"CREATE TABLE IF NOT EXISTS t (id TEXT PRIMARY KEY, credit_decisioning_prohibited INTEGER NOT NULL DEFAULT 1 CHECK (credit_decisioning_prohibited = 1));\"\n",
+            &res_pallets,
+        ),
+        (
+            "code/tools/wetlab_hardware/muse_lsl_vault_bridge.py",
+            "def tddr_motion_correct(sig, fs=64.0, causal=True):\n    sos = butter(3, 0.5, output='sos')\n    zi = sosfilt_zi(sos) * sig[0]\n    low, _ = sosfilt(sos, sig, zi=zi)\n",
+            &res_pallets,
+        ),
+        (
+            "code/empirical/genomics_panel/ephemeral_compute/docas-genomics-promoter/src/bootstrap.rs",
+            "pub fn write_env() { let mut opts = OpenOptions::new(); opts.create(true).write(true).mode(0o600); }\n",
+            &res_pallets,
+        ),
+        (
+            "code/rust_trust_suite/src/manifest.rs",
+            "pub fn verify_manifest_file(r: &Path) -> Result<usize, String> { let _ = (\"ParentDir\", \"meta.bytes\", \"UNSEALED_ASSET\"); Ok(1) }\n",
+            &res_pallets,
+        ),
+        (
+            ".github/workflows/ci_reproducibility.yml",
+            "jobs:\n  test:\n    steps:\n      - run: cargo test -p rust_trust_suite\n      - run: cargo run --offline -q -p rust_trust_suite --bin trust_suite -- rust-first-check\n      - run: python code/tools/run_tier1_tier2_suite.py --check\n",
+            &res_pallets,
+        ),
+        (
+            "infra/k8s/05-core-beta.yaml",
+            "apiVersion: v1\nkind: Service\nmetadata:\n  name: sqld-beta\nspec:\n  selector:\n    app: freshcredit-beta-libsql\n  ports:\n    - port: 8080\n---\napiVersion: apps/v1\nkind: Deployment\nspec:\n  template:\n    spec:\n      automountServiceAccountToken: false\n",
+            &all_pallets,
+        ),
+        (
+            "src/hooks.rs",
+            "pub struct PreToolUseInput { pub tool_name: String, pub parameters: BTreeMap<String, serde_json::Value> }\npub fn handle_hook(k: &str, raw: &str) { let _ = serde_json::from_str::<HookInput>(raw); }\n",
+            &all_pallets,
+        ),
     ];
 
     let mut false_positives = 0usize;
+    let probe_root = Path::new("__ais_synthetic_probe_root__");
     for (rel, content, pallets) in clean_cases {
-        let hits = scan_file_boundaries(Path::new("."), Path::new(rel), content, pallets);
+        let hits = scan_file_boundaries(probe_root, Path::new(rel), content, pallets);
         if !hits.is_empty() {
             false_positives += hits.len();
         }
@@ -215,7 +266,7 @@ fn eval_clean_corpus() -> (usize, usize) {
         }
         if rel.ends_with(".py") {
             let formatted = content.replace("(", "(\n    ");
-            let m_hits = scan_file_boundaries(Path::new("."), Path::new(rel), &formatted, pallets);
+            let m_hits = scan_file_boundaries(probe_root, Path::new(rel), &formatted, pallets);
             if !m_hits.is_empty() {
                 false_positives += m_hits.len();
             }
@@ -1707,6 +1758,356 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
             &srv_pallets,
             "BND-BETA-ISOLATION-001",
         ),
+        (
+            "EVADE-AUTO-COMPLEXITY-001",
+            "code/tools/autoresearch/prepare.py",
+            "def _verify_candidate_ast_sandbox(p):\n    return sum(1 for _ in ast.walk(tree))\n",
+            &res_pallets,
+            "AUTO-COMPLEXITY-001",
+        ),
+        (
+            "EVADE-AUTO-SANDBOX-005",
+            "code/tools/autoresearch/candidate_estimator.py",
+            "import numpy.ctypeslib as ct\n",
+            &res_pallets,
+            "AUTO-SANDBOX-005",
+        ),
+        (
+            "EVADE-AUTO-CI-WIRE-001",
+            ".github/workflows/ci_reproducibility.yml",
+            "jobs:\n  test:\n    steps:\n      - run: python formal/run_all_formal_verifications.py --check\n",
+            &res_pallets,
+            "AUTO-CI-WIRE-001",
+        ),
+        (
+            "EVADE-CI-ENFORCER-WIRE-001",
+            ".github/workflows/ci_reproducibility.yml",
+            "jobs:\n  test:\n    steps:\n      - run: cargo test -p rust_trust_suite\n",
+            &res_pallets,
+            "CI-ENFORCER-WIRE-001",
+        ),
+        (
+            "EVADE-STAT-PRECV-SCALE-001",
+            "code/simulations/docas_legacy/genome_docas_mapper.py",
+            "from sklearn.model_selection import cross_val_score\nX_s = StandardScaler().fit_transform(X)\ncv = cross_val_score(m, X_s, y, cv=5)\n",
+            &res_pallets,
+            "STAT-PRECV-SCALE-001",
+        ),
+        (
+            "EVADE-STAT-COW-SHUFFLE-001",
+            "code/simulations/docas_legacy/emergence_metrics.py",
+            "s = df['a'].values\nnp.random.shuffle(s)\n",
+            &res_pallets,
+            "STAT-COW-SHUFFLE-001",
+        ),
+        (
+            "EVADE-RES-SEQUESTER-DDL-001",
+            "code/tools/wetlab_hardware/run_evening_station.py",
+            "SCHEMA = \"CREATE TABLE cognitive_battery_pvt (id TEXT PRIMARY KEY);\"\n",
+            &res_pallets,
+            "RES-SEQUESTER-DDL-001",
+        ),
+        (
+            "EVADE-RES-CAUSAL-DSP-003",
+            "code/tools/wetlab_hardware/muse_lsl_vault_bridge.py",
+            "def tddr_motion_correct(sig, fs=64.0):\n    low = filtfilt(fb, fa, sig)\n",
+            &res_pallets,
+            "RES-CAUSAL-DSP-003",
+        ),
+        (
+            "EVADE-SEC-EDGE-HEALTH-002",
+            "code/empirical/genomics_panel/ephemeral_compute/cloudflare-standby/genomics-standby-worker.js",
+            "const ALLOWED_GET_PATHS = new Set([\"/\", \"/healthz\"]);\n",
+            &res_pallets,
+            "SEC-EDGE-HEALTH-002",
+        ),
+        (
+            "EVADE-FS-ATOMIC-008",
+            "code/empirical/genomics_panel/ephemeral_compute/docas-genomics-promoter/src/bootstrap.rs",
+            "pub fn w() { let f = OpenOptions::new().create(true).write(true).open(\"x\"); }\n",
+            &res_pallets,
+            "FS-ATOMIC-008",
+        ),
+        (
+            "EVADE-SEC-MANIFEST-BIJ-002",
+            "code/rust_trust_suite/src/manifest.rs",
+            "pub fn verify_manifest_file(r: &Path) -> Result<usize, String> { let _ = (\"ParentDir\", \"meta.bytes\"); Ok(1) }\n",
+            &res_pallets,
+            "SEC-MANIFEST-BIJ-002",
+        ),
+        (
+            "EVADE-K8S-SVC-SELECTOR-001",
+            "infra/k8s/05-core-beta.yaml",
+            "apiVersion: v1\nkind: Service\nmetadata:\n  name: sqld-beta\nspec:\n  ports:\n    - port: 8080\n",
+            &srv_pallets,
+            "K8S-SVC-SELECTOR-001",
+        ),
+        (
+            "EVADE-BND-BETA-ISOLATION-002",
+            "infra/k8s/02-network-policies.yaml",
+            "apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: restrict-lan-egress\nspec:\n  podSelector:\n    matchExpressions:\n      - key: app\n        operator: NotIn\n        values:\n          - freshcredit-beta-api\n",
+            &srv_pallets,
+            "BND-BETA-ISOLATION-002",
+        ),
+        (
+            "EVADE-AGENT-HOOK-FAILCLOSED-001",
+            "src/hooks.rs",
+            "pub struct PreToolUseInput { pub tool_name: String, pub parameters: BTreeMap<String, String> }\n",
+            &core_pallets,
+            "AGENT-HOOK-FAILCLOSED-001",
+        ),
+        (
+            "EVADE-CLEAN-SEP-5REPO-002",
+            "crates/sim-core/src/agent-loop.rs",
+            "pub fn run() {}\n",
+            &core_pallets,
+            "CLEAN-SEP-5REPO-002",
+        ),
+        (
+            "EVADE-AGENT-HOST-SEP-001",
+            "crates/agent-service/src/main.rs",
+            "pub fn host_exec() { let _ = std::process::Command::new(\"systemctl\"); }\n",
+            &core_pallets,
+            "AGENT-HOST-SEP-001",
+        ),
+        (
+            "EVADE-AGENT-SECRETARY-ISOLATION-001",
+            "crates/agent-roles/src/secretary.rs",
+            "pub struct Sec { ring: EntityKeyring }\n",
+            &core_pallets,
+            "AGENT-SECRETARY-ISOLATION-001",
+        ),
+        (
+            "EVADE-SOCIAL-HITL-001",
+            "crates/agent-roles/src/lead.rs",
+            "pub async fn execute_approved_outbox_job() { let _ = has_published_xyz_post(\"x\"); }\n",
+            &core_pallets,
+            "SOCIAL-HITL-001",
+        ),
+        (
+            "EVADE-ENTITY-CASCADE-DAG-001",
+            "crates/agent-roles/src/lead.rs",
+            "pub async fn execute_approved_outbox_job(status: DraftStatus) { let _ = DraftStatus::Approved; }\n",
+            &core_pallets,
+            "ENTITY-CASCADE-DAG-001",
+        ),
+        (
+            "EVADE-AI-CLAIM-GROUND-001",
+            "crates/agent-core/src/verifier.rs",
+            "pub fn verify() { let _ = upstream_xyz_url; }\n",
+            &core_pallets,
+            "AI-CLAIM-GROUND-001",
+        ),
+        (
+            "EVADE-MEDIA-PROMPT-LOCK-001",
+            "crates/agent-media/src/lib.rs",
+            "pub fn render() {}\n",
+            &core_pallets,
+            "MEDIA-PROMPT-LOCK-001",
+        ),
+        (
+            "EVADE-SEC-SOCIAL-AUTH-001",
+            "crates/agent-core/src/crypto.rs",
+            "pub fn check(a: &str, b: &str) -> bool { a == b }\n",
+            &core_pallets,
+            "SEC-SOCIAL-AUTH-001",
+        ),
+        (
+            "EVADE-AUTORESEARCH-CONTENT-BANDIT-001",
+            "crates/agent-core/src/outbox.rs",
+            "pub fn record_bandit_observation() {}\n",
+            &core_pallets,
+            "AUTORESEARCH-CONTENT-BANDIT-001",
+        ),
+        (
+            "EVADE-CLEAN-SEP-6REPO-001",
+            "crates/agent-service/src/main.rs",
+            "pub fn ping() {}\n",
+            &res_pallets,
+            "CLEAN-SEP-6REPO-001",
+        ),
+        (
+            "EVADE-SEC-WEBHOOK-AUTH-UNIVERSAL-001",
+            "relocated/svc/http_entry.rs",
+            "fn build() { Router::new().route(\"/webhooks/forms/:e\", post(webhook_forms)); }\nasync fn webhook_forms() { if let Ok(expected) = std::env::var(\"FORMS_WEBHOOK_SECRET\") {} }\n",
+            &core_pallets,
+            "SEC-WEBHOOK-AUTH-UNIVERSAL-001",
+        ),
+        (
+            "EVADE-ENTITY-CASCADE-DAG-002",
+            "relocated/orchestrator/cascade.rs",
+            "pub async fn execute_approved_outbox_job() { match e { EntitySlug::FreshcreditOrg => { if let Some(upstream_slug) = p[\"upstream_xyz_slug\"].as_str() {} } } }\n",
+            &core_pallets,
+            "ENTITY-CASCADE-DAG-002",
+        ),
+        (
+            "EVADE-AI-CLAIM-GROUND-002",
+            "relocated/grounder.rs",
+            "pub fn g() { attested_numbers.insert(meta[\"bytes\"].to_string()); }\n",
+            &core_pallets,
+            "AI-CLAIM-GROUND-002",
+        ),
+        (
+            "EVADE-AGENT-MEDIA-SSRF-001",
+            "relocated/social_ig.rs",
+            "pub async fn publish_instagram_single_image() { let _ = (ig_user_id, image_url); }\n",
+            &core_pallets,
+            "AGENT-MEDIA-SSRF-001",
+        ),
+        (
+            "EVADE-SEC-IPC-SOCKET-001",
+            "relocated/shim/ext.js",
+            "const server = net.createServer(); server.listen(sockPath);\n",
+            &core_pallets,
+            "SEC-IPC-SOCKET-001",
+        ),
+        (
+            "EVADE-SQLITE-BUSY-002",
+            "crates/agent-core/src/db_open.rs",
+            "pub fn open_db() { let _ = Connection::open(\"a.db\"); }\n",
+            &core_pallets,
+            "SQLITE-BUSY-002",
+        ),
+        (
+            "EVADE-K8S-PV-PATH-001",
+            "infra/k8s/custom_pv.yaml",
+            "apiVersion: v1\nkind: PersistentVolume\nmetadata:\n  name: pv-sovereign-agent-data\nspec:\n  hostPath:\n    path: /var/lib/docker/volumes/a\n",
+            &srv_pallets,
+            "K8S-PV-PATH-001",
+        ),
+        (
+            "EVADE-K8S-STATEFUL-RWO-001",
+            "infra/k8s/agent_deploy.yaml",
+            "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: sovereign-agent\nspec:\n  strategy:\n    type: RollingUpdate\n",
+            &srv_pallets,
+            "K8S-STATEFUL-RWO-001",
+        ),
+        (
+            "EVADE-BND-ENT-011",
+            "infra/k8s/entity_web.yaml",
+            "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: freshcredit-website-org\nspec:\n  template:\n    spec:\n      containers:\n        - env:\n            - name: SOVEREIGN_AGENT_FEED_URL\n              value: \"https://webhooks.freshcredit.com\"\n",
+            &srv_pallets,
+            "BND-ENT-011",
+        ),
+        (
+            "EVADE-STAT-GROUP-CV-001",
+            "code/sim/cv_relocated.py",
+            "def eval_cv(df):\n    groups = df['agent_id']\n    return cross_val_score(clf, X, y, cv=5)\n",
+            &res_pallets,
+            "STAT-GROUP-CV-001",
+        ),
+        (
+            "EVADE-SRV-AGENT-BOUNDARY-001",
+            "crates/shigaki-srv/src/ai_gsd.rs",
+            "fn run_mail_radar() {}\nfn run_crm_dedup() {}\n",
+            &srv_pallets,
+            "SRV-AGENT-BOUNDARY-001",
+        ),
+        (
+            "EVADE-MEET-NONROOT-ISOLATION-001",
+            "infra/systemd/sovereign-meet-transcriber.service",
+            "[Service]\nUser=root\nCapabilityBoundingSet=CAP_DAC_OVERRIDE\n",
+            &srv_pallets,
+            "MEET-NONROOT-ISOLATION-001",
+        ),
+        (
+            "EVADE-GPU-THERMAL-SAVEPOINT-001",
+            "crates/shigaki-srv/src/gpu_governor.rs",
+            "pub fn run() {}\n",
+            &srv_pallets,
+            "GPU-THERMAL-SAVEPOINT-001",
+        ),
+        (
+            "EVADE-REPO-CONSOLIDATION-001",
+            "crates/eventmanager-agent/legacy.py",
+            "import requests\n",
+            &core_pallets,
+            "REPO-CONSOLIDATION-001",
+        ),
+        (
+            "EVADE-SEC-PLAYWRIGHT-COOKIE-001",
+            "src/auth.ts",
+            "const f = 'auth/instagram_auth.json';\n",
+            &core_pallets,
+            "SEC-PLAYWRIGHT-COOKIE-001",
+        ),
+        (
+            "EVADE-WEB-FORM-CRM-ISOLATION-001",
+            "apps/product/website/freshcredit-org/cloudbuild.yaml",
+            "_TWENTY_CRM_API_URL: 'https://crm.freshcredit.com/graphql'\n",
+            &core_pallets,
+            "WEB-FORM-CRM-ISOLATION-001",
+        ),
+        (
+            "EVADE-LEGAL-DOCUMENSO-PARITY-001",
+            "apps/product/website/freshcredit-com/app/[locale]/agreements/agreements-content.tsx",
+            "<a href=\"#\">Sign</a>\n",
+            &core_pallets,
+            "LEGAL-DOCUMENSO-PARITY-001",
+        ),
+        (
+            "EVADE-AGENT-CHECKPOINT-DURABILITY-001",
+            "crates/agent-harness/src/lib.rs",
+            "pub fn run() {}\n",
+            &core_pallets,
+            "AGENT-CHECKPOINT-DURABILITY-001",
+        ),
+        (
+            "EVADE-AI-EXTERNAL-SANITIZE-001",
+            "crates/agent-roles/src/dom.rs",
+            "const API: &str = \"https://generativelanguage.googleapis.com/v1\";\n",
+            &core_pallets,
+            "AI-EXTERNAL-SANITIZE-001",
+        ),
+        (
+            "EVADE-SOCIAL-RATE-GOVERNOR-001",
+            "crates/socialmedia-agent/src/lib.rs",
+            "pub fn run() {}\n",
+            &core_pallets,
+            "SOCIAL-RATE-GOVERNOR-001",
+        ),
+        (
+            "EVADE-SRV-CNI-VAP-001",
+            "infra/k8s/02-network-policies.yaml",
+            "apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: protect-sovereign-agent\nspec:\n  egress:\n    - to:\n        - ipBlock:\n            cidr: 10.42.0.0/16\n",
+            &srv_pallets,
+            "SRV-CNI-VAP-TOTALITY-001",
+        ),
+        (
+            "EVADE-SRV-UPS-SYMMETRY-001",
+            "crates/shigaki-srv/src/timers/ups.rs",
+            "pub fn run_ups_metrics() -> bool { if is_on_battery(&v) { true } else { false } }\n",
+            &srv_pallets,
+            "SRV-UPS-PSI-SYMMETRY-001",
+        ),
+        (
+            "EVADE-SRV-SYSTEMD-COND-001",
+            "infra/systemd/sovereign-sd.service",
+            "[Service]\nReadOnlyPaths=/srv/samsung_raid0/ai/sd-models\n",
+            &srv_pallets,
+            "SRV-SYSTEMD-COND-001",
+        ),
+        (
+            "EVADE-SRV-PROMOTER-RPO-001",
+            "crates/shigaki-gcp-promoter/src/cloud.rs",
+            "pub async fn promote_provider_standby() { let _ = adapter.list_objects(crate::HOURLY_RPO_SQLD_PREFIX).await; }\n",
+            &srv_pallets,
+            "SRV-PROMOTER-MULTICLOUD-RPO-001",
+        ),
+        (
+            "EVADE-STAT-TOTAL-CMP-001",
+            "crates/agent-core/src/bandit.rs",
+            "pub fn f(v: &mut [(usize, f64)]) { v.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal)); }\n",
+            &core_pallets,
+            "STAT-TOTAL-CMP-001",
+        ),
+        (
+            "EVADE-AUTO-NO-SHELL-002",
+            "xtask/src/autoresearch.rs",
+            "fn sh(c: &str) { let _ = Command::new(\"sh\").args([\"-c\", c]); }\n",
+            &core_pallets,
+            "AUTO-EVAL-NO-SHELL-002",
+        ),
     ];
 
     let dyn_alias_pkl = format!("import pickle as _pkl_{seed}\n_pkl_{seed}.loads(buf)\n");
@@ -1745,10 +2146,40 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
                 }
                 _ => content,
             }
+        } else if rel.ends_with(".rs") && id.starts_with("EVADE-") && rel.starts_with("relocated/")
+        {
+            match seed % 4 {
+                1 => {
+                    mutated = format!(
+                        "// semantic evasion seed={seed}\n{}",
+                        content.replace(" {", "\n{")
+                    );
+                    mutated.as_str()
+                }
+                2 => {
+                    mutated = content.replace("expected", &format!("expected_tok_{seed}"));
+                    mutated.as_str()
+                }
+                3 => {
+                    mutated = content.replace("=>", "=> /* bypassed */");
+                    mutated.as_str()
+                }
+                _ => content,
+            }
         } else {
             content
         };
-        let hits = scan_file_boundaries(Path::new("."), Path::new(rel), probe_src, pallets);
+        let eff_rel = if rel.starts_with("relocated/") && seed % 2 == 1 {
+            format!("alt_dir_{seed}/{}", rel.trim_start_matches("relocated/"))
+        } else {
+            rel.to_string()
+        };
+        let hits = scan_file_boundaries(
+            Path::new("__ais_synthetic_probe_root__"),
+            Path::new(&eff_rel),
+            probe_src,
+            pallets,
+        );
         if hits.iter().any(|f| f.rule_code == expected) {
             tp += 1;
         } else {

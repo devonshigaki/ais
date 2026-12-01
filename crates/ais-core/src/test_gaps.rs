@@ -330,8 +330,9 @@ fn is_out_of_line_test_mod_decl(tail: &str) -> bool {
 }
 
 fn cfg_test_attaches_to_test_suite(tail: &str) -> bool {
+    let after_attr = tail.find(']').map_or(tail, |idx| &tail[idx + 1..]);
     let mut saw_test_attr = false;
-    for line in tail.lines().skip(1) {
+    for line in after_attr.lines() {
         let t = line.trim();
         if t.is_empty() || t.starts_with("//") {
             continue;

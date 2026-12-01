@@ -859,3 +859,109 @@ pub(super) fn check_dtc_srv_024() -> DiagnosticTroubleCode {
         "Entity physical PITR or beta sqld-secret watchman blind",
     )
 }
+
+pub(super) fn check_dtc_srv_026() -> DiagnosticTroubleCode {
+    let pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let vap_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/00-admission-policies.yaml"),
+        "kind: ValidatingAdmissionPolicy\nmetadata:\n  name: sovereign-netpol-union-policy\nspec:\n  validations:\n    - expression: \"request.operation != 'DELETE' || oldObject != null\"\n",
+        &pallets,
+    );
+    let ups_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/timers/ups.rs"),
+        "pub fn run_ups_metrics() -> bool { if is_on_battery(&v) { true } else { false } }\n",
+        &pallets,
+    );
+    let sd_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/systemd/sovereign-sd.service"),
+        "[Service]\nReadOnlyPaths=/srv/samsung_raid0/ai/sd-models\n",
+        &pallets,
+    );
+    let pass = vap_bad
+        .iter()
+        .any(|f| f.rule_code == "SRV-CNI-VAP-TOTALITY-001")
+        && ups_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-UPS-PSI-SYMMETRY-001")
+        && sd_bad.iter().any(|f| f.rule_code == "SRV-SYSTEMD-COND-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-026",
+        "[sovereign-srv] CNI/VAP Totality, UPS OL/OB Debounce Symmetry & Optional Systemd Watchman",
+        "Asserts SRV-CNI-VAP-TOTALITY-001, SRV-UPS-PSI-SYMMETRY-001, and SRV-SYSTEMD-COND-001",
+        pass,
+        "SRV-CNI-VAP-TOTALITY-001, SRV-UPS-PSI-SYMMETRY-001 & SRV-SYSTEMD-COND-001 verified",
+        "One or more Round-10 CNI/UPS/systemd watchmen blind",
+    )
+}
+
+pub(super) fn check_dtc_srv_027() -> DiagnosticTroubleCode {
+    let pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let cloud_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-gcp-promoter/src/cloud.rs"),
+        "pub async fn promote_provider_standby() { let _ = adapter.list_objects(crate::HOURLY_RPO_SQLD_PREFIX).await; }\n",
+        &pallets,
+    );
+    let gcp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-gcp-promoter/src/gcp.rs"),
+        "pub async fn unwrap_and_decrypt_latest() { let _ = b\"SQLite format 3\"; }\n",
+        &pallets,
+    );
+    let pass = cloud_bad
+        .iter()
+        .any(|f| f.rule_code == "SRV-PROMOTER-MULTICLOUD-RPO-001")
+        && gcp_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-PROMOTER-MULTICLOUD-RPO-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-027",
+        "[sovereign-srv] Multi-Cloud 30s Live-WAL Promoter & SQLite Page-Count Header Watchman",
+        "Asserts SRV-PROMOTER-MULTICLOUD-RPO-001 catches hourly-only Azure/AWS promotion, static PID tmp, and missing validate_sqlite_pages",
+        pass,
+        "SRV-PROMOTER-MULTICLOUD-RPO-001 verified",
+        "Multi-cloud promoter 30s RPO watchman blind",
+    )
+}
+
+pub(super) fn check_dtc_srv_025() -> DiagnosticTroubleCode {
+    let pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let gsd_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ai_gsd.rs"),
+        "fn run_mail_radar() {}\nfn run_crm_dedup() {}\n",
+        &pallets,
+    );
+    let meet_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/systemd/sovereign-meet-transcriber.service"),
+        "[Service]\nUser=root\nCapabilityBoundingSet=CAP_DAC_OVERRIDE\n",
+        &pallets,
+    );
+    let gpu_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/gpu_governor.rs"),
+        "pub fn eval() {}\n",
+        &pallets,
+    );
+    let pass = gsd_bad
+        .iter()
+        .any(|f| f.rule_code == "SRV-AGENT-BOUNDARY-001")
+        && meet_bad
+            .iter()
+            .any(|f| f.rule_code == "MEET-NONROOT-ISOLATION-001")
+        && gpu_bad
+            .iter()
+            .any(|f| f.rule_code == "GPU-THERMAL-SAVEPOINT-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-025",
+        "[sovereign-srv] Server-Agent Boundary, Non-Root Transcriber & Kepler Thermal Watchman",
+        "Asserts SRV-AGENT-BOUNDARY-001, MEET-NONROOT-ISOLATION-001, and GPU-THERMAL-SAVEPOINT-001",
+        pass,
+        "SRV-AGENT-BOUNDARY-001, MEET-NONROOT-ISOLATION-001 & GPU-THERMAL-SAVEPOINT-001 verified",
+        "One or more server-agent/transcriber/gpu-governor watchmen blind",
+    )
+}

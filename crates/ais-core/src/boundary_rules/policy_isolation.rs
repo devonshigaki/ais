@@ -158,6 +158,17 @@ fn check_python_hpke_sandbox_and_gina(
                     ));
                 }
             }
+            for ffi_sub in ["ctypeslib", "f2py", "distutils", "scipy.odr"] {
+                if compact.contains(ffi_sub) {
+                    findings.push(make_finding(
+                        "AUTO-SANDBOX-005",
+                        Severity::Critical,
+                        format!("Mutable Python autoresearch candidate accesses banned C-API/FFI submodule '{ffi_sub}'"),
+                        file.to_path_buf(),
+                        line_num,
+                    ));
+                }
+            }
             for (alias, target_mod) in &mod_aliases {
                 if target_mod == "sys"
                     && (compact.contains(&format!("{alias}.modules"))

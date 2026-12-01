@@ -2102,3 +2102,323 @@ pub(super) fn check_dtc_067_round8_fee_stripe_ct_webhook_and_dp_odometer() -> Di
         "One or more Round-8 parity watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_068_round9_agent_service_and_content_cascade() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let host_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/main.rs"),
+        "pub fn bad() { let _ = std::process::Command::new(\"systemctl\"); }\n",
+        &core_pallets,
+    );
+    let sec_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/secretary.rs"),
+        "pub struct Bad { ring: EntityKeyring }\n",
+        &core_pallets,
+    );
+    let hitl_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/lead.rs"),
+        "pub async fn execute_approved_outbox_job() { let _ = has_published_xyz_post(\"x\"); }\n",
+        &core_pallets,
+    );
+    let claim_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-core/src/verifier.rs"),
+        "pub fn verify() { let _ = upstream_xyz_url; }\n",
+        &core_pallets,
+    );
+    let media_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-media/src/lib.rs"),
+        "pub fn gen() {}\n",
+        &core_pallets,
+    );
+    let auth_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-core/src/crypto.rs"),
+        "pub fn verify(a: &str, b: &str) -> bool { a == b }\n",
+        &core_pallets,
+    );
+    let bandit_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-core/src/outbox.rs"),
+        "pub fn record_bandit_observation() {}\n",
+        &core_pallets,
+    );
+    let pass = host_bad.iter().any(|f| f.rule_code == "AGENT-HOST-SEP-001")
+        && sec_bad
+            .iter()
+            .any(|f| f.rule_code == "AGENT-SECRETARY-ISOLATION-001")
+        && hitl_bad.iter().any(|f| f.rule_code == "SOCIAL-HITL-001")
+        && claim_bad
+            .iter()
+            .any(|f| f.rule_code == "AI-CLAIM-GROUND-001")
+        && media_bad
+            .iter()
+            .any(|f| f.rule_code == "MEDIA-PROMPT-LOCK-001")
+        && auth_bad
+            .iter()
+            .any(|f| f.rule_code == "SEC-SOCIAL-AUTH-001")
+        && bandit_bad
+            .iter()
+            .any(|f| f.rule_code == "AUTORESEARCH-CONTENT-BANDIT-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-068",
+        "Round-9 Portable Agent-Service, Airgapped Secretary, Tri-Entity Cascade & HITL Watchman",
+        "Asserts AGENT-HOST-SEP-001, AGENT-SECRETARY-ISOLATION-001, SOCIAL-HITL-001, AI-CLAIM-GROUND-001, MEDIA-PROMPT-LOCK-001, SEC-SOCIAL-AUTH-001, and AUTORESEARCH-CONTENT-BANDIT-001",
+        pass,
+        "Round-9 agent separation, secretary airgap, HITL, claim grounding, visual lock, auth & bandit watchmen verified",
+        "One or more Round-9 agent-service watchmen blind",
+    )
+}
+
+pub(super) fn check_dtc_069_round9_inline_cfg_and_zero_self_bleed() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let fc_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::FreshCredit]);
+    let expr_cfg_fixture = concat!(
+        "pub static JWT_SECRET: &str = {\n",
+        "    #[cfg(test)]\n",
+        "    { \"test-secret\" }\n",
+        "    #[cfg(not(test))]\n",
+        "    { \"prod-secret\" }\n",
+        "};\n",
+        "#[cfg(test)]\n",
+        "mod tests {\n",
+        "    #[test]\n",
+        "    fn uses_secret() { assert!(!super::JWT_SECRET.is_empty()); }\n",
+        "}\n"
+    );
+    let expr_cfg_clean =
+        !crate::test_gaps::is_tautological_inline_rust_test_block(expr_cfg_fixture);
+    let gina_self_clean = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/ais-core/src/meta.rs"),
+        "const M: &str = \"docas_genomics\";\n",
+        &fc_pallets,
+    )
+    .is_empty();
+    let app_prod_token = ["apps/", "product/"].concat();
+    let ais_clean_hits = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/ais-core/src/lib.rs"),
+        &format!("const P: &str = \"{app_prod_token}\";\n"),
+        &core_pallets,
+    );
+    let ais_self_blocked = ais_clean_hits
+        .iter()
+        .any(|f| f.rule_code == "AIS-CORE-TOTAL-AGNOSTIC-002");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-069",
+        "Round-9 Inline #[cfg(test)] Block-Expr & Zero AIS Self-Bleed Watchman",
+        "Verifies expression-scoped #[cfg(test)] handling and AIS-CORE-TOTAL-AGNOSTIC-002 parity",
+        expr_cfg_clean && gina_self_clean && ais_self_blocked,
+        "Inline cfg(test) expression guard and AIS zero self-bleed watchman verified",
+        &format!(
+            "expr_cfg_clean={expr_cfg_clean} gina_self_clean={gina_self_clean} ais_self_blocked={ais_self_blocked}"
+        ),
+    )
+}
+
+pub(super) fn check_dtc_070_v12_hardening_and_semantic_evasion() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let res_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Research,
+    ]);
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let wh_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/svc/webhooks.rs"),
+        "fn build() { Router::new().route(\"/webhooks/forms/:e\", post(webhook_forms)); }\nasync fn webhook_forms() { if let Ok(expected) = std::env::var(\"FORMS_WEBHOOK_SECRET\") {} }\n",
+        &core_pallets,
+    );
+    let dag_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/lead.rs"),
+        "pub async fn execute_approved_outbox_job() { match e { EntitySlug::FreshcreditOrg => { if let Some(upstream_slug) = p[\"upstream_xyz_slug\"].as_str() {} } } }\n",
+        &core_pallets,
+    );
+    let pv_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/storage_custom.yaml"),
+        "apiVersion: v1\nkind: PersistentVolume\nmetadata:\n  name: pv-sovereign-agent-data\nspec:\n  hostPath:\n    path: /var/lib/docker/volumes/x\n",
+        &srv_pallets,
+    );
+    let rwo_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/agent.yaml"),
+        "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: sovereign-agent\nspec:\n  strategy:\n    type: RollingUpdate\n",
+        &srv_pallets,
+    );
+    let cv_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("code/sim/mapper.py"),
+        "def f(df):\n    groups = df['agent_id']\n    return cross_val_score(clf, X, y, cv=5)\n",
+        &res_pallets,
+    );
+    let ipc_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("pkg/shim/extension.js"),
+        "const s = net.createServer(); s.listen(sockPath);\n",
+        &core_pallets,
+    );
+    let busy_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-core/src/store.rs"),
+        "pub fn open() { let _ = Connection::open(\"x\"); }\n",
+        &core_pallets,
+    );
+    let pass = wh_bad
+        .iter()
+        .any(|f| f.rule_code == "SEC-WEBHOOK-AUTH-UNIVERSAL-001")
+        && dag_bad
+            .iter()
+            .any(|f| f.rule_code == "ENTITY-CASCADE-DAG-002")
+        && pv_bad.iter().any(|f| f.rule_code == "K8S-PV-PATH-001")
+        && rwo_bad
+            .iter()
+            .any(|f| f.rule_code == "K8S-STATEFUL-RWO-001")
+        && cv_bad.iter().any(|f| f.rule_code == "STAT-GROUP-CV-001")
+        && ipc_bad.iter().any(|f| f.rule_code == "SEC-IPC-SOCKET-001")
+        && busy_bad.iter().any(|f| f.rule_code == "SQLITE-BUSY-002");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-070",
+        "AIS v1.2 Path-General Security, RWO K8s, IPC, SQLite Busy & GroupKFold Watchman",
+        "Asserts SEC-WEBHOOK-AUTH-UNIVERSAL-001, ENTITY-CASCADE-DAG-002, K8S-PV-PATH-001, K8S-STATEFUL-RWO-001, STAT-GROUP-CV-001, SEC-IPC-SOCKET-001, and SQLITE-BUSY-002",
+        pass,
+        "All AIS v1.2 path-general security, K8s RWO, IPC, SQLite, and GroupKFold watchmen verified",
+        "One or more AIS v1.2 watchmen missed",
+    )
+}
+
+pub(super) fn check_dtc_071_v13_consolidation_forms_legal_and_harness() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let py_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/eventmanager-agent/legacy.py"),
+        "print('x')\n",
+        &core_pallets,
+    );
+    let cookie_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("src/auth.ts"),
+        "const p = 'auth/instagram_auth.json';\n",
+        &core_pallets,
+    );
+    let crm_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("apps/product/website/freshcredit-org/cloudbuild.yaml"),
+        "_TWENTY_CRM_API_URL: 'https://crm.freshcredit.com/graphql'\n",
+        &core_pallets,
+    );
+    let note_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("apps/product/website/shared/lib/contact-handler.ts"),
+        "const { name, message } = validation.data;\n",
+        &core_pallets,
+    );
+    let legal_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new(
+            "apps/product/website/freshcredit-com/app/[locale]/agreements/agreements-content.tsx",
+        ),
+        "<a href=\"#\">Sign</a>\n",
+        &core_pallets,
+    );
+    let harn_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-harness/src/lib.rs"),
+        "pub fn run() {}\n",
+        &core_pallets,
+    );
+    let ext_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/dom.rs"),
+        "const U: &str = \"https://generativelanguage.googleapis.com/v1\";\n",
+        &core_pallets,
+    );
+    let rate_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/socialmedia-agent/src/lib.rs"),
+        "pub fn post() {}\n",
+        &core_pallets,
+    );
+    let pass = py_bad
+        .iter()
+        .any(|f| f.rule_code == "REPO-CONSOLIDATION-001")
+        && cookie_bad
+            .iter()
+            .any(|f| f.rule_code == "SEC-PLAYWRIGHT-COOKIE-001")
+        && crm_bad
+            .iter()
+            .any(|f| f.rule_code == "WEB-FORM-CRM-ISOLATION-001")
+        && note_bad
+            .iter()
+            .any(|f| f.rule_code == "WEB-FORM-CRM-ISOLATION-001")
+        && legal_bad
+            .iter()
+            .any(|f| f.rule_code == "LEGAL-DOCUMENSO-PARITY-001")
+        && harn_bad
+            .iter()
+            .any(|f| f.rule_code == "AGENT-CHECKPOINT-DURABILITY-001")
+        && ext_bad
+            .iter()
+            .any(|f| f.rule_code == "AI-EXTERNAL-SANITIZE-001")
+        && rate_bad
+            .iter()
+            .any(|f| f.rule_code == "SOCIAL-RATE-GOVERNOR-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-071",
+        "AIS v1.3 Consolidation, Cookie, Form-CRM Isolation, Legal Portal, Savepoint & Rate-Cap Watchman",
+        "Asserts REPO-CONSOLIDATION-001, SEC-PLAYWRIGHT-COOKIE-001, WEB-FORM-CRM-ISOLATION-001, LEGAL-DOCUMENSO-PARITY-001, AGENT-CHECKPOINT-DURABILITY-001, AI-EXTERNAL-SANITIZE-001, and SOCIAL-RATE-GOVERNOR-001",
+        pass,
+        "All AIS v1.3 consolidation, cookie, form-CRM, legal, durability, external-AI, and rate-governor watchmen verified",
+        "One or more AIS v1.3 watchmen blind",
+    )
+}
+
+pub(super) fn check_dtc_072_round10_total_cmp_no_shell_and_sync_guard() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let fc_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+    let total_cmp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-core/src/bandit.rs"),
+        "pub fn f(v: &mut [(usize, f64)]) { v.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal)); }\n",
+        &core_pallets,
+    );
+    let no_shell_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("xtask/src/autoresearch.rs"),
+        "fn sh(c: &str) { let _ = Command::new(\"sh\").args([\"-c\", c]); }\n",
+        &core_pallets,
+    );
+    let sync_clean = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("scripts/sync-foundations.sh"),
+        "guard_clean_repo() { git -C \"$1\" status --porcelain; }\nsync_ais_repo() { guard_clean_repo \"$AIS_DIR\" && rsync -av --delete a b; }\n",
+        &fc_pallets,
+    );
+    let pass = total_cmp_bad
+        .iter()
+        .any(|f| f.rule_code == "STAT-TOTAL-CMP-001")
+        && no_shell_bad
+            .iter()
+            .any(|f| f.rule_code == "AUTO-EVAL-NO-SHELL-002")
+        && sync_clean.is_empty();
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-072",
+        "Round-10 IEEE-754 Total-Order Rank, Shell-Free Autoresearch & Sync-Guard Helper Watchman",
+        "Asserts STAT-TOTAL-CMP-001, AUTO-EVAL-NO-SHELL-002, and non-FP guard_clean_repo recognition",
+        pass,
+        "Round-10 total_cmp, shell-free autoresearch & sync-guard helper watchmen verified",
+        "One or more Round-10 watchmen failed",
+    )
+}

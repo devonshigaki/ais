@@ -159,45 +159,14 @@ pub fn load_layer_cache(root: &Path, engine_fingerprint: u64) -> AisLayerCache {
     }
 }
 
-fn atomic_write_bytes(dest: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    use std::io::Write;
-    let parent = match dest.parent() {
-        Some(p) if !p.as_os_str().is_empty() => p,
-        _ => Path::new("."),
-    };
-    std::fs::create_dir_all(parent)?;
-    let fname = dest
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("ais_cache");
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let tmp = parent.join(format!(".{fname}.{}.{nanos}.tmp", std::process::id()));
-    let mut f = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&tmp)?;
-    let write_res = f.write_all(bytes).and_then(|()| f.sync_all());
-    drop(f);
-    if let Err(e) = write_res {
-        let _ = std::fs::remove_file(&tmp);
-        return Err(e);
-    }
-    if let Err(e) = std::fs::rename(&tmp, dest) {
-        let _ = std::fs::remove_file(&tmp);
-        return Err(e);
-    }
-    if let Ok(dir) = std::fs::File::open(parent) {
-        let _ = dir.sync_all();
-    }
-    Ok(())
-}
-
 pub fn save_layer_cache(root: &Path, cache: &AisLayerCache) {
     let cache_path = resolve_layer_cache_path(root);
     if let Ok(json) = serde_json::to_string(cache) {
-        let _ = atomic_write_bytes(&cache_path, json.as_bytes());
+        if let Err(err) = crate::singleton::atomic_write_bytes(&cache_path, json.as_bytes()) {
+            eprintln!(
+                "ais cache warning: failed atomic write to {}: {err}",
+                cache_path.display()
+            );
+        }
     }
 }

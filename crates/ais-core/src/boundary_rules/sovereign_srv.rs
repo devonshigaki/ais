@@ -17,6 +17,9 @@ pub(super) fn check_sovereign_srv_file(
     check_srv_cloudflare_and_dr(file, rel_str, content, findings);
     check_srv_ebpf_and_host(file, rel_str, content, findings);
     check_srv_docker_systemd_and_atomic(file, rel_str, content, findings);
+    check_srv_agent_and_gpu_governor(file, rel_str, content, findings);
+    check_round10_cni_vap(file, rel_str, content, findings);
+    check_round10_ups_promoter(file, rel_str, content, findings);
 }
 
 fn check_k8s_ns_tombstone(file: &Path, rel_str: &str, content: &str, findings: &mut Vec<Finding>) {
@@ -950,6 +953,34 @@ fn check_srv_host_hw_and_cf(
             1,
         ));
     }
+    if rel_str.ends_with("infra/k8s/05-core-beta.yaml")
+        && content.contains("kind: Deployment")
+        && !content.contains("automountServiceAccountToken: false")
+    {
+        findings.push(make_finding(
+            "BND-BETA-ISOLATION-002",
+            Severity::High,
+            "05-core-beta.yaml beta deployments omit `automountServiceAccountToken: false`",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("infra/k8s/02-network-policies.yaml") {
+        for doc in content.split("\n---") {
+            if doc.contains("name: restrict-lan-egress")
+                && doc.contains("freshcredit-beta-api")
+                && !doc.contains("freshcredit-beta-web")
+            {
+                findings.push(make_finding(
+                    "BND-BETA-ISOLATION-002",
+                    Severity::High,
+                    "02-network-policies.yaml restrict-lan-egress NotIn excludes freshcredit-beta-api but omits freshcredit-beta-web",
+                    file.to_path_buf(),
+                    1,
+                ));
+            }
+        }
+    }
     if rel_str.ends_with("infra/k8s/01-storage.yaml")
         && (content.contains("/var/lib/docker/volumes/freshcredit-beta-data")
             || content.contains("/var/lib/docker/volumes/shigaki89_sqld-beta-data"))
@@ -961,6 +992,108 @@ fn check_srv_host_hw_and_cf(
             file.to_path_buf(),
             1,
         ));
+    }
+    for doc in content.split("\n---") {
+        if (doc.contains("name: pv-sovereign-agent-data")
+            || doc.contains("name: pv-freshcredit-beta")
+            || doc.contains("name: pv-sqld-beta"))
+            && doc.contains("/var/lib/docker/volumes/")
+        {
+            findings.push(make_finding(
+                "K8S-PV-PATH-001",
+                Severity::High,
+                "Stateful sovereign-agent/beta PV uses unbacked /var/lib/docker/volumes/*; move to /srv/samsung_raid0/k8s-volumes/",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+        if doc.contains("kind: Deployment")
+            && (doc.contains("pvc-sovereign-agent-data") || doc.contains("name: sovereign-agent"))
+            && (doc.contains("RollingUpdate")
+                || !doc.contains("automountServiceAccountToken: false"))
+        {
+            findings.push(make_finding(
+                "K8S-STATEFUL-RWO-001",
+                Severity::Critical,
+                "RWO SQLite sovereign-agent Deployment uses RollingUpdate or omits automountServiceAccountToken: false; use strategy.type: Recreate",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+        if doc.contains("kind: Deployment")
+            && (doc.contains("name: freshcredit-website-org")
+                || doc.contains("name: freshcredit-website-xyz")
+                || doc.contains("name: zaplit-com")
+                || doc.contains("name: zaplit-org")
+                || doc.contains("name: tism-web"))
+            && doc.contains("https://webhooks.freshcredit.com")
+        {
+            findings.push(make_finding(
+                "BND-ENT-011",
+                Severity::Critical,
+                "Non-commercial entity Deployment leaks SOVEREIGN_AGENT_FEED_URL via https://webhooks.freshcredit.com; use internal cluster DNS",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+        if doc.contains("name: protect-sovereign-agent") && doc.contains("kind: NetworkPolicy") {
+            let has_bare_tenant_ns = doc.lines().any(|l| {
+                let t = l.trim();
+                t.starts_with("- namespaceSelector:")
+                    && (t.contains("freshcredit-")
+                        || t.contains("zaplit")
+                        || t.contains("personal-tism"))
+            }) && !doc.contains("freshcredit-website-org");
+            if has_bare_tenant_ns {
+                findings.push(make_finding(
+                    "BND-ENT-011",
+                    Severity::High,
+                    "protect-sovereign-agent NetworkPolicy grants whole-namespace ingress without podSelector pinning",
+                    file.to_path_buf(),
+                    1,
+                ));
+            }
+        }
+        if doc.contains("name: entity-strict-isolation")
+            && doc.contains("kind: NetworkPolicy")
+            && !doc.contains("app: sovereign-agent")
+        {
+            findings.push(make_finding(
+                "BND-ENT-011",
+                Severity::High,
+                "entity-strict-isolation NetworkPolicy blocks internal egress to sovereign-agent",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/workloads_cfg.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("\"sovereign-agent\"")
+            && !prod.contains("dep(\"sovereign-system\", \"sovereign-agent\", 1, true, true)")
+        {
+            findings.push(make_finding(
+                "K8S-STATEFUL-RWO-001",
+                Severity::High,
+                "workloads_cfg.rs sovereign-agent must be fenced with wait_first=true and restart_on_unfence=true",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("infra/k8s/dynamic-k8s.yml") {
+        if let Some(pos) = content.find("sovereign-agent-http:") {
+            let slice: String = content[pos..].chars().take(480).collect();
+            if !slice.contains("redirect-to-https") {
+                findings.push(make_finding(
+                    "BND-ENT-011",
+                    Severity::High,
+                    "dynamic-k8s.yml sovereign-agent-http router must enforce redirect-to-https",
+                    file.to_path_buf(),
+                    1,
+                ));
+            }
+        }
     }
     if rel_str.ends_with("infra/cloudflare/failover-worker.js")
         && content.contains("beta-libsql.freshcredit.com")
@@ -1742,4 +1875,214 @@ fn prod_has_entity_pg_backup_gap(content: &str) -> bool {
     let prod = crate::ast::strip_cfg_test_blocks(content);
     prod.contains("fn backup_fc_sqlite_dir(")
         && !prod.contains("backup_entity_postgres_physical_basebackups")
+}
+
+fn check_srv_agent_and_gpu_governor(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    if rel_str.ends_with("crates/shigaki-srv/src/ai_gsd.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("fn run_mail_radar(") || prod.contains("fn run_crm_dedup(") {
+            findings.push(make_finding(
+                "SRV-AGENT-BOUNDARY-001",
+                Severity::Critical,
+                "shigaki-srv ai_gsd.rs must remain pure server-agent; migrate mail_radar and crm_dedup to agents repo",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("infra/systemd/sovereign-meet-transcriber.service")
+        && (content.contains("User=root") || content.contains("CAP_DAC_OVERRIDE"))
+    {
+        findings.push(make_finding(
+            "MEET-NONROOT-ISOLATION-001",
+            Severity::Critical,
+            "sovereign-meet-transcriber.service must run non-root without CAP_DAC_OVERRIDE",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/gpu_governor.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if !prod.contains("DrainAtSavepoint")
+            || !prod.contains("CriticalPreempt")
+            || !prod.contains("coffin_manson_stress_multiplier")
+        {
+            findings.push(make_finding(
+                "GPU-THERMAL-SAVEPOINT-001",
+                Severity::Critical,
+                "gpu_governor.rs must enforce DrainAtSavepoint, CriticalPreempt, and coffin_manson_stress_multiplier",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+}
+
+fn check_round10_cni_vap(file: &Path, rel_str: &str, content: &str, findings: &mut Vec<Finding>) {
+    if rel_str.ends_with("infra/k8s/00-admission-policies.yaml")
+        && content.contains("sovereign-netpol-union-policy")
+        && (!content.contains("protect-sovereign-agent")
+            || !content.contains("t.ipBlock.cidr != '10.42.0.1/32'"))
+    {
+        findings.push(make_finding(
+            "SRV-CNI-VAP-TOTALITY-001",
+            Severity::Critical,
+            "00-admission-policies.yaml must protect protect-sovereign-agent and deny unauthorized 10.42.0.1/32 CNI egress globally",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("infra/k8s/02-network-policies.yaml") {
+        for doc in content.split("\n---") {
+            if doc.contains("name: protect-sovereign-agent")
+                && doc.contains("kind: NetworkPolicy")
+                && (!doc.contains("10.42.0.1/32")
+                    || doc.contains("10.42.0.0/16")
+                    || doc.contains("10.43.0.0/16"))
+            {
+                findings.push(make_finding(
+                    "SRV-CNI-VAP-TOTALITY-001",
+                    Severity::Critical,
+                    "protect-sovereign-agent must allow hostNetwork Traefik (10.42.0.1/32 ingress) and forbid wildcard 10.42.0.0/16 or 10.43.0.0/16 egress",
+                    file.to_path_buf(),
+                    1,
+                ));
+            }
+        }
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/ops/beta_deploy.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("fn sync_live_systemd_and_traefik(") && !prod.contains(".socket") {
+            findings.push(make_finding(
+                "SRV-CNI-VAP-TOTALITY-001",
+                Severity::High,
+                "sync_live_systemd_and_traefik must sync .socket units alongside .service/.timer/.slice",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/verify/security.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("fn check_ufw_and_ssh(") && !prod.contains("10.42.0.1 {port}/tcp") {
+            findings.push(make_finding(
+                "SRV-CNI-VAP-TOTALITY-001",
+                Severity::High,
+                "verify/security.rs check_ufw_and_ssh must audit cni0 UFW rules for all active 10.42.0.1 AI CNI ports",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+}
+
+fn check_round10_ups_promoter(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    if rel_str.ends_with("crates/shigaki-srv/src/timers/ups.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("fn run_ups_metrics(")
+            && (!prod.contains("evaluate_ups_transition")
+                || !prod.contains("OnlineRestore")
+                || !prod.contains("UPS_OB_STREAK_PATH"))
+        {
+            findings.push(make_finding(
+                "SRV-UPS-PSI-SYMMETRY-001",
+                Severity::Critical,
+                "timers/ups.rs must debounce OB polls and restore enabled AI services on OL when PSI/self_fenced are clear",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/ops/host_ops.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("fn run_ups_notify(")
+            && (!prod.contains("sovereign-sd.service") || !prod.contains("load_shedding"))
+        {
+            findings.push(make_finding(
+                "SRV-UPS-PSI-SYMMETRY-001",
+                Severity::High,
+                "run_ups_notify must include sovereign-sd.service and gate online_restore on !load_shedding && !self_fenced",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/psi.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("fn shed_load(")
+            && prod.contains("HARD_STOP_AVAIL_RAM_MIB")
+            && !prod.contains("sovereign-sd.service")
+        {
+            findings.push(make_finding(
+                "SRV-UPS-PSI-SYMMETRY-001",
+                Severity::High,
+                "psi.rs shed_load must stop sovereign-sd.service alongside sovereign-llama-burst.service on critical RAM floor",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("infra/systemd/sovereign-sd.service")
+        && (!content.contains("ConditionPathExists=/srv/ai/bin/sd-server")
+            || !content.contains("ReadOnlyPaths=-"))
+    {
+        findings.push(make_finding(
+            "SRV-SYSTEMD-COND-001",
+            Severity::High,
+            "sovereign-sd.service must guard optional sd-server binary/models with ConditionPathExists and ReadOnlyPaths=-",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("infra/systemd/sovereign-llama.service")
+        && content.contains("/srv/samsung_raid0/ai/kv-slots")
+        && !content.contains("-/srv/samsung_raid0/ai/kv-slots")
+    {
+        findings.push(make_finding(
+            "SRV-SYSTEMD-COND-001",
+            Severity::High,
+            "sovereign-llama.service ReadWritePaths must prefix optional kv-slots path with '-' to prevent 226/NAMESPACE",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("crates/shigaki-gcp-promoter/src/cloud.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("fn promote_provider_standby(")
+            && (!prod.contains("LIVE_WAL_SQLD_PREFIX")
+                || prod.contains("promoter_standby_{pid}")
+                || !prod.contains("validate_sqlite_pages"))
+        {
+            findings.push(make_finding(
+                "SRV-PROMOTER-MULTICLOUD-RPO-001",
+                Severity::Critical,
+                "cloud.rs promote_provider_standby must query LIVE_WAL_SQLD_PREFIX + HOURLY_RPO_SQLD_PREFIX, use CSPRNG TempDir, and validate SQLite pages",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("crates/shigaki-gcp-promoter/src/gcp.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("fn unwrap_and_decrypt_latest(") && !prod.contains("validate_sqlite_pages")
+        {
+            findings.push(make_finding(
+                "SRV-PROMOTER-MULTICLOUD-RPO-001",
+                Severity::High,
+                "gcp.rs unwrap_and_decrypt_latest must validate SQLite page count header via validate_sqlite_pages",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
 }

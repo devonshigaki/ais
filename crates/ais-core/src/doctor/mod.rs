@@ -179,6 +179,11 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext::check_dtc_065_round5_sibling_rename_4repo_and_eval_durability(),
         probes_core_ext::check_dtc_066_raw_string_unsafe_and_core_tests(),
         probes_core_ext::check_dtc_067_round8_fee_stripe_ct_webhook_and_dp_odometer(),
+        probes_core_ext::check_dtc_068_round9_agent_service_and_content_cascade(),
+        probes_core_ext::check_dtc_069_round9_inline_cfg_and_zero_self_bleed(),
+        probes_core_ext::check_dtc_070_v12_hardening_and_semantic_evasion(),
+        probes_core_ext::check_dtc_071_v13_consolidation_forms_legal_and_harness(),
+        probes_core_ext::check_dtc_072_round10_total_cmp_no_shell_and_sync_guard(),
     ] {
         report.record(dtc);
     }
@@ -209,6 +214,9 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_sovereign_srv::check_dtc_srv_022(),
             pallet_sovereign_srv::check_dtc_srv_023(),
             pallet_sovereign_srv::check_dtc_srv_024(),
+            pallet_sovereign_srv::check_dtc_srv_025(),
+            pallet_sovereign_srv::check_dtc_srv_026(),
+            pallet_sovereign_srv::check_dtc_srv_027(),
         ] {
             report.record(dtc);
         }
@@ -225,6 +233,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_freshcredit::check_dtc_fc_007(root),
             pallet_freshcredit::check_dtc_fc_008(),
             pallet_freshcredit::check_dtc_fc_009(root),
+            pallet_freshcredit::check_dtc_fc_010(root),
         ] {
             report.record(dtc);
         }
@@ -268,7 +277,7 @@ mod tests {
             "Core DTCs failed: {:?}",
             report.dtcs
         );
-        assert_eq!(report.passed_tests, 65);
+        assert_eq!(report.passed_tests, 70);
         assert!(!report
             .dtcs
             .iter()
@@ -293,6 +302,6 @@ mod tests {
             "All-pallet DTCs failed: {:?}",
             report.dtcs
         );
-        assert_eq!(report.passed_tests, 112);
+        assert_eq!(report.passed_tests, 121);
     }
 }

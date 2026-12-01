@@ -285,3 +285,38 @@ pub(super) fn check_dtc_fc_009(root: &Path) -> DiagnosticTroubleCode {
         "Smooth ppm fee law or constant-time digest helper missing",
     )
 }
+
+pub(super) fn check_dtc_fc_010(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let stripe_rel = ["apps/", "product/app/src/routes/webhooks/stripe.rs"].concat();
+    let feed_rel = ["apps/", "product/app/src/routes/provider/payments_feed.rs"].concat();
+    let budget_rel = ["apps/", "product/mcp/src/db/budget.rs"].concat();
+    let stripe_path = ws.join(&stripe_rel);
+    if !stripe_path.is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-010",
+            "[freshcredit] Stripe Connect Scope, HPKE Pinning & Durable DP Nano-Parity Watchman",
+            "Verifies Stripe livemode/account scope, payments-feed smooth fees, HPKE expected_info/aad pinning, and SQLite nano-epsilon DP updates",
+            true,
+            "Round-9 FreshCredit security & DP watchman skipped (not in FreshCredit monorepo root)",
+            "Round-9 FreshCredit invariant missing",
+        );
+    }
+    let stripe_ok = std::fs::read_to_string(&stripe_path).is_ok_and(|s| {
+        s.contains("is_valid_stripe_livemode") && s.contains("verify_stripe_connect_account_scope")
+    });
+    let feed_ok = std::fs::read_to_string(ws.join(&feed_rel))
+        .is_ok_and(|s| s.contains("calculate_dual_sliding_scale_fee"));
+    let hpke_ok = std::fs::read_to_string(ws.join("crates/workers/media-processor/src/hpke.rs"))
+        .is_ok_and(|s| s.contains("expected_info") && s.contains("expected_aad"));
+    let budget_ok = std::fs::read_to_string(ws.join(&budget_rel))
+        .is_ok_and(|s| s.contains("1000000000.0") && !s.contains("r.get::<f64>(1).unwrap_or(cap)"));
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-010",
+        "[freshcredit] Stripe Connect Scope, HPKE Pinning & Durable DP Nano-Parity Watchman",
+        "Verifies Stripe livemode/account scope, payments-feed smooth fees, HPKE expected_info/aad pinning, and SQLite nano-epsilon DP updates",
+        stripe_ok && feed_ok && hpke_ok && budget_ok,
+        "Stripe Connect scope, HPKE pinning, and durable SQLite nano-epsilon DP parity verified",
+        "One or more Round-9 FreshCredit security or DP invariants missing",
+    )
+}

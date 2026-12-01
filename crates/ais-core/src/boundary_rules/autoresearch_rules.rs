@@ -242,6 +242,29 @@ fn check_prepare_py(file: &Path, content: &str, findings: &mut Vec<Finding>) {
             1,
         ));
     }
+    if prod_py.contains("def _verify_candidate_ast_sandbox(") && !prod_py.contains("MAX_AST_NODES")
+    {
+        findings.push(make_finding(
+            "AUTO-COMPLEXITY-001",
+            Severity::High,
+            "prepare.py _verify_candidate_ast_sandbox counts ast_nodes without enforcing MAX_AST_NODES complexity cap",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if prod_py.contains("def _verify_candidate_ast_sandbox(")
+        && (!prod_py.contains("ctypeslib")
+            || !prod_py.contains("f2py")
+            || !prod_py.contains("distutils"))
+    {
+        findings.push(make_finding(
+            "AUTO-SANDBOX-005",
+            Severity::Critical,
+            "prepare.py AST allowlist permits C-API/FFI NumPy/SciPy submodules (ctypeslib, f2py, distutils, odr)",
+            file.to_path_buf(),
+            1,
+        ));
+    }
     if prod_py.contains("def _load_or_init_budget(")
         && (!prod_py.contains("epoch")
             || !prod_py.contains("overfit_used")
@@ -367,6 +390,15 @@ fn check_xtask_autoresearch_rs(file: &Path, content: &str, findings: &mut Vec<Fi
             "AUTO-SANDBOX-001",
             Severity::Critical,
             "Autoresearch benchmark interpolates tuning config into `sh -c`; invoke Command::new(\"sqlite3\"/\"k3s\") directly with validated argv",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if content.contains("Command::new(\"sh\")") {
+        findings.push(make_finding(
+            "AUTO-EVAL-NO-SHELL-002",
+            Severity::High,
+            "Autoresearch runner invokes `Command::new(\"sh\")`; use direct Command::new(\"git\"/\"k3s\"/\"getconf\") argv execution",
             file.to_path_buf(),
             1,
         ));

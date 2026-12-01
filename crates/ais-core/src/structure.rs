@@ -114,6 +114,7 @@ pub fn is_ignored_directory_name(name: &str) -> bool {
             | ".tools"
             | "mutants.out"
             | "mutants.out.old"
+            | "states"
     )
 }
 
