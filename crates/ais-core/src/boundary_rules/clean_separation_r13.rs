@@ -265,7 +265,10 @@ fn check_round14_wire_outbox_snips_stat(
     content: &str,
     findings: &mut Vec<Finding>,
 ) {
-    if rel_str.ends_with(".rs") {
+    if rel_str.ends_with(".rs")
+        && !rel_str.contains("compliance/rules/")
+        && !rel_str.contains("autoresearch-harness/")
+    {
         let prod = strip_rust_line_comments_quote_aware(content);
         if (prod.contains("/v1/gpu/rent") || prod.contains("/v1/sablier/wake-permit"))
             && prod.contains(".bearer_auth(")

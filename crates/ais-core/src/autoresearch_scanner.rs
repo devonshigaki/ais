@@ -286,6 +286,16 @@ fn eval_clean_corpus() -> (usize, usize) {
             "  routers:\n    sovereign-agent-http:\n      rule: \"Host(`webhooks.freshcredit.com`) && PathPrefix(`/webhooks/agreements/request/`)\"\n      middlewares: [\"edge-limits\"]\n    sovereign-agent-media-fc-com-http:\n      rule: \"(Host(`freshcredit.com`) || Host(`www.freshcredit.com`)) && PathRegexp(`^/media/[0-9a-f]{64}\\\\.png$`)\"\n      priority: 120\n",
             &all_pallets,
         ),
+        (
+            "apps/service/meet/transcriber-rs/src/main.rs",
+            "mod governor;\nasync fn run() { let _ = governor::rent_governor_slot(); }\n",
+            &fc_pallets,
+        ),
+        (
+            "apps/product/website/shared/lib/__tests__/agent-feed.test.ts",
+            "const s = 'upstreamXyzUrl';\n",
+            &fc_pallets,
+        ),
     ];
 
     let mut false_positives = 0usize;

@@ -1616,11 +1616,26 @@ fn check_v1_5_hardening_rules(
     }
     if rel_str.ends_with("transcriber-rs/src/main.rs") {
         let prod = strip_rust_line_comments_quote_aware(content);
-        if !prod.contains("rent_governor_slot") || !prod.contains("/v1/gpu/rent") {
+        let delegates_mod = prod.contains("mod governor;") && prod.contains("rent_governor_slot");
+        if !prod.contains("rent_governor_slot")
+            || (!prod.contains("/v1/gpu/rent") && !delegates_mod)
+        {
             findings.push(make_finding(
                 "GPU-BROKER-MANDATORY-001",
                 Severity::High,
                 "transcriber-rs must rent GPU slots via AGENT_GOVERNOR_URL /v1/gpu/rent before Whisper/LLM inference",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("transcriber-rs/src/governor.rs") {
+        let prod = strip_rust_line_comments_quote_aware(content);
+        if !prod.contains("rent_governor_slot") || !prod.contains("/v1/gpu/rent") {
+            findings.push(make_finding(
+                "GPU-BROKER-MANDATORY-001",
+                Severity::High,
+                "transcriber-rs/src/governor.rs must rent GPU slots via /v1/gpu/rent",
                 file.to_path_buf(),
                 1,
             ));
@@ -1921,6 +1936,10 @@ fn check_v1_7_closedloop_outbox_auth_and_feed_rules(
         }
     }
     if (rel_str.ends_with(".ts") || rel_str.ends_with(".tsx"))
+        && !rel_str.contains("__tests__")
+        && !rel_str.ends_with(".test.ts")
+        && !rel_str.ends_with(".test.tsx")
+        && !rel_str.ends_with(".object.ts")
         && (content.contains("SOVEREIGN_AGENT_FEED_URL") || content.contains("upstreamXyzUrl"))
     {
         let missing_xyz = content.contains("upstreamXyzUrl")
