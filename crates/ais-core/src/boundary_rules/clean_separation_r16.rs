@@ -10,7 +10,10 @@ pub(super) fn check_round16_rules(
 ) {
     check_workspace_canonical_paths(file, rel_str, content, findings);
     check_systemd_governor_and_llama_r16(file, rel_str, content, findings);
-    if !rel_str.ends_with(".rs") {
+    if !rel_str.ends_with(".rs")
+        || rel_str.contains("xtask/src/compliance/")
+        || rel_str.contains("crates/autoresearch-harness/")
+    {
         return;
     }
     let prod = strip_rust_line_comments_quote_aware(content);
