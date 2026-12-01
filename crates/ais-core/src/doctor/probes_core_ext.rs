@@ -3417,3 +3417,133 @@ pub fn check_dtc_092_v18_subtree_prune_boot_github_sablier() -> DiagnosticTroubl
         "One or more AIS v1.8 watchmen blind",
     )
 }
+
+pub fn check_dtc_093_v18_mcp_root_idempotency_and_lockfile() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let fc_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+    let mcp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/ais-cli/src/mcp_stdio.rs"),
+        "fn execute_local_jsonrpc(root: &Path) { let topo = ensure_cached_topology(root, req, tc); handle_mcp_jsonrpc_with_topology(root, req, reg, topo); }\n",
+        &core_pallets,
+    );
+    let idem_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/middleware/idempotency/src/middleware.rs"),
+        "struct IdempotencyLayer; impl IdempotencyLayer { pub async fn handle(&self) { let p = req.uri().path().to_string(); } }\n",
+        &core_pallets,
+    );
+    let dur_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/middleware/idempotency/src/durable.rs"),
+        "struct DurableIdempotencyStore; impl DurableIdempotencyStore { pub async fn from_database() { let _ = conn.execute_batch(\"PRAGMA busy_timeout = 5000;\").await; } }\n",
+        &core_pallets,
+    );
+    let lock_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("scripts/sync-foundations.sh"),
+        "if [ -d \"${PROTO_DIR}/crates\" ]; then echo ok; fi\n",
+        &fc_pallets,
+    );
+    let pass = mcp_bad
+        .iter()
+        .any(|f| f.rule_code == "AIS-MCP-ROOT-PARITY-001")
+        && idem_bad
+            .iter()
+            .any(|f| f.rule_code == "HTTP-IDEMPOTENCY-SPEC-003")
+        && dur_bad
+            .iter()
+            .any(|f| f.rule_code == "HTTP-IDEMPOTENCY-SPEC-003")
+        && lock_bad
+            .iter()
+            .any(|f| f.rule_code == "FOUNDATION-LOCKFILE-PARITY-002");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-093",
+        "AIS v1.8 MCP Root Parity, IETF Idempotency Query/Pragma & Lockfile Parity Watchman",
+        "Asserts AIS-MCP-ROOT-PARITY-001, HTTP-IDEMPOTENCY-SPEC-003, and FOUNDATION-LOCKFILE-PARITY-002",
+        pass,
+        "MCP root parity, IETF idempotency query/pragma & lockfile parity watchmen verified",
+        "One or more AIS v1.8 MCP/Idempotency/Lockfile watchmen blind",
+    )
+}
+
+pub fn check_dtc_094_v18_causal_tx_stratified_by_and_ts_cst() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let defer_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/scheduler.rs"),
+        "pub async fn process_due_outbox_jobs_full() { if !sgov.try_acquire_slot().unwrap_or(false) { store.mark_failed(); } }\n",
+        &core_pallets,
+    );
+    let tx_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-core/src/outbox.rs"),
+        "struct OutboxStore; impl OutboxStore { pub fn resolve_pending_bandit_decisions(&self) { let _ = \"attributed_cal_bookings\"; } }\n",
+        &core_pallets,
+    );
+    let fdr_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/sweeps_ext.rs"),
+        "pub fn compute_by_fdr_summary() { let total_neff = 10.0; if n_eff < 5.0 { return 1.0; } }\n",
+        &core_pallets,
+    );
+    let ts_clean = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("zaplit-com/app/api/submit-form/route.ts"),
+        "function hashIP(ip: string) { return createHmac('sha256', key).update(ip).digest('hex'); }\nfunction other() { if (!process.env.IP_HASH_SALT) throw new Error('x'); }\n",
+        &core_pallets,
+    );
+    let ts_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("zaplit-com/app/api/submit-form/route.ts"),
+        "function resolveAuditHashSalt() { return 'ephemeral-gdpr-salt-2026'; }\nfunction hashIP(ip: string) { return createHash('sha256').update(ip).digest('hex'); }\n",
+        &core_pallets,
+    );
+    let lua_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("zaplit-com/lib/redis/rate-limiter.ts"),
+        "const slidingWindowScript = `local member = now .. ':' .. redis.call('INCR', key .. ':seq')`;\n",
+        &core_pallets,
+    );
+    let pass = defer_bad
+        .iter()
+        .any(|f| f.rule_code == "OUTBOX-RATE-DEFER-AND-SLOT-RELEASE-001")
+        && tx_bad
+            .iter()
+            .any(|f| f.rule_code == "BANDIT-CAUSAL-CONSERVATION-TX-002")
+        && fdr_bad
+            .iter()
+            .any(|f| f.rule_code == "STAT-STRATIFIED-BY-ELIGIBLE-001")
+        && ts_clean.is_empty()
+        && ts_bad
+            .iter()
+            .any(|f| f.rule_code == "SEC-GDPR-HMAC-SALT-001")
+        && lua_bad
+            .iter()
+            .any(|f| f.rule_code == "WEB-STREAM-AND-REDIS-LUA-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-094",
+        "AIS v1.8 Quota Deferral, Causal Tx Conservation, Stratified BY-FDR, TS CST & Redis Lua Watchman",
+        "Asserts OUTBOX-RATE-DEFER-AND-SLOT-RELEASE-001, BANDIT-CAUSAL-CONSERVATION-TX-002, STAT-STRATIFIED-BY-ELIGIBLE-001, SEC-GDPR-HMAC-SALT-001, WEB-STREAM-AND-REDIS-LUA-001, and zero FP on TS sibling throws",
+        pass,
+        "All AIS v1.8 statistical, outbox quota, TS CST & Redis Lua watchmen verified",
+        "One or more AIS v1.8 statistical/TS/Lua watchmen failed",
+    )
+}
+
+pub fn check_dtc_095_v18_autoresearch_v6_holdout() -> DiagnosticTroubleCode {
+    let (tp, total, score, missed) =
+        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42);
+    let pass = tp == total && total >= 38 && score >= 0.999;
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-095",
+        "AIS v1.8 autoresearch v6 Held-Out Compositional Suite Watchman",
+        "Asserts 100% holdout recall & structural depth across TS CST split, lockfile parity, causal tx, stratified BY & quota deferral probes",
+        pass,
+        &format!("autoresearch v6 holdout {tp}/{total} (score={score:.4}) verified"),
+        &format!("autoresearch v6 holdout regression: {tp}/{total} (missed={missed:?})"),
+    )
+}

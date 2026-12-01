@@ -352,11 +352,22 @@ fn check_foundation_sync_parity(
         let fails_open =
             content.contains("if [ ! -d \"$up_p\" ]; then") && content.contains("return 0");
         let stale_proto = content.contains("crates/fl/types");
+        let vacuous_proto =
+            content.contains("[ -d \"${PROTO_DIR}/crates\" ]") && !content.contains("rev-parse");
         if fails_open || stale_proto {
             findings.push(make_finding(
                 "FOUNDATION-SYNC-PARITY-001",
                 Severity::High,
                 "sync-foundations.sh must fail closed on missing upstream directories and avoid stale freshprotocol/crates/fl paths",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+        if vacuous_proto {
+            findings.push(make_finding(
+                "FOUNDATION-LOCKFILE-PARITY-002",
+                Severity::High,
+                "sync-foundations.sh must verify Cargo.lock fresh-protocol git SHA parity against upstream HEAD instead of directory existence alone",
                 file.to_path_buf(),
                 1,
             ));
@@ -2233,6 +2244,93 @@ fn check_v1_9_edge_ntp_idempotency_and_agent_rules(
                 "AGENT-FS-BOUNDED-READ-001",
                 Severity::High,
                 "sweep_research_and_event_intel must verify symlink_metadata + size cap before fs::read_to_string",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("ais-cli/src/mcp_stdio.rs") {
+        for fn_body in extract_all_rust_fn_spans(&prod, None, "execute_local_jsonrpc") {
+            if fn_body.contains("ensure_cached_topology(")
+                && fn_body.contains("handle_mcp_jsonrpc_with_topology(root,")
+            {
+                findings.push(make_finding(
+                    "AIS-MCP-ROOT-PARITY-001",
+                    Severity::High,
+                    "execute_local_jsonrpc must pass resolved eff_root to both ensure_cached_topology and handle_mcp_jsonrpc_with_topology",
+                    file.to_path_buf(),
+                    1,
+                ));
+            }
+        }
+    }
+    if prod.contains("struct IdempotencyLayer") {
+        for h_body in extract_all_rust_fn_spans(&prod, Some("IdempotencyLayer"), "handle") {
+            if h_body.contains("req.uri().path()") && !h_body.contains("path_and_query()") {
+                findings.push(make_finding(
+                    "HTTP-IDEMPOTENCY-SPEC-003",
+                    Severity::High,
+                    "IdempotencyLayer::handle must fingerprint path_and_query() (not path() alone), reject invalid non-UTF8 keys, and emit Retry-After on 409",
+                    file.to_path_buf(),
+                    1,
+                ));
+            }
+        }
+    }
+    if prod.contains("struct DurableIdempotencyStore") {
+        for db_body in
+            extract_all_rust_fn_spans(&prod, Some("DurableIdempotencyStore"), "from_database")
+        {
+            if !db_body.contains("foreign_keys = ON") {
+                findings.push(make_finding(
+                    "HTTP-IDEMPOTENCY-SPEC-003",
+                    Severity::High,
+                    "DurableIdempotencyStore::from_database must enforce PRAGMA foreign_keys = ON and busy_timeout with error propagation",
+                    file.to_path_buf(),
+                    1,
+                ));
+            }
+        }
+    }
+    for p_body in extract_all_rust_fn_spans(&prod, None, "process_due_outbox_jobs_full") {
+        if p_body.contains("try_acquire_slot(")
+            && (!p_body.contains("defer_rate_limited(")
+                || !p_body.contains("release_reserved_slot("))
+        {
+            findings.push(make_finding(
+                "OUTBOX-RATE-DEFER-AND-SLOT-RELEASE-001",
+                Severity::High,
+                "process_due_outbox_jobs_full must defer rate-limited jobs without mark_failed and release reserved slots on downstream publish failure",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    for res_body in extract_all_rust_fn_spans(
+        &prod,
+        Some("OutboxStore"),
+        "resolve_pending_bandit_decisions",
+    ) {
+        if res_body.contains("attributed_cal_bookings")
+            && !res_body.contains("TransactionBehavior::Immediate")
+        {
+            findings.push(make_finding(
+                "BANDIT-CAUSAL-CONSERVATION-TX-002",
+                Severity::High,
+                "OutboxStore::resolve_pending_bandit_decisions must commit inside TransactionBehavior::Immediate using full-horizon covering denominators",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    for fdr_body in extract_all_rust_fn_spans(&prod, None, "compute_by_fdr_summary") {
+        if (fdr_body.contains("total_neff") || fdr_body.contains("total_weighted_succ"))
+            && (!fdr_body.contains("BTreeMap") || fdr_body.contains("return 1.0;"))
+        {
+            findings.push(make_finding(
+                "STAT-STRATIFIED-BY-ELIGIBLE-001",
+                Severity::High,
+                "compute_by_fdr_summary must stratify baselines per SocialPlatform and run BY-FDR strictly over eligible tested arms",
                 file.to_path_buf(),
                 1,
             ));

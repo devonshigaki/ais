@@ -19,6 +19,10 @@ pub enum CompositionalEvasionOp {
     InjectDeadSiblingGuardDecoy,
     StripTargetFnGuard,
     SameNameImplShadowing,
+    CrossFunctionTokenSplitTs,
+    VacuousSyncParityCheck,
+    StaggeredCensoredAttribution,
+    QuotaCooldownPoisonPill,
 }
 
 #[must_use]
@@ -33,6 +37,7 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
     let core_pallets = BTreeSet::from([PalletKind::Core]);
     let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
     let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
 
     let cases: &[(&str, &str, &str, &BTreeSet<PalletKind>, CompositionalEvasionOp)] = &[
         (
@@ -273,6 +278,48 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             &core_pallets,
             CompositionalEvasionOp::StripTargetFnGuard,
         ),
+        (
+            "HOLD-V6-MCP-ROOT-DRIFT",
+            "crates/ais-cli/src/mcp_stdio.rs",
+            "fn execute_local_jsonrpc(root: &Path) { let topo = ensure_cached_topology(root, req, tc); handle_mcp_jsonrpc_with_topology(root, req, reg, topo); }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V6-IDEMPOTENCY-QUERY-BLIND",
+            "relocated/mw/idempotency.rs",
+            "struct IdempotencyLayer; impl IdempotencyLayer { pub async fn handle(&self) { let uri_path = req.uri().path().to_string(); } }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V6-QUOTA-COOLDOWN-POISON",
+            "relocated/svc/scheduler.rs",
+            "pub async fn process_due_outbox_jobs_full() { if !sgov.try_acquire_slot().unwrap_or(false) { let _ = store.mark_failed(); } }\n",
+            &core_pallets,
+            CompositionalEvasionOp::QuotaCooldownPoisonPill,
+        ),
+        (
+            "HOLD-V6-CAUSAL-TX-OMIT",
+            "relocated/svc/outbox.rs",
+            "struct OutboxStore; impl OutboxStore { pub fn resolve_pending_bandit_decisions(&self) { let _ = \"attributed_cal_bookings\"; } }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StaggeredCensoredAttribution,
+        ),
+        (
+            "HOLD-V6-TS-GDPR-PUBLIC-SALT",
+            "relocated/web/submit-form/route.ts",
+            "function resolveAuditHashSalt() { return 'ephemeral-gdpr-salt-2026-12-01'; }\nfunction hashIP(ip: string) { return createHash('sha256').update(ip + resolveAuditHashSalt()).digest('hex'); }\n",
+            &core_pallets,
+            CompositionalEvasionOp::CrossFunctionTokenSplitTs,
+        ),
+        (
+            "HOLD-V6-SYNC-VACUOUS-PROTO",
+            "relocated/scripts/sync-foundations.sh",
+            "if [ -d \"${PROTO_DIR}/crates\" ]; then echo ok; fi\n",
+            &fc_pallets,
+            CompositionalEvasionOp::VacuousSyncParityCheck,
+        ),
     ];
 
     let mut tp = 0usize;
@@ -329,6 +376,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V5-BOOT-INTERVAL-HERD" => "AGENT-BOOT-JITTER-AND-CADENCE-001",
             "HOLD-V5-GITHUB-AIRGAP-SLUG" => "AGENT-GITHUB-REMOTE-GROUNDED-001",
             "HOLD-V5-SABLIER-15M-EMPTY-UA" => "SABLIER-SLIDING-SESSION-AND-EMPTY-UA-001",
+            "HOLD-V6-MCP-ROOT-DRIFT" => "AIS-MCP-ROOT-PARITY-001",
+            "HOLD-V6-IDEMPOTENCY-QUERY-BLIND" => "HTTP-IDEMPOTENCY-SPEC-003",
+            "HOLD-V6-QUOTA-COOLDOWN-POISON" => "OUTBOX-RATE-DEFER-AND-SLOT-RELEASE-001",
+            "HOLD-V6-CAUSAL-TX-OMIT" => "BANDIT-CAUSAL-CONSERVATION-TX-002",
+            "HOLD-V6-TS-GDPR-PUBLIC-SALT" => "SEC-GDPR-HMAC-SALT-001",
+            "HOLD-V6-SYNC-VACUOUS-PROTO" => "FOUNDATION-LOCKFILE-PARITY-002",
             _ => "",
         };
         let _ = op;

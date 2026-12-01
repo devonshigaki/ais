@@ -167,8 +167,10 @@ fn check_web_form_and_agreements_r17(
     content: &str,
     findings: &mut Vec<Finding>,
 ) {
-    let has_shared_web_pkg = content.contains("@shared/lib/");
-    if (rel_str.starts_with("apps/product/website/") || has_shared_web_pkg)
+    let is_web_surface = rel_str.contains("/website/")
+        || rel_str.starts_with("relocated/web/")
+        || content.contains("@shared/lib/");
+    if is_web_surface
         && rel_str.ends_with("/api/contact/route.ts")
         && (content.contains("createTwentyCrmService") || content.contains("contactSchema"))
     {
@@ -181,7 +183,7 @@ fn check_web_form_and_agreements_r17(
         ));
     }
     if content.contains("SOVEREIGN_AGENT_FORM_URL")
-        && (rel_str.starts_with("apps/product/website/") || has_shared_web_pkg)
+        && (is_web_surface || content.contains("createTwentyCrmService"))
         && !rel_str.ends_with("sovereign-form-forwarder.ts")
         && (content.contains("createHmac(") || !content.contains("forwardSovereignFormWebhook"))
     {

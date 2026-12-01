@@ -316,6 +316,16 @@ fn eval_clean_corpus() -> (usize, usize) {
             "  routers:\n    sovereign-agent-http:\n      rule: \"Host(`webhooks.freshcredit.com`) && PathPrefix(`/webhooks/agreements/request/`)\"\n      middlewares: [\"edge-limits\"]\n    sovereign-agent-media-fc-com-http:\n      rule: \"(Host(`freshcredit.com`) || Host(`www.freshcredit.com`)) && PathRegexp(`^/media/[0-9a-f]{64}\\\\.png$`)\"\n      priority: 120\n  middlewares:\n    sablier-crm-org:\n      plugin:\n        sablier:\n          sablierUrl: \"http://sablier:10000\"\n          sessionDuration: \"5m\"\n          ignoreUserAgent: [\"^$\", \"(?i)bot\"]\n",
             &all_pallets,
         ),
+        (
+            "zaplit-com/app/api/submit-form/route.ts",
+            "function resolveAuditHashSalt() { return process.env.IP_HASH_SALT || process.env.FORMS_WEBHOOK_SECRET || 'csprng'; }\nfunction hashIP(ip) { return createHmac('sha256', resolveAuditHashSalt()).update(ip).digest('hex'); }\nfunction forwardToSovereignAgent() { if (!secret) throw new Error('missing IP_HASH_SALT'); }\n",
+            &all_pallets,
+        ),
+        (
+            "zaplit-com/lib/redis/rate-limiter.ts",
+            "const slidingWindowScript = `redis.call('ZREMRANGEBYSCORE', key, 0, windowStart); redis.call('ZADD', key, now, member); redis.call('PEXPIRE', key, windowMs);`;\n",
+            &all_pallets,
+        ),
     ];
 
     let mut false_positives = 0usize;

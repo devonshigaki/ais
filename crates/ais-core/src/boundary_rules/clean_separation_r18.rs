@@ -2,6 +2,82 @@ use super::{make_finding, strip_rust_line_comments_quote_aware};
 use crate::findings::{Finding, Severity};
 use std::path::Path;
 
+fn collect_ts_fn_spans_in_node(
+    node: tree_sitter::Node<'_>,
+    bytes: &[u8],
+    fn_name: &str,
+    out: &mut Vec<String>,
+) {
+    let kind = node.kind();
+    let matched = match kind {
+        "function_declaration" | "method_definition" => node
+            .child_by_field_name("name")
+            .and_then(|n| n.utf8_text(bytes).ok())
+            .is_some_and(|n| n == fn_name),
+        "variable_declarator" => {
+            let name_ok = node
+                .child_by_field_name("name")
+                .and_then(|n| n.utf8_text(bytes).ok())
+                .is_some_and(|n| n == fn_name);
+            let val_is_fn = node.child_by_field_name("value").is_some_and(|v| {
+                matches!(
+                    v.kind(),
+                    "arrow_function" | "function_expression" | "function"
+                )
+            });
+            name_ok && val_is_fn
+        }
+        _ => false,
+    };
+    if matched {
+        if let Ok(txt) = node.utf8_text(bytes) {
+            out.push(txt.to_string());
+        }
+    }
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        collect_ts_fn_spans_in_node(child, bytes, fn_name, out);
+    }
+}
+
+pub(super) fn extract_all_ts_fn_spans(src: &str, is_tsx: bool, fn_name: &str) -> Vec<String> {
+    if !src.contains(fn_name) {
+        return Vec::new();
+    }
+    thread_local! {
+        static TS_PARSER: std::cell::RefCell<Option<tree_sitter::Parser>> =
+            const { std::cell::RefCell::new(None) };
+        static TSX_PARSER: std::cell::RefCell<Option<tree_sitter::Parser>> =
+            const { std::cell::RefCell::new(None) };
+    }
+    let parse_with = |cell: &std::cell::RefCell<Option<tree_sitter::Parser>>,
+                      lang: tree_sitter::Language|
+     -> Vec<String> {
+        let mut slot = cell.borrow_mut();
+        if slot.is_none() {
+            let mut p = tree_sitter::Parser::new();
+            if p.set_language(&lang).is_err() {
+                return Vec::new();
+            }
+            *slot = Some(p);
+        }
+        let Some(parser) = slot.as_mut() else {
+            return Vec::new();
+        };
+        let Some(tree) = parser.parse(src, None) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        collect_ts_fn_spans_in_node(tree.root_node(), src.as_bytes(), fn_name, &mut out);
+        out
+    };
+    if is_tsx {
+        TSX_PARSER.with(|c| parse_with(c, tree_sitter_typescript::language_tsx()))
+    } else {
+        TS_PARSER.with(|c| parse_with(c, tree_sitter_typescript::language_typescript()))
+    }
+}
+
 pub(super) fn check_round18_rules(
     file: &Path,
     rel_str: &str,
@@ -38,15 +114,61 @@ fn check_web_form_and_feed_r18(
             1,
         ));
     }
-    let hash_throws_on_salt = content.split("function hash").skip(1).any(|blk| {
-        let head: String = blk.chars().take(480).collect();
-        head.contains("IP_HASH_SALT") && head.contains("throw new Error")
-    });
-    if hash_throws_on_salt {
+    let is_tsx = rel_str.ends_with(".tsx");
+    for fn_name in ["hashIP", "hashEmail"] {
+        for fn_body in extract_all_ts_fn_spans(content, is_tsx, fn_name) {
+            if fn_body.contains("IP_HASH_SALT") && fn_body.contains("throw new Error") {
+                findings.push(make_finding(
+                    "WEB-ENTITY-FORM-PARITY-001",
+                    Severity::Critical,
+                    "IP/email GDPR log hashing must not throw uncaught 500s in production when IP_HASH_SALT is unset",
+                    file.to_path_buf(),
+                    1,
+                ));
+            }
+            if fn_body.contains("createHash(") && !fn_body.contains("createHmac(") {
+                findings.push(make_finding(
+                    "SEC-GDPR-HMAC-SALT-001",
+                    Severity::High,
+                    "GDPR IP/email pseudonymization must use keyed createHmac('sha256', ...) instead of unkeyed createHash",
+                    file.to_path_buf(),
+                    1,
+                ));
+            }
+        }
+    }
+    for salt_body in extract_all_ts_fn_spans(content, is_tsx, "resolveAuditHashSalt") {
+        if salt_body.contains("ephemeral-gdpr-salt-") {
+            findings.push(make_finding(
+                "SEC-GDPR-HMAC-SALT-001",
+                Severity::High,
+                "Audit hash fallback salt must use per-process CSPRNG randomBytes(32), never deterministic date string",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if (rel_str.contains("/api/")
+        || rel_str.ends_with("route.ts")
+        || rel_str.ends_with("route.tsx"))
+        && content.contains("SOVEREIGN_AGENT_FORM_URL")
+        && content.contains("await request.text()")
+    {
         findings.push(make_finding(
-            "WEB-ENTITY-FORM-PARITY-001",
-            Severity::Critical,
-            "IP/email GDPR log hashing must not throw uncaught 500s in production when IP_HASH_SALT is unset",
+            "WEB-STREAM-AND-REDIS-LUA-001",
+            Severity::High,
+            "Next.js form API route must bound chunked request.body streams incrementally instead of buffering via await request.text()",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if content.contains("slidingWindowScript")
+        && (content.contains("key .. ':seq'") || content.contains("key .. \":seq\""))
+    {
+        findings.push(make_finding(
+            "WEB-STREAM-AND-REDIS-LUA-001",
+            Severity::High,
+            "Redis slidingWindowScript must stay within KEYS[1] (no undeclared ':seq' key causing CROSSSLOT/TTL leaks)",
             file.to_path_buf(),
             1,
         ));
