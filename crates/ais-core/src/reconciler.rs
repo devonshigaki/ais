@@ -142,6 +142,13 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("SH-HEREDOC-BARE-CONF")
         || rule_code.starts_with("SRV-DEPLOY-CGROUP-CRI")
         || rule_code.starts_with("SRV-GOV-BOUNDED")
+        || rule_code.starts_with("SRV-GOV-WIRE-HEADER")
+        || rule_code.starts_with("MIGRATION-ZERO-DEAD-RESIDUE")
+        || rule_code.starts_with("OUTBOX-DOCUMENSO-BYPASS-DAG")
+        || rule_code.starts_with("TRAEFIK-MEDIA-HASH-REGEX")
+        || rule_code.starts_with("BANDIT-SNIPS-CONSERVATION")
+        || rule_code.starts_with("STAT-NESTED-INNER-SCALE")
+        || rule_code.starts_with("LANG-RUST-SHELL-ALLOWLIST")
         || rule_code.starts_with("PROTO-IMAP-BOUNDED-HONEST")
         || rule_code.starts_with("STAT-BANDIT-FINITE")
         || rule_code.starts_with("BND-PROD-BETA-NETPOL")
@@ -572,6 +579,13 @@ mod tests {
             "PROTO-IMAP-BOUNDED-HONEST-001",
             "STAT-BANDIT-FINITE-001",
             "BND-PROD-BETA-NETPOL-001",
+            "MIGRATION-ZERO-DEAD-RESIDUE-001",
+            "SRV-GOV-WIRE-HEADER-002",
+            "OUTBOX-DOCUMENSO-BYPASS-DAG-001",
+            "TRAEFIK-MEDIA-HASH-REGEX-001",
+            "BANDIT-SNIPS-CONSERVATION-002",
+            "STAT-NESTED-INNER-SCALE-001",
+            "LANG-RUST-SHELL-ALLOWLIST-002",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

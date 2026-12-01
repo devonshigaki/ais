@@ -2904,3 +2904,113 @@ pub fn check_dtc_081_round14_beta_ingress_firewall_and_bandit() -> DiagnosticTro
         "One or more Round-14 watchmen blind",
     )
 }
+
+pub fn check_dtc_082_round15_kepler_sablier_kv_and_reachability() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let gov_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/gpu_governor.rs"),
+        "impl SlotLane { pub fn default_ttl_secs(self) -> u64 { Self::Gpu0Fast => 15 } }\nfn try_rent_slot() {}\nfn release_slot() {}\n",
+        &srv_pallets,
+    );
+    let sablier_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/scheduler.rs"),
+        "pub fn spawn_background_workers() { reconcile_twenty_approved_records(); }\n",
+        &core_pallets,
+    );
+    let host_ai_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ai_gsd.rs"),
+        "pub fn query_llama_schema_on() { post_json(u, &p, \"90\"); }\n",
+        &srv_pallets,
+    );
+    let kv_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-core/src/inference.rs"),
+        "impl HeavyInferenceLease { pub async fn chat_json_schema_for(&self) { self.post_chat_payload(u, &p).await; } }\n",
+        &core_pallets,
+    );
+    let pass = gov_bad
+        .iter()
+        .any(|f| f.rule_code == "GOV-KEPLER-CROSS-LANE-LOCK-001")
+        && gov_bad
+            .iter()
+            .any(|f| f.rule_code == "GOV-SFQ-LATE-RELEASE-CHARGE-001")
+        && sablier_bad
+            .iter()
+            .any(|f| f.rule_code == "SABLIER-DUTY-CYCLE-RESONANCE-001")
+        && sablier_bad
+            .iter()
+            .any(|f| f.rule_code == "AGENT-ROLE-REACHABILITY-001")
+        && host_ai_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-HOST-AI-GOVERNED-001")
+        && kv_bad
+            .iter()
+            .any(|f| f.rule_code == "KV-CACHE-PROMPT-REUSE-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-082",
+        "Round-15 Kepler Cross-Lane Lock, Late-Release SFQ, Sablier Duty Cycle, Host-AI & KV-Cache Watchman",
+        "Asserts GOV-KEPLER-CROSS-LANE-LOCK-001, GOV-SFQ-LATE-RELEASE-CHARGE-001, SABLIER-DUTY-CYCLE-RESONANCE-001, SRV-HOST-AI-GOVERNED-001, AGENT-ROLE-REACHABILITY-001, and KV-CACHE-PROMPT-REUSE-001",
+        pass,
+        "All Round-15 Kepler governor, Sablier duty-cycle, host-AI, KV-cache & role-reachability watchmen verified",
+        "One or more Round-15 watchmen blind",
+    )
+}
+
+pub fn check_dtc_083_round14_wire_documenso_snips_inner_scale() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let res_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Research,
+    ]);
+    let wire_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("transcriber-rs/src/main.rs"),
+        "async fn rent(c: &reqwest::Client) { let _ = c.post(\"http://127.0.0.1:8097/v1/gpu/rent\").bearer_auth(\"tok\").send().await; }\n",
+        &core_pallets,
+    );
+    let doc_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/lead.rs"),
+        "pub async fn execute_approved_outbox_job() { if !store.has_published_xyz_post(\"x\") { return Err(\"x\".into()); } if job.kind == \"DOCUMENSO_SYNC\" {} }\n",
+        &core_pallets,
+    );
+    let snips_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-core/src/outbox.rs"),
+        "impl OutboxStore { pub fn resolve_pending_bandit_decisions(&self) { let _ = \"UPDATE bandit_decisions SET resolved=1, outcome=?3\"; } }\n",
+        &core_pallets,
+    );
+    let scale_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("code/empirical/credit_panel/validate_master_law_credit_panel.py"),
+        "for fold_i, (tr_idx, va_idx) in enumerate(skf.split(df, y)):\n    s_gtt_f = compute_fold_master_law_state(df, tr_idx, 0.1, 0.2)\n    for itr, iva in inner_skf.split(tr_idx, y[tr_idx]):\n        mg.fit(X_gtt_f[tr_idx[itr]], y[tr_idx[itr]])\n    cal_g = LogisticRegression()\n",
+        &res_pallets,
+    );
+    let pass = wire_bad
+        .iter()
+        .any(|f| f.rule_code == "SRV-GOV-WIRE-HEADER-002")
+        && doc_bad
+            .iter()
+            .any(|f| f.rule_code == "OUTBOX-DOCUMENSO-BYPASS-DAG-001")
+        && snips_bad
+            .iter()
+            .any(|f| f.rule_code == "BANDIT-SNIPS-CONSERVATION-002")
+        && scale_bad
+            .iter()
+            .any(|f| f.rule_code == "STAT-NESTED-INNER-SCALE-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-083",
+        "Round-14 Governor Wire Header, Documenso Cascade Bypass, SNIPS Conservation & Nested Inner-Fold Scale Watchman",
+        "Asserts SRV-GOV-WIRE-HEADER-002, OUTBOX-DOCUMENSO-BYPASS-DAG-001, BANDIT-SNIPS-CONSERVATION-002, and STAT-NESTED-INNER-SCALE-001",
+        pass,
+        "All Round-14 wire, outbox, SNIPS & inner-fold calibration watchmen verified",
+        "One or more Round-14 watchmen blind",
+    )
+}

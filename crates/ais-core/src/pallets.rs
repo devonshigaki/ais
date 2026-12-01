@@ -70,6 +70,8 @@ pub struct AisManifest {
     #[serde(default)]
     pub rust_first_allowlist: Option<String>,
     #[serde(default)]
+    pub shell_allowlist: Vec<String>,
+    #[serde(default)]
     pub root_allow_files: Vec<String>,
     #[serde(default)]
     pub root_allow_dirs: Vec<String>,
@@ -119,6 +121,20 @@ pub fn compile_manifest_excludes(root: &Path) -> Option<regex::RegexSet> {
     }
     let patterns: Vec<String> = manifest
         .exclude
+        .iter()
+        .filter(|s| !s.trim().is_empty())
+        .map(|g| glob_to_regex_pattern(g))
+        .collect();
+    regex::RegexSet::new(patterns).ok()
+}
+
+pub fn compile_shell_allowlist(root: &Path) -> Option<regex::RegexSet> {
+    let manifest = load_manifest(root);
+    if manifest.shell_allowlist.is_empty() {
+        return None;
+    }
+    let patterns: Vec<String> = manifest
+        .shell_allowlist
         .iter()
         .filter(|s| !s.trim().is_empty())
         .map(|g| glob_to_regex_pattern(g))

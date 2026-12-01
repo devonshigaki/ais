@@ -276,6 +276,16 @@ fn eval_clean_corpus() -> (usize, usize) {
             "const crm = createTwentyCrmService();\nreturn NextResponse.json({ success: true, message: \"Subscribed\" });\n",
             &fc_pallets,
         ),
+        (
+            "crates/shigaki-srv/src/hw_reliability.rs",
+            "pub fn compute_kepler_gpu_risk(id: &str, role: &str, d: f64, p: f64) {}\nfn query_live_smart_inputs() { let _ = compute_kepler_gpu_risk(\"gpu0\", \"kepler_gpu0\", 10.0, 20000.0); }\n",
+            &all_pallets,
+        ),
+        (
+            "infra/k8s/dynamic-k8s.yml",
+            "  routers:\n    sovereign-agent-http:\n      rule: \"Host(`webhooks.freshcredit.com`) && PathPrefix(`/webhooks/agreements/request/`)\"\n      middlewares: [\"edge-limits\"]\n    sovereign-agent-media-fc-com-http:\n      rule: \"(Host(`freshcredit.com`) || Host(`www.freshcredit.com`)) && PathRegexp(`^/media/[0-9a-f]{64}\\\\.png$`)\"\n      priority: 120\n",
+            &all_pallets,
+        ),
     ];
 
     let mut false_positives = 0usize;
@@ -2305,6 +2315,48 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
             &srv_pallets,
             "BND-PROD-BETA-NETPOL-001",
         ),
+        (
+            "EVADE-MIGRATION-ZERO-DEAD-RESIDUE-001",
+            "crates/shigaki-srv/src/ai_gsd.rs",
+            "pub fn decode_rfc2047(s: &str) -> String { s.into() }\n",
+            &srv_pallets,
+            "MIGRATION-ZERO-DEAD-RESIDUE-001",
+        ),
+        (
+            "EVADE-SRV-GOV-WIRE-HEADER-002",
+            "transcriber-rs/src/main.rs",
+            "async fn rent(c: &reqwest::Client) { let _ = c.post(\"http://127.0.0.1:8097/v1/gpu/rent\").bearer_auth(\"tok\").send().await; }\n",
+            &core_pallets,
+            "SRV-GOV-WIRE-HEADER-002",
+        ),
+        (
+            "EVADE-OUTBOX-DOCUMENSO-BYPASS-DAG-001",
+            "crates/agent-roles/src/lead.rs",
+            "pub async fn execute_approved_outbox_job() { if !store.has_published_xyz_post(\"x\") { return Err(\"x\".into()); } if job.kind == \"DOCUMENSO_SYNC\" {} }\n",
+            &core_pallets,
+            "OUTBOX-DOCUMENSO-BYPASS-DAG-001",
+        ),
+        (
+            "EVADE-TRAEFIK-MEDIA-HASH-REGEX-001",
+            "infra/k8s/dynamic-k8s.yml",
+            "  routers:\n    sovereign-agent-media-fc-com-http:\n      rule: \"Host(`freshcredit.com`) && PathPrefix(`/media/`)\"\n",
+            &srv_pallets,
+            "TRAEFIK-MEDIA-HASH-REGEX-001",
+        ),
+        (
+            "EVADE-BANDIT-SNIPS-CONSERVATION-002",
+            "crates/agent-core/src/outbox.rs",
+            "impl OutboxStore { pub fn resolve_pending_bandit_decisions(&self) { let _ = \"UPDATE bandit_decisions SET resolved=1, outcome=?3\"; } }\n",
+            &core_pallets,
+            "BANDIT-SNIPS-CONSERVATION-002",
+        ),
+        (
+            "EVADE-STAT-NESTED-INNER-SCALE-001",
+            "code/empirical/credit_panel/validate_master_law_credit_panel.py",
+            "for fold_i, (tr_idx, va_idx) in enumerate(skf.split(df, y)):\n    s_gtt_f = compute_fold_master_law_state(df, tr_idx, 0.1, 0.2)\n    for itr, iva in inner_skf.split(tr_idx, y[tr_idx]):\n        mg.fit(X_gtt_f[tr_idx[itr]], y[tr_idx[itr]])\n    cal_g = LogisticRegression()\n",
+            &res_pallets,
+            "STAT-NESTED-INNER-SCALE-001",
+        ),
     ];
 
     let dyn_alias_pkl = format!("import pickle as _pkl_{seed}\n_pkl_{seed}.loads(buf)\n");
@@ -2648,6 +2700,66 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
                 &core_pallets,
             ),
             "CAL-API-V1-V2-AUTH-PARITY-001",
+        ),
+        (
+            "EVADE-ROUND15-KEPLER-CROSS-LANE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/gpu_governor.rs"),
+                "fn default_ttl_secs() -> u64 { Self::Gpu0Fast => 15 }\nfn try_rent_slot() {}\n",
+                &srv_pallets,
+            ),
+            "GOV-KEPLER-CROSS-LANE-LOCK-001",
+        ),
+        (
+            "EVADE-ROUND15-SFQ-LATE-RELEASE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/gpu_governor.rs"),
+                "fn try_rent_slot() { let cross_lane_conflict = false; }\nfn release_slot() {}\n",
+                &srv_pallets,
+            ),
+            "GOV-SFQ-LATE-RELEASE-CHARGE-001",
+        ),
+        (
+            "EVADE-ROUND15-SABLIER-RESONANCE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-service/src/scheduler.rs"),
+                "pub fn spawn_background_workers() { reconcile_twenty_approved_records(); }\n",
+                &core_pallets,
+            ),
+            "SABLIER-DUTY-CYCLE-RESONANCE-001",
+        ),
+        (
+            "EVADE-ROUND15-ROLE-REACHABILITY",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-service/src/scheduler.rs"),
+                "pub fn spawn_background_workers() { let _ = (ALWAYS_ON_ENTITIES, COLD_SATELLITE_ENTITIES); }\n",
+                &core_pallets,
+            ),
+            "AGENT-ROLE-REACHABILITY-001",
+        ),
+        (
+            "EVADE-ROUND15-HOST-AI-UNGOVERNED",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/ops/steward.rs"),
+                "fn query_gpu_ai_on() { crate::ops::http_sync_request(); }\n",
+                &srv_pallets,
+            ),
+            "SRV-HOST-AI-GOVERNED-001",
+        ),
+        (
+            "EVADE-ROUND15-KV-CACHE-OFF",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-core/src/inference.rs"),
+                "impl HeavyInferenceLease { pub async fn chat_json_schema_for(&self) { let _ = self.post_chat_payload(u, &p).await; } }\n",
+                &core_pallets,
+            ),
+            "KV-CACHE-PROMPT-REUSE-001",
         ),
         (
             "EVADE-ROUND14-GOV-TOKEN-OPTIONAL",

@@ -1098,3 +1098,42 @@ pub(super) fn check_dtc_srv_030() -> DiagnosticTroubleCode {
         "One or more Round-12 sovereign-srv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_031() -> DiagnosticTroubleCode {
+    let pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let dead_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ai_gsd.rs"),
+        "pub fn decode_rfc2047(s: &str) -> String { s.into() }\n",
+        &pallets,
+    );
+    let unit_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/systemd/sovereign-gpu-governor.service"),
+        "[Service]\nExecStart=/usr/local/bin/shigaki-srv gpu-governor\n",
+        &pallets,
+    );
+    let media_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/dynamic-k8s.yml"),
+        "  routers:\n    sovereign-agent-media-fc-com-http:\n      rule: \"Host(`freshcredit.com`) && PathPrefix(`/media/`)\"\n",
+        &pallets,
+    );
+    let pass = dead_bad
+        .iter()
+        .any(|f| f.rule_code == "MIGRATION-ZERO-DEAD-RESIDUE-001")
+        && unit_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-GOV-WIRE-HEADER-002")
+        && media_bad
+            .iter()
+            .any(|f| f.rule_code == "TRAEFIK-MEDIA-HASH-REGEX-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-031",
+        "[sovereign-srv] Round-14 Zero Dead Migration Residue, Governor Env Wiring & Traefik Media PathRegexp Watchman",
+        "Asserts MIGRATION-ZERO-DEAD-RESIDUE-001, SRV-GOV-WIRE-HEADER-002, and TRAEFIK-MEDIA-HASH-REGEX-001",
+        pass,
+        "All Round-14 sovereign-srv migration, governor env & Traefik media regex watchmen verified",
+        "One or more Round-14 sovereign-srv watchmen blind",
+    )
+}

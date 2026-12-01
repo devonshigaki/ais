@@ -571,6 +571,7 @@ pub fn check_unauthorized_scripts(root: &Path, findings: &mut Vec<Finding>) -> u
     let rust_mandate = ais_yaml.contains("LANG-RUST-001");
     let manifest = crate::pallets::load_manifest(root);
     let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
+    let shell_allow = crate::pallets::compile_shell_allowlist(root);
     let allowlist_files: Option<HashSet<String>> = manifest
         .rust_first_allowlist
         .as_deref()
@@ -661,7 +662,9 @@ pub fn check_unauthorized_scripts(root: &Path, findings: &mut Vec<Finding>) -> u
                 fname,
                 "entrypoint.sh" | "user-patches.sh" | "k3s-killall.sh" | "k3s-uninstall.sh"
             );
-            if rust_mandate && !is_container_or_k3s_hook {
+            let is_shell_allowlisted =
+                crate::pallets::is_manifest_excluded(root, entry.path(), shell_allow.as_ref());
+            if rust_mandate && !is_container_or_k3s_hook && !is_shell_allowlisted {
                 violations += 1;
                 findings.push(Finding {
                     rule_code: "LANG-RUST-001".to_string(),

@@ -2283,4 +2283,94 @@ fn check_v14_srv_mail_gpu_sablier_deploy(
             }
         }
     }
+    check_round14_srv_rules(file, rel_str, content, findings);
+}
+
+fn check_round14_srv_rules(file: &Path, rel_str: &str, content: &str, findings: &mut Vec<Finding>) {
+    if rel_str.ends_with("crates/shigaki-srv/src/main.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("fn main(")
+            && !prod.contains("#![deny(dead_code)]")
+            && !prod.contains("#![deny(warnings)]")
+        {
+            findings.push(make_finding(
+                "MIGRATION-ZERO-DEAD-RESIDUE-001",
+                Severity::High,
+                "shigaki-srv/src/main.rs must enforce #![deny(dead_code)] or #![deny(warnings)] to prevent dead migration residue",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/ai_gsd.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        for migrated in [
+            "fn extract_crm_domain(",
+            "fn is_plausible_crm_duplicate(",
+            "fn decode_rfc2047(",
+            "fn extract_mail_snippet(",
+            "fn mail_entity_from_path(",
+        ] {
+            if prod.contains(migrated) {
+                findings.push(make_finding(
+                    "MIGRATION-ZERO-DEAD-RESIDUE-001",
+                    Severity::High,
+                    format!(
+                        "ai_gsd.rs retains migrated dead CRM/mail symbol '{migrated}' (belongs in agents)"
+                    ),
+                    file.to_path_buf(),
+                    1,
+                ));
+                break;
+            }
+        }
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/hw_reliability.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("fn compute_kepler_gpu_risk(")
+            && prod
+                .split("fn query_live_smart_inputs(")
+                .nth(1)
+                .is_some_and(|s| !s.contains("compute_kepler_gpu_risk("))
+        {
+            findings.push(make_finding(
+                "MIGRATION-ZERO-DEAD-RESIDUE-001",
+                Severity::High,
+                "hw_reliability.rs defines compute_kepler_gpu_risk without wiring it into query_live_smart_inputs",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if (rel_str.ends_with("infra/systemd/sovereign-gpu-governor.service")
+        || rel_str.ends_with("infra/systemd/sovereign-meet-transcriber.service"))
+        && content.contains("[Service]")
+        && content.contains("ExecStart=")
+        && !content.contains("EnvironmentFile=-/etc/freshcredit/governor.env")
+    {
+        findings.push(make_finding(
+            "SRV-GOV-WIRE-HEADER-002",
+            Severity::Critical,
+            "GPU governor and transcriber systemd units must mount EnvironmentFile=-/etc/freshcredit/governor.env",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("infra/k8s/dynamic-k8s.yml") && content.contains("sovereign-agent-media-")
+    {
+        let bad_media = content.split("sovereign-agent-media-").skip(1).any(|blk| {
+            let head: String = blk.chars().take(240).collect();
+            head.contains("PathPrefix(`/media/`)")
+                || !head.contains("PathRegexp(`^/media/[0-9a-f]{64}\\\\.png$`)")
+        });
+        if bad_media {
+            findings.push(make_finding(
+                "TRAEFIK-MEDIA-HASH-REGEX-001",
+                Severity::High,
+                "Traefik sovereign-agent-media-* routers must match strict PathRegexp(`^/media/[0-9a-f]{64}\\\\.png$`) instead of open PathPrefix(`/media/`)",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
 }

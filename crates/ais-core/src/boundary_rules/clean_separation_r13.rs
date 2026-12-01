@@ -16,6 +16,7 @@ pub(super) fn check_round13_rules(
     check_gov_contract_and_local_ai(file, rel_str, content, findings);
     check_webhook_entity_scope_and_probes(file, rel_str, content, findings);
     check_bandit_causal_sutva(file, rel_str, content, findings);
+    check_round14_wire_outbox_snips_stat(file, rel_str, content, findings);
 }
 
 fn check_clean_sep_7repo_totality(
@@ -254,6 +255,93 @@ fn check_bandit_causal_sutva(
                 file.to_path_buf(),
                 1,
             ));
+        }
+    }
+}
+
+fn check_round14_wire_outbox_snips_stat(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    if rel_str.ends_with(".rs") {
+        let prod = strip_rust_line_comments_quote_aware(content);
+        if (prod.contains("/v1/gpu/rent") || prod.contains("/v1/sablier/wake-permit"))
+            && prod.contains(".bearer_auth(")
+        {
+            findings.push(make_finding(
+                "SRV-GOV-WIRE-HEADER-002",
+                Severity::Critical,
+                "GPU governor clients must authenticate with header \"x-governor-token\" (forbid .bearer_auth())",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+        if rel_str.ends_with("agent-roles/src/lead.rs") {
+            let doc_after_xyz = match (
+                prod.find("job.kind == \"DOCUMENSO_SYNC\""),
+                prod.find("has_published_xyz_post"),
+            ) {
+                (Some(d), Some(x)) => d > x,
+                _ => false,
+            };
+            if doc_after_xyz || prod.contains("\"coverImageUrl\": draft.cta_urls") {
+                findings.push(make_finding(
+                    "OUTBOX-DOCUMENSO-BYPASS-DAG-001",
+                    Severity::Critical,
+                    "DOCUMENSO_SYNC must bypass the .xyz blog cascade gate in execute_approved_outbox_job, and coverImageUrl must not use cta_urls",
+                    file.to_path_buf(),
+                    1,
+                ));
+            }
+        }
+        if rel_str.ends_with("agent-core/src/outbox.rs")
+            && prod.contains("fn resolve_pending_bandit_decisions(")
+            && !prod.contains("outcome_credit")
+        {
+            findings.push(make_finding(
+                "BANDIT-SNIPS-CONSERVATION-002",
+                Severity::Critical,
+                "resolve_pending_bandit_decisions must record fractional outcome_credit per window so total conversions <= delta bookings",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+        if rel_str.ends_with("agent-core/src/bandit.rs")
+            && prod.contains("fn compute_snips_estimate(")
+            && prod.contains("&[(bool, f64)]")
+        {
+            findings.push(make_finding(
+                "BANDIT-SNIPS-CONSERVATION-002",
+                Severity::High,
+                "compute_snips_estimate must accept continuous fractional rewards &[(f64, f64)] instead of binary &[(bool, f64)]",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with(".py")
+        && rel_str.contains("validate_master_law")
+        && content.contains("inner_skf.split")
+        && content.contains("compute_fold_master_law_state")
+    {
+        let compact: String = content.chars().filter(|c| !c.is_whitespace()).collect();
+        if let Some(cal_block) = compact.split("inner_skf.split(tr_idx").nth(1) {
+            let pre_loop = compact.split("inner_skf.split(tr_idx").next().unwrap_or("");
+            let tail_pre = pre_loop.rsplit("forfold_i").next().unwrap_or("");
+            let inner_cal = cal_block.split("cal_g=").next().unwrap_or("");
+            if tail_pre.contains("compute_fold_master_law_state(df,tr_idx,")
+                && !inner_cal.contains("compute_fold_master_law_state(df,tr_idx[itr]")
+            {
+                findings.push(make_finding(
+                    "STAT-NESTED-INNER-SCALE-001",
+                    Severity::High,
+                    "Nested inner-fold Platt calibration must compute fold volatility s_d strictly on tr_idx[itr], never outer tr_idx",
+                    file.to_path_buf(),
+                    1,
+                ));
+            }
         }
     }
 }
