@@ -185,6 +185,9 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext::check_dtc_071_v13_consolidation_forms_legal_and_harness(),
         probes_core_ext::check_dtc_072_round10_total_cmp_no_shell_and_sync_guard(),
         probes_core_ext::check_dtc_073_v14_wyoming_mail_gpu_bandit_ast(),
+        probes_core_ext::check_dtc_074_v15_replay_broker_imap_bandit_and_zero_fp(),
+        probes_core_ext::check_dtc_075_round10_parity_and_dual_scanner(),
+        probes_core_ext::check_dtc_076_round12_shell_gov_imap_bandit_netpol(),
     ] {
         report.record(dtc);
     }
@@ -219,6 +222,8 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_sovereign_srv::check_dtc_srv_026(),
             pallet_sovereign_srv::check_dtc_srv_027(),
             pallet_sovereign_srv::check_dtc_srv_028(),
+            pallet_sovereign_srv::check_dtc_srv_029(),
+            pallet_sovereign_srv::check_dtc_srv_030(),
         ] {
             report.record(dtc);
         }
@@ -236,6 +241,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_freshcredit::check_dtc_fc_008(),
             pallet_freshcredit::check_dtc_fc_009(root),
             pallet_freshcredit::check_dtc_fc_010(root),
+            pallet_freshcredit::check_dtc_fc_011(root),
         ] {
             report.record(dtc);
         }
@@ -279,7 +285,7 @@ mod tests {
             "Core DTCs failed: {:?}",
             report.dtcs
         );
-        assert_eq!(report.passed_tests, 71);
+        assert_eq!(report.passed_tests, 74);
         assert!(!report
             .dtcs
             .iter()
@@ -304,6 +310,6 @@ mod tests {
             "All-pallet DTCs failed: {:?}",
             report.dtcs
         );
-        assert_eq!(report.passed_tests, 123);
+        assert_eq!(report.passed_tests, 129);
     }
 }

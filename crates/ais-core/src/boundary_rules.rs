@@ -178,7 +178,9 @@ pub fn check_workspace_layout_boundaries(
     let manifest_name = fs::read_to_string(root.join("Cargo.toml")).unwrap_or_default();
     let is_canonical_ais = manifest_name.contains("name = \"ais-core\"")
         || root.file_name().and_then(|n| n.to_str()) == Some("ais");
-    if !is_canonical_ais && root.join("crates/ais-core/src/lib.rs").is_file() {
+    let is_managed_mirror = root.join("scripts/sync-foundations.sh").is_file();
+    if !is_canonical_ais && !is_managed_mirror && root.join("crates/ais-core/src/lib.rs").is_file()
+    {
         let has_boundaries = root.join("crates/ais-core/src/boundary_rules.rs").is_file();
         let (code, sev, msg) = if !has_boundaries {
             (

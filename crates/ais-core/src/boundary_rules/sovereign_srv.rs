@@ -2094,16 +2094,24 @@ fn check_v14_srv_mail_gpu_sablier_deploy(
     content: &str,
     findings: &mut Vec<Finding>,
 ) {
-    if rel_str.ends_with("infra/mail/user-patches.sh")
-        && (!content.contains("%{user | domain}") || !content.contains("user=audit-com lr"))
-    {
-        findings.push(make_finding(
-            "DOVECOT-MASTER-DOMAIN-ACL-001",
-            Severity::Critical,
-            "Dovecot 2.4 user-patches.sh must scope audit master passdb by %{user | domain} and restrict global ACL to lr",
-            file.to_path_buf(),
-            1,
-        ));
+    if rel_str.ends_with("infra/mail/user-patches.sh") {
+        let uses_v23_acl =
+            content.contains("plugin {") || content.contains("mail_plugins = $mail_plugins acl");
+        let missing_v24_acl = !content.contains("acl_global_path")
+            || !content.contains("acl_globals_only = yes")
+            || !content.contains("user=audit-com lr");
+        let wrong_master_domain = content.contains("passwd_file_path")
+            && (!content.contains("%{login_user | domain}")
+                || content.contains("%{user | domain}"));
+        if uses_v23_acl || missing_v24_acl || wrong_master_domain {
+            findings.push(make_finding(
+                "DOVECOT-MASTER-DOMAIN-ACL-001",
+                Severity::Critical,
+                "Dovecot 2.4 user-patches.sh must use Dovecot 2.4 acl_global_path/acl_globals_only=yes, scope master passwd_file_path by %{login_user | domain}, and restrict global ACL to lr",
+                file.to_path_buf(),
+                1,
+            ));
+        }
     }
     if rel_str.ends_with("crates/shigaki-srv/src/gpu_governor.rs") {
         let prod = crate::ast::strip_cfg_test_blocks(content);
@@ -2156,5 +2164,99 @@ fn check_v14_srv_mail_gpu_sablier_deploy(
             file.to_path_buf(),
             1,
         ));
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/gpu_governor.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("self.ledger\n            .values()")
+            || prod.contains("self.ledger.values()")
+            || !prod.contains("active_lane_min_vruntime")
+        {
+            findings.push(make_finding(
+                "GPU-SFQ-WORK-CONSERVING-001",
+                Severity::Critical,
+                "gpu_governor.rs must compute SFQ min_vruntime strictly over active_tickets peers so idle tenants cannot starve active lanes",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("infra/systemd/sovereign-meet-transcriber.service")
+        && (!content.contains("AGENT_GOVERNOR_URL")
+            || !content.contains("sovereign-gpu-governor.service"))
+    {
+        findings.push(make_finding(
+            "GPU-TRANSCRIBER-BROKER-001",
+            Severity::High,
+            "sovereign-meet-transcriber.service must wire AGENT_GOVERNOR_URL and order After=sovereign-gpu-governor.service",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.contains("crates/shigaki-srv/src/ops/") && rel_str.ends_with("_deploy.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("cargo") && prod.contains("--release") {
+            let missing_cgroup = !prod.contains("systemd-run")
+                || !prod.contains("MemoryMax")
+                || !prod.contains("get_available_ram_mib");
+            let decls = crate::ast::extract_named_declarations(
+                &prod,
+                crate::ast::SupportedLanguage::Rust,
+            );
+            let prod_lines: Vec<&str> = prod.lines().collect();
+            let mut containerd_gated_rollout = false;
+            for d in &decls {
+                if matches!(d.kind, crate::ast::NodeKind::Function) {
+                    let s_idx = d.start_line.saturating_sub(1);
+                    let e_idx = d.end_line.min(prod_lines.len());
+                    let span = prod_lines[s_idx..e_idx].join("\n");
+                    if let Some(after) = span.split("containerd.sock").nth(1) {
+                        if after.contains("rollout") && after.contains("restart") {
+                            containerd_gated_rollout = true;
+                        }
+                    }
+                }
+            }
+            if missing_cgroup || containerd_gated_rollout {
+                findings.push(make_finding(
+                    "SRV-DEPLOY-CGROUP-CRI-001",
+                    Severity::High,
+                    "ops/*_deploy.rs host cargo builds must enforce RAM/PSI headroom + systemd-run MemoryMax cgroup and decouple kubectl rollout restart from containerd.sock",
+                    file.to_path_buf(),
+                    1,
+                ));
+            }
+        }
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/gpu_governor.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if (prod.contains("TcpListener::bind") && !prod.contains("Semaphore"))
+            || (!prod.contains("MAX_LEDGER_TENANTS") && !prod.contains("is_valid_tenant"))
+        {
+            findings.push(make_finding(
+                "SRV-GOV-BOUNDED-001",
+                Severity::High,
+                "gpu_governor.rs must enforce Semaphore accept cap and bounded tenant ledger cardinality",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("infra/k8s/02-network-policies.yaml") {
+        for doc in content.split("\n---") {
+            if doc.contains("name: protect-sovereign-agent")
+                && doc.contains("kind: NetworkPolicy")
+                && (doc.contains("freshcredit-beta-api")
+                    || doc.contains("freshcredit-beta-web")
+                    || doc.contains("freshcredit-beta-libsql"))
+            {
+                findings.push(make_finding(
+                    "BND-PROD-BETA-NETPOL-001",
+                    Severity::Critical,
+                    "Production protect-sovereign-agent NetworkPolicy must never grant egress to freshcredit-beta-* canary pods",
+                    file.to_path_buf(),
+                    1,
+                ));
+            }
+        }
     }
 }

@@ -131,13 +131,26 @@ fn resolve_mcp_effective_root(default_root: &Path, req: &Value) -> PathBuf {
     }
 }
 
-fn ensure_cached_topology<'a>(
+pub(crate) fn ensure_cached_topology<'a>(
     root: &Path,
     req: &Value,
     cache: &'a mut Option<(PathBuf, WorkspaceTopologyGraph)>,
 ) -> Option<&'a WorkspaceTopologyGraph> {
     let method = req.get("method").and_then(Value::as_str).unwrap_or("");
-    if !matches!(method, "tools/call" | "resources/read") {
+    let needs_topology = match method {
+        "tools/call" => req
+            .get("params")
+            .and_then(|p| p.get("name"))
+            .and_then(Value::as_str)
+            .is_some_and(|n| matches!(n, "ais_architecture_map" | "ais_blast_radius")),
+        "resources/read" => req
+            .get("params")
+            .and_then(|p| p.get("uri"))
+            .and_then(Value::as_str)
+            .is_some_and(|u| u == "ais://topology"),
+        _ => false,
+    };
+    if !needs_topology {
         return None;
     }
     let eff_root = resolve_mcp_effective_root(root, req);
@@ -379,6 +392,15 @@ mod tests {
 
         let notif_only = json!([{ "jsonrpc": "2.0", "method": "notifications/initialized" }]);
         assert!(execute_local_jsonrpc(&root, &notif_only, &mut reg, &mut cache).is_none());
+
+        let lens_req = json!({
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/call",
+            "params": { "name": "ais_lens_file", "arguments": { "path": "Cargo.toml" } }
+        });
+        assert!(ensure_cached_topology(&root, &lens_req, &mut cache).is_none());
+        assert!(cache.is_none(), "non-topology tools must not build full workspace topology");
     }
 
     #[test]

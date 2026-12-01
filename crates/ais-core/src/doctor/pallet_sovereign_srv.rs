@@ -1013,3 +1013,88 @@ pub(super) fn check_dtc_srv_028() -> DiagnosticTroubleCode {
         "One or more v1.4 server-agent watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_029() -> DiagnosticTroubleCode {
+    let pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let sfq_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/gpu_governor.rs"),
+        "pub fn rent() { let min_vruntime = self.ledger.values().map(|l| l.vruntime_ms).min(); }\n",
+        &pallets,
+    );
+    let tr_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/systemd/sovereign-meet-transcriber.service"),
+        "[Unit]\nAfter=sovereign-llama.service\n[Service]\nMemorySwapMax=0\n",
+        &pallets,
+    );
+    let pass = sfq_bad
+        .iter()
+        .any(|f| f.rule_code == "GPU-SFQ-WORK-CONSERVING-001")
+        && tr_bad
+            .iter()
+            .any(|f| f.rule_code == "GPU-TRANSCRIBER-BROKER-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-029",
+        "[sovereign-srv] Work-Conserving SFQ GPU Governor & Transcriber Slot-Broker Watchman",
+        "Asserts GPU-SFQ-WORK-CONSERVING-001 prevents idle-tenant vruntime starvation and GPU-TRANSCRIBER-BROKER-001 enforces AGENT_GOVERNOR_URL",
+        pass,
+        "GPU-SFQ-WORK-CONSERVING-001 & GPU-TRANSCRIBER-BROKER-001 verified",
+        "Work-conserving SFQ or transcriber broker watchman blind",
+    )
+}
+
+pub(super) fn check_dtc_srv_030() -> DiagnosticTroubleCode {
+    let pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let sh_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/mail/user-patches.sh"),
+        "set -euo pipefail\nauth_master_user_separator = *\n",
+        &pallets,
+    );
+    let dovecot_v23_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/mail/user-patches.sh"),
+        "cat <<'EOF' > /etc/dovecot/local.conf\nplugin {\n  acl = vfile:/etc/dovecot/dovecot-acl\n}\npasswd_file_path = /etc/dovecot/master-by-domain/%{user | domain}/passwd\nEOF\n",
+        &pallets,
+    );
+    let deploy_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/agent_deploy.rs"),
+        "pub fn run_agent_deploy() { let _ = Command::new(\"cargo\").args([\"build\", \"--release\"]); if Path::new(\"/run/k3s/containerd/containerd.sock\").exists() { let _ = Command::new(\"k3s\").args([\"kubectl\", \"rollout\", \"restart\"]); } }\n",
+        &pallets,
+    );
+    let gov_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/gpu_governor.rs"),
+        "pub async fn run() { let l = TcpListener::bind(\"127.0.0.1:8097\").await; }\n",
+        &pallets,
+    );
+    let netpol_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/02-network-policies.yaml"),
+        "kind: NetworkPolicy\nmetadata:\n  name: protect-sovereign-agent\nspec:\n  egress:\n    - to:\n        - podSelector:\n            matchExpressions:\n              - values: [\"freshcredit-beta-api\"]\n",
+        &pallets,
+    );
+    let pass = sh_bad
+        .iter()
+        .any(|f| f.rule_code == "SH-HEREDOC-BARE-CONF-001")
+        && dovecot_v23_bad
+            .iter()
+            .any(|f| f.rule_code == "DOVECOT-MASTER-DOMAIN-ACL-001")
+        && deploy_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-DEPLOY-CGROUP-CRI-001")
+        && gov_bad.iter().any(|f| f.rule_code == "SRV-GOV-BOUNDED-001")
+        && netpol_bad
+            .iter()
+            .any(|f| f.rule_code == "BND-PROD-BETA-NETPOL-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-030",
+        "[sovereign-srv] Round-12 Bash Heredoc, Dovecot 2.4 Master Jail, Cgroup Deploy, Governor Bounds & Prod/Beta NetPol Watchman",
+        "Asserts SH-HEREDOC-BARE-CONF-001, DOVECOT-MASTER-DOMAIN-ACL-001 (v2.4), SRV-DEPLOY-CGROUP-CRI-001, SRV-GOV-BOUNDED-001, and BND-PROD-BETA-NETPOL-001",
+        pass,
+        "All Round-12 sovereign-srv watchmen verified",
+        "One or more Round-12 sovereign-srv watchmen blind",
+    )
+}

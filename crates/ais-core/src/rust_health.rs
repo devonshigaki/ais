@@ -110,7 +110,7 @@ fn is_cargo_subcommand_available(bin_name: &str) -> bool {
     false
 }
 
-pub(crate) fn strip_raw_and_quoted_strings(src: &str) -> String {
+pub fn strip_raw_and_quoted_strings(src: &str) -> String {
     let bytes = src.as_bytes();
     let mut out = String::with_capacity(src.len());
     let mut i = 0;
@@ -158,7 +158,7 @@ pub(crate) fn strip_raw_and_quoted_strings(src: &str) -> String {
     out
 }
 
-fn strip_string_literals_for_scan(line: &str) -> String {
+pub fn strip_string_literals_for_scan(line: &str) -> String {
     let mut out = String::with_capacity(line.len());
     let mut in_str = false;
     let mut escaped = false;

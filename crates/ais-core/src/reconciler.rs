@@ -57,7 +57,7 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("CRYPTO-DEBUG-ASSERT")
         || rule_code.starts_with("CRYPTO-PCS")
         || rule_code.starts_with("VAULT-DEK-EXFIL")
-        || rule_code.starts_with("HPKE-RFC9180")
+        || rule_code.starts_with("HPKE-")
         || rule_code.starts_with("OAUTH-STATE-SINGLE-USE")
         || rule_code.starts_with("PII-ENTITY-AAD-V2")
         || rule_code.starts_with("VOTE-SERVICE-SECURITY")
@@ -116,6 +116,17 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("SDK-HTTP-BOUND")
         || rule_code.starts_with("OAUTH-HTTP-BOUND")
         || rule_code.starts_with("HTTP-JSON-BOUND")
+        || rule_code.starts_with("STRIPE-CONNECT-WEBHOOK")
+        || rule_code.starts_with("OUTBOX-FAILED-RECLAIM")
+        || rule_code.starts_with("PAYMENT-INTENT-TERMINAL")
+        || rule_code.starts_with("SIM-VENDOR-CSP")
+        || rule_code.starts_with("AB-ACTIVE-HOLM")
+        || rule_code.starts_with("SH-HEREDOC-BARE-CONF")
+        || rule_code.starts_with("SRV-DEPLOY-CGROUP-CRI")
+        || rule_code.starts_with("SRV-GOV-BOUNDED")
+        || rule_code.starts_with("PROTO-IMAP-BOUNDED-HONEST")
+        || rule_code.starts_with("STAT-BANDIT-FINITE")
+        || rule_code.starts_with("BND-PROD-BETA-NETPOL")
         || rule_code.starts_with("SEC-UNIVERSAL-SCRIPT-SAFE")
         || rule_code.starts_with("COMMERCIAL-CARGO-DAG")
         || rule_code.starts_with("FOUNDATION-SYNC")
@@ -526,6 +537,23 @@ mod tests {
             "SDK-HTTP-BOUND-001",
             "OAUTH-HTTP-BOUND-001",
             "HTTP-JSON-BOUND-001",
+            "STRIPE-CONNECT-WEBHOOK-ACCT-002",
+            "HPKE-CONTEXT-PIN-002",
+            "RAW-HTTP-431-BOUND-002",
+            "DP-DURABLE-NANO-PARITY-002",
+            "AB-ACTIVE-HOLM-FWER-001",
+            "AIS-ZERO-SELF-BLEED-003",
+            "OUTBOX-FAILED-RECLAIM-001",
+            "PAYMENT-INTENT-TERMINAL-001",
+            "DP-SPLIT-CONSERVATION-001",
+            "SIM-VENDOR-CSP-001",
+            "AIS-ROUND-PARITY-001",
+            "SH-HEREDOC-BARE-CONF-001",
+            "SRV-DEPLOY-CGROUP-CRI-001",
+            "SRV-GOV-BOUNDED-001",
+            "PROTO-IMAP-BOUNDED-HONEST-001",
+            "STAT-BANDIT-FINITE-001",
+            "BND-PROD-BETA-NETPOL-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

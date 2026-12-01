@@ -1,3 +1,6 @@
+#[path = "clean_separation_r10.rs"]
+mod clean_separation_r10;
+
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
 use crate::pallets::PalletKind;
@@ -39,8 +42,11 @@ pub(super) fn check_all(
     check_round7_clean_separation_rules(file, rel_str, content, findings);
     check_round8_clean_separation_rules(file, rel_str, content, findings);
     check_round9_agent_and_content_rules(file, rel_str, content, findings);
+    clean_separation_r10::check_round9_and_10_unified_rules(file, rel_str, content, findings);
     check_v1_2_agent_and_separation_rules(root, file, rel_str, content, pallets, findings);
     check_v1_4_wyoming_mail_outbox_twenty_bandit_rules(file, rel_str, content, findings);
+    check_v1_5_hardening_rules(file, rel_str, content, findings);
+    check_v1_6_round12_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
         check_commercial_cargo_dag(file, rel_str, content, findings);
         check_foundation_sync_parity(file, rel_str, content, findings);
@@ -1159,7 +1165,16 @@ fn check_v1_2_agent_and_separation_rules(
 fn check_v1_2_rust_rules(file: &Path, rel_str: &str, content: &str, findings: &mut Vec<Finding>) {
     let prod = strip_rust_line_comments_quote_aware(content);
 
-    if prod.contains(".route(\"/webhooks/") || prod.contains("async fn webhook_") {
+    let is_rbac_admin_surface = (rel_str.contains("routes/admin/")
+        || rel_str.ends_with("routes/webhooks/status.rs"))
+        && (prod.contains("RoleExtractor") || prod.contains("require_role"));
+    let is_rbac_admin_webhook = prod.contains(".route(\"/webhooks/")
+        && !prod.contains("async fn webhook_")
+        && prod.contains("require_role");
+    if !is_rbac_admin_surface
+        && !is_rbac_admin_webhook
+        && (prod.contains(".route(\"/webhooks/") || prod.contains("async fn webhook_"))
+    {
         let missing_body_limit =
             prod.contains(".route(\"/webhooks/") && !prod.contains("DefaultBodyLimit::max(");
         let has_fail_open_env = prod.contains("if let Ok(") && prod.contains("WEBHOOK_SECRET");
@@ -1171,7 +1186,11 @@ fn check_v1_2_rust_rules(file: &Path, rel_str: &str, content: &str, findings: &m
         let mut webhook_fns = 0usize;
         for d in &decls {
             if matches!(d.kind, crate::ast::NodeKind::Function)
-                && d.name.as_deref().is_some_and(|n| n.starts_with("webhook_"))
+                && d.name.as_deref().is_some_and(|n| {
+                    n.starts_with("webhook_")
+                        && n != "webhook_health_check"
+                        && n != "webhook_dashboard"
+                })
             {
                 webhook_fns += 1;
                 let s_idx = d.start_line.saturating_sub(1);
@@ -1179,6 +1198,7 @@ fn check_v1_2_rust_rules(file: &Path, rel_str: &str, content: &str, findings: &m
                 let span = prod_lines[s_idx..e_idx].join("\n");
                 let has_auth = span.contains("verify_twenty_webhook")
                     || span.contains("verify_forms_webhook")
+                    || span.contains("verify_agreements_webhook")
                     || span.contains("verify_documenso_webhook")
                     || span.contains("verify_github_webhook_with_replay")
                     || (span.contains("ReplayGuard") && span.contains("verify_"));
@@ -1187,11 +1207,18 @@ fn check_v1_2_rust_rules(file: &Path, rel_str: &str, content: &str, findings: &m
                 }
             }
         }
+        let has_non_exempt_webhook_fn = prod.lines().any(|l| {
+            let t = l.trim();
+            t.contains("async fn webhook_")
+                && !t.contains("webhook_health_check")
+                && !t.contains("webhook_dashboard")
+        });
         let missing_replay = (webhook_fns == 0
-            && prod.contains("async fn webhook_")
+            && has_non_exempt_webhook_fn
             && !prod.contains("ReplayGuard")
             && !prod.contains("verify_twenty_webhook")
             && !prod.contains("verify_forms_webhook")
+            && !prod.contains("verify_agreements_webhook")
             && !prod.contains("verify_documenso_webhook")
             && !prod.contains("verify_github_webhook_with_replay"))
             || missing_per_fn_auth;
@@ -1384,7 +1411,8 @@ fn check_v1_3_web_and_cookie_rules(
     }
     if (rel_str.contains("/agreements/")
         && rel_str.ends_with(".tsx")
-        && (content.contains("href=\"#\"") || content.contains("/agreement?type=")))
+        && (content.contains("href=\"#\"")
+            || (content.contains("/agreement?type=") && !content.contains("SIGNING_BASE_URL"))))
         || (rel_str.ends_with("freshcredit-com/lib/agreements.ts")
             && (content.contains("ratification-501c3")
                 || content.contains("bylaws-501c3")
@@ -1502,12 +1530,19 @@ fn check_v1_4_wyoming_mail_outbox_twenty_bandit_rules(
             ));
         }
     }
+    let has_form_payload = content.contains("calculatorData")
+        || content.contains("monthlyVolume")
+        || content.contains("body.message")
+        || content.contains("body?.message")
+        || content.contains("formData.get(\"message\")")
+        || (content.contains("validationResult.data") && content.contains("message ="))
+        || (content.contains("const {")
+            && content.contains("message")
+            && content.contains("= body"));
     if rel_str.contains("/app/api/")
         && rel_str.ends_with("/route.ts")
         && content.contains("createTwentyCrmService")
-        && (content.contains("calculatorData")
-            || content.contains("monthlyVolume")
-            || content.contains("message"))
+        && has_form_payload
         && !content.contains("createNote(")
     {
         findings.push(make_finding(
@@ -1517,5 +1552,273 @@ fn check_v1_4_wyoming_mail_outbox_twenty_bandit_rules(
             file.to_path_buf(),
             1,
         ));
+    }
+}
+
+fn check_v1_5_hardening_rules(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    if rel_str.ends_with("agent-core/src/crypto.rs") {
+        let prod = strip_rust_line_comments_quote_aware(content);
+        let uses_wall_clock_key = prod
+            .contains("replay.claim(\"documenso\", &now_unix.to_string()")
+            || prod.contains("replay.claim(\"github\", &now_unix.to_string()");
+        if uses_wall_clock_key
+            || !prod.contains("with_sqlite")
+            || !prod.contains("claim_immutable_nonce")
+            || !prod.contains("parse_webhook_timestamp_secs")
+        {
+            findings.push(make_finding(
+                "SEC-REPLAY-NONCE-DURABLE-001",
+                Severity::Critical,
+                "ReplayGuard must persist replay_nonces in SQLite, parse multi-format timestamps, and never key delivery replay on now_unix",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("agent-core/src/inference.rs") {
+        let prod = strip_rust_line_comments_quote_aware(content);
+        if !prod.contains("trait GpuSlotBroker") || !prod.contains("rent_with_retry") {
+            findings.push(make_finding(
+                "GPU-BROKER-MANDATORY-001",
+                Severity::Critical,
+                "HeavyInferenceLease must enforce mandatory GpuSlotBroker slot rental and release on every inference call",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("agent-roles/src/support.rs") {
+        let prod = strip_rust_line_comments_quote_aware(content);
+        if prod.contains("rent_gpu_slot(") && !prod.contains("chat_json_schema_for") {
+            findings.push(make_finding(
+                "GPU-BROKER-MANDATORY-001",
+                Severity::High,
+                "support.rs must delegate slot enforcement through HeavyInferenceLease::chat_json_schema_for rather than advisory rent_gpu_slot",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("transcriber-rs/src/main.rs") {
+        let prod = strip_rust_line_comments_quote_aware(content);
+        if !prod.contains("rent_governor_slot") || !prod.contains("/v1/gpu/rent") {
+            findings.push(make_finding(
+                "GPU-BROKER-MANDATORY-001",
+                Severity::High,
+                "transcriber-rs must rent GPU slots via AGENT_GOVERNOR_URL /v1/gpu/rent before Whisper/LLM inference",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("agent-roles/src/mail_audit.rs") {
+        let prod = strip_rust_line_comments_quote_aware(content);
+        if prod.contains("UID SEARCH ALL")
+            || prod.contains("age_hours: 6,")
+            || !prod.contains("unfold_rfc5322_headers")
+            || !prod.contains("decode_rfc2047_words")
+            || !prod.contains("mailbox_errors")
+        {
+            findings.push(make_finding(
+                "IMAP-PROTOCOL-SAFETY-001",
+                Severity::High,
+                "mail_audit.rs must unfold RFC 5322 headers, decode RFC 2047, use UID SEARCH SINCE + INTERNALDATE age, and isolate mailbox_errors",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("agent-core/src/outbox.rs") {
+        let prod = strip_rust_line_comments_quote_aware(content);
+        if !prod.contains("record_bandit_decision")
+            || !prod.contains("resolve_pending_bandit_decisions")
+        {
+            findings.push(make_finding(
+                "BANDIT-CLOSED-LOOP-001",
+                Severity::High,
+                "OutboxStore must log bandit_decisions propensities and resolve >=24h outcomes via resolve_pending_bandit_decisions",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("agent-service/src/scheduler.rs") {
+        let prod = strip_rust_line_comments_quote_aware(content);
+        if !prod.contains("resolve_pending_bandit_decisions")
+            || !prod.contains("ExecutiveEodRollup")
+            || prod.contains("map(|(_, a, b, _, _)| (SocialFormat::News")
+        {
+            findings.push(make_finding(
+                "BANDIT-CLOSED-LOOP-001",
+                Severity::High,
+                "scheduler.rs must parse real SocialFormat arms, close the IPW bandit loop, and emit ExecutiveEodRollup",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("agent-service/Cargo.toml")
+        && content.contains("name = \"agent-service\"")
+        && !content.contains("name = \"sovereign-agent-service\"")
+    {
+        findings.push(make_finding(
+            "CLEAN-SEP-PKG-COLLISION-001",
+            Severity::Medium,
+            "sovereign-agent-service Cargo package must not collide with consumer agent-service crate name",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+}
+
+fn check_v1_6_round12_rules(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    if rel_str.ends_with(".sh") {
+        let mut heredoc_delim: Option<String> = None;
+        for (idx, line) in content.lines().enumerate() {
+            let t = line.trim();
+            if let Some(ref delim) = heredoc_delim {
+                if t == delim {
+                    heredoc_delim = None;
+                }
+                continue;
+            }
+            if t.is_empty() || t.starts_with('#') {
+                continue;
+            }
+            if let Some(pos) = t.find("<<") {
+                let after = t[pos + 2..].trim_start_matches('-').trim_start();
+                let tok = after
+                    .split(|c: char| c.is_whitespace() || c == '>' || c == ';')
+                    .next()
+                    .unwrap_or("")
+                    .trim_matches(['\'', '"']);
+                if !tok.is_empty() && tok.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+                    heredoc_delim = Some(tok.to_string());
+                    continue;
+                }
+            }
+            if let Some((lhs, rhs)) = t.split_once('=') {
+                let lhs_ends_space = lhs.ends_with(' ') || lhs.ends_with('\t');
+                let rhs_starts_space = rhs.starts_with(' ') || rhs.starts_with('\t');
+                let lhs_ident = !lhs.trim().is_empty()
+                    && lhs
+                        .trim()
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b == b'_');
+                if lhs_ends_space && rhs_starts_space && lhs_ident {
+                    findings.push(make_finding(
+                        "SH-HEREDOC-BARE-CONF-001",
+                        Severity::Critical,
+                        "Shell script contains bare `key = value` directive outside heredoc (fails under bash `set -euo pipefail`)",
+                        file.to_path_buf(),
+                        idx + 1,
+                    ));
+                }
+            }
+        }
+    }
+    check_v1_6_agent_gov_imap_bandit(file, rel_str, content, findings);
+}
+
+fn check_v1_6_agent_gov_imap_bandit(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    if rel_str.ends_with("agent-harness/src/lib.rs") {
+        let prod = strip_rust_line_comments_quote_aware(content);
+        let fails_open_wake = prod
+            .split("fn request_sablier_wake_permit")
+            .nth(1)
+            .and_then(|s| s.split("\n    pub ").next())
+            .is_some_and(|b| b.contains("return true;"));
+        let fails_open_poll = prod
+            .split("fn poll_mode")
+            .nth(1)
+            .and_then(|s| s.split("\n    pub ").next())
+            .is_some_and(|b| b.contains("else {\n            return ServerGovernorMode::Nominal"));
+        let default_fail_open_broker = prod
+            .split("impl GovernorSlotBroker")
+            .nth(1)
+            .and_then(|s| s.split("\nimpl ").next())
+            .is_some_and(|b| b.contains("fail_open_when_unreachable: !explicit"));
+        if fails_open_wake || fails_open_poll || default_fail_open_broker {
+            findings.push(make_finding(
+                "SRV-GOV-BOUNDED-001",
+                Severity::Critical,
+                "GovernorClient/GovernorSlotBroker must fail closed on unreachable :8097 (forbid Nominal/true fallback unless explicitly opted in)",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("agent-service/src/lib.rs") {
+        let prod = strip_rust_line_comments_quote_aware(content);
+        if prod.contains("let _ = st\n        .governor\n        .request_sablier_wake_permit")
+            || prod.contains("let _ = st.governor.request_sablier_wake_permit")
+        {
+            findings.push(make_finding(
+                "SRV-GOV-BOUNDED-001",
+                Severity::High,
+                "webhook_agreements_request must enforce Sablier wake permit denial (return 429) instead of discarding permit result",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("agent-roles/src/mail_audit.rs") {
+        let prod = strip_rust_line_comments_quote_aware(content);
+        let unbounded_read = prod.contains(".read_line(&mut") && !prod.contains(".take(");
+        let missing_timeout = !prod.contains("tokio::time::timeout");
+        let strips_password_chars = prod.contains("fn imap_quote(")
+            && prod
+                .split("fn imap_quote(")
+                .nth(1)
+                .and_then(|s| s.split("\n}").next())
+                .is_some_and(|b| b.contains("*c != '\"' && *c != '\\\\'"));
+        if unbounded_read || missing_timeout || strips_password_chars {
+            findings.push(make_finding(
+                "PROTO-IMAP-BOUNDED-HONEST-001",
+                Severity::High,
+                "mail_audit.rs must enforce tokio::time::timeout, bounded IMAP line reads (.take), and RFC 9051 backslash-escaping (never strip password chars)",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("agent-core/src/bandit.rs") {
+        let prod = strip_rust_line_comments_quote_aware(content);
+        if prod.contains("u.powf(1.0 / a)") || !prod.contains(".is_finite()") {
+            findings.push(make_finding(
+                "STAT-BANDIT-FINITE-001",
+                Severity::High,
+                "bandit.rs Gamma/Beta sampler must guard non-finite parameters and use log-space (u.ln() / a).exp() for shape < 1",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("agent-service/src/scheduler.rs") {
+        let prod = strip_rust_line_comments_quote_aware(content);
+        if prod.contains("SQLD_URL_COM") && prod.contains("BETA_API_URL") {
+            findings.push(make_finding(
+                "BND-PROD-BETA-NETPOL-001",
+                Severity::High,
+                "Production agent-service scheduler must not couple BETA_API_URL with production SQLD_URL_COM",
+                file.to_path_buf(),
+                1,
+            ));
+        }
     }
 }

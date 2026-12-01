@@ -320,3 +320,49 @@ pub(super) fn check_dtc_fc_010(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-9 FreshCredit security or DP invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_011(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let sim_rel = ["apps/", "product/simulator/templates/simulator/index.html"].concat();
+    let sim_main_rel = ["apps/", "product/simulator/src/main.rs"].concat();
+    let outbox_rel = ["apps/", "product/scheduler/src/jobs/webhook_processor.rs"].concat();
+    let olap_rel = [
+        "apps/",
+        "product/engine/src/usecases/data_plane/olap_leaf.rs",
+    ]
+    .concat();
+    let sim_path = ws.join(&sim_rel);
+    if !sim_path.is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-011",
+            "[freshcredit] Simulator Local Vendor CSP, Outbox Failed Reclaim & DP Split Watchman",
+            "Verifies local vendored Three.js/D3 scripts, strict CSP, webhook outbox failed-row reclaim, and DP split conservation",
+            true,
+            "Round-10 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "Round-10 FreshCredit invariant missing",
+        );
+    }
+    let sim_html_ok = std::fs::read_to_string(&sim_path).is_ok_and(|s| {
+        s.contains("/static/js/vendor/three.min.js")
+            && s.contains("/static/js/vendor/d3.v7.min.js")
+            && !s.contains("cdnjs.cloudflare.com")
+            && !s.contains("CLICS³")
+    });
+    let sim_csp_ok = std::fs::read_to_string(ws.join(&sim_main_rel)).is_ok_and(|s| {
+        !s.contains("https://cdn.jsdelivr.net") && s.contains("status().is_success()")
+    });
+    let outbox_ok = std::fs::read_to_string(ws.join(&outbox_rel))
+        .is_ok_and(|s| s.contains("status = 'failed'") && s.contains("retry_count, 0) < 5"));
+    let dp_ok = std::fs::read_to_string(ws.join(&olap_rel)).is_ok_and(|s| {
+        s.contains("split_olap_dp_epsilons")
+            && !s.contains("let max_var = sensitivity * sensitivity;")
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-011",
+        "[freshcredit] Simulator Local Vendor CSP, Outbox Failed Reclaim & DP Split Watchman",
+        "Verifies local vendored Three.js/D3 scripts, strict CSP, webhook outbox failed-row reclaim, and DP split conservation",
+        sim_html_ok && sim_csp_ok && outbox_ok && dp_ok,
+        "Simulator local vendor CSP, outbox failed reclaim, and DP split conservation verified",
+        "One or more Round-10 FreshCredit invariants missing",
+    )
+}

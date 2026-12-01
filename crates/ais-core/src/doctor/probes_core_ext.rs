@@ -2488,3 +2488,164 @@ pub(super) fn check_dtc_073_v14_wyoming_mail_gpu_bandit_ast() -> DiagnosticTroub
         "One or more AIS v1.4 watchmen blind",
     )
 }
+
+pub fn check_dtc_074_v15_replay_broker_imap_bandit_and_zero_fp() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let rbac_fp = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("apps/product/app/src/routes/admin/helpers.rs"),
+        "pub fn r() { Router::new().route(\"/webhooks/retry\", post(retry_handler)); }\npub async fn retry_handler() { require_role(); }\n",
+        &core_pallets,
+    );
+    let newsletter_fp = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("apps/product/website/freshcredit-com/app/api/newsletter-signup/route.ts"),
+        "const crm = createTwentyCrmService(); return NextResponse.json({ message: \"Subscribed\" });\n",
+        &core_pallets,
+    );
+    let replay_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-core/src/crypto.rs"),
+        "pub fn verify_documenso_webhook() { replay.claim(\"documenso\", &now_unix.to_string(), &tag, now_unix); }\n",
+        &core_pallets,
+    );
+    let broker_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-core/src/inference.rs"),
+        "pub struct HeavyInferenceLease; impl HeavyInferenceLease { pub async fn chat_json_schema(&self) {} }\n",
+        &core_pallets,
+    );
+    let imap_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/mail_audit.rs"),
+        "pub async fn scan() { let _ = \"A1 EXAMINE INBOX\\r\\nA2 UID SEARCH ALL\\r\\nBODY.PEEK\"; let age_hours = 6; }\n",
+        &core_pallets,
+    );
+    let bandit_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/scheduler.rs"),
+        "pub async fn run() { arms.iter().map(|(_, a, b, _, _)| (SocialFormat::News, *a, *b)); }\n",
+        &core_pallets,
+    );
+    let pkg_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/Cargo.toml"),
+        "[package]\nname = \"agent-service\"\n",
+        &core_pallets,
+    );
+    let zero_fps = !rbac_fp
+        .iter()
+        .any(|f| f.rule_code == "SEC-WEBHOOK-AUTH-UNIVERSAL-001")
+        && !newsletter_fp
+            .iter()
+            .any(|f| f.rule_code == "WEB-FORM-NOTE-TOTALITY-001");
+    let pass = zero_fps
+        && replay_bad
+            .iter()
+            .any(|f| f.rule_code == "SEC-REPLAY-NONCE-DURABLE-001")
+        && broker_bad
+            .iter()
+            .any(|f| f.rule_code == "GPU-BROKER-MANDATORY-001")
+        && imap_bad
+            .iter()
+            .any(|f| f.rule_code == "IMAP-PROTOCOL-SAFETY-001")
+        && bandit_bad
+            .iter()
+            .any(|f| f.rule_code == "BANDIT-CLOSED-LOOP-001")
+        && pkg_bad
+            .iter()
+            .any(|f| f.rule_code == "CLEAN-SEP-PKG-COLLISION-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-074",
+        "AIS v1.5 Durable Replay, Mandatory GPU Broker, RFC-5322/2047 IMAP, Closed-Loop Bandit & Zero-FP Watchman",
+        "Asserts zero FPs on RBAC admin routes / newsletter JSON responses plus SEC-REPLAY-NONCE-DURABLE-001, GPU-BROKER-MANDATORY-001, IMAP-PROTOCOL-SAFETY-001, BANDIT-CLOSED-LOOP-001, and CLEAN-SEP-PKG-COLLISION-001",
+        pass,
+        "All AIS v1.5 security, protocol, fairness & zero-FP watchmen verified",
+        "One or more AIS v1.5 watchmen failed or regressed FP",
+    )
+}
+
+pub fn check_dtc_075_round10_parity_and_dual_scanner() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let outbox_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("jobs/webhook_processor.rs"),
+        "pub async fn claim() { let q = \"WHERE status = 'pending'\"; }\n",
+        &core_pallets,
+    );
+    let connect_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("usecases/stripe_connect/mod.rs"),
+        "pub fn exec(p: &mut P) { p.mark_completed(\"pi_1\".into()); }\n",
+        &core_pallets,
+    );
+    let olap_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("data_plane/olap_leaf.rs"),
+        "pub fn var(sensitivity: f64) -> f64 { let max_var = sensitivity * sensitivity; max_var }\n",
+        &core_pallets,
+    );
+    let pass = outbox_bad
+        .iter()
+        .any(|f| f.rule_code == "OUTBOX-FAILED-RECLAIM-001")
+        && connect_bad
+            .iter()
+            .any(|f| f.rule_code == "PAYMENT-INTENT-TERMINAL-001")
+        && olap_bad
+            .iter()
+            .any(|f| f.rule_code == "DP-SPLIT-CONSERVATION-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-075",
+        "Round-10 Outbox Failed-Reclaim, Payment Terminal Status & DP Split Conservation Watchman",
+        "Asserts OUTBOX-FAILED-RECLAIM-001, PAYMENT-INTENT-TERMINAL-001, and DP-SPLIT-CONSERVATION-001",
+        pass,
+        "All Round-10 outbox, payment terminal & DP split watchmen verified",
+        "One or more Round-10 commercial watchmen blind",
+    )
+}
+
+pub fn check_dtc_076_round12_shell_gov_imap_bandit_netpol() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let gov_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-harness/src/lib.rs"),
+        "impl GovernorClient { pub async fn request_sablier_wake_permit(&self) -> bool { if err { return true; } true } }\n",
+        &core_pallets,
+    );
+    let imap_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/mail_audit.rs"),
+        "fn imap_quote(s: &str) -> String { s.chars().filter(|c| *c != '\"' && *c != '\\\\').collect() }\nasync fn rd() { let _ = reader.read_line(&mut l).await; }\n",
+        &core_pallets,
+    );
+    let bandit_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-core/src/bandit.rs"),
+        "fn sample_gamma(a: f64) -> f64 { u.powf(1.0 / a) }\n",
+        &core_pallets,
+    );
+    let beta_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/scheduler.rs"),
+        "pub async fn sweep() { let _ = (std::env::var(\"SQLD_URL_COM\"), std::env::var(\"BETA_API_URL\")); }\n",
+        &core_pallets,
+    );
+    let pass = gov_bad.iter().any(|f| f.rule_code == "SRV-GOV-BOUNDED-001")
+        && imap_bad
+            .iter()
+            .any(|f| f.rule_code == "PROTO-IMAP-BOUNDED-HONEST-001")
+        && bandit_bad
+            .iter()
+            .any(|f| f.rule_code == "STAT-BANDIT-FINITE-001")
+        && beta_bad
+            .iter()
+            .any(|f| f.rule_code == "BND-PROD-BETA-NETPOL-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-076",
+        "Round-12 Fail-Closed Governor, Bounded IMAP, Finite Bandit & Prod/Beta Isolation Watchman",
+        "Asserts SRV-GOV-BOUNDED-001, PROTO-IMAP-BOUNDED-HONEST-001, STAT-BANDIT-FINITE-001, and BND-PROD-BETA-NETPOL-001",
+        pass,
+        "All Round-12 agent governor, IMAP, bandit & isolation watchmen verified",
+        "One or more Round-12 agent watchmen blind",
+    )
+}
