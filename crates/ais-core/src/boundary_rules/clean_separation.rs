@@ -14,6 +14,8 @@ mod clean_separation_r17;
 mod clean_separation_r18;
 #[path = "clean_separation_r19.rs"]
 mod clean_separation_r19;
+#[path = "clean_separation_r20.rs"]
+mod clean_separation_r20;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -68,6 +70,7 @@ pub(super) fn check_all(
     clean_separation_r17::check_round17_rules(file, rel_str, content, findings);
     clean_separation_r18::check_round18_rules(file, rel_str, content, findings);
     clean_separation_r19::check_round19_rules(file, rel_str, content, pallets, findings);
+    clean_separation_r20::check_round20_rules(file, rel_str, content, findings);
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
         check_commercial_cargo_dag(file, rel_str, content, findings);
@@ -2002,7 +2005,9 @@ fn check_v1_7_closedloop_outbox_auth_and_feed_rules(
             ));
         }
         for agr_body in extract_all_rust_fn_spans(&prod, None, "webhook_agreements_request") {
-            if !agr_body.contains("verify_agreements_webhook(") {
+            if !agr_body.contains("verify_agreements_webhook(")
+                && !agr_body.contains("verify_agreements_webhook_attested(")
+            {
                 findings.push(make_finding(
                     "INGRESS-ROUTE-BIJECTION-001",
                     Severity::Critical,
