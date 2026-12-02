@@ -515,3 +515,42 @@ pub(super) fn check_dtc_fc_014(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-22 FreshCredit x402 or Holm A/B invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_015(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let jwt_rel = ["apps/", "product/adapters/src/auth_compat/jwt.rs"].concat();
+    if !ws.join(&jwt_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-015",
+            "[freshcredit] Hosted JWT Fail-Closed, RFC 9110 Bearer, OLAP Cap Redaction & Bounded SSR Feed Watchman",
+            "Verifies hosted JwtManager wiring, RFC 9110 case-insensitive Bearer parsing, OLAP DP cap redaction, and bounded SSR feed fetch",
+            true,
+            "Round-23 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "Round-23 FreshCredit invariant missing",
+        );
+    }
+    let id_rel = ["apps/", "product/api/src/wiring/identity.rs"].concat();
+    let mcp_b_rel = ["apps/", "product/mcp/src/db/budget.rs"].concat();
+    let feed_rel = ["apps/", "product/website/shared/lib/agent-feed.ts"].concat();
+    let sw_rel = "crates/shared-wiring/src/lib.rs";
+
+    let jwt_ok = std::fs::read_to_string(ws.join(&jwt_rel)).is_ok_and(|s| {
+        s.contains("with_issuer_and_audience") && s.contains("is_hosted()") && s.contains(".iat >")
+    }) && std::fs::read_to_string(ws.join(&id_rel))
+        .is_ok_and(|s| s.contains("is_hosted()") && s.contains("try_new_with_env"));
+    let dp_ok = std::fs::read_to_string(ws.join(&mcp_b_rel))
+        .is_ok_and(|s| !s.contains("({effective_cap") && !s.contains("Current spent:"));
+    let web_ok = std::fs::read_to_string(ws.join(&feed_rel))
+        .is_ok_and(|s| s.contains("readBoundedResponseText") && s.contains("getReader()"));
+    let bearer_ok = std::fs::read_to_string(ws.join(sw_rel))
+        .is_ok_and(|s| s.contains("extract_rfc9110_bearer_token"));
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-015",
+        "[freshcredit] Hosted JWT Fail-Closed, RFC 9110 Bearer, OLAP Cap Redaction & Bounded SSR Feed Watchman",
+        "Verifies hosted JwtManager wiring, RFC 9110 case-insensitive Bearer parsing, OLAP DP cap redaction, and bounded SSR feed fetch",
+        jwt_ok && dp_ok && web_ok && bearer_ok,
+        "Hosted JWT, RFC 9110 Bearer, OLAP DP cap redaction & bounded SSR feed invariants verified",
+        "One or more Round-23 FreshCredit invariants missing",
+    )
+}

@@ -135,7 +135,7 @@ fn check_agent_osv_priority_and_sbom(
     findings: &mut Vec<Finding>,
 ) {
     if rel_str.ends_with("agent-roles/src/security.rs") {
-        for fn_body in extract_all_rust_fn_spans(&prod, None, "scan_osv_batch") {
+        for fn_body in extract_all_rust_fn_spans(prod, None, "scan_osv_batch") {
             if !fn_body.contains("ReportPriority::P3") {
                 findings.push(make_finding(
                     "AGENT-OSV-PRIORITY-AND-SBOM-001",
@@ -149,7 +149,7 @@ fn check_agent_osv_priority_and_sbom(
         }
     }
     if rel_str.ends_with("agent-service/src/sweeps_ext.rs") {
-        for fn_body in extract_all_rust_fn_spans_containing(&prod, "scan_osv_batch") {
+        for fn_body in extract_all_rust_fn_spans_containing(prod, "scan_osv_batch") {
             if !fn_body.contains("load_dependency_sbom_packages") {
                 findings.push(make_finding(
                     "AGENT-OSV-PRIORITY-AND-SBOM-001",
@@ -170,11 +170,14 @@ fn check_webhook_namespace_live_parity(
     content: &str,
     findings: &mut Vec<Finding>,
 ) {
-    if rel_str.contains("boundary_rules/") || rel_str.contains("autoresearch") {
+    if rel_str.contains("boundary_rules/")
+        || rel_str.contains("autoresearch")
+        || rel_str.ends_with(".md")
+    {
         return;
     }
     if content.contains("crm-integrations.freshcredit.svc.cluster.local")
-        || (content.contains(".freshcredit.svc.cluster.local") && content.contains("/webhooks/"))
+        || content.contains(".freshcredit.svc.cluster.local")
     {
         findings.push(make_finding(
             "WEBHOOK-NAMESPACE-LIVE-PARITY-001",

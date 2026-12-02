@@ -120,13 +120,13 @@ fn check_r20_ais_and_meet(file: &Path, rel_str: &str, prod: &str, findings: &mut
         }
     }
     if rel_str.ends_with("transcriber-rs/src/main.rs") && prod.contains("fn call_llama_json_on(") {
-        let missing_hb = extract_all_rust_fn_spans(&prod, None, "call_llama_json_on")
+        let missing_hb = extract_all_rust_fn_spans(prod, None, "call_llama_json_on")
             .iter()
             .any(|b| {
                 !b.contains("spawn_governor_heartbeat")
                     || !b.contains("CANONICAL_KV_SYSTEM_PREAMBLE")
             })
-            || extract_all_rust_fn_spans(&prod, None, "transcribe_audio_whisper")
+            || extract_all_rust_fn_spans(prod, None, "transcribe_audio_whisper")
                 .iter()
                 .any(|b| !b.contains("spawn_governor_heartbeat"));
         if missing_hb {
@@ -196,7 +196,7 @@ fn check_r20_dr_and_secretary(file: &Path, rel_str: &str, prod: &str, findings: 
         && prod.contains("struct SecretaryReporter")
     {
         let bad_sec =
-            extract_all_rust_fn_spans(&prod, Some("SecretaryReporter"), "with_archive_dir")
+            extract_all_rust_fn_spans(prod, Some("SecretaryReporter"), "with_archive_dir")
                 .iter()
                 .any(|b| b.contains("read_to_string") || !b.contains("read_tail_envelopes"))
                 || !prod.contains("compact_archive_atomic");
@@ -226,7 +226,7 @@ fn check_r20_replay_and_consistency(file: &Path, prod: &str, findings: &mut Vec<
             1,
         ));
     }
-    for fn_body in extract_all_rust_fn_spans(&prod, None, "parse_webhook_timestamp_secs") {
+    for fn_body in extract_all_rust_fn_spans(prod, None, "parse_webhook_timestamp_secs") {
         if !fn_body.contains("is_leap") || !fn_body.contains("dp.next().is_some()") {
             findings.push(make_finding(
                 "EDGE-REPLAY-ATTESTATION-PARITY-002",
@@ -237,7 +237,7 @@ fn check_r20_replay_and_consistency(file: &Path, prod: &str, findings: &mut Vec<
             ));
         }
     }
-    for fn_body in extract_all_rust_fn_spans(&prod, None, "run_with_lease") {
+    for fn_body in extract_all_rust_fn_spans(prod, None, "run_with_lease") {
         if fn_body.contains("release_lease(") && !fn_body.contains("release_fenced_lease(") {
             findings.push(make_finding(
                 "CONSISTENCY-FENCED-RELEASE-001",
@@ -249,7 +249,7 @@ fn check_r20_replay_and_consistency(file: &Path, prod: &str, findings: &mut Vec<
         }
     }
     if prod.contains("struct Consistency") && prod.contains("fn connection(") {
-        for fn_body in extract_all_rust_fn_spans(&prod, Some("Consistency"), "connection") {
+        for fn_body in extract_all_rust_fn_spans(prod, Some("Consistency"), "connection") {
             if !fn_body.contains("foreign_keys = ON") {
                 findings.push(make_finding(
                     "CONSISTENCY-FENCED-RELEASE-001",
@@ -277,7 +277,7 @@ fn check_r20_kepler_and_autoresearch(file: &Path, prod: &str, findings: &mut Vec
             ));
         }
     }
-    for fn_body in extract_all_rust_fn_spans(&prod, None, "run_scanner_autoresearch") {
+    for fn_body in extract_all_rust_fn_spans(prod, None, "run_scanner_autoresearch") {
         if !fn_body.contains("worst_hold_tp") {
             findings.push(make_finding(
                 "AUTORESEARCH-MULTISEED-HOLDOUT-001",

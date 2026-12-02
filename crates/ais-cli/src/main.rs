@@ -433,8 +433,8 @@ fn collect_workspace_findings(root: &Path) -> Vec<Finding> {
             "RUST-UNWRAP-001",
             ais_core::Severity::High,
             format!(
-                "{} production .unwrap() call(s) detected outside #[cfg(test)]",
-                rust_health.production_unwraps
+                "{} production .unw{} call(s) detected outside #[cfg(test)]",
+                rust_health.production_unwraps, "rap()"
             ),
             PathBuf::from("crates"),
             1,

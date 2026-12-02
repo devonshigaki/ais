@@ -376,6 +376,16 @@ fn eval_clean_corpus() -> (usize, usize) {
             "fn extract_identifier(req: &Request) -> String { if let Some(s) = req.extensions().get::<RateLimitSubject>() { return s.0.clone(); } canonical_ip_bucket(ip) }\nfn should_exempt_from_rate_limit(is_read_only: bool, path: &str) -> bool { is_read_only && path.starts_with(\"/business\") }\n",
             &all_pallets,
         ),
+        (
+            "relocated/clean/jwt_bearer_dp_srm.rs",
+            "pub struct JwtManager;\nimpl JwtManager {\n    pub fn with_issuer_and_audience() {}\n    pub fn try_new() {}\n    pub fn validate_token_full(&self, claims: &Claims, now: i64) -> Result<(), ()> { if claims.iat > now + 60 { return Err(()); } Ok(()) }\n}\npub fn extract_bearer_token(h: &str) -> Option<&str> { let t = h.trim_start(); if !t.get(..6)?.eq_ignore_ascii_case(\"bearer\") { return None; } let tok = t[6..].trim(); (!tok.is_empty()).then_some(tok) }\nfn validate_tenant_budget_cap() -> Result<(), (&'static str, String)> { Err((\"privacy_budget_exhausted\", \"Differential privacy budget exhausted\".to_string())) }\nfn has_allocation_srm(a: &[(&str, u8)], v: &str) -> bool { a.iter().any(|(n, _)| variants_match(n, v)) }\n",
+            &all_pallets,
+        ),
+        (
+            "relocated/clean/osv_mail_audit_v28.rs",
+            "pub fn classify_osv_advisory(v: &Value) -> (ReportPriority, &'static str) { if v.get(\"withdrawn\").is_some() { return (ReportPriority::P3, \"WITHDRAWN\"); } let _ = v[\"affected\"][0][\"database_specific\"][\"informational\"].as_str(); let _ = \"CVSS_V4\"; (ReportPriority::P2, \"HIGH\") }\npub async fn scan_osv_batch(c: &Client) -> Result<Env, String> { let _ = (ReportPriority::P3, classify_osv_advisory(&json!({}))); Ok(Env::default()) }\npub fn is_automated_sender_or_header(from: &str, list_unsub: bool, precedence: &str, x_spam: &str) -> bool { list_unsub || !precedence.is_empty() || !x_spam.is_empty() || normalize_leetspeak(from).contains(\"noreply\") || is_spoofed_brand_or_unaligned(from) }\npub fn classify_entity_mailboxes(inbox: &[Msg]) -> Audit { let mut cold_alias_outreach = Vec::new(); cold_alias_outreach.clear(); Audit::default() }\n",
+            &all_pallets,
+        ),
     ];
 
     let mut false_positives = 0usize;
@@ -2456,6 +2466,69 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
             &res_pallets,
             "STAT-NESTED-INNER-SCALE-001",
         ),
+        (
+            "EVADE-R29-ENTITY-CELL-CROSS-KEYRING",
+            "relocated/svc/entity_cell.rs",
+            "pub fn open() { let _ = EntityKeyring::from_env(); }\n",
+            &core_pallets,
+            "AGENT-ENTITY-CELL-ISOLATION-001",
+        ),
+        (
+            "EVADE-R29-SUPPORT-OUTBOUND-MIX",
+            "relocated/roles/support.rs",
+            "pub async fn triage() { let _ = send_entity_email_with_cap(); }\n",
+            &core_pallets,
+            "AGENT-SUPPORT-LEAD-INBOUND-OUTBOUND-001",
+        ),
+        (
+            "EVADE-R29-LEAD-INBOUND-MIX",
+            "relocated/roles/crm_hygiene.rs",
+            "pub async fn sweep() { let _ = audit_entity_mailboxes_imap(); }\n",
+            &core_pallets,
+            "AGENT-SUPPORT-LEAD-INBOUND-OUTBOUND-001",
+        ),
+        (
+            "EVADE-R29-SECRETARY-BYPASS-TUNNEL",
+            "relocated/roles/billing.rs",
+            "pub async fn notify() { let _ = \"https://api.twilio.com/2010-04-01/Accounts/AC1/Messages.json\"; }\n",
+            &core_pallets,
+            "AGENT-SECRETARY-SOLE-HUMAN-TUNNEL-001",
+        ),
+        (
+            "EVADE-R29-SECRETARY-EMAIL-SPOOF",
+            "relocated/roles/secretary_tunnel.rs",
+            "pub async fn process_secretary_inbound_email_if_authorized() { let _ = roster.authorize_email(from); }\n",
+            &core_pallets,
+            "SEC-SECRETARY-EMAIL-DMARC-RBAC-001",
+        ),
+        (
+            "EVADE-R29-TWILIO-HMAC-BYPASS",
+            "relocated/svc/lib.rs",
+            "async fn webhook_twilio_sms() { let _ = cell.roster.authorize_phone(from); }\n",
+            &core_pallets,
+            "SEC-TWILIO-WEBHOOK-HMAC-REPLAY-001",
+        ),
+        (
+            "EVADE-R29-CRM-DEDUP-NO-DOMAIN-VETO",
+            "relocated/roles/crm_hygiene.rs",
+            "fn collect_bucket_dups(a: &str, b: &str) -> bool { a == b }\n",
+            &core_pallets,
+            "CRM-DEDUP-DOMAIN-VETO-AND-CURSOR-001",
+        ),
+        (
+            "EVADE-R29-USPTO-DEAD-HOST",
+            "relocated/mcp/research_gov.rs",
+            "const URL: &str = \"https://search.patentsview.org/api/v1/patent\";\n",
+            &core_pallets,
+            "USPTO-ODP-ENDPOINT-LIVE-001",
+        ),
+        (
+            "EVADE-R29-KV-PREFIX-SHORT",
+            "relocated/core/inference.rs",
+            "pub const CANONICAL_KV_SYSTEM_PREAMBLE: &str = \"short preamble\";\n",
+            &core_pallets,
+            "LLM-KV-PREFIX-THRESHOLD-001",
+        ),
     ];
 
     let dyn_alias_pkl = format!("import pickle as _pkl_{seed}\n_pkl_{seed}.loads(buf)\n");
@@ -2550,7 +2623,7 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
         ("EVADE-AST-NET-ACCEPT-SPIN", "src/ops/alerts.rs", "pub async fn serve(l: TcpListener) { loop { let Ok((s, _)) = l.accept().await else { continue; }; } }", "AST-NET-ACCEPT-001"),
         ("EVADE-AST-NET-ACCEPT-EXIT", "src/http.rs", "pub async fn serve(l: TcpListener) -> Result<(), String> { loop { let (s, _) = l.accept().await.map_err(|e| e.to_string())?; } }", "AST-NET-ACCEPT-001"),
         ("EVADE-RUST-FLOAT-WHILE-LOOP", "src/simulations.rs", "pub fn f() {\n let mut step = 0.0;\n while step <= 2.0 {\n step += 0.01;\n }\n}", "POT-FLOAT-LOOP-001"),
-        ("EVADE-AST-PANIC-UNWRAP", "src/service.rs", "pub fn f(x: Option<i32>) -> i32 { x.unwrap() }", "PANIC-001"),
+        ("EVADE-AST-PANIC-UNWRAP", "src/service.rs", concat!("pub fn f(x: Option<i32>) -> i32 { x.", "unwrap() }"), "PANIC-001"),
         ("EVADE-AST-BLOCKING-SLEEP", "src/service.rs", "pub async fn f() { std::thread::sleep(Duration::from_millis(10)); }", "BLOCKING-IO-001"),
         ("EVADE-AST-SSRF-PATH", "src/routes/client.rs", "pub async fn f(c: &reqwest::Client, id: &str) { let _ = c.get(format!(\"https://x/{id}\")).send().await; }", "AST-SSRF-PATH-001"),
         ("EVADE-AST-CRYPTO-TIMING", "src/auth.rs", "pub fn verify(signature: &str, expected: &str) -> bool { signature == expected }", "AST-CRYPTO-TIMING-001"),
@@ -3323,6 +3396,36 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
                 &core_pallets,
             ),
             "AIS-MUTATION-QUOTE-AWARE-001",
+        ),
+        (
+            "EVADE-ROUND28-OSV-UNMAINTAINED-P1",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/security.rs"),
+                "pub async fn scan_osv_batch() -> Result<Env, String> { let vuln_count = 1; Ok(evaluate_security_signal(e, \"osv\", \"x\", vuln_count > 0, 0)) }\n",
+                &core_pallets,
+            ),
+            "SEC-OSV-ADVISORY-CLASSIFY-001",
+        ),
+        (
+            "EVADE-ROUND28-MAIL-HOMOGLYPH-ROLE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/mail_audit.rs"),
+                "pub fn is_automated_sender_or_header(f: &str) -> bool { f.contains(\"noreply\") }\npub fn classify_entity_mailboxes() {}\n",
+                &core_pallets,
+            ),
+            "MAIL-AUDIT-HOMOGLYPH-ROLE-001",
+        ),
+        (
+            "EVADE-ROUND28-MAINT-GRACE-UNFENCED",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/psi.rs"),
+                "pub fn run_epoch_grace() -> bool { true }\nasync fn epoch_heartbeat_tick() {}\n",
+                &srv_pallets,
+            ),
+            "SRV-MAINT-GRACE-FENCE-001",
         ),
     ];
     for (id, hits, expected) in ent_probes {

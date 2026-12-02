@@ -509,4 +509,31 @@ fn check_srv_capsule_and_closed_world(
             1,
         ));
     }
+    if rel_str.ends_with("crates/shigaki-srv/src/psi.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if (prod.contains("fn run_epoch_grace(") && !prod.contains("EPOCH_GRACE_PATH"))
+            || (prod.contains("fn epoch_heartbeat_tick(")
+                && !prod.contains("is_attested_grace_active"))
+        {
+            findings.push(make_finding(
+                "SRV-MAINT-GRACE-FENCE-001",
+                Severity::High,
+                "psi.rs must persist attested grace_until_ms to EPOCH_GRACE_PATH and enforce is_attested_grace_active (self-fencing before grace expiry) without stopping epoch-heartbeat",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("infra/cloudflare/failover-worker.js")
+        && content.contains("async handleEpochGrace(")
+        && !content.contains("planned_maintenance")
+    {
+        findings.push(make_finding(
+            "SRV-MAINT-GRACE-FENCE-001",
+            Severity::High,
+            "failover-worker.js handleEpochGrace must support bounded planned_maintenance grace while upholding bareMetal-only authorization",
+            file.to_path_buf(),
+            1,
+        ));
+    }
 }

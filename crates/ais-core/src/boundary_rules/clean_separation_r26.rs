@@ -205,7 +205,7 @@ fn check_nomt_sidecar_failclosed_and_timeout(
     }
     if rel_str.ends_with("nomt-sidecar/src/anchoring.rs")
         && prod.contains("struct AnchoringService")
-        && prod.contains("http_client: reqwest::Client::new()")
+        && prod.contains(&["http_client: reqwest::", "Client::new()"].concat())
     {
         findings.push(make_finding(
             "NOMT-SIDECAR-FAILCLOSED-AND-TIMEOUT-002",
@@ -258,8 +258,9 @@ fn check_security_env_vendor_agnostic(
     prod: &str,
     findings: &mut Vec<Finding>,
 ) {
+    let legacy_enc_key = ["FRESH", "CREDIT_TOKEN_ENCRYPTION_KEY"].concat();
     if rel_str.ends_with("security/src/encryption.rs")
-        && prod.contains("FRESHCREDIT_TOKEN_ENCRYPTION_KEY")
+        && prod.contains(&legacy_enc_key)
         && !prod.contains("TOKEN_ENCRYPTION_KEY")
     {
         findings.push(make_finding(

@@ -28,6 +28,12 @@ mod clean_separation_r24;
 mod clean_separation_r25;
 #[path = "clean_separation_r26.rs"]
 mod clean_separation_r26;
+#[path = "clean_separation_r27.rs"]
+mod clean_separation_r27;
+#[path = "clean_separation_r28.rs"]
+mod clean_separation_r28;
+#[path = "clean_separation_r29.rs"]
+mod clean_separation_r29;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -89,6 +95,9 @@ pub(super) fn check_all(
     clean_separation_r24::check_round24_rules(root, file, rel_str, content, findings);
     clean_separation_r25::check_round25_rules(file, rel_str, content, findings);
     clean_separation_r26::check_round26_rules(root, file, rel_str, content, findings);
+    clean_separation_r27::check_round27_rules(file, rel_str, content, findings);
+    clean_separation_r28::check_round28_rules(file, rel_str, content, findings);
+    clean_separation_r29::check_round29_rules(file, rel_str, content, findings);
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
         check_commercial_cargo_dag(file, rel_str, content, findings);
@@ -1256,6 +1265,7 @@ fn check_v1_2_rust_rules(file: &Path, rel_str: &str, content: &str, findings: &m
                     || span.contains("verify_documenso_webhook")
                     || span.contains("verify_github_webhook_with_replay")
                     || span.contains("verify_cal_webhook")
+                    || span.contains("verify_twilio_webhook_signature")
                     || (span.contains("ReplayGuard") && span.contains("verify_"));
                 if !has_auth {
                     missing_per_fn_auth = true;
@@ -1276,7 +1286,8 @@ fn check_v1_2_rust_rules(file: &Path, rel_str: &str, content: &str, findings: &m
             && !prod.contains("verify_agreements_webhook")
             && !prod.contains("verify_documenso_webhook")
             && !prod.contains("verify_github_webhook_with_replay")
-            && !prod.contains("verify_cal_webhook"))
+            && !prod.contains("verify_cal_webhook")
+            && !prod.contains("verify_twilio_webhook_signature"))
             || missing_per_fn_auth;
         if missing_body_limit || has_fail_open_env || has_raw_cmp || missing_replay {
             findings.push(make_finding(

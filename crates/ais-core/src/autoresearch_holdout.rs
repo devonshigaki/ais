@@ -614,6 +614,104 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             &core_pallets,
             CompositionalEvasionOp::StripTargetFnGuard,
         ),
+        (
+            "HOLD-V14-DP-USER-CAP-ORACLE",
+            "relocated/mcp/budget.rs",
+            "fn validate_tenant_budget_cap(effective_cap: f64) -> Result<(), (&'static str, String)> { Err((\"privacy_budget_exhausted\", format!(\"cap ({effective_cap:.2})\"))) }\n",
+            &core_pallets,
+            CompositionalEvasionOp::FailOpenFallbackArm,
+        ),
+        (
+            "HOLD-V14-JWT-HOSTED-STAGING-GAP",
+            "relocated/auth/jwt.rs",
+            "pub struct JwtManager; impl JwtManager { pub fn new(s: String) -> Self { let _ = Environment::detect().is_production(); Self } }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V14-JWT-FUTURE-IAT",
+            "relocated/auth/jwt.rs",
+            "pub struct JwtManager; impl JwtManager { pub fn validate_token_full(&self, t: &str) -> Result<(), ()> { Ok(()) } }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V14-RFC9110-BEARER-IDEM",
+            "relocated/mw/idempotency.rs",
+            "pub fn principal_scope_digest(auth: &str) -> Option<&str> { auth.strip_prefix(\"Bearer \") }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V14-FORM-FORWARDER-REDIRECT",
+            "relocated/web/shared/sovereign-form-forwarder.ts",
+            "export async function forwardSovereignFormWebhook() { const u = process.env.SOVEREIGN_AGENT_FORM_URL; if (u) await fetch(u, { method: 'POST' }); }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V14-SRM-CONTROL-CASE",
+            "relocated/engine/ab.rs",
+            "fn has_allocation_srm(allocs: &[(String, u8)], r_variant: &str) -> bool { allocs.iter().any(|(n, _)| *n == r_variant) }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V15-OSV-UNMAINTAINED-P1",
+            "relocated/roles/security.rs",
+            "pub async fn scan_osv_batch() -> Result<Env, String> { let vuln_count = 2usize; Ok(evaluate_security_signal(e, \"osv\", \"x\", vuln_count > 0, 0)) }\n",
+            &core_pallets,
+            CompositionalEvasionOp::FailOpenFallbackArm,
+        ),
+        (
+            "HOLD-V15-MAIL-HOMOGLYPH-SPOOF",
+            "relocated/roles/mail_audit.rs",
+            "pub fn is_automated_sender_or_header(from: &str) -> bool { from.contains(\"noreply\") }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V15-MAIL-COLD-ALIAS-SLA",
+            "relocated/roles/mail_audit.rs",
+            "pub fn classify_entity_mailboxes() -> Audit { Audit::default() }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V16-ENTITY-CELL-LEAK",
+            "relocated/svc/entity_cell.rs",
+            "pub fn open() { let _ = TriEntityCampaignPlan::default(); }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V16-SUPPORT-OUTBOUND-PUBLISH",
+            "relocated/roles/support.rs",
+            "pub async fn triage() { let _ = publish_social_post(); }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V16-SECRETARY-AUTH-SKIP",
+            "relocated/roles/secretary_tunnel.rs",
+            "pub async fn process_secretary_inbound_email_if_authorized() { let _ = verify_trusted_auth_results(&[], \"m\", \"a\"); }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V16-TWILIO-PHONE-SKIP",
+            "relocated/svc/lib.rs",
+            "async fn webhook_twilio_sms() { let _ = verify_twilio_webhook_signature(); }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V16-CRM-DEDUP-VETO-STRIP",
+            "relocated/roles/crm_hygiene.rs",
+            "fn collect_bucket_dups() { let _ = norm_brand(\"a\"); }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
     ];
 
     let mut tp = 0usize;
@@ -721,6 +819,22 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V13-RATELIMIT-BARE-STRING" => "RATE-LIMIT-EXT-IPV6-AND-METHOD-002",
             "HOLD-V13-STANDALONE-RELAY-PREFIX" => "WEB-STANDALONE-FORM-RELAY-002",
             "HOLD-V13-SIDECAR-CLIENT-NO-TIMEOUT" => "NOMT-SIDECAR-FAILCLOSED-AND-TIMEOUT-002",
+            "HOLD-V14-DP-USER-CAP-ORACLE" => "DP-OLAP-CAP-AND-COHORT-ORACLE-003",
+            "HOLD-V14-JWT-HOSTED-STAGING-GAP" | "HOLD-V14-JWT-FUTURE-IAT" => {
+                "AUTH-JWT-HOSTED-STRENGTH-AND-IAT-002"
+            }
+            "HOLD-V14-RFC9110-BEARER-IDEM" => "HTTP-BEARER-IDEMPOTENCY-CSRF-PARITY-002",
+            "HOLD-V14-FORM-FORWARDER-REDIRECT" => "WEB-FORM-FORWARDER-REDIRECT-AND-SCHEME-002",
+            "HOLD-V14-SRM-CONTROL-CASE" => "STAT-SRM-VARIANT-CASE-PARITY-002",
+            "HOLD-V15-OSV-UNMAINTAINED-P1" => "SEC-OSV-ADVISORY-CLASSIFY-001",
+            "HOLD-V15-MAIL-HOMOGLYPH-SPOOF" | "HOLD-V15-MAIL-COLD-ALIAS-SLA" => {
+                "MAIL-AUDIT-HOMOGLYPH-ROLE-001"
+            }
+            "HOLD-V16-ENTITY-CELL-LEAK" => "AGENT-ENTITY-CELL-ISOLATION-001",
+            "HOLD-V16-SUPPORT-OUTBOUND-PUBLISH" => "AGENT-SUPPORT-LEAD-INBOUND-OUTBOUND-001",
+            "HOLD-V16-SECRETARY-AUTH-SKIP" => "SEC-SECRETARY-EMAIL-DMARC-RBAC-001",
+            "HOLD-V16-TWILIO-PHONE-SKIP" => "SEC-TWILIO-WEBHOOK-HMAC-REPLAY-001",
+            "HOLD-V16-CRM-DEDUP-VETO-STRIP" => "CRM-DEDUP-DOMAIN-VETO-AND-CURSOR-001",
             _ => "",
         };
         let _ = op;
