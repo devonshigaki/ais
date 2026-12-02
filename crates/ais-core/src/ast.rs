@@ -876,7 +876,10 @@ fn is_in_test_or_static_init(node: tree_sitter::Node<'_>, content: &str) -> bool
                     return true;
                 }
                 let start = n.start_byte();
-                let end = (start + 120).min(content.len());
+                let mut end = (start + 120).min(content.len());
+                while end > start && !content.is_char_boundary(end) {
+                    end -= 1;
+                }
                 let header = &content[start..end];
                 if header.contains("#[test]")
                     || header.contains("#[tokio::test]")

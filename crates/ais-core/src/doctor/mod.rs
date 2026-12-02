@@ -207,6 +207,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext::check_dtc_093_v18_mcp_root_idempotency_and_lockfile(),
         probes_core_ext::check_dtc_094_v18_causal_tx_stratified_by_and_ts_cst(),
         probes_core_ext::check_dtc_095_v18_autoresearch_v6_holdout(),
+        probes_core_ext::check_dtc_096_v19_mail_crm_cal_website_and_proto_freshness(),
     ] {
         report.record(dtc);
     }
@@ -306,7 +307,7 @@ mod tests {
             "Core DTCs failed: {:?}",
             report.dtcs
         );
-        assert_eq!(report.passed_tests, 93);
+        assert_eq!(report.passed_tests, 94);
         assert!(!report
             .dtcs
             .iter()
@@ -331,6 +332,6 @@ mod tests {
             "All-pallet DTCs failed: {:?}",
             report.dtcs
         );
-        assert_eq!(report.passed_tests, 150);
+        assert_eq!(report.passed_tests, 151);
     }
 }

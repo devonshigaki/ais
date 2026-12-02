@@ -12,6 +12,8 @@ mod clean_separation_r16;
 mod clean_separation_r17;
 #[path = "clean_separation_r18.rs"]
 mod clean_separation_r18;
+#[path = "clean_separation_r19.rs"]
+mod clean_separation_r19;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -65,6 +67,7 @@ pub(super) fn check_all(
     clean_separation_r16::check_round16_rules(file, rel_str, content, findings);
     clean_separation_r17::check_round17_rules(file, rel_str, content, findings);
     clean_separation_r18::check_round18_rules(file, rel_str, content, findings);
+    clean_separation_r19::check_round19_rules(file, rel_str, content, pallets, findings);
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
         check_commercial_cargo_dag(file, rel_str, content, findings);
@@ -1904,7 +1907,11 @@ fn collect_rust_fn_spans_in_node(
     }
 }
 
-fn extract_all_rust_fn_spans(prod: &str, impl_type: Option<&str>, fn_name: &str) -> Vec<String> {
+pub(super) fn extract_all_rust_fn_spans(
+    prod: &str,
+    impl_type: Option<&str>,
+    fn_name: &str,
+) -> Vec<String> {
     if !prod.contains(fn_name) {
         return Vec::new();
     }

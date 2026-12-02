@@ -9,6 +9,10 @@ pub(super) fn check_round17_rules(
     content: &str,
     findings: &mut Vec<Finding>,
 ) {
+    if rel_str.contains("xtask/src/compliance/") || rel_str.contains("crates/autoresearch-harness/")
+    {
+        return;
+    }
     if rel_str.ends_with(".rs") {
         if rel_str.contains("xtask/src/compliance/")
             || rel_str.contains("crates/autoresearch-harness/")

@@ -100,13 +100,19 @@ impl SchemaCatalog {
         content: &str,
         tables: &mut BTreeMap<String, TableSchemaInfo>,
     ) {
-        let upper = content.to_uppercase();
+        let upper = content.to_ascii_uppercase();
         let mut search_idx = 0;
 
         while let Some(pos) = upper[search_idx..].find("CREATE TABLE") {
-            let actual_pos = search_idx + pos;
-            let window_len = 2500.min(content.len() - actual_pos);
-            let snippet = &content[actual_pos..actual_pos + window_len];
+            let mut actual_pos = search_idx + pos;
+            while actual_pos < content.len() && !content.is_char_boundary(actual_pos) {
+                actual_pos += 1;
+            }
+            let mut end_pos = (actual_pos + 2500).min(content.len());
+            while end_pos > actual_pos && !content.is_char_boundary(end_pos) {
+                end_pos -= 1;
+            }
+            let snippet = &content[actual_pos..end_pos];
 
             if let Some((table_name, pk, owners, status)) =
                 Self::parse_create_table_snippet(snippet)

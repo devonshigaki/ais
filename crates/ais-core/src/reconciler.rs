@@ -169,6 +169,11 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("AGENT-BOOT-JITTER-AND-CADENCE")
         || rule_code.starts_with("AGENT-GITHUB-REMOTE-GROUNDED")
         || rule_code.starts_with("SABLIER-SLIDING-SESSION")
+        || rule_code.starts_with("MAIL-BULK-SPAM-DEMOTE")
+        || rule_code.starts_with("CRM-METADATA-SELF-HEAL")
+        || rule_code.starts_with("CAL-SIGNED-WEBHOOK")
+        || rule_code.starts_with("SRV-WEBSITE-DEPLOY-CGROUP")
+        || rule_code.starts_with("FOUNDATION-GIT-REV-FRESHNESS")
         || rule_code.starts_with("FOUNDATION-LOCKFILE-PARITY")
         || rule_code.starts_with("AIS-MCP-ROOT-PARITY")
         || rule_code.starts_with("HTTP-IDEMPOTENCY-SPEC")
@@ -628,6 +633,11 @@ mod tests {
             "AGENT-BOOT-JITTER-AND-CADENCE-001",
             "AGENT-GITHUB-REMOTE-GROUNDED-001",
             "SABLIER-SLIDING-SESSION-AND-EMPTY-UA-001",
+            "MAIL-BULK-SPAM-DEMOTE-AND-DEFANG-001",
+            "CRM-METADATA-SELF-HEAL-001",
+            "CAL-SIGNED-WEBHOOK-AND-CANCEL-REVOKE-001",
+            "FOUNDATION-GIT-REV-FRESHNESS-003",
+            "SRV-WEBSITE-DEPLOY-CGROUP-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

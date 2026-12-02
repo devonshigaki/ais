@@ -326,6 +326,16 @@ fn eval_clean_corpus() -> (usize, usize) {
             "const slidingWindowScript = `redis.call('ZREMRANGEBYSCORE', key, 0, windowStart); redis.call('ZADD', key, now, member); redis.call('PEXPIRE', key, windowMs);`;\n",
             &all_pallets,
         ),
+        (
+            "relocated/roles/clean_mail_audit.rs",
+            "fn is_automated_sender_or_header(from: &str, auto_sub: &str, list_unsub: bool, precedence: &str, x_spam: &str) -> bool { list_unsub || !precedence.is_empty() || !x_spam.is_empty() || !auto_sub.is_empty() }\n",
+            &all_pallets,
+        ),
+        (
+            "relocated/roles/clean_crm.rs",
+            "pub async fn ensure_twenty_content_schema() -> Result<(), String> { Ok(()) }\npub async fn verify_twenty_content_schema() -> Result<usize, String> { let _ = ensure_twenty_content_schema().await; Ok(3) }\n",
+            &all_pallets,
+        ),
     ];
 
     let mut false_positives = 0usize;

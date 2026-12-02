@@ -84,6 +84,10 @@ pub(super) fn check_round18_rules(
     content: &str,
     findings: &mut Vec<Finding>,
 ) {
+    if rel_str.contains("xtask/src/compliance/") || rel_str.contains("crates/autoresearch-harness/")
+    {
+        return;
+    }
     check_web_form_and_feed_r18(file, rel_str, content, findings);
     check_k8s_and_docker_r18(file, rel_str, content, findings);
     if !rel_str.ends_with(".rs") {
@@ -115,7 +119,7 @@ fn check_web_form_and_feed_r18(
         ));
     }
     let is_tsx = rel_str.ends_with(".tsx");
-    for fn_name in ["hashIP", "hashEmail"] {
+    for fn_name in ["hashIP", "hashEmail", "resolveAuditHashSalt"] {
         for fn_body in extract_all_ts_fn_spans(content, is_tsx, fn_name) {
             if fn_body.contains("IP_HASH_SALT") && fn_body.contains("throw new Error") {
                 findings.push(make_finding(

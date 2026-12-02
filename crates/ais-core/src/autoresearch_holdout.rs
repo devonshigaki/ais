@@ -320,6 +320,41 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             &fc_pallets,
             CompositionalEvasionOp::VacuousSyncParityCheck,
         ),
+        (
+            "HOLD-V7-MAIL-SPAM-NO-UNSUB",
+            "relocated/roles/mail_audit.rs",
+            "fn is_automated_sender_or_header(from: &str, auto_sub: &str) -> bool { !auto_sub.is_empty() }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V7-CRM-SCHEMA-NO-HEAL",
+            "relocated/roles/crm_hygiene.rs",
+            "pub async fn verify_twenty_content_schema() -> Result<usize, String> { Ok(0) }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V7-CAL-NO-CANCEL-WEBHOOK",
+            "relocated/svc/router.rs",
+            "fn build_router() { let r = Router::new().route(\"/webhooks/twenty/:entity\", post(wh)); }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V7-PROTO-BRANCH-FLOAT",
+            "Cargo.toml",
+            "[workspace.dependencies]\nfresh-protocol-spec = { git = \"https://github.com/FreshCredit/fresh-protocol\", branch = \"main\" }\n",
+            &fc_pallets,
+            CompositionalEvasionOp::FailOpenFallbackArm,
+        ),
+        (
+            "HOLD-V7-WEBSITE-DEPLOY-UNBOUNDED",
+            "relocated/ops/website_deploy.rs",
+            "pub fn run_website_deploy() { let _ = Command::new(\"docker\").arg(\"build\"); }\n",
+            &srv_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
     ];
 
     let mut tp = 0usize;
@@ -382,6 +417,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V6-CAUSAL-TX-OMIT" => "BANDIT-CAUSAL-CONSERVATION-TX-002",
             "HOLD-V6-TS-GDPR-PUBLIC-SALT" => "SEC-GDPR-HMAC-SALT-001",
             "HOLD-V6-SYNC-VACUOUS-PROTO" => "FOUNDATION-LOCKFILE-PARITY-002",
+            "HOLD-V7-MAIL-SPAM-NO-UNSUB" => "MAIL-BULK-SPAM-DEMOTE-AND-DEFANG-001",
+            "HOLD-V7-CRM-SCHEMA-NO-HEAL" => "CRM-METADATA-SELF-HEAL-001",
+            "HOLD-V7-CAL-NO-CANCEL-WEBHOOK" => "CAL-SIGNED-WEBHOOK-AND-CANCEL-REVOKE-001",
+            "HOLD-V7-PROTO-BRANCH-FLOAT" => "FOUNDATION-GIT-REV-FRESHNESS-003",
+            "HOLD-V7-WEBSITE-DEPLOY-UNBOUNDED" => "SRV-WEBSITE-DEPLOY-CGROUP-001",
             _ => "",
         };
         let _ = op;

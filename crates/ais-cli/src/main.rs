@@ -757,29 +757,45 @@ fn run_scan(root: &Path, json: bool, sync_docs: bool) -> ExitCode {
     let ast_ok = rust_health.production_unwraps == 0 && ast_findings.is_empty();
 
     let (comp_ok, audit_ok, pot_ok, recon_ok) = if has_xtask {
+        fn run_xtask_cmd(root: &Path, args: &[&str]) -> bool {
+            let prebuilt_rel = root.join("target/release/xtask");
+            let prebuilt_dbg = root.join("target/debug/xtask");
+            if prebuilt_rel.is_file() {
+                return Command::new(&prebuilt_rel)
+                    .args(args)
+                    .current_dir(root)
+                    .status()
+                    .map(|s| s.success())
+                    .unwrap_or(false);
+            }
+            if prebuilt_dbg.is_file() {
+                return Command::new(&prebuilt_dbg)
+                    .args(args)
+                    .current_dir(root)
+                    .status()
+                    .map(|s| s.success())
+                    .unwrap_or(false);
+            }
+            Command::new("cargo")
+                .arg("xtask")
+                .args(args)
+                .env("CARGO_TARGET_DIR", root.join(".ais/xtask-target"))
+                .current_dir(root)
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false)
+        }
         // Check 2: Architecture, Security & Design Compliance
         print!("  • Architecture & Frontend Compliance... ");
-        let comp_status = Command::new("cargo")
-            .args(["xtask", "compliance", "--tier=all"])
-            .current_dir(root)
-            .status();
-        let comp_ok = comp_status.map(|s| s.success()).unwrap_or(false);
+        let comp_ok = run_xtask_cmd(root, &["compliance", "--tier=all"]);
 
         // Check 3: 14 Comprehensive Quality Dimensions
         print!("  • 14 Comprehensive Quality Dimensions... ");
-        let audit_status = Command::new("cargo")
-            .args(["xtask", "audit-proprietary", "--fast"])
-            .current_dir(root)
-            .status();
-        let audit_ok = audit_status.map(|s| s.success()).unwrap_or(false);
+        let audit_ok = run_xtask_cmd(root, &["audit-proprietary", "--fast"]);
 
         // Check 4: Power of Ten Safety-Critical Invariants
         print!("  • Power of Ten Safety-Critical Invariants (POT)... ");
-        let pot_status = Command::new("cargo")
-            .args(["xtask", "pot"])
-            .current_dir(root)
-            .status();
-        let xtask_pot_ok = pot_status.map(|s| s.success()).unwrap_or(false);
+        let xtask_pot_ok = run_xtask_cmd(root, &["pot"]);
         println!(
             "  • Rust Health & Declarative AST Gate... {} (unwraps={}, expects={}, unsafe={}, ast_violations={})",
             if ast_ok { "✅ PASS" } else { "❌ FAIL" },
@@ -839,10 +855,25 @@ fn run_scan(root: &Path, json: bool, sync_docs: bool) -> ExitCode {
     // Check 6: Rule Contradiction Reconciler & Precedence Matrix
     let recon_ok = if has_xtask {
         print!("  • Rule Contradiction Reconciler & Harmony Matrix... ");
-        let recon_status = Command::new("cargo")
-            .args(["xtask", "reconcile"])
-            .current_dir(root)
-            .status();
+        let prebuilt_rel = root.join("target/release/xtask");
+        let prebuilt_dbg = root.join("target/debug/xtask");
+        let recon_status = if prebuilt_rel.is_file() {
+            Command::new(&prebuilt_rel)
+                .arg("reconcile")
+                .current_dir(root)
+                .status()
+        } else if prebuilt_dbg.is_file() {
+            Command::new(&prebuilt_dbg)
+                .arg("reconcile")
+                .current_dir(root)
+                .status()
+        } else {
+            Command::new("cargo")
+                .args(["xtask", "reconcile"])
+                .env("CARGO_TARGET_DIR", root.join(".ais/xtask-target"))
+                .current_dir(root)
+                .status()
+        };
         recon_status.map(|s| s.success()).unwrap_or(false)
     } else {
         let overlaps = ais_core::audit_rule_overlap_matrix();

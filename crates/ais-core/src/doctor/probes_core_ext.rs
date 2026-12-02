@@ -3547,3 +3547,68 @@ pub fn check_dtc_095_v18_autoresearch_v6_holdout() -> DiagnosticTroubleCode {
         &format!("autoresearch v6 holdout regression: {tp}/{total} (missed={missed:?})"),
     )
 }
+
+pub fn check_dtc_096_v19_mail_crm_cal_website_and_proto_freshness() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let fc_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let mail_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/mail_audit.rs"),
+        "fn is_automated_sender_or_header(f: &str, a: &str) -> bool { !a.is_empty() }\n",
+        &core_pallets,
+    );
+    let crm_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/crm_hygiene.rs"),
+        "pub async fn verify_twenty_content_schema() -> Result<usize, String> { Ok(0) }\n",
+        &core_pallets,
+    );
+    let cal_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/lib.rs"),
+        "fn build() { let _ = Router::new().route(\"/webhooks/twenty/:e\", post(h)); }\n",
+        &core_pallets,
+    );
+    let proto_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("Cargo.toml"),
+        "fresh-protocol-spec = { git = \"https://github.com/FreshCredit/fresh-protocol\", branch = \"main\" }\n",
+        &fc_pallets,
+    );
+    let web_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/website_deploy.rs"),
+        "pub fn run_website_deploy() { let _ = Command::new(\"docker\").arg(\"build\"); }\n",
+        &srv_pallets,
+    );
+    let pass = mail_bad
+        .iter()
+        .any(|f| f.rule_code == "MAIL-BULK-SPAM-DEMOTE-AND-DEFANG-001")
+        && crm_bad
+            .iter()
+            .any(|f| f.rule_code == "CRM-METADATA-SELF-HEAL-001")
+        && cal_bad
+            .iter()
+            .any(|f| f.rule_code == "CAL-SIGNED-WEBHOOK-AND-CANCEL-REVOKE-001")
+        && proto_bad
+            .iter()
+            .any(|f| f.rule_code == "FOUNDATION-GIT-REV-FRESHNESS-003")
+        && web_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-WEBSITE-DEPLOY-CGROUP-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-096",
+        "AIS v1.9 Bulk/Spam Mail Demotion, Twenty Schema Self-Heal, Signed Cal Webhooks, Protocol Pin & Website Deploy Watchman",
+        "Asserts MAIL-BULK-SPAM-DEMOTE-AND-DEFANG-001, CRM-METADATA-SELF-HEAL-001, CAL-SIGNED-WEBHOOK-AND-CANCEL-REVOKE-001, FOUNDATION-GIT-REV-FRESHNESS-003, and SRV-WEBSITE-DEPLOY-CGROUP-001",
+        pass,
+        "All AIS v1.9 mail, CRM self-heal, signed Cal webhook, protocol pin & website deploy watchmen verified",
+        "One or more AIS v1.9 watchmen blind",
+    )
+}
