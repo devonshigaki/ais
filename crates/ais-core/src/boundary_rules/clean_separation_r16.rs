@@ -1,4 +1,4 @@
-use super::{make_finding, strip_rust_line_comments_quote_aware};
+use super::{extract_all_rust_fn_spans, make_finding, strip_rust_line_comments_quote_aware};
 use crate::findings::{Finding, Severity};
 use std::path::Path;
 
@@ -105,12 +105,13 @@ fn check_governor_auth_and_recycle_r16(
             1,
         ));
     }
-    let is_recycle_guard = prod.contains("should_recycle_idle_llama")
-        || (rel_str.ends_with("daemon.rs") && prod.contains("sovereign-llama.service"));
-    if is_recycle_guard
-        && (!prod.contains("governor_or_slots_busy")
-            || !prod.contains("is_host_governor_or_slots_busy"))
-    {
+    let llama_recycle_bad = (rel_str.ends_with("daemon.rs")
+        && prod.contains("sovereign-llama.service")
+        && !prod.contains("is_host_governor_or_slots_busy"))
+        || extract_all_rust_fn_spans(prod, None, "should_recycle_idle_llama")
+            .iter()
+            .any(|b| !b.contains("governor_or_slots_busy"));
+    if llama_recycle_bad {
         findings.push(make_finding(
             "SRV-LLAMA-RECYCLE-LEASE-GUARD-001",
             Severity::Critical,
@@ -139,7 +140,10 @@ fn check_sablier_kv_and_publish_r16(
             1,
         ));
     }
-    if prod.contains("fn wake_satellite_blocking(") && !prod.contains("x-sablier-session-status") {
+    if extract_all_rust_fn_spans(prod, None, "wake_satellite_blocking")
+        .iter()
+        .any(|b| !b.contains("x-sablier-session-status"))
+    {
         findings.push(make_finding(
             "SABLIER-READY-HEADER-AND-RELEASE-002",
             Severity::High,
@@ -170,8 +174,9 @@ fn check_sablier_kv_and_publish_r16(
             1,
         ));
     }
-    if prod.contains("fn verify_publish_time_guards(")
-        && !prod.contains("verify_explicit_statistical_claims")
+    if extract_all_rust_fn_spans(prod, None, "verify_publish_time_guards")
+        .iter()
+        .any(|b| !b.contains("verify_explicit_statistical_claims"))
     {
         findings.push(make_finding(
             "AGENT-PUBLISH-STAT-GROUND-002",
@@ -201,8 +206,12 @@ fn check_bandit_conservation_and_by_r16(
     prod: &str,
     findings: &mut Vec<Finding>,
 ) {
-    if prod.contains("fn resolve_pending_bandit_decisions(")
-        && !prod.contains("record_bandit_trial_fraction")
+    if extract_all_rust_fn_spans(prod, None, "resolve_pending_bandit_decisions")
+        .iter()
+        .any(|b| {
+            !b.contains("record_bandit_trial_fraction")
+                && !b.contains("apply_bandit_trial_fraction_on")
+        })
     {
         findings.push(make_finding(
             "BANDIT-TRIAL-CONSERVATION-BY-003",

@@ -364,7 +364,7 @@ pub fn scan_sql_upsert_bleed(
             continue;
         };
 
-        let upper = content.to_uppercase();
+        let upper = content.to_ascii_uppercase();
         let mut search_idx = 0;
 
         while let Some(pos) = upper[search_idx..].find("INSERT") {
@@ -619,7 +619,7 @@ pub fn scan_sql_update_bleed(
             continue;
         };
 
-        let upper = content.to_uppercase();
+        let upper = content.to_ascii_uppercase();
         let mut search_idx = 0;
 
         let path_str_low = rel_path.to_string_lossy().to_lowercase();
@@ -768,7 +768,7 @@ pub fn scan_sql_delete_bleed(
             continue;
         };
 
-        let upper = content.to_uppercase();
+        let upper = content.to_ascii_uppercase();
         let mut search_idx = 0;
 
         let path_str_low = rel_path.to_string_lossy().to_lowercase();
@@ -935,7 +935,7 @@ pub fn scan_sql_select_bleed_in_source(
     catalog: &SchemaCatalog,
 ) -> (usize, usize, Vec<ConstructCoverageFinding>) {
     let (mut findings, mut total_scanned, upper, mut search_idx) =
-        (Vec::new(), 0usize, content.to_uppercase(), 0usize);
+        (Vec::new(), 0usize, content.to_ascii_uppercase(), 0usize);
     while let Some(pos) = upper[search_idx..].find("SELECT ") {
         let actual_pos = search_idx + pos;
         search_idx = actual_pos + 7;

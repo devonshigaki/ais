@@ -3612,3 +3612,151 @@ pub fn check_dtc_096_v19_mail_crm_cal_website_and_proto_freshness() -> Diagnosti
         "One or more AIS v1.9 watchmen blind",
     )
 }
+
+pub fn check_dtc_100_v20_cst_dominance_meet_dr_secretary_and_marketing() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let decoy_llama = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/daemon.rs"),
+        "fn decoy() { let _ = (governor_or_slots_busy, is_host_governor_or_slots_busy); }\nfn should_recycle_idle_llama(m: u64) -> bool { m > 1 }\n",
+        &srv_pallets,
+    );
+    let sec_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/secretary.rs"),
+        "pub struct SecretaryReporter;\nimpl SecretaryReporter { pub fn with_archive_dir(p: PathBuf) { let _ = std::fs::read_to_string(&p); } }\n",
+        &core_pallets,
+    );
+    let meet_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/systemd/sovereign-meet-transcriber.service"),
+        "[Service]\nExecStart=/usr/local/bin/freshcredit-meet-transcriber\n",
+        &srv_pallets,
+    );
+    let mkt_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/07-marketing.yaml"),
+        "kind: Deployment\nmetadata:\n  name: zaplit-org\nspec:\n  template:\n    spec:\n      containers:\n        - name: zaplit-org\n          securityContext:\n            runAsUser: 1000\n          image: gcr.io/x/zaplit-org@sha256:123\n          env:\n            - name: SOVEREIGN_AGENT_FEED_URL\n              value: http://x\n",
+        &srv_pallets,
+    );
+    let rpo_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/dr/rpo.rs"),
+        "pub fn run_rpo_sync() -> bool { true }\n",
+        &srv_pallets,
+    );
+    let pass = decoy_llama
+        .iter()
+        .any(|f| f.rule_code == "SRV-LLAMA-RECYCLE-LEASE-GUARD-001")
+        && sec_bad
+            .iter()
+            .any(|f| f.rule_code == "AGENT-ARCHIVE-BOUNDED-COMPACT-001")
+        && meet_bad
+            .iter()
+            .any(|f| f.rule_code == "MEET-SYSTEMD-ENV-AND-HEARTBEAT-001")
+        && mkt_bad
+            .iter()
+            .any(|f| f.rule_code == "K8S-MARKETING-PORT-UID-BIJECTION-001")
+        && rpo_bad
+            .iter()
+            .any(|f| f.rule_code == "DR-RAID0-AGENT-RPO-TOTALITY-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-100",
+        "AIS v1.10 Intra-Fn CST Dominance, Meet Env/Heartbeat, Marketing Port/UID, RAID-0 DR & Secretary Compaction Watchman",
+        "Asserts sink-anchored CST dominance, MEET-SYSTEMD-ENV-AND-HEARTBEAT-001, K8S-MARKETING-PORT-UID-BIJECTION-001, DR-RAID0-AGENT-RPO-TOTALITY-001, and AGENT-ARCHIVE-BOUNDED-COMPACT-001",
+        pass,
+        "All AIS v1.10 CST dominance, Meet, marketing, RAID-0 DR & secretary compaction watchmen verified",
+        "One or more AIS v1.10 watchmen blind",
+    )
+}
+
+pub fn check_dtc_097_v19_edge_replay_and_fenced_release() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let edge_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/cloudflare/failover-worker.js"),
+        "if (request.headers.get(\"X-Sovereign-Replay\") !== \"true\") {}\n",
+        &core_pallets,
+    );
+    let replay_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-core/src/crypto.rs"),
+        "struct ReplayGuard; impl ReplayGuard { fn with_sqlite() {} }\nfn parse_webhook_timestamp_secs(r: &str) -> Option<u64> { None }\n",
+        &core_pallets,
+    );
+    let lease_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/consistency/src/lib.rs"),
+        "struct Consistency; impl Consistency { async fn connection(&self) {} }\npub async fn run_with_lease() { consistency.release_lease(n, h).await; }\n",
+        &core_pallets,
+    );
+    let pass = edge_bad
+        .iter()
+        .any(|f| f.rule_code == "EDGE-REPLAY-ATTESTATION-PARITY-002")
+        && replay_bad
+            .iter()
+            .filter(|f| f.rule_code == "EDGE-REPLAY-ATTESTATION-PARITY-002")
+            .count()
+            >= 2
+        && lease_bad
+            .iter()
+            .filter(|f| f.rule_code == "CONSISTENCY-FENCED-RELEASE-001")
+            .count()
+            >= 2;
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-097",
+        "AIS v1.9 Edge Replay Attestation, ReplayGuard Indexing/Calendar & Epoch-Fenced Lease Release Watchman",
+        "Asserts EDGE-REPLAY-ATTESTATION-PARITY-002 and CONSISTENCY-FENCED-RELEASE-001",
+        pass,
+        "Edge replay attestation, ReplayGuard indexing/calendar & epoch-fenced lease release verified",
+        "Edge replay attestation or fenced lease release watchman blind",
+    )
+}
+
+pub fn check_dtc_098_v19_kepler_per_die_slew_and_multiseed_holdout() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let kep_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-harness/src/gpu_autoresearch.rs"),
+        "pub fn simulate_24h_kepler_schedule() { if window_temps.len() > 5 { window_temps.pop_front(); } }\n",
+        &core_pallets,
+    );
+    let auto_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/ais-core/src/autoresearch_scanner.rs"),
+        "pub fn run_scanner_autoresearch(seed: u64) { let _ = evaluate_holdout_compositional_suite(seed); }\n",
+        &core_pallets,
+    );
+    let pass = kep_bad
+        .iter()
+        .any(|f| f.rule_code == "KEPLER-PER-DIE-SLEW-FENCEPOST-002")
+        && auto_bad
+            .iter()
+            .any(|f| f.rule_code == "AUTORESEARCH-MULTISEED-HOLDOUT-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-098",
+        "AIS v1.9 Per-Die Kepler 6-Fencepost Slew & Multi-Seed Holdout Evaluator Watchman",
+        "Asserts KEPLER-PER-DIE-SLEW-FENCEPOST-002 and AUTORESEARCH-MULTISEED-HOLDOUT-001",
+        pass,
+        "Per-die Kepler slew & multi-seed holdout watchmen verified",
+        "Per-die Kepler slew or multi-seed holdout watchman blind",
+    )
+}
+
+pub fn check_dtc_099_v19_autoresearch_v7_holdout() -> DiagnosticTroubleCode {
+    let (tp, total, score, missed) =
+        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42);
+    let pass = tp == total && total >= 49 && score >= 0.999;
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-099",
+        "AIS v1.9 autoresearch v7 Held-Out Compositional Suite Watchman",
+        "Asserts 100% holdout recall & structural depth across edge replay attestation, epoch-fenced lease release, per-die Kepler slew & multi-seed holdout probes",
+        pass,
+        &format!("autoresearch v7 holdout {tp}/{total} (score={score:.4}) verified"),
+        &format!("autoresearch v7 holdout regression: {tp}/{total} (missed={missed:?})"),
+    )
+}

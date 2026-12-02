@@ -1,4 +1,4 @@
-use super::{make_finding, strip_rust_line_comments_quote_aware};
+use super::{extract_all_rust_fn_spans, make_finding, strip_rust_line_comments_quote_aware};
 use crate::findings::{Finding, Severity};
 use std::path::Path;
 
@@ -283,17 +283,24 @@ fn check_rust_cal_stat_beta_r18(
     prod: &str,
     findings: &mut Vec<Finding>,
 ) {
-    if prod.contains("fn audit_cal_bookings_and_slots(")
-        && (!prod.contains("extract_cal_bookings_and_total")
-            || prod.contains("wake_satellite_blocking(entity.as_str(), \"cal\", grp, \"15m\")")
-            || (prod.contains("/api/v2/bookings")
-                && !prod.contains("sortCreatedAt=desc")
-                && !prod.contains("created_at_unix")))
-    {
+    let cal_bad = extract_all_rust_fn_spans(prod, None, "audit_cal_bookings_and_slots")
+        .iter()
+        .any(|b| {
+            let api_mode = b.contains("extract_cal_bookings_and_total");
+            let webhook_mode = b.contains("/api/auth/csrf") && b.contains("webhook_fallback");
+            let v2_flow_bad = b.contains("/api/v2/bookings")
+                && !b.contains("sortCreatedAt=desc")
+                && !b.contains("created_at_unix")
+                && !webhook_mode;
+            (!api_mode && !webhook_mode)
+                || b.contains("wake_satellite_blocking(entity.as_str(), \"cal\", grp, \"15m\")")
+                || v2_flow_bad
+        });
+    if cal_bad {
         findings.push(make_finding(
             "CAL-V2-ENVELOPE-AND-MONOTONIC-LIFT-002",
             Severity::High,
-            "audit_cal_bookings_and_slots must parse nested Cal.com v2 data.bookings/items + createdAt flow, and use 5m Sablier wake",
+            "audit_cal_bookings_and_slots must parse nested Cal.com v2 data.bookings/items + createdAt flow (or /api/auth/csrf webhook mode), and use 5m Sablier wake",
             file.to_path_buf(),
             1,
         ));
@@ -310,12 +317,14 @@ fn check_rust_cal_stat_beta_r18(
             1,
         ));
     }
+    let fdr_span_bad = extract_all_rust_fn_spans(prod, None, "compute_by_fdr_summary")
+        .iter()
+        .any(|b| {
+            !b.contains("compute_snips_arm_estimates")
+                || (b.contains(".floor() as u64") && b.contains(", 0.10)"))
+        });
     if (rel_str.ends_with("sweeps_ext.rs") || prod.contains("benjamini_yekutieli_discoveries("))
-        && (prod.contains("(-0.5 * z")
-            || prod.contains("* z.max(0.0)).exp()")
-            || (prod.contains("fn compute_by_fdr_summary(")
-                && (!prod.contains("compute_snips_arm_estimates")
-                    || (prod.contains(".floor() as u64") && prod.contains(", 0.10)")))))
+        && (prod.contains("(-0.5 * z") || prod.contains("* z.max(0.0)).exp()") || fdr_span_bad)
     {
         findings.push(make_finding(
             "STAT-EXACT-BINOMIAL-TAIL-001",
@@ -325,9 +334,10 @@ fn check_rust_cal_stat_beta_r18(
             1,
         ));
     }
-    if (rel_str.ends_with("beta_deploy.rs") || prod.contains("fn probe_beta_canary("))
-        && (!prod.contains("verify_beta_health_payload") || !prod.contains("GIT_COMMIT_SHA="))
-    {
+    let beta_span_bad = extract_all_rust_fn_spans(prod, None, "probe_beta_canary")
+        .iter()
+        .any(|b| !b.contains("verify_beta_health_payload"));
+    if (rel_str.ends_with("beta_deploy.rs") && !prod.contains("GIT_COMMIT_SHA=")) || beta_span_bad {
         findings.push(make_finding(
             "SRV-BETA-CANARY-SHA-VERIFY-002",
             Severity::High,

@@ -899,4 +899,16 @@ pub(super) fn check_autoresearch_file(
             1,
         ));
     }
+    if rel_str.ends_with("autoresearch_scanner.rs")
+        && content.contains("fn run_scanner_autoresearch(")
+        && !content.contains("worst_hold_tp")
+    {
+        findings.push(make_finding(
+            "AUTORESEARCH-MULTISEED-HOLDOUT-001",
+            Severity::High,
+            "run_scanner_autoresearch must sweep evaluate_holdout_compositional_suite across multi-seed loop (worst_hold_tp)",
+            file.to_path_buf(),
+            1,
+        ));
+    }
 }

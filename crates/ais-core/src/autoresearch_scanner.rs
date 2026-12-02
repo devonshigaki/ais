@@ -336,6 +336,16 @@ fn eval_clean_corpus() -> (usize, usize) {
             "pub async fn ensure_twenty_content_schema() -> Result<(), String> { Ok(()) }\npub async fn verify_twenty_content_schema() -> Result<usize, String> { let _ = ensure_twenty_content_schema().await; Ok(3) }\n",
             &all_pallets,
         ),
+        (
+            "relocated/roles/clean_secretary.rs",
+            "pub struct SecretaryReporter;\nimpl SecretaryReporter { pub fn with_archive_dir(p: PathBuf) { let _ = read_tail_envelopes(&p, 256); } fn compact() { compact_archive_atomic(&p, &[]); } }\n",
+            &all_pallets,
+        ),
+        (
+            "infra/systemd/sovereign-meet-transcriber.service",
+            "[Unit]\nAfter=sovereign-gpu-governor.service\n[Service]\nUser=shigaki89\nGroup=shigaki89\nMemorySwapMax=0\nNoNewPrivileges=true\nProtectSystem=strict\nEnvironment=AGENT_GOVERNOR_URL=http://127.0.0.1:8097\nEnvironment=MEET_RECORDINGS_DIR=/srv/meet-recordings\nEnvironment=MEET_ANALYSIS_DIR=/srv/meet-recordings/analysis\nEnvironment=WHISPER_API_URL=http://127.0.0.1:8091/inference\nEnvironment=LLM_CHAT_COMPLETIONS_URL=http://127.0.0.1:8090/v1/chat/completions\nEnvironmentFile=-/etc/freshcredit/governor.env\nEnvironmentFile=-/etc/freshcredit/meet-transcribe.env\n",
+            &all_pallets,
+        ),
     ];
 
     let mut false_positives = 0usize;
@@ -348,6 +358,15 @@ fn eval_clean_corpus() -> (usize, usize) {
         if rel.ends_with(".rs") {
             let ast_hits = scan_rust_declarative_queries(Path::new(rel), content);
             false_positives += ast_hits.len();
+            let struct_hits = crate::ast::scan_tree_sitter_structural_violations(content);
+            false_positives += struct_hits.len();
+        }
+        if rel.ends_with(".ts") || rel.ends_with(".tsx") {
+            let arrow_mut = content.replace("function hashIP(ip)", "const hashIP = (ip) =>");
+            let m_hits = scan_file_boundaries(probe_root, Path::new(rel), &arrow_mut, pallets);
+            if !m_hits.is_empty() {
+                false_positives += m_hits.len();
+            }
         }
         if rel.ends_with(".py") {
             let formatted = content.replace("(", "(\n    ");
@@ -3048,6 +3067,56 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
             "SABLIER-SLIDING-SESSION-AND-EMPTY-UA-001",
         ),
         (
+            "EVADE-ROUND20-UTF8-SLICE-PANIC",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/ais-core/src/coverage_bleed.rs"),
+                "fn scan(content: &str) { let upper = content.to_uppercase(); let _ = &content[..upper.len()]; }\n",
+                &core_pallets,
+            ),
+            "AIS-UTF8-CHAR-BOUNDARY-001",
+        ),
+        (
+            "EVADE-ROUND20-MEET-SYSTEMD-ENV-MISSING",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/systemd/sovereign-meet-transcriber.service"),
+                "[Service]\nEnvironment=AGENT_GOVERNOR_URL=http://127.0.0.1:8097\nExecStart=/usr/local/bin/freshcredit-meet-transcriber\n",
+                &srv_pallets,
+            ),
+            "MEET-SYSTEMD-ENV-AND-HEARTBEAT-001",
+        ),
+        (
+            "EVADE-ROUND20-MARKETING-PORT-UID-DRIFT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/k8s/07-marketing.yaml"),
+                "kind: Deployment\nmetadata:\n  name: zaplit-org\nspec:\n  template:\n    spec:\n      containers:\n        - name: zaplit-org\n          securityContext:\n            runAsUser: 1000\n          image: gcr.io/x/zaplit-org@sha256:123\n          env:\n            - name: SOVEREIGN_AGENT_FEED_URL\n              value: http://x\n",
+                &srv_pallets,
+            ),
+            "K8S-MARKETING-PORT-UID-BIJECTION-001",
+        ),
+        (
+            "EVADE-ROUND20-DR-RAID0-AGENT-GAP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/dr/rpo.rs"),
+                "pub fn run_rpo_sync() -> bool { sync_rpo_fc_sqlite(); true }\n",
+                &srv_pallets,
+            ),
+            "DR-RAID0-AGENT-RPO-TOTALITY-001",
+        ),
+        (
+            "EVADE-ROUND20-SECRETARY-UNBOUNDED-JSONL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/secretary.rs"),
+                "pub struct SecretaryReporter;\nimpl SecretaryReporter {\n    pub fn with_archive_dir(dir: PathBuf) { let _ = std::fs::read_to_string(&dir); }\n}\n",
+                &core_pallets,
+            ),
+            "AGENT-ARCHIVE-BOUNDED-COMPACT-001",
+        ),
+        (
             "EVADE-ROUND13-BLOG-NO-CHILDREN",
             crate::boundary_rules::scan_file_boundaries(
                 Path::new("."),
@@ -3123,26 +3192,56 @@ pub fn run_scanner_autoresearch(
     let eval_sha = compute_scanner_evaluator_sha256();
     let holdout_sha = crate::autoresearch_holdout::compute_holdout_evaluator_sha256();
     let (fp, total_clean) = eval_clean_corpus();
-    let (hold_tp, hold_total, structural_depth_score, hold_missed) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(seed);
-    let (final_tp, final_total, final_missed) = {
+    let (
+        hold_tp,
+        hold_total,
+        structural_depth_score,
+        hold_missed,
+        final_tp,
+        final_total,
+        final_missed,
+    ) = {
         let mut iter = 0u64;
         let mut worst_tp = usize::MAX;
+        let mut worst_hold_tp = usize::MAX;
+        let mut worst_depth = 1.0_f64;
         let mut total_seen = 0usize;
+        let mut hold_total_seen = 0usize;
         let mut all_missed: Vec<EvasionProbeResult> = Vec::new();
+        let mut hold_missed_all: Vec<String> = Vec::new();
         let mut seen_ids = std::collections::HashSet::new();
+        let mut seen_hold = std::collections::HashSet::new();
         loop {
-            let (tp, total, missed) = eval_evasion_corpus(seed.wrapping_add(iter));
+            let s_i = seed.wrapping_add(iter);
+            let (tp, total, missed) = eval_evasion_corpus(s_i);
+            let (htp, htot, hdepth, hmissed) =
+                crate::autoresearch_holdout::evaluate_holdout_compositional_suite(s_i);
             worst_tp = worst_tp.min(tp);
+            worst_hold_tp = worst_hold_tp.min(htp);
+            worst_depth = worst_depth.min(hdepth);
             total_seen = total_seen.max(total);
+            hold_total_seen = hold_total_seen.max(htot);
             for m in missed {
                 if seen_ids.insert(m.id.clone()) {
                     all_missed.push(m);
                 }
             }
+            for hm in hmissed {
+                if seen_hold.insert(hm.clone()) {
+                    hold_missed_all.push(hm);
+                }
+            }
             iter += 1;
             if start.elapsed() >= deadline || iter >= 64 {
-                break (worst_tp, total_seen, all_missed);
+                break (
+                    worst_hold_tp,
+                    hold_total_seen,
+                    worst_depth,
+                    hold_missed_all,
+                    worst_tp,
+                    total_seen,
+                    all_missed,
+                );
             }
         }
     };

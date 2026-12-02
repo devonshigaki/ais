@@ -331,6 +331,7 @@ pub fn check_root_hygiene(root: &Path, findings: &mut Vec<Finding>) -> usize {
                 "pnpm-lock.yaml",
                 "pnpm-workspace.yaml",
                 "tsconfig.json",
+                "next-env.d.ts",
                 "next.config.mjs",
                 "next.config.js",
                 "next.config.ts",
@@ -366,7 +367,10 @@ pub fn check_root_hygiene(root: &Path, findings: &mut Vec<Finding>) -> usize {
         }
 
         if path.is_file() {
-            if !allowed_files.contains(name_str.as_str()) {
+            let ignored_by_pattern = name_str.ends_with(".tsbuildinfo")
+                && fs::read_to_string(root.join(".gitignore"))
+                    .is_ok_and(|gi| gi.contains("*.tsbuildinfo"));
+            if !allowed_files.contains(name_str.as_str()) && !ignored_by_pattern {
                 violations += 1;
                 findings.push(Finding {
                     rule_code: "ROOT-001".to_string(),
