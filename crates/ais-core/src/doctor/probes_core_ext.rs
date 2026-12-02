@@ -4067,3 +4067,125 @@ pub fn check_dtc_106_v25_x402_nullifier_holm_and_cst_precision() -> DiagnosticTr
         "One or more AIS v2.5 watchmen or CST precision checks failed",
     )
 }
+
+pub fn check_dtc_107_v26_session_ratelimit_and_sidecar_hardening() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let sess_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/middleware/session/src/libsql_storage/storage/mod.rs"),
+        "async fn get_and_refresh(&self) { let q = \"UPDATE sessions SET last_activity = ?, expires_at = ? WHERE id = ? RETURNING id\"; }\n",
+        &core_pallets,
+    );
+    let fk_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/middleware/session/src/libsql_storage/schema.rs"),
+        "const S: &str = \"CREATE TABLE IF NOT EXISTS session_artifacts (FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE)\";\n",
+        &core_pallets,
+    );
+    let rl_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/middleware/rate_limit/src/middleware.rs"),
+        "fn extract_identifier(req: &Request) -> String { if let Some(u) = req.extensions().get::<String>() { return u.clone(); } String::new() }\nfn should_exempt_from_rate_limit(p: &str) -> bool { p.starts_with(\"/business\") }\n",
+        &core_pallets,
+    );
+    let sidecar_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/nomt-sidecar/src/main.rs"),
+        "async fn sidecar_auth_middleware() { let r = std::env::var(\"NOMT_REQUIRE_API_KEY\"); }\n",
+        &core_pallets,
+    );
+    let pass = sess_bad
+        .iter()
+        .any(|f| f.rule_code == "SESSION-EXPIRY-AND-FK-CASCADE-002")
+        && fk_bad
+            .iter()
+            .any(|f| f.rule_code == "SESSION-EXPIRY-AND-FK-CASCADE-002")
+        && rl_bad
+            .iter()
+            .filter(|f| f.rule_code == "RATE-LIMIT-EXT-IPV6-AND-METHOD-002")
+            .count()
+            >= 2
+        && sidecar_bad
+            .iter()
+            .any(|f| f.rule_code == "NOMT-SIDECAR-FAILCLOSED-AND-TIMEOUT-002");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-107",
+        "AIS v2.6 Session Expiry/FK Cascade, Rate-Limit Extension/IPv6/Method & Sidecar Fail-Closed Watchman",
+        "Asserts SESSION-EXPIRY-AND-FK-CASCADE-002, RATE-LIMIT-EXT-IPV6-AND-METHOD-002, and NOMT-SIDECAR-FAILCLOSED-AND-TIMEOUT-002",
+        pass,
+        "Session expiry, FK cascade, rate-limit IPv6/extension/method & NOMT sidecar watchmen verified",
+        "One or more Round-26 session/rate-limit/sidecar watchmen blind",
+    )
+}
+
+pub fn check_dtc_108_v26_orphan_modules_relay_ssrf_and_mutation_lexer() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let relay_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("app/api/contact/route.ts"),
+        "const u = process.env.SOVEREIGN_AGENT_FORM_URL; if (u.startsWith(\"http://sovereign-agent.sovereign-system.svc.cluster.local\")) { await fetch(u, { method: \"POST\" }); }\n",
+        &core_pallets,
+    );
+    let mut_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/ais-core/src/mutation.rs"),
+        "fn collect_inline_test_corpus(c: &str) { for line in c.lines() { for ch in line.chars() { if ch == '{' {} } } }\n",
+        &core_pallets,
+    );
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let tmp = std::env::temp_dir().join(format!("dtc_ais_108_{nanos}"));
+    let _ = std::fs::create_dir_all(&tmp);
+    let _ = std::fs::write(tmp.join("mod.rs"), "pub mod wired;\n");
+    let _ = std::fs::write(tmp.join("wired.rs"), "pub fn ok() {}\n");
+    let _ = std::fs::write(tmp.join("orphan.rs"), "pub fn dead() {}\n");
+    let orphan_hits = crate::boundary_rules::scan_file_boundaries(
+        &tmp,
+        &tmp.join("orphan.rs"),
+        "pub fn dead() {}\n",
+        &core_pallets,
+    );
+    let wired_hits = crate::boundary_rules::scan_file_boundaries(
+        &tmp,
+        &tmp.join("wired.rs"),
+        "pub fn ok() {}\n",
+        &core_pallets,
+    );
+    let _ = std::fs::remove_dir_all(&tmp);
+    let pass = relay_bad
+        .iter()
+        .any(|f| f.rule_code == "WEB-STANDALONE-FORM-RELAY-002")
+        && mut_bad
+            .iter()
+            .any(|f| f.rule_code == "AIS-MUTATION-QUOTE-AWARE-001")
+        && orphan_hits
+            .iter()
+            .any(|f| f.rule_code == "MIGRATION-UNCOMPILED-ORPHAN-RS-002")
+        && !wired_hits
+            .iter()
+            .any(|f| f.rule_code == "MIGRATION-UNCOMPILED-ORPHAN-RS-002");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-108",
+        "AIS v2.6 Uncompiled Orphan RS, Standalone Relay SSRF & Mutation Quote-Aware Watchman",
+        "Asserts MIGRATION-UNCOMPILED-ORPHAN-RS-002, WEB-STANDALONE-FORM-RELAY-002, and AIS-MUTATION-QUOTE-AWARE-001",
+        pass,
+        "Orphan module detector, standalone relay SSRF & quote-aware mutation lexer verified",
+        "One or more Round-26 orphan/relay/mutation watchmen blind",
+    )
+}
+
+pub fn check_dtc_109_v26_autoresearch_v10_holdout() -> DiagnosticTroubleCode {
+    let (tp, total, score, missed) =
+        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42);
+    let pass = tp == total && total >= 82 && score >= 0.999;
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-109",
+        "AIS v2.6 autoresearch v10 Held-Out Compositional Suite Watchman",
+        "Asserts 100% holdout recall & structural depth across all 82+ compositional holdout probes",
+        pass,
+        &format!("autoresearch v10 holdout {tp}/{total} (score={score:.4}) verified"),
+        &format!("autoresearch v10 holdout regression: {tp}/{total} (missed={missed:?})"),
+    )
+}

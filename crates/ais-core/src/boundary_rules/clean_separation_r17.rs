@@ -209,7 +209,6 @@ fn check_web_form_and_agreements_r17(
 ) {
     let is_web_surface = rel_str.contains("/website/")
         || rel_str.contains("relocated/web/")
-        || rel_str.contains("/api/")
         || content.contains("@shared/lib/");
     if is_web_surface
         && rel_str.ends_with("/api/contact/route.ts")

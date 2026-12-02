@@ -201,6 +201,12 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("PROTO-MASTER-LAW-DOMAIN-AND-HLC")
         || rule_code.starts_with("STAT-DELONG-AND-MURPHY")
         || rule_code.starts_with("FOUNDATION-ISOLATION-TOTALITY")
+        || rule_code.starts_with("SESSION-EXPIRY-AND-FK-CASCADE")
+        || rule_code.starts_with("MIGRATION-UNCOMPILED-ORPHAN")
+        || rule_code.starts_with("RATE-LIMIT-EXT-IPV6-AND-METHOD")
+        || rule_code.starts_with("NOMT-SIDECAR-FAILCLOSED-AND-TIMEOUT")
+        || rule_code.starts_with("WEB-STANDALONE-FORM-RELAY")
+        || rule_code.starts_with("AIS-MUTATION-QUOTE-AWARE")
         || rule_code.starts_with("SH-HEREDOC-BARE-CONF")
         || rule_code.starts_with("SRV-DEPLOY-CGROUP-CRI")
         || rule_code.starts_with("SRV-GOV-BOUNDED")
@@ -339,11 +345,13 @@ pub fn reconcile_rule_contradictions(findings: &[Finding]) -> ReconciliationRepo
         ..Default::default()
     };
 
-    let mut site_map: HashMap<String, Vec<&Finding>> = HashMap::new();
-    for f in findings {
-        let key = format!("{}:{}", f.file.display(), f.line);
-        site_map.entry(key).or_default().push(f);
-    }
+    let site_map = {
+        let mut map: HashMap<String, Vec<&Finding>> = HashMap::new();
+        for f in findings {
+            map.entry(f.file.display().to_string()).or_default().push(f);
+        }
+        map
+    };
 
     for (site, group) in site_map {
         if group.len() < 2 {
@@ -356,7 +364,7 @@ pub fn reconcile_rule_contradictions(findings: &[Finding]) -> ReconciliationRepo
                 let tier_a = classify_rule_tier(&f_a.rule_code);
                 let tier_b = classify_rule_tier(&f_b.rule_code);
 
-                if tier_a != tier_b {
+                if tier_a != tier_b || (f_a.line == f_b.line && f_a.rule_code != f_b.rule_code) {
                     let (winner, winning_tier, loser) = if tier_a > tier_b {
                         (&f_a.rule_code, tier_a, &f_b.rule_code)
                     } else {
@@ -672,6 +680,12 @@ mod tests {
             "PROTO-MASTER-LAW-DOMAIN-AND-HLC-001",
             "STAT-DELONG-AND-MURPHY-002",
             "FOUNDATION-ISOLATION-TOTALITY-003",
+            "SESSION-EXPIRY-AND-FK-CASCADE-002",
+            "MIGRATION-UNCOMPILED-ORPHAN-RS-002",
+            "RATE-LIMIT-EXT-IPV6-AND-METHOD-002",
+            "NOMT-SIDECAR-FAILCLOSED-AND-TIMEOUT-002",
+            "WEB-STANDALONE-FORM-RELAY-002",
+            "AIS-MUTATION-QUOTE-AWARE-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),
@@ -683,5 +697,22 @@ mod tests {
             classify_rule_tier("REPO-SEP-001"),
             RulePriorityTier::SecurityAndPrivacy
         );
+        // Same-file multi-tier and same-line same-tier collisions are both reconciled
+        let f1 = Finding::new(
+            "SEC-001",
+            crate::findings::Severity::High,
+            "sec",
+            PathBuf::from("a.rs"),
+            10,
+        );
+        let f2 = Finding::new(
+            "ARCH-001",
+            crate::findings::Severity::Medium,
+            "arch",
+            PathBuf::from("a.rs"),
+            20,
+        );
+        let rep = reconcile_rule_contradictions(&[f1, f2]);
+        assert_eq!(rep.conflicts_detected, 1);
     }
 }

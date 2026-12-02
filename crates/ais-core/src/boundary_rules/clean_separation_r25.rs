@@ -39,8 +39,9 @@ fn check_x402_multi_alias_nullifier_atomic(file: &Path, prod: &str, findings: &m
         }
     }
     for fn_body in extract_all_rust_fn_spans_containing(prod, "crypto_payments") {
-        let missing_case_norm =
-            fn_body.contains("tx_hash = ?") && !fn_body.contains("LOWER(tx_hash)");
+        let missing_case_norm = (fn_body.contains("WHERE tx_hash = ?")
+            || fn_body.contains("OR tx_hash = ?"))
+            && !fn_body.contains("LOWER(tx_hash)");
         let bool_check_only = fn_body.contains("fn has_owned_payment_proof");
         if missing_case_norm || bool_check_only {
             findings.push(make_finding(

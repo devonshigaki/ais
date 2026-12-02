@@ -173,7 +173,9 @@ fn check_webhook_namespace_live_parity(
     if rel_str.contains("boundary_rules/") || rel_str.contains("autoresearch") {
         return;
     }
-    if content.contains(".freshcredit.svc.cluster.local") {
+    if content.contains("crm-integrations.freshcredit.svc.cluster.local")
+        || (content.contains(".freshcredit.svc.cluster.local") && content.contains("/webhooks/"))
+    {
         findings.push(make_finding(
             "WEBHOOK-NAMESPACE-LIVE-PARITY-001",
             Severity::Critical,

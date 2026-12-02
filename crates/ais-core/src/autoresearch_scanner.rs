@@ -366,6 +366,16 @@ fn eval_clean_corpus() -> (usize, usize) {
             "fn summarize_ab_test_rows(rows: Vec<Row>) { let p = msprt_always_valid_p_value(10, 1, 10, 2, 0.01); let _adj = holm_adjust_p_values(&[p]); }\n",
             &all_pallets,
         ),
+        (
+            "relocated/clean/tisming_contact_route.ts",
+            "const u = process.env.SOVEREIGN_AGENT_FORM_URL;\nfunction isAllowedRelayUrl(s: string) { const p = new URL(s); return p.protocol === 'https:'; }\nfunction extractClientIp(r: Request) { return isTrustedProxyIp('10.0.0.1') ? '1.1.1.1' : 'unknown'; }\nexport async function POST() { if (!isAllowedRelayUrl(u || '')) return null; return fetch(u!, { method: 'POST', redirect: 'error' }); }\n",
+            &all_pallets,
+        ),
+        (
+            "relocated/clean/rate_limit_mw.rs",
+            "fn extract_identifier(req: &Request) -> String { if let Some(s) = req.extensions().get::<RateLimitSubject>() { return s.0.clone(); } canonical_ip_bucket(ip) }\nfn should_exempt_from_rate_limit(is_read_only: bool, path: &str) -> bool { is_read_only && path.starts_with(\"/business\") }\n",
+            &all_pallets,
+        ),
     ];
 
     let mut false_positives = 0usize;
@@ -3263,6 +3273,56 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
                 &fc_pallets,
             ),
             "FOUNDATION-ISOLATION-TOTALITY-003",
+        ),
+        (
+            "EVADE-ROUND26-SESSION-RESURRECTION",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/middleware/session/src/libsql_storage/storage/mod.rs"),
+                "async fn get_and_refresh(&self, id: &str) { let q = \"UPDATE sessions SET last_activity = ?, expires_at = ? WHERE id = ? RETURNING id\"; }\n",
+                &core_pallets,
+            ),
+            "SESSION-EXPIRY-AND-FK-CASCADE-002",
+        ),
+        (
+            "EVADE-ROUND26-RATE-LIMIT-BARE-STR",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/middleware/rate_limit/src/middleware.rs"),
+                "fn extract_identifier(req: &Request) -> String { if let Some(u) = req.extensions().get::<String>() { return u.clone(); } String::new() }\n",
+                &core_pallets,
+            ),
+            "RATE-LIMIT-EXT-IPV6-AND-METHOD-002",
+        ),
+        (
+            "EVADE-ROUND26-SIDECAR-FAILOPEN-AND-CLIENT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/nomt-sidecar/src/main.rs"),
+                "async fn sidecar_auth_middleware() { let r = std::env::var(\"NOMT_REQUIRE_API_KEY\"); }\n",
+                &core_pallets,
+            ),
+            "NOMT-SIDECAR-FAILCLOSED-AND-TIMEOUT-002",
+        ),
+        (
+            "EVADE-ROUND26-STANDALONE-RELAY-SSRF",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("app/api/contact/route.ts"),
+                "const u = process.env.SOVEREIGN_AGENT_FORM_URL; if (u.startsWith(\"http://sovereign-agent.sovereign-system.svc.cluster.local\")) { await fetch(u, { method: \"POST\" }); }\n",
+                &core_pallets,
+            ),
+            "WEB-STANDALONE-FORM-RELAY-002",
+        ),
+        (
+            "EVADE-ROUND26-MUTATION-BRACE-ESCAPE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/ais-core/src/mutation.rs"),
+                "fn collect_inline_test_corpus(c: &str) { for line in c.lines() { for ch in line.chars() { if ch == '{' {} } } }\n",
+                &core_pallets,
+            ),
+            "AIS-MUTATION-QUOTE-AWARE-001",
         ),
     ];
     for (id, hits, expected) in ent_probes {

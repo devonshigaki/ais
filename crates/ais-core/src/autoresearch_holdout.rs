@@ -586,6 +586,34 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             &core_pallets,
             CompositionalEvasionOp::FailOpenFallbackArm,
         ),
+        (
+            "HOLD-V13-SESSION-RESURRECTION",
+            "relocated/session/storage.rs",
+            "async fn get_and_refresh(&self) { let q = \"UPDATE sessions SET last_activity = ?, expires_at = ? WHERE id = ? RETURNING id\"; }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V13-RATELIMIT-BARE-STRING",
+            "relocated/rl/mw.rs",
+            "fn extract_identifier(req: &Request) -> String { if let Some(u) = req.extensions().get::<String>() { return u.clone(); } String::new() }\n",
+            &core_pallets,
+            CompositionalEvasionOp::FailOpenFallbackArm,
+        ),
+        (
+            "HOLD-V13-STANDALONE-RELAY-PREFIX",
+            "relocated/tism/app/api/contact/route.ts",
+            "const u = process.env.SOVEREIGN_AGENT_FORM_URL; if (u.startsWith(\"http://sovereign-agent.sovereign-system.svc.cluster.local\")) { await fetch(u, { method: \"POST\" }); }\n",
+            &core_pallets,
+            CompositionalEvasionOp::FailOpenFallbackArm,
+        ),
+        (
+            "HOLD-V13-SIDECAR-CLIENT-NO-TIMEOUT",
+            "relocated/crates/nomt-sidecar/src/anchoring.rs",
+            "pub struct AnchoringService { http_client: reqwest::Client } impl AnchoringService { pub fn new() -> Self { Self { http_client: reqwest::Client::new() } } }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
     ];
 
     let mut tp = 0usize;
@@ -689,6 +717,10 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             }
             "HOLD-V12-AB-CASE-HOLM" => "STAT-AB-CONTROL-CASE-AND-HOLM-001",
             "HOLD-V12-X402-ERR-LEAK" => "SEC-X402-DB-ERR-REDACT-001",
+            "HOLD-V13-SESSION-RESURRECTION" => "SESSION-EXPIRY-AND-FK-CASCADE-002",
+            "HOLD-V13-RATELIMIT-BARE-STRING" => "RATE-LIMIT-EXT-IPV6-AND-METHOD-002",
+            "HOLD-V13-STANDALONE-RELAY-PREFIX" => "WEB-STANDALONE-FORM-RELAY-002",
+            "HOLD-V13-SIDECAR-CLIENT-NO-TIMEOUT" => "NOMT-SIDECAR-FAILCLOSED-AND-TIMEOUT-002",
             _ => "",
         };
         let _ = op;

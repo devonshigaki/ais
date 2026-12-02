@@ -181,13 +181,58 @@ fn collect_inline_test_corpus(content: &str) -> String {
         if in_test {
             out.push_str(line);
             out.push('\n');
-            for ch in line.chars() {
-                if ch == '{' {
+            let bytes = line.as_bytes();
+            let mut i = 0;
+            let mut in_str = false;
+            let mut in_char = false;
+            let mut escaped = false;
+            while i < bytes.len() {
+                let b = bytes[i];
+                if escaped {
+                    escaped = false;
+                    i += 1;
+                    continue;
+                }
+                if in_str {
+                    if b == b'\\' {
+                        escaped = true;
+                    } else if b == b'"' {
+                        in_str = false;
+                    }
+                    i += 1;
+                    continue;
+                }
+                if in_char {
+                    if b == b'\\' {
+                        escaped = true;
+                    } else if b == b'\'' {
+                        in_char = false;
+                    }
+                    i += 1;
+                    continue;
+                }
+                if b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
+                    break;
+                }
+                if b == b'"' {
+                    in_str = true;
+                } else if b == b'\'' {
+                    // Distinguish lifetime `'a` from char literal `'x'` / `'\n'`
+                    if i + 2 < bytes.len()
+                        && (bytes[i + 2] == b'\''
+                            || (bytes[i + 1] == b'\\'
+                                && i + 3 < bytes.len()
+                                && bytes[i + 3] == b'\''))
+                    {
+                        in_char = true;
+                    }
+                } else if b == b'{' {
                     brace_depth += 1;
                     saw_brace = true;
-                } else if ch == '}' {
+                } else if b == b'}' {
                     brace_depth -= 1;
                 }
+                i += 1;
             }
             if saw_brace && brace_depth <= 0 {
                 in_test = false;
@@ -222,9 +267,13 @@ fn compute_transitive_tested_fns(
     while let Some(dir) = cur {
         if root.join(dir).join("Cargo.toml").is_file() {
             for sub in [dir.join("tests"), dir.join("src")] {
-                if let Ok(entries) = std::fs::read_dir(root.join(&sub)) {
-                    for e in entries.flatten() {
+                let abs_sub = root.join(&sub);
+                if abs_sub.is_dir() {
+                    for e in walkdir::WalkDir::new(&abs_sub).into_iter().flatten() {
                         let ep = e.path();
+                        if !ep.is_file() {
+                            continue;
+                        }
                         let name = ep.file_name().and_then(|s| s.to_str()).unwrap_or("");
                         if name.ends_with(".rs")
                             && (sub.ends_with("tests")
@@ -232,7 +281,7 @@ fn compute_transitive_tested_fns(
                                 || name.ends_with("_tests.rs")
                                 || name == "tests.rs")
                         {
-                            if let Ok(txt) = std::fs::read_to_string(&ep) {
+                            if let Ok(txt) = std::fs::read_to_string(ep) {
                                 corpus.push('\n');
                                 corpus.push_str(&txt);
                             }
@@ -572,5 +621,32 @@ mod tests {
             "timeout": 5
         });
         assert_eq!(parse_cargo_mutants_outcomes(&val), Some((90, 10)));
+    }
+
+    #[test]
+    fn test_collect_inline_test_corpus_quote_aware_braces() {
+        let src = r#"
+pub fn alpha() -> bool { true }
+pub fn beta() -> bool { false }
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn t1() {
+        let s = "}}}}";
+        assert!(!s.is_empty());
+        assert!(alpha());
+    }
+    #[test]
+    fn t2() {
+        assert!(!beta());
+    }
+}
+"#;
+        let corpus = collect_inline_test_corpus(src);
+        assert!(corpus.contains("alpha()"), "corpus={corpus}");
+        assert!(
+            corpus.contains("beta()"),
+            "string literal '}}}}' must not truncate mod tests: {corpus}"
+        );
     }
 }
