@@ -78,6 +78,120 @@ pub(super) fn extract_all_ts_fn_spans(src: &str, is_tsx: bool, fn_name: &str) ->
     }
 }
 
+fn ts_node_matches_callee(node: tree_sitter::Node<'_>, bytes: &[u8], callee: &str) -> bool {
+    if node.kind() == "call_expression" {
+        if let Some(func) = node.child_by_field_name("function") {
+            let matched = match func.kind() {
+                "identifier" => func.utf8_text(bytes).ok() == Some(callee),
+                "member_expression" => {
+                    func.child_by_field_name("property")
+                        .and_then(|p| p.utf8_text(bytes).ok())
+                        == Some(callee)
+                }
+                _ => false,
+            };
+            if matched {
+                return true;
+            }
+        }
+    }
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        if ts_node_matches_callee(child, bytes, callee) {
+            return true;
+        }
+    }
+    false
+}
+
+fn is_ts_fn_node(kind: &str) -> bool {
+    matches!(
+        kind,
+        "function_declaration" | "arrow_function" | "function_expression" | "method_definition"
+    )
+}
+
+fn collect_ts_fn_bodies_calling_node(
+    node: tree_sitter::Node<'_>,
+    bytes: &[u8],
+    callee: &str,
+    out: &mut Vec<String>,
+) -> bool {
+    let mut child_matched = false;
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        if collect_ts_fn_bodies_calling_node(child, bytes, callee, out) {
+            child_matched = true;
+        }
+    }
+    if is_ts_fn_node(node.kind()) {
+        if child_matched {
+            return true;
+        }
+        if ts_node_matches_callee(node, bytes, callee) {
+            if let Ok(txt) = node.utf8_text(bytes) {
+                out.push(txt.to_string());
+            }
+            return true;
+        }
+    }
+    child_matched
+}
+
+fn parse_ts_root<F, R>(src: &str, is_tsx: bool, f: F) -> Option<R>
+where
+    F: FnOnce(tree_sitter::Node<'_>) -> R,
+{
+    thread_local! {
+        static TS_CALL_PARSER: std::cell::RefCell<Option<tree_sitter::Parser>> =
+            const { std::cell::RefCell::new(None) };
+        static TSX_CALL_PARSER: std::cell::RefCell<Option<tree_sitter::Parser>> =
+            const { std::cell::RefCell::new(None) };
+    }
+    let run = |cell: &std::cell::RefCell<Option<tree_sitter::Parser>>,
+               lang: tree_sitter::Language|
+     -> Option<R> {
+        let mut slot = cell.borrow_mut();
+        if slot.is_none() {
+            let mut p = tree_sitter::Parser::new();
+            if p.set_language(&lang).is_err() {
+                return None;
+            }
+            *slot = Some(p);
+        }
+        let parser = slot.as_mut()?;
+        let tree = parser.parse(src, None)?;
+        Some(f(tree.root_node()))
+    };
+    if is_tsx {
+        TSX_CALL_PARSER.with(|c| run(c, tree_sitter_typescript::language_tsx()))
+    } else {
+        TS_CALL_PARSER.with(|c| run(c, tree_sitter_typescript::language_typescript()))
+    }
+}
+
+pub(super) fn ts_fn_bodies_calling(src: &str, is_tsx: bool, callee: &str) -> Vec<String> {
+    if !src.contains(callee) {
+        return Vec::new();
+    }
+    parse_ts_root(src, is_tsx, |root| {
+        let mut out = Vec::new();
+        collect_ts_fn_bodies_calling_node(root, src.as_bytes(), callee, &mut out);
+        out
+    })
+    .unwrap_or_default()
+}
+
+pub(super) fn ts_calls_fn(src: &str, is_tsx: bool, callee: &str) -> bool {
+    if !src.contains(callee) {
+        return false;
+    }
+    parse_ts_root(src, is_tsx, |root| {
+        ts_node_matches_callee(root, src.as_bytes(), callee)
+    })
+    .unwrap_or(false)
+}
+
 pub(super) fn check_round18_rules(
     file: &Path,
     rel_str: &str,

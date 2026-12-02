@@ -117,6 +117,13 @@ pub(super) fn check_py_deser_tmp_drop_and_stats(
         );
     }
 
+    check_py_deser_sql_and_hpke(file, &prod_py, findings);
+    if pallets.contains(&PalletKind::Research) {
+        check_py_research_stats(file, content, &prod_py, findings);
+    }
+}
+
+fn check_py_deser_sql_and_hpke(file: &Path, prod_py: &str, findings: &mut Vec<Finding>) {
     let compact_all: String = prod_py.chars().filter(|c| !c.is_whitespace()).collect();
     if prod_py.contains("urlopen(")
         && !compact_all.contains("startswith(\"https://\")")
@@ -151,161 +158,160 @@ pub(super) fn check_py_deser_tmp_drop_and_stats(
     {
         findings.push(make_finding("CRYPTO-HPKE-SUITE-002", Severity::Critical, "RFC 9180 HPKE opener accepts aead_id without explicit (1, 2) suite whitelist validation", file.to_path_buf(), 1));
     }
-    if pallets.contains(&PalletKind::Research) {
-        if prod_py.contains("def benjamini_yekutieli_fdr")
-            && (!prod_py.contains("isfinite") || !prod_py.contains("<= 1.0"))
-        {
-            let ln = content
-                .lines()
-                .position(|l| l.contains("def benjamini_yekutieli_fdr"))
-                .map_or(1, |i| i + 1);
-            findings.push(make_finding("STAT-FDR-NAN-001", Severity::High, "BY-FDR function lacks finite [0.0, 1.0] p-value domain validation against NaN rank corruption", file.to_path_buf(), ln));
-        }
-        let norm_py: String = prod_py.chars().filter(|c| !c.is_whitespace()).collect();
-        if prod_py.contains("def compute_one_sample_ttest")
-            && norm_py.contains("max(1e-9,s/")
-            && !norm_py.contains("1e-12*max(1.0")
-        {
-            let ln = content
-                .lines()
-                .position(|l| l.contains("def compute_one_sample_ttest"))
-                .map_or(1, |i| i + 1);
-            findings.push(make_finding("STAT-FDR-NAN-001", Severity::High, "One-sample t-test lacks relative zero-variance guard (s <= 1e-12 * max(1,|m|)) against constant-sensor IEEE-754 cancellation", file.to_path_buf(), ln));
-        }
-        if prod_py.contains("def compute_one_sample_ttest")
-            && (!prod_py.contains("\"two-sided\"") || !prod_py.contains("ValueError"))
-        {
-            let ln = content
-                .lines()
-                .position(|l| l.contains("def compute_one_sample_ttest"))
-                .map_or(1, |i| i + 1);
-            findings.push(make_finding("STAT-HYP-GUARD-002", Severity::High, "compute_one_sample_ttest must handle alternative='two-sided' explicitly and reject invalid alternative strings", file.to_path_buf(), ln));
-        }
-        if prod_py.contains("def compute_welch_ttest")
-            && (!prod_py.contains("np.isfinite") || !prod_py.contains("1e-12 * max(1.0"))
-        {
-            let ln = content
-                .lines()
-                .position(|l| l.contains("def compute_welch_ttest"))
-                .map_or(1, |i| i + 1);
-            findings.push(make_finding(
-                "STAT-HYP-GUARD-002",
-                Severity::High,
-                "compute_welch_ttest lacks finite check and scale-relative zero-variance SE guard",
-                file.to_path_buf(),
-                ln,
-            ));
-        }
-        if prod_py.contains("def compute_pearson_correlation") && !prod_py.contains("np.isfinite") {
-            let ln = content
-                .lines()
-                .position(|l| l.contains("def compute_pearson_correlation"))
-                .map_or(1, |i| i + 1);
-            findings.push(make_finding(
-                "STAT-HYP-GUARD-002",
-                Severity::High,
-                "compute_pearson_correlation lacks np.isfinite domain check",
-                file.to_path_buf(),
-                ln,
-            ));
-        }
-        if prod_py.contains("def evaluate_concordance(")
-            && prod_py.contains("def benjamini_yekutieli_fdr_py(")
-            && (!prod_py.contains("family_size") || !prod_py.contains("startswith(\"SKIPPED_\")"))
-        {
-            let ln = content
-                .lines()
-                .position(|l| l.contains("def evaluate_concordance("))
-                .map_or(1, |i| i + 1);
-            findings.push(make_finding(
+}
+
+fn check_py_research_stats(file: &Path, content: &str, prod_py: &str, findings: &mut Vec<Finding>) {
+    if prod_py.contains("def benjamini_yekutieli_fdr")
+        && (!prod_py.contains("isfinite") || !prod_py.contains("<= 1.0"))
+    {
+        let ln = content
+            .lines()
+            .position(|l| l.contains("def benjamini_yekutieli_fdr"))
+            .map_or(1, |i| i + 1);
+        findings.push(make_finding("STAT-FDR-NAN-001", Severity::High, "BY-FDR function lacks finite [0.0, 1.0] p-value domain validation against NaN rank corruption", file.to_path_buf(), ln));
+    }
+    let norm_py: String = prod_py.chars().filter(|c| !c.is_whitespace()).collect();
+    if prod_py.contains("def compute_one_sample_ttest")
+        && norm_py.contains("max(1e-9,s/")
+        && !norm_py.contains("1e-12*max(1.0")
+    {
+        let ln = content
+            .lines()
+            .position(|l| l.contains("def compute_one_sample_ttest"))
+            .map_or(1, |i| i + 1);
+        findings.push(make_finding("STAT-FDR-NAN-001", Severity::High, "One-sample t-test lacks relative zero-variance guard (s <= 1e-12 * max(1,|m|)) against constant-sensor IEEE-754 cancellation", file.to_path_buf(), ln));
+    }
+    if prod_py.contains("def compute_one_sample_ttest")
+        && (!prod_py.contains("\"two-sided\"") || !prod_py.contains("ValueError"))
+    {
+        let ln = content
+            .lines()
+            .position(|l| l.contains("def compute_one_sample_ttest"))
+            .map_or(1, |i| i + 1);
+        findings.push(make_finding("STAT-HYP-GUARD-002", Severity::High, "compute_one_sample_ttest must handle alternative='two-sided' explicitly and reject invalid alternative strings", file.to_path_buf(), ln));
+    }
+    if prod_py.contains("def compute_welch_ttest")
+        && (!prod_py.contains("np.isfinite") || !prod_py.contains("1e-12 * max(1.0"))
+    {
+        let ln = content
+            .lines()
+            .position(|l| l.contains("def compute_welch_ttest"))
+            .map_or(1, |i| i + 1);
+        findings.push(make_finding(
+            "STAT-HYP-GUARD-002",
+            Severity::High,
+            "compute_welch_ttest lacks finite check and scale-relative zero-variance SE guard",
+            file.to_path_buf(),
+            ln,
+        ));
+    }
+    if prod_py.contains("def compute_pearson_correlation") && !prod_py.contains("np.isfinite") {
+        let ln = content
+            .lines()
+            .position(|l| l.contains("def compute_pearson_correlation"))
+            .map_or(1, |i| i + 1);
+        findings.push(make_finding(
+            "STAT-HYP-GUARD-002",
+            Severity::High,
+            "compute_pearson_correlation lacks np.isfinite domain check",
+            file.to_path_buf(),
+            ln,
+        ));
+    }
+    if prod_py.contains("def evaluate_concordance(")
+        && prod_py.contains("def benjamini_yekutieli_fdr_py(")
+        && (!prod_py.contains("family_size") || !prod_py.contains("startswith(\"SKIPPED_\")"))
+    {
+        let ln = content
+            .lines()
+            .position(|l| l.contains("def evaluate_concordance("))
+            .map_or(1, |i| i + 1);
+        findings.push(make_finding(
                 "STAT-SKIP-ATTRITION-001",
                 Severity::High,
                 "Concordance evaluator must fail closed (`all_passed = False`) on SKIPPED_* endpoints and support pre-registered family_size in BY-FDR",
                 file.to_path_buf(),
                 ln,
             ));
-        }
-        if prod_py.contains("np.linalg.pinv(")
-            && (prod_py.contains("def _cluster_robust_cov(")
-                || prod_py.contains("def _newey_west_cov("))
-            && (!prod_py.contains("matrix_rank") && !prod_py.contains("eff_rank"))
-        {
-            findings.push(make_finding(
+    }
+    if prod_py.contains("np.linalg.pinv(")
+        && (prod_py.contains("def _cluster_robust_cov(")
+            || prod_py.contains("def _newey_west_cov("))
+        && (!prod_py.contains("matrix_rank") && !prod_py.contains("eff_rank"))
+    {
+        findings.push(make_finding(
                 "STAT-CR1-RANK-001",
                 Severity::High,
                 "Econometric pinv() sandwich covariance uses raw X.shape[1] instead of matrix_rank / eff_rank in DoF correction",
                 file.to_path_buf(),
                 1,
             ));
-        }
-        if prod_py.contains("def _hc3_cov")
-            && prod_py.contains("1.0 - h")
-            && !prod_py.contains("max_h")
-        {
-            findings.push(make_finding(
+    }
+    if prod_py.contains("def _hc3_cov") && prod_py.contains("1.0 - h") && !prod_py.contains("max_h")
+    {
+        findings.push(make_finding(
                 "STAT-CR1-RANK-001",
                 Severity::Medium,
                 "HC3 covariance floors (1 - h_ii) leverage without surfacing max_h high-leverage warning",
                 file.to_path_buf(),
                 1,
             ));
-        }
-        if prod_py.contains("cross_val_score(")
-            && (prod_py.contains("agent_id")
-                || prod_py.contains("subject_id")
-                || prod_py.contains("groups="))
-            && !prod_py.contains("GroupKFold")
-            && !prod_py.contains("StratifiedGroupKFold")
-        {
-            let ln = content
-                .lines()
-                .position(|l| l.contains("cross_val_score("))
-                .map_or(1, |i| i + 1);
-            findings.push(make_finding(
+    }
+    if prod_py.contains("cross_val_score(")
+        && (prod_py.contains("agent_id")
+            || prod_py.contains("subject_id")
+            || prod_py.contains("groups="))
+        && !prod_py.contains("GroupKFold")
+        && !prod_py.contains("StratifiedGroupKFold")
+    {
+        let ln = content
+            .lines()
+            .position(|l| l.contains("cross_val_score("))
+            .map_or(1, |i| i + 1);
+        findings.push(make_finding(
                 "STAT-GROUP-CV-001",
                 Severity::High,
                 "Longitudinal/repeated-subject cross_val_score leaks agent/subject identities across folds; use GroupKFold/StratifiedGroupKFold",
                 file.to_path_buf(),
                 ln,
             ));
-        }
-        if prod_py.contains("oof_gtt_calibrated")
-            && prod_py.contains("logit_gtt")
-            && prod_py.contains("cal_g = LogisticRegression(")
-            && !prod_py.contains("in_logit_g")
-        {
-            findings.push(make_finding(
+    }
+    if prod_py.contains("oof_gtt_calibrated")
+        && prod_py.contains("logit_gtt")
+        && prod_py.contains("cal_g = LogisticRegression(")
+        && !prod_py.contains("in_logit_g")
+    {
+        findings.push(make_finding(
                 "STAT-CAL-SPLIT-INDEP-001",
                 Severity::High,
                 "Post-hoc OOF Platt calibration must fit on nested inner-fold logits (in_logit_g) rather than reusing pooled outer OOF splits",
                 file.to_path_buf(),
                 1,
             ));
-        }
-        let compact_stat: String = prod_py.chars().filter(|c| !c.is_whitespace()).collect();
-        if compact_stat.contains("cross_val_score(")
-            && (compact_stat.contains("StandardScaler().fit_transform(")
-                || compact_stat.contains(".scaler.fit_transform("))
-            && !compact_stat.contains("make_pipeline(")
-            && !compact_stat.contains("Pipeline(")
-        {
-            findings.push(make_finding(
+    }
+    let compact_stat: String = prod_py.chars().filter(|c| !c.is_whitespace()).collect();
+    if compact_stat.contains("cross_val_score(")
+        && (compact_stat.contains("StandardScaler().fit_transform(")
+            || compact_stat.contains(".scaler.fit_transform("))
+        && !compact_stat.contains("make_pipeline(")
+        && !compact_stat.contains("Pipeline(")
+    {
+        findings.push(make_finding(
                 "STAT-PRECV-SCALE-001",
                 Severity::High,
                 "Pre-CV StandardScaler().fit_transform() leaks validation fold statistics; wrap in sklearn make_pipeline()",
                 file.to_path_buf(),
                 1,
             ));
-        }
-        if prod_py.contains("np.random.shuffle(") && prod_py.contains(".values") {
-            findings.push(make_finding(
+    }
+    if prod_py.contains("np.random.shuffle(") && prod_py.contains(".values") {
+        findings.push(make_finding(
                 "STAT-COW-SHUFFLE-001",
                 Severity::High,
                 "In-place np.random.shuffle() on pandas .values array view crashes under CoW (>=2.2) or mutates source DataFrame; use rng.permutation()",
                 file.to_path_buf(),
                 1,
             ));
-        }
     }
 }
 

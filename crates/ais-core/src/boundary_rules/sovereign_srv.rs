@@ -377,6 +377,17 @@ fn check_srv_dr_and_promoter(
     content: &str,
     findings: &mut Vec<Finding>,
 ) {
+    check_srv_dr_verify_and_systemd(file, rel_str, content, findings);
+    check_srv_cgroups_ebpf_and_cf(file, rel_str, content, findings);
+    check_srv_gcp_promoter_and_hydrate(file, rel_str, content, findings);
+}
+
+fn check_srv_dr_verify_and_systemd(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
     if rel_str.ends_with("crates/shigaki-srv/src/dr/mod.rs") {
         let prod = crate::ast::strip_cfg_test_blocks(content);
         if let Some(idx) = prod.find("PRIMARY_MIRROR_TARGETS") {
@@ -448,6 +459,14 @@ fn check_srv_dr_and_promoter(
             ));
         }
     }
+}
+
+fn check_srv_cgroups_ebpf_and_cf(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
     if rel_str.ends_with("crates/shigaki-srv/src/cgroups.rs") {
         let prod = crate::ast::strip_cfg_test_blocks(content);
         if prod.contains("fn enforce_vault_no_swap(")
@@ -550,6 +569,14 @@ fn check_srv_dr_and_promoter(
             ));
         }
     }
+}
+
+fn check_srv_gcp_promoter_and_hydrate(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
     if rel_str.ends_with("infra/gcp-libsql-standby/hydrate.go") {
         findings.push(make_finding(
             "REPO-SEP-004",

@@ -143,6 +143,30 @@ pub fn scan_file_boundaries(
     findings
 }
 
+/// Extract all Rust `function_item` spans matching `fn_name` (and optional `impl_type`) via Tree-sitter.
+#[must_use]
+pub fn extract_rust_fn_spans(src: &str, impl_type: Option<&str>, fn_name: &str) -> Vec<String> {
+    clean_separation::extract_all_rust_fn_spans(src, impl_type, fn_name)
+}
+
+/// Extract all Rust `function_item` spans whose body contains `needle` via Tree-sitter.
+#[must_use]
+pub fn extract_rust_fn_spans_containing(src: &str, needle: &str) -> Vec<String> {
+    clean_separation::extract_all_rust_fn_spans_containing(src, needle)
+}
+
+/// Extract innermost TypeScript/TSX function spans that contain an AST `call_expression` to `callee`.
+#[must_use]
+pub fn ts_fn_bodies_calling_callee(src: &str, is_tsx: bool, callee: &str) -> Vec<String> {
+    clean_separation::ts_fn_bodies_calling(src, is_tsx, callee)
+}
+
+/// Return true when `src` contains an AST `call_expression` invoking `callee`.
+#[must_use]
+pub fn ts_subtree_calls_callee(src: &str, is_tsx: bool, callee: &str) -> bool {
+    clean_separation::ts_calls_fn(src, is_tsx, callee)
+}
+
 /// Scans an entire workspace for Core + active pallet boundary violations.
 #[must_use]
 pub fn scan_workspace_boundaries(root: &Path) -> Vec<Finding> {

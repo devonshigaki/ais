@@ -107,6 +107,16 @@ fn check_srv_atomic_and_mem(
     content: &str,
     findings: &mut Vec<Finding>,
 ) {
+    check_srv_atomic_and_wal(file, rel_str, content, findings);
+    check_srv_systemd_and_shm(file, rel_str, content, findings);
+}
+
+fn check_srv_atomic_and_wal(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
     if rel_str.ends_with("crates/shigaki-srv/src/timers/wal_stream.rs") {
         let prod = crate::ast::strip_cfg_test_blocks(content);
         if prod.contains("fn backup_sqlite_as_owner(")
@@ -188,6 +198,14 @@ fn check_srv_atomic_and_mem(
             ));
         }
     }
+}
+
+fn check_srv_systemd_and_shm(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
     if rel_str.ends_with("infra/systemd/archive-scrub.service")
         && (content.contains("/bin/bash")
             || !content.contains("shigaki-srv archive-scrub")

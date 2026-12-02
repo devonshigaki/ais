@@ -16,6 +16,14 @@ mod clean_separation_r18;
 mod clean_separation_r19;
 #[path = "clean_separation_r20.rs"]
 mod clean_separation_r20;
+#[path = "clean_separation_r21.rs"]
+mod clean_separation_r21;
+#[path = "clean_separation_r22.rs"]
+mod clean_separation_r22;
+#[path = "clean_separation_r23.rs"]
+mod clean_separation_r23;
+#[path = "clean_separation_r24.rs"]
+mod clean_separation_r24;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -71,6 +79,10 @@ pub(super) fn check_all(
     clean_separation_r18::check_round18_rules(file, rel_str, content, findings);
     clean_separation_r19::check_round19_rules(file, rel_str, content, pallets, findings);
     clean_separation_r20::check_round20_rules(file, rel_str, content, findings);
+    clean_separation_r21::check_round21_rules(file, rel_str, content, findings);
+    clean_separation_r22::check_round22_rules(file, rel_str, content, findings);
+    clean_separation_r23::check_round23_rules(file, rel_str, content, findings);
+    clean_separation_r24::check_round24_rules(root, file, rel_str, content, findings);
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
         check_commercial_cargo_dag(file, rel_str, content, findings);
@@ -1955,6 +1967,68 @@ pub(super) fn extract_all_rust_fn_spans(
         );
         out
     })
+}
+
+fn collect_rust_fn_spans_containing_in_node(
+    node: tree_sitter::Node<'_>,
+    bytes: &[u8],
+    needle: &str,
+    out: &mut Vec<String>,
+) {
+    if node.kind() == "function_item" {
+        if let Ok(txt) = node.utf8_text(bytes) {
+            if txt.contains(needle) {
+                out.push(txt.to_string());
+                return;
+            }
+        }
+    }
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        collect_rust_fn_spans_containing_in_node(child, bytes, needle, out);
+    }
+}
+
+pub(super) fn extract_all_rust_fn_spans_containing(prod: &str, needle: &str) -> Vec<String> {
+    if !prod.contains(needle) {
+        return Vec::new();
+    }
+    thread_local! {
+        static RUST_SPAN_CONTAINING_PARSER: std::cell::RefCell<Option<tree_sitter::Parser>> =
+            const { std::cell::RefCell::new(None) };
+    }
+    RUST_SPAN_CONTAINING_PARSER.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        if slot.is_none() {
+            let mut p = tree_sitter::Parser::new();
+            if p.set_language(&tree_sitter_rust::language()).is_err() {
+                return Vec::new();
+            }
+            *slot = Some(p);
+        }
+        let Some(parser) = slot.as_mut() else {
+            return Vec::new();
+        };
+        let Some(tree) = parser.parse(prod, None) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        collect_rust_fn_spans_containing_in_node(
+            tree.root_node(),
+            prod.as_bytes(),
+            needle,
+            &mut out,
+        );
+        out
+    })
+}
+
+pub(super) fn ts_fn_bodies_calling(src: &str, is_tsx: bool, callee: &str) -> Vec<String> {
+    clean_separation_r18::ts_fn_bodies_calling(src, is_tsx, callee)
+}
+
+pub(super) fn ts_calls_fn(src: &str, is_tsx: bool, callee: &str) -> bool {
+    clean_separation_r18::ts_calls_fn(src, is_tsx, callee)
 }
 
 fn check_v1_7_closedloop_outbox_auth_and_feed_rules(

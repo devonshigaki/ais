@@ -3760,3 +3760,257 @@ pub fn check_dtc_099_v19_autoresearch_v7_holdout() -> DiagnosticTroubleCode {
         &format!("autoresearch v7 holdout regression: {tp}/{total} (missed={missed:?})"),
     )
 }
+
+pub fn check_dtc_101_v21_cst_dp_oracle_and_failclosed_bypass() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let fl_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/fl/coordinator.rs"),
+        "fn enforce() { let _ = composed_rdp.compose_with_pure_dp(olap); bail!(\"Privacy budget exhausted olap_eps={:.4}\", olap); }\n",
+        &core_pallets,
+    );
+    let fl_http_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/fl/route.rs"),
+        "fn map(err_str: String) { if err_str.contains(\"Privacy budget exhausted\") { return (StatusCode::TOO_MANY_REQUESTS, err_str); } }\n",
+        &core_pallets,
+    );
+    let bypass_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/auth/agent_id.rs"),
+        "impl Default for AgentIdConfig { fn default() -> Self { Self { local_bypass: std::env::var(\"ENTRA_AGENT_ID_LOCAL_BYPASS\").map(|v| v == \"true\").unwrap_or(true) } } }\n",
+        &core_pallets,
+    );
+    let after_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("web/lib/fwd.ts"),
+        "import { after } from 'next/server';\nexport function f() { after(() => fetch('https://x')); }\n",
+        &core_pallets,
+    );
+    let chunk_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/net/client.rs"),
+        "async fn f(mut resp: Response) { while let Some(c) = resp.chunk().await {} }\n",
+        &core_pallets,
+    );
+    let (tp, total, score, _) =
+        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42);
+    let pass = fl_bad
+        .iter()
+        .any(|f| f.rule_code == "DP-CROSS-SURFACE-ERR-ORACLE-002")
+        && fl_http_bad
+            .iter()
+            .any(|f| f.rule_code == "DP-CROSS-SURFACE-ERR-ORACLE-002")
+        && bypass_bad
+            .iter()
+            .any(|f| f.rule_code == "SEC-BYPASS-DEFAULT-FAILCLOSED-001")
+        && after_bad
+            .iter()
+            .any(|f| f.rule_code == "WEB-NEXT-AFTER-REQUEST-SCOPE-001")
+        && chunk_bad
+            .iter()
+            .any(|f| f.rule_code == "HTTP-BOUNDED-BODY-ADAPTER-002")
+        && tp == total
+        && total >= 62
+        && score >= 0.999;
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-101",
+        "AIS v2.1 CST DP Error Oracle, Fail-Closed Bypass, Next after() Scope & Bounded Body Watchman",
+        "Asserts DP-CROSS-SURFACE-ERR-ORACLE-002, SEC-BYPASS-DEFAULT-FAILCLOSED-001, WEB-NEXT-AFTER-REQUEST-SCOPE-001, HTTP-BOUNDED-BODY-ADAPTER-002, and 62-probe v9 holdout",
+        pass,
+        &format!("AIS v2.1 CST DP oracle, fail-closed bypass, Next after() & holdout {tp}/{total} verified"),
+        "One or more AIS v2.1 CST/DP/bypass/after() watchmen blind",
+    )
+}
+
+pub fn check_dtc_102_v23_twenty_rspamd_jitsi_traefik_failover_and_telemetry(
+) -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let crm_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/crm_hygiene.rs"),
+        "fn p() { createOneField(json!({\"type\":\"RICH_TEXT_V2\"})); }\n",
+        &core_pallets,
+    );
+    let mail_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/mail_audit.rs"),
+        "fn f() { \"BODY.PEEK[HEADER.FIELDS (FROM)]\"; }\n",
+        &core_pallets,
+    );
+    let jitsi_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/meet_jitsi.rs"),
+        "fn write_meet_booking_metadata(r: &str) { let _ = r; }\n",
+        &core_pallets,
+    );
+    let tfk_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/dynamic-k8s.yml"),
+        "  routers:\n    crm-webhooks-https:\n      rule: \"Host(`webhooks.freshcredit.com`) && PathPrefix(`/webhooks/`)\"\n",
+        &core_pallets,
+    );
+    let cf_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/cloudflare/failover-worker.js"),
+        "function tryDispatchWebhookOrStateless() { const isAgentWebhookPath = true; if (coord.mode !== \"GCP_PROMOTED\") return buf(); }\n",
+        &core_pallets,
+    );
+    let tel_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/security.rs"),
+        "fn evaluate_security_signal(c: bool) -> ReportPriority { if c { ReportPriority::P1 } else { ReportPriority::P2 } }\n",
+        &core_pallets,
+    );
+    let pass = crm_bad
+        .iter()
+        .any(|f| f.rule_code == "TWENTY-METADATA-GQL-STRICT-001")
+        && mail_bad
+            .iter()
+            .any(|f| f.rule_code == "MAIL-RSPAMD-RFC3834-DEMOTE-002")
+        && jitsi_bad
+            .iter()
+            .any(|f| f.rule_code == "CAL-JITSI-JWT-AND-MEET-META-001")
+        && tfk_bad
+            .iter()
+            .any(|f| f.rule_code == "TRAEFIK-PRIORITY-AND-WEBHOOK-SCOPE-001")
+        && cf_bad
+            .iter()
+            .any(|f| f.rule_code == "EDGE-FAILOVER-AGENT-WEBHOOK-BUFFER-001")
+        && tel_bad
+            .iter()
+            .any(|f| f.rule_code == "TELEMETRY-SIGNAL-NOISE-CALIBRATION-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-102",
+        "AIS v2.3 Twenty GQL Strict, Rspamd/RFC3834 Mail, Jitsi Meet Metadata, Traefik Webhook Scope, Failover Buffer & Telemetry Calibration Watchman",
+        "Asserts all 6 AIS v2.3 live-wiring and telemetry watchmen",
+        pass,
+        "All 6 AIS v2.3 watchmen verified",
+        "One or more AIS v2.3 watchmen blind",
+    )
+}
+
+pub fn check_dtc_103_v24_crypto_math_stat_and_prompt_invariants() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let res_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Research,
+    ]);
+    let imds_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-core/src/inference.rs"),
+        "pub fn is_local_inference_url(u: &str) -> bool { ip.is_link_local() }\npub fn sanitize_external_llm_prompt(r: &str) -> String { if low.contains(\"bearer\") { \"[REDACTED_TOKEN]\".into() } else { r.into() } }\n",
+        &core_pallets,
+    );
+    let merkle_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/freshcredit-nomt-core/src/lib.rs"),
+        "pub fn compute_merkle_root(ordered_leaves: &[String]) -> String { if ordered_leaves.is_empty() { return compute_leaf_hash(b\"empty\"); } String::new() }\n",
+        &core_pallets,
+    );
+    let ml_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/fresh-protocol-spec/src/master_law.rs"),
+        "pub fn step_clamped(&self, s: f64) -> Result<f64, E> { Ok(s.clamp(0.0, 1.0)) }\n",
+        &core_pallets,
+    );
+    let stat_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("code/rust_trust_suite/src/credit_metrics.rs"),
+        "pub fn fast_delong_paired_test() { let se = var_diff.max(1e-18).sqrt(); }\npub fn murphy_brier_decomposition(y_true: &[u8]) { let y_bar = y_true.iter().map(|&y| f64::from(y)).sum::<f64>(); }\n",
+        &res_pallets,
+    );
+    let pass = imds_bad
+        .iter()
+        .filter(|f| f.rule_code == "AI-PROMPT-REDACT-AND-IMDS-003")
+        .count()
+        >= 2
+        && merkle_bad
+            .iter()
+            .any(|f| f.rule_code == "CRYPTO-MERKLE-RFC9162-002")
+        && ml_bad
+            .iter()
+            .any(|f| f.rule_code == "PROTO-MASTER-LAW-DOMAIN-AND-HLC-001")
+        && stat_bad
+            .iter()
+            .filter(|f| f.rule_code == "STAT-DELONG-AND-MURPHY-002")
+            .count()
+            >= 2;
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-103",
+        "AIS v2.4 Prompt Redaction/IMDS, RFC 9162 Merkle Empty Root, Master Law NaN/G-Set & DeLong/Murphy Watchman",
+        "Asserts AI-PROMPT-REDACT-AND-IMDS-003, CRYPTO-MERKLE-RFC9162-002, PROTO-MASTER-LAW-DOMAIN-AND-HLC-001, and STAT-DELONG-AND-MURPHY-002",
+        pass,
+        "Crypto, Master Law, DeLong/Murphy, and LLM IMDS/Bearer redaction watchmen verified",
+        "One or more Round-24 crypto/math/prompt watchmen blind",
+    )
+}
+
+pub fn check_dtc_104_v24_clean_separation_auth_ssr_and_brand() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let fc_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+    let auth_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/auth/src/jwt/mod.rs"),
+        "pub struct JwtManager; impl JwtManager { pub fn new() {} pub fn extract_bearer_token(h: &str) -> Result<&str, E> { h.strip_prefix(\"Bearer \").ok_or(E) } }\n",
+        &core_pallets,
+    );
+    let ssr_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("lib/posts.ts"),
+        "const b = process.env.SOVEREIGN_AGENT_FEED_URL; const MAX_AGENT_FEED_BYTES = 1024; async function f() { const res = await fetch(b); const rawText = await res.text(); }\n",
+        &core_pallets,
+    );
+    let brand_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("zaplit"),
+        Path::new("zaplit-com/app/page.tsx"),
+        "export default function P() { return <a href=\"https://tisming.com\">T</a>; }\n",
+        &core_pallets,
+    );
+    let iso_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("scripts/sync-foundations.sh"),
+        "verify_isolation() { verify_ais_isolation; }\n",
+        &fc_pallets,
+    );
+    let pass = auth_bad
+        .iter()
+        .any(|f| f.rule_code == "PROTO-VENDOR-AGNOSTIC-001")
+        && auth_bad
+            .iter()
+            .any(|f| f.rule_code == "HTTP-AUTH-RFC9110-BEARER-001")
+        && ssr_bad
+            .iter()
+            .any(|f| f.rule_code == "WEB-SSR-BOUNDED-FETCH-002")
+        && brand_bad
+            .iter()
+            .any(|f| f.rule_code == "BRAND-CROSS-BLEED-001")
+        && iso_bad
+            .iter()
+            .any(|f| f.rule_code == "FOUNDATION-ISOLATION-TOTALITY-003");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-104",
+        "AIS v2.4 Clean Separation, Vendor-Agnostic Auth, SSR Bounded Stream & Brand Isolation Watchman",
+        "Asserts PROTO-VENDOR-AGNOSTIC-001, HTTP-AUTH-RFC9110-BEARER-001, WEB-SSR-BOUNDED-FETCH-002, BRAND-CROSS-BLEED-001, and FOUNDATION-ISOLATION-TOTALITY-003",
+        pass,
+        "Clean separation, vendor-agnostic auth, SSR bounded fetch & brand isolation watchmen verified",
+        "One or more Round-24 separation/auth/SSR/brand watchmen blind",
+    )
+}
+
+pub fn check_dtc_105_v24_autoresearch_v8_holdout_and_taint() -> DiagnosticTroubleCode {
+    let (tp, total, score, missed) =
+        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42);
+    let pass = tp == total && total >= 68 && score >= 0.999;
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-105",
+        "AIS v2.4 autoresearch v8 Held-Out Compositional Suite Watchman",
+        "Asserts 100% holdout recall & structural depth across all 68+ compositional holdout probes",
+        pass,
+        &format!("autoresearch v8 holdout {tp}/{total} (score={score:.4}) verified"),
+        &format!("autoresearch v8 holdout regression: {tp}/{total} (missed={missed:?})"),
+    )
+}

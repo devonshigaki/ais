@@ -50,6 +50,14 @@ pub(super) fn check_cross_repo_and_hpke_and_dsp(
                 "../simulator\"",
                 "../freshprotocol/",
                 "../freshprotocol\"",
+                "../agents/",
+                "../agents\"",
+                "../ais/",
+                "../ais\"",
+                "../tisming/",
+                "../tisming\"",
+                "../zaplit/",
+                "../zaplit\"",
                 "Developer/trust-stack-research-collection",
                 "../trust-stack-research-collection",
             ] {
@@ -82,6 +90,17 @@ fn check_python_hpke_sandbox_and_gina(
     content: &str,
     prod_py: &str,
     pallets: &BTreeSet<PalletKind>,
+    findings: &mut Vec<Finding>,
+) {
+    check_py_hpke_and_candidate(file, fname, content, prod_py, findings);
+    check_py_prepare_sandbox(file, rel_str, fname, prod_py, pallets, findings);
+}
+
+fn check_py_hpke_and_candidate(
+    file: &Path,
+    fname: &str,
+    content: &str,
+    prod_py: &str,
     findings: &mut Vec<Finding>,
 ) {
     if (prod_py.contains("expected_aad if expected_aad is not None else aad_bytes")
@@ -211,7 +230,26 @@ fn check_python_hpke_sandbox_and_gina(
             }
         }
     }
+}
 
+fn check_py_prepare_sandbox(
+    file: &Path,
+    rel_str: &str,
+    fname: &str,
+    prod_py: &str,
+    pallets: &BTreeSet<PalletKind>,
+    findings: &mut Vec<Finding>,
+) {
+    check_py_prepare_sandbox_core(file, fname, prod_py, findings);
+    check_py_gina_and_vault(file, rel_str, prod_py, pallets, findings);
+}
+
+fn check_py_prepare_sandbox_core(
+    file: &Path,
+    fname: &str,
+    prod_py: &str,
+    findings: &mut Vec<Finding>,
+) {
     if fname == "prepare.py"
         && prod_py.contains("def _run_candidate_sandboxed(")
         && (!prod_py.contains("addaudithook") || !prod_py.contains("__subclasses__"))
@@ -269,7 +307,15 @@ fn check_python_hpke_sandbox_and_gina(
             1,
         ));
     }
+}
 
+fn check_py_gina_and_vault(
+    file: &Path,
+    rel_str: &str,
+    prod_py: &str,
+    pallets: &BTreeSet<PalletKind>,
+    findings: &mut Vec<Finding>,
+) {
     if pallets.contains(&PalletKind::FreshCredit)
         && (rel_str.starts_with("apps/") || rel_str.starts_with("crates/"))
     {

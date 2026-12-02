@@ -8,6 +8,26 @@ pub(super) fn check_round20_rules(
     content: &str,
     findings: &mut Vec<Finding>,
 ) {
+    check_r20_edge_and_infra(file, rel_str, content, findings);
+    if !rel_str.ends_with(".rs")
+        || rel_str.contains("xtask/src/compliance/")
+        || rel_str.contains("crates/autoresearch-harness/")
+    {
+        return;
+    }
+    let prod = strip_rust_line_comments_quote_aware(content);
+    check_r20_ais_and_meet(file, rel_str, &prod, findings);
+    check_r20_dr_and_secretary(file, rel_str, &prod, findings);
+    check_r20_replay_and_consistency(file, &prod, findings);
+    check_r20_kepler_and_autoresearch(file, &prod, findings);
+}
+
+fn check_r20_edge_and_infra(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
     if rel_str.ends_with("failover-worker.js")
         && content.contains("X-Sovereign-Replay")
         && (!content.contains("verifyEdgeReplayRequest")
@@ -80,13 +100,9 @@ pub(super) fn check_round20_rules(
             1,
         ));
     }
-    if !rel_str.ends_with(".rs")
-        || rel_str.contains("xtask/src/compliance/")
-        || rel_str.contains("crates/autoresearch-harness/")
-    {
-        return;
-    }
-    let prod = strip_rust_line_comments_quote_aware(content);
+}
+
+fn check_r20_ais_and_meet(file: &Path, rel_str: &str, prod: &str, findings: &mut Vec<Finding>) {
     if rel_str.ends_with("ais-core/src/ast.rs")
         || rel_str.ends_with("ais-core/src/coverage_bleed.rs")
     {
@@ -123,6 +139,9 @@ pub(super) fn check_round20_rules(
             ));
         }
     }
+}
+
+fn check_r20_dr_and_secretary(file: &Path, rel_str: &str, prod: &str, findings: &mut Vec<Finding>) {
     if rel_str.ends_with("dr/backup.rs")
         && prod.contains("sovereign-agent-data/state")
         && (!prod.contains("sovereign_agent__")
@@ -191,6 +210,9 @@ pub(super) fn check_round20_rules(
             ));
         }
     }
+}
+
+fn check_r20_replay_and_consistency(file: &Path, prod: &str, findings: &mut Vec<Finding>) {
     if prod.contains("struct ReplayGuard")
         && prod.contains("fn with_sqlite(")
         && (!prod.contains("idx_replay_nonces_expires")
@@ -239,7 +261,10 @@ pub(super) fn check_round20_rules(
             }
         }
     }
-    for fn_body in extract_all_rust_fn_spans(&prod, None, "simulate_24h_kepler_schedule") {
+}
+
+fn check_r20_kepler_and_autoresearch(file: &Path, prod: &str, findings: &mut Vec<Finding>) {
+    for fn_body in extract_all_rust_fn_spans(prod, None, "simulate_24h_kepler_schedule") {
         if !fn_body.contains("compute_per_die_window_swing")
             || fn_body.contains("window_temps.len() > 5")
         {

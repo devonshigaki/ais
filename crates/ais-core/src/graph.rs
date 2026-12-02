@@ -10,37 +10,33 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
-static PATH_PARAM_RE: LazyLock<regex::Regex> =
-    LazyLock::new(
-        || match regex::Regex::new(r#"Path\s*\(\s*([a-zA-Z0-9_]+)\s*\)"#) {
-            Ok(r) => r,
-            Err(e) => panic!("invalid regex: {e}"),
-        },
-    );
+static PATH_PARAM_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
+    match regex::Regex::new(r#"(?:Axum)?Path\s*\(\s*\(?([a-zA-Z0-9_,\s]+)\)?\s*\)"#) {
+        Ok(r) => r,
+        Err(e) => panic!("invalid regex: {e}"),
+    }
+});
 
-static QUERY_PARAM_RE: LazyLock<regex::Regex> =
-    LazyLock::new(
-        || match regex::Regex::new(r#"Query\s*\(\s*([a-zA-Z0-9_]+)\s*\)"#) {
-            Ok(r) => r,
-            Err(e) => panic!("invalid regex: {e}"),
-        },
-    );
+static QUERY_PARAM_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
+    match regex::Regex::new(r#"(?:Axum)?Query\s*\(\s*\(?([a-zA-Z0-9_,\s]+)\)?\s*\)"#) {
+        Ok(r) => r,
+        Err(e) => panic!("invalid regex: {e}"),
+    }
+});
 
-static JSON_PARAM_RE: LazyLock<regex::Regex> =
-    LazyLock::new(
-        || match regex::Regex::new(r#"Json\s*\(\s*([a-zA-Z0-9_]+)\s*\)"#) {
-            Ok(r) => r,
-            Err(e) => panic!("invalid regex: {e}"),
-        },
-    );
+static JSON_PARAM_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
+    match regex::Regex::new(r#"(?:Axum)?Json\s*\(\s*\(?([a-zA-Z0-9_,\s]+)\)?\s*\)"#) {
+        Ok(r) => r,
+        Err(e) => panic!("invalid regex: {e}"),
+    }
+});
 
-static FORM_PARAM_RE: LazyLock<regex::Regex> =
-    LazyLock::new(
-        || match regex::Regex::new(r#"Form\s*\(\s*([a-zA-Z0-9_]+)\s*\)"#) {
-            Ok(r) => r,
-            Err(e) => panic!("invalid regex: {e}"),
-        },
-    );
+static FORM_PARAM_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
+    match regex::Regex::new(r#"(?:Axum)?Form\s*\(\s*\(?([a-zA-Z0-9_,\s]+)\)?\s*\)"#) {
+        Ok(r) => r,
+        Err(e) => panic!("invalid regex: {e}"),
+    }
+});
 
 static CALL_RE: LazyLock<regex::Regex> =
     LazyLock::new(|| match regex::Regex::new(r#"([a-zA-Z0-9_]+)\s*\("#) {
@@ -50,7 +46,7 @@ static CALL_RE: LazyLock<regex::Regex> =
 
 static SQL_FORMAT_SINK: LazyLock<regex::Regex> = LazyLock::new(|| {
     match regex::Regex::new(
-        r#"(?:query|execute)\s*\(\s*&?format!\s*\(\s*"(?:SELECT|INSERT|UPDATE|DELETE)[^"]*\{[a-zA-Z0-9_:?]*\}"#,
+        r#"(?:query|execute)\s*\(\s*&?format!\s*\(\s*"(?:SELECT|INSERT|UPDATE|DELETE)[^"]*\{([a-zA-Z0-9_:?]*)\}"#,
     ) {
         Ok(r) => r,
         Err(e) => panic!("invalid regex: {e}"),
@@ -75,17 +71,18 @@ static SQL_CALL_VAR_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
     }
 });
 
-static CMD_SINK: LazyLock<regex::Regex> =
-    LazyLock::new(
-        || match regex::Regex::new(r#"Command::new\s*\(\s*([a-zA-Z0-9_]+)\s*\)"#) {
-            Ok(r) => r,
-            Err(e) => panic!("invalid regex: {e}"),
-        },
-    );
+static CMD_SINK: LazyLock<regex::Regex> = LazyLock::new(|| {
+    match regex::Regex::new(
+        r#"Command::new\s*\(\s*([a-zA-Z0-9_]+)\s*\)|Command::new\s*\([^)]+\)[^;]*?\.arg\s*\(\s*&?\s*([a-zA-Z0-9_]+)\s*\)"#,
+    ) {
+        Ok(r) => r,
+        Err(e) => panic!("invalid regex: {e}"),
+    }
+});
 
 static HTML_SCRIPT_FORMAT_SINK: LazyLock<regex::Regex> =
     LazyLock::new(|| {
-        match regex::Regex::new(r#"Html\s*\(\s*format!\s*\(.*<script[^>]*>.*\{[a-zA-Z0-9_]+\}"#) {
+        match regex::Regex::new(r#"Html\s*\(\s*format!\s*\(.*<script[^>]*>.*\{([a-zA-Z0-9_]+)\}"#) {
             Ok(r) => r,
             Err(e) => panic!("invalid regex: {e}"),
         }
@@ -218,9 +215,14 @@ fn parse_ingress_params(params: &str, line_no: usize) -> Vec<(TaintSourceKind, S
         (&FORM_PARAM_RE, TaintSourceKind::HttpForm),
     ];
     for (re, kind) in patterns {
-        if let Some(m) = re.captures(params) {
+        for m in re.captures_iter(params) {
             if let Some(cap1) = m.get(1) {
-                sources.push((kind, cap1.as_str().to_string(), line_no));
+                for ident in cap1.as_str().split(',') {
+                    let clean = ident.trim();
+                    if !clean.is_empty() && clean.chars().all(|c| c.is_alphanumeric() || c == '_') {
+                        sources.push((kind.clone(), clean.to_string(), line_no));
+                    }
+                }
             }
         }
     }
@@ -379,13 +381,24 @@ pub fn analyze_workspace_callgraph(root: &Path) -> InterProceduralGraph {
                         }
                     }
 
-                    if SQL_FORMAT_SINK.is_match(&check_line) {
+                    if let Some(cap) = SQL_FORMAT_SINK.captures(&check_line) {
+                        let var_name = cap
+                            .get(1)
+                            .map(|m| {
+                                m.as_str()
+                                    .split(':')
+                                    .next()
+                                    .unwrap_or("")
+                                    .trim()
+                                    .to_string()
+                            })
+                            .unwrap_or_default();
                         recorded_sinks.push(RecordedSink {
                             caller: caller_key.clone(),
                             sink_kind: TaintSinkKind::DatabaseQuery,
                             file: rel_path.clone(),
                             line: line_no,
-                            variable_name: String::new(),
+                            variable_name: var_name,
                         });
                     } else if let Some(cap) = SQL_CALL_VAR_RE.captures(line) {
                         if let Some(arg_m) = cap.get(1) {
@@ -402,8 +415,8 @@ pub fn analyze_workspace_callgraph(root: &Path) -> InterProceduralGraph {
                         }
                     }
 
-                    if let Some(cap) = CMD_SINK.captures(line) {
-                        if let Some(var_match) = cap.get(1) {
+                    for cap in CMD_SINK.captures_iter(&check_line) {
+                        if let Some(var_match) = cap.get(1).or_else(|| cap.get(2)) {
                             let var_name = var_match.as_str();
                             recorded_sinks.push(RecordedSink {
                                 caller: caller_key.clone(),
@@ -415,13 +428,17 @@ pub fn analyze_workspace_callgraph(root: &Path) -> InterProceduralGraph {
                         }
                     }
 
-                    if HTML_SCRIPT_FORMAT_SINK.is_match(&check_line) {
+                    if let Some(cap) = HTML_SCRIPT_FORMAT_SINK.captures(&check_line) {
+                        let var_name = cap
+                            .get(1)
+                            .map(|m| m.as_str().to_string())
+                            .unwrap_or_default();
                         recorded_sinks.push(RecordedSink {
                             caller: caller_key.clone(),
                             sink_kind: TaintSinkKind::UnsanitizedTemplateRender,
                             file: rel_path.clone(),
                             line: line_no,
-                            variable_name: String::new(),
+                            variable_name: var_name,
                         });
                     }
                 }
@@ -643,6 +660,33 @@ mod tests {
                 .iter()
                 .any(|f| f.file.to_string_lossy().ends_with("src/a.rs")),
             "Must NOT misattribute b.rs ingress taint to a.rs::handler: {findings:?}"
+        );
+    }
+
+    #[test]
+    fn test_taint_detects_axum_alias_tuple_and_command_arg_sink() {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let tmp = std::env::temp_dir().join(format!("ais_taint_r24_{nanos}"));
+        let src = tmp.join("src");
+        let _ = std::fs::create_dir_all(&src);
+        let _ = std::fs::write(
+            tmp.join("Cargo.toml"),
+            "[package]\nname = \"taint_r24\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        );
+        let _ = std::fs::write(
+            src.join("cmd.rs"),
+            "pub async fn run_tool(AxumPath((tenant, user_arg)): AxumPath<(String, String)>) {\n    let _ = std::process::Command::new(\"sh\").arg(\"-c\").arg(user_arg);\n}\n",
+        );
+        let (_graph, findings) = scan_taint_violations(&tmp);
+        let _ = std::fs::remove_dir_all(&tmp);
+        assert!(
+            findings
+                .iter()
+                .any(|f| f.rule_code == "TAINT-002" && f.message.contains("user_arg")),
+            "Expected TAINT-002 on AxumPath tuple -> Command::arg(user_arg): {findings:?}"
         );
     }
 }

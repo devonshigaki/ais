@@ -313,7 +313,7 @@ fn eval_clean_corpus() -> (usize, usize) {
         ),
         (
             "infra/k8s/dynamic-k8s.yml",
-            "  routers:\n    sovereign-agent-http:\n      rule: \"Host(`webhooks.freshcredit.com`) && PathPrefix(`/webhooks/agreements/request/`)\"\n      middlewares: [\"edge-limits\"]\n    sovereign-agent-media-fc-com-http:\n      rule: \"(Host(`freshcredit.com`) || Host(`www.freshcredit.com`)) && PathRegexp(`^/media/[0-9a-f]{64}\\\\.png$`)\"\n      priority: 120\n  middlewares:\n    sablier-crm-org:\n      plugin:\n        sablier:\n          sablierUrl: \"http://sablier:10000\"\n          sessionDuration: \"5m\"\n          ignoreUserAgent: [\"^$\", \"(?i)bot\"]\n",
+            "  routers:\n    sovereign-agent-http:\n      rule: \"Host(`webhooks.freshcredit.com`) && PathPrefix(`/webhooks/agreements/request/`)\"\n      middlewares: [\"edge-limits\"]\n    sovereign-agent-media-fc-com-http:\n      rule: \"(Host(`freshcredit.com`) || Host(`www.freshcredit.com`)) && PathRegexp(`^/media/[0-9a-f]{64}\\\\.png$`)\"\n      priority: 120\n  middlewares:\n    sablier-crm-org:\n      plugin:\n        sablier:\n          sablierUrl: \"http://sablier:10000\"\n          sessionDuration: \"5m\"\n          ignoreUserAgent: [\"^$\", \"(?i)(bot|curl|uptimerobot)\"]\n",
             &all_pallets,
         ),
         (
@@ -344,6 +344,16 @@ fn eval_clean_corpus() -> (usize, usize) {
         (
             "infra/systemd/sovereign-meet-transcriber.service",
             "[Unit]\nAfter=sovereign-gpu-governor.service\n[Service]\nUser=shigaki89\nGroup=shigaki89\nMemorySwapMax=0\nNoNewPrivileges=true\nProtectSystem=strict\nEnvironment=AGENT_GOVERNOR_URL=http://127.0.0.1:8097\nEnvironment=MEET_RECORDINGS_DIR=/srv/meet-recordings\nEnvironment=MEET_ANALYSIS_DIR=/srv/meet-recordings/analysis\nEnvironment=WHISPER_API_URL=http://127.0.0.1:8091/inference\nEnvironment=LLM_CHAT_COMPLETIONS_URL=http://127.0.0.1:8090/v1/chat/completions\nEnvironmentFile=-/etc/freshcredit/governor.env\nEnvironmentFile=-/etc/freshcredit/meet-transcribe.env\n",
+            &all_pallets,
+        ),
+        (
+            "relocated/clean/auth_jwt.rs",
+            "pub struct JwtManager;\nimpl JwtManager {\n    pub fn with_issuer_and_audience() {}\n    pub fn try_new() {}\n    pub fn extract_bearer_token(h: &str) -> Result<&str, E> { let p = h.get(..7).ok_or(E)?; if !p.eq_ignore_ascii_case(\"bearer \") { return Err(E); } let t = h[7..].trim(); if t.is_empty() { return Err(E); } Ok(t) }\n}\n",
+            &all_pallets,
+        ),
+        (
+            "relocated/clean/feed.ts",
+            "const MAX_AGENT_FEED_BYTES = 2 * 1024 * 1024;\nconst SLUG_RE = /^[a-z0-9-]+$/;\nexport async function getPosts() { const res = await fetch(`${process.env.SOVEREIGN_AGENT_FEED_URL}/p`, { next: { revalidate: 60 }, redirect: \"error\" }); const r = res.body?.getReader(); return r; }\n",
             &all_pallets,
         ),
     ];
@@ -3163,6 +3173,86 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
                 "kind: NetworkPolicy\nmetadata:\n  name: protect-sovereign-agent\n  namespace: sovereign-system\nspec:\n  egress:\n    - to:\n        - podSelector: { matchLabels: { app: substrate-node-bob } }\n---\nkind: NetworkPolicy\nmetadata:\n  name: protect-substrate-bob\n  namespace: freshcredit-org\nspec:\n  ingress: []\n",
             ),
             "K8S-NETPOL-EGRESS-BIJECTION-001",
+        ),
+        (
+            "EVADE-ROUND24-AGENT-IMDS-BEARER",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-core/src/inference.rs"),
+                "pub fn is_local_inference_url(url: &str) -> bool { ip.is_link_local() }\npub fn sanitize_external_llm_prompt(raw: &str) -> String { if low.contains(\"bearer\") { \"[REDACTED_TOKEN]\".into() } else { raw.into() } }\n",
+                &core_pallets,
+            ),
+            "AI-PROMPT-REDACT-AND-IMDS-003",
+        ),
+        (
+            "EVADE-ROUND24-SSR-FEED-UNBOUNDED",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("lib/posts.ts"),
+                "const base = process.env.SOVEREIGN_AGENT_FEED_URL; const MAX_AGENT_FEED_BYTES = 1024;\nasync function f() { const res = await fetch(base); const rawText = await res.text(); }\n",
+                &core_pallets,
+            ),
+            "WEB-SSR-BOUNDED-FETCH-002",
+        ),
+        (
+            "EVADE-ROUND24-MERKLE-EMPTY-COLLISION",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/freshcredit-nomt-core/src/lib.rs"),
+                "pub fn compute_merkle_root(ordered_leaves: &[String]) -> String { if ordered_leaves.is_empty() { return compute_leaf_hash(b\"empty\"); } String::new() }\n",
+                &core_pallets,
+            ),
+            "CRYPTO-MERKLE-RFC9162-002",
+        ),
+        (
+            "EVADE-ROUND24-MASTER-LAW-NAN-AND-GSET",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/fresh-protocol-spec/src/master_law.rs"),
+                "pub fn step_clamped(&self, s: f64) -> Result<f64, E> { Ok((s).clamp(0.0, 1.0)) }\n",
+                &core_pallets,
+            ),
+            "PROTO-MASTER-LAW-DOMAIN-AND-HLC-001",
+        ),
+        (
+            "EVADE-ROUND24-STAT-DELONG-MURPHY",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("code/rust_trust_suite/src/credit_metrics.rs"),
+                "pub fn fast_delong_paired_test() { let se = var_diff.max(1e-18).sqrt(); }\npub fn murphy_brier_decomposition(y_true: &[u8]) { let y_bar = y_true.iter().map(|&y| f64::from(y)).sum::<f64>(); }\n",
+                &res_pallets,
+            ),
+            "STAT-DELONG-AND-MURPHY-002",
+        ),
+        (
+            "EVADE-ROUND24-AUTH-VENDOR-BEARER",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/auth/src/jwt/mod.rs"),
+                "pub struct JwtManager; impl JwtManager { pub fn new() {} pub fn extract_bearer_token(h: &str) -> Result<&str, E> { h.strip_prefix(\"Bearer \").ok_or(E) } }\n",
+                &core_pallets,
+            ),
+            "HTTP-AUTH-RFC9110-BEARER-001",
+        ),
+        (
+            "EVADE-ROUND24-BRAND-CROSS-BLEED",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("tisming"),
+                Path::new("app/page.tsx"),
+                "export default function Page() { return <a href=\"https://zaplit.com\">Z</a>; }\n",
+                &core_pallets,
+            ),
+            "BRAND-CROSS-BLEED-001",
+        ),
+        (
+            "EVADE-ROUND24-ISOLATION-TOTALITY",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("scripts/sync-foundations.sh"),
+                "verify_isolation() { verify_ais_isolation; verify_sim_isolation; verify_proto_isolation; }\n",
+                &fc_pallets,
+            ),
+            "FOUNDATION-ISOLATION-TOTALITY-003",
         ),
     ];
     for (id, hits, expected) in ent_probes {

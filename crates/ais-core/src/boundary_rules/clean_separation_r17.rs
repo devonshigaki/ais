@@ -1,4 +1,7 @@
-use super::{make_finding, strip_rust_line_comments_quote_aware};
+use super::{
+    extract_all_rust_fn_spans, extract_all_rust_fn_spans_containing, make_finding,
+    strip_rust_line_comments_quote_aware, ts_calls_fn, ts_fn_bodies_calling,
+};
 use crate::findings::{Finding, Severity};
 use std::collections::HashSet;
 use std::path::Path;
@@ -35,14 +38,14 @@ pub(super) fn check_round17_rules(
 }
 
 fn check_dp_cross_surface_sybil_preflight(file: &Path, prod: &str, findings: &mut Vec<Finding>) {
-    if prod.contains("resolve_canonical_subjects_tx") {
-        let before_commit = prod
+    for fn_body in extract_all_rust_fn_spans_containing(prod, "resolve_canonical_subjects_tx") {
+        let before_commit = fn_body
             .split("commit_durable_budget_tx")
             .next()
-            .unwrap_or(prod);
-        let leaks = prod.contains("Canonical cohort size {}")
-            || prod.contains("for tenant {did}")
-            || prod.contains("for tenant {clean_did}");
+            .unwrap_or(&fn_body);
+        let leaks = fn_body.contains("Canonical cohort size {}")
+            || fn_body.contains("for tenant {did}")
+            || fn_body.contains("for tenant {clean_did}");
         if before_commit.contains("canon_cohort.len() < min_canonical_k") || leaks {
             findings.push(make_finding(
                 "DP-CROSS-SURFACE-SYBIL-PREFLIGHT-001",
@@ -51,38 +54,61 @@ fn check_dp_cross_surface_sybil_preflight(file: &Path, prod: &str, findings: &mu
                 file.to_path_buf(),
                 1,
             ));
+            break;
         }
     }
-    if prod.contains("fn validate_tenant_budget_cap(")
-        && (prod.contains("for tenant '{canon}'") || prod.contains("Current spent: {current_spent"))
+    if (prod.contains("Canonical cohort size {}")
+        || prod.contains("for tenant {did}")
+        || prod.contains("for tenant {clean_did}"))
+        && !findings
+            .iter()
+            .any(|f| f.rule_code == "DP-CROSS-SURFACE-SYBIL-PREFLIGHT-001")
     {
         findings.push(make_finding(
             "DP-CROSS-SURFACE-SYBIL-PREFLIGHT-001",
             Severity::Critical,
-            "MCP validate_tenant_budget_cap must redact canonical user_id and per-tenant spend from errors",
+            "OLAP budget errors must redact canonical DIDs and cohort sizes",
             file.to_path_buf(),
             1,
         ));
     }
-    if prod.contains("canonical_cohort_count") && prod.contains("reserve_privacy_budget") {
-        let pre_idx = prod.find("reserve_privacy_budget_no_query_increment_with_preflight");
-        let canon_idx = prod.find(".canonical_cohort_count(");
-        if !matches!((pre_idx, canon_idx), (Some(p), Some(c)) if p < c) {
+    for fn_body in extract_all_rust_fn_spans(prod, None, "validate_tenant_budget_cap") {
+        if fn_body.contains("for tenant '{canon}'")
+            || fn_body.contains("Current spent: {current_spent")
+        {
             findings.push(make_finding(
                 "DP-CROSS-SURFACE-SYBIL-PREFLIGHT-001",
                 Severity::Critical,
-                "MCP dataplane must preflight and debit threshold epsilon before canonical_cohort_count",
+                "MCP validate_tenant_budget_cap must redact canonical user_id and per-tenant spend from errors",
                 file.to_path_buf(),
                 1,
             ));
+            break;
+        }
+    }
+    for fn_body in extract_all_rust_fn_spans_containing(prod, "canonical_cohort_count") {
+        if fn_body.contains("reserve_privacy_budget") {
+            let pre_idx = fn_body.find("reserve_privacy_budget_no_query_increment_with_preflight");
+            let canon_idx = fn_body.find(".canonical_cohort_count(");
+            if !matches!((pre_idx, canon_idx), (Some(p), Some(c)) if p < c) {
+                findings.push(make_finding(
+                    "DP-CROSS-SURFACE-SYBIL-PREFLIGHT-001",
+                    Severity::Critical,
+                    "MCP dataplane must preflight and debit threshold epsilon before canonical_cohort_count",
+                    file.to_path_buf(),
+                    1,
+                ));
+                break;
+            }
         }
     }
 }
 
 fn check_dp_explicit_cohort_reduction(file: &Path, prod: &str, findings: &mut Vec<Finding>) {
-    if let Some(sec) = prod.split("fn split_olap_dp_epsilons(").nth(1) {
-        let body: String = sec.chars().take(400).collect();
-        if !body.contains("split_dp_epsilons_nanos") || body.contains("(eps * 0.20).max(1e-6)") {
+    for fn_body in extract_all_rust_fn_spans(prod, None, "split_olap_dp_epsilons") {
+        if !fn_body.contains("split_dp_epsilons_nanos")
+            || fn_body.contains("(eps * 0.20).max(1e-6)")
+        {
             findings.push(make_finding(
                 "DP-EXPLICIT-COHORT-REDUCTION-001",
                 Severity::Critical,
@@ -90,11 +116,12 @@ fn check_dp_explicit_cohort_reduction(file: &Path, prod: &str, findings: &mut Ve
                 file.to_path_buf(),
                 1,
             ));
+            break;
         }
     }
-    if let Some(sec) = prod.split("fn evaluate_k_anonymity_and_dp(").nth(1) {
-        let body: String = sec.chars().take(1600).collect();
-        if body.contains("m.successful_leaves < 5") || body.contains("noisy.round().max(5.0)") {
+    for fn_body in extract_all_rust_fn_spans(prod, None, "evaluate_k_anonymity_and_dp") {
+        if fn_body.contains("m.successful_leaves < 5") || fn_body.contains("noisy.round().max(5.0)")
+        {
             findings.push(make_finding(
                 "DP-EXPLICIT-COHORT-REDUCTION-001",
                 Severity::Critical,
@@ -102,11 +129,11 @@ fn check_dp_explicit_cohort_reduction(file: &Path, prod: &str, findings: &mut Ve
                 file.to_path_buf(),
                 1,
             ));
+            break;
         }
     }
-    if let Some(sec) = prod.split("fn dp_reduce_sum(").nth(1) {
-        let body: String = sec.chars().take(600).collect();
-        if !body.contains(".clamp(-max_sum, max_sum)") {
+    for fn_body in extract_all_rust_fn_spans(prod, None, "dp_reduce_sum") {
+        if !fn_body.contains(".clamp(-max_sum, max_sum)") {
             findings.push(make_finding(
                 "DP-EXPLICIT-COHORT-REDUCTION-001",
                 Severity::Critical,
@@ -114,6 +141,7 @@ fn check_dp_explicit_cohort_reduction(file: &Path, prod: &str, findings: &mut Ve
                 file.to_path_buf(),
                 1,
             ));
+            break;
         }
     }
 }
@@ -130,7 +158,15 @@ fn check_plaid_verifier_unified_002(
     {
         return;
     }
-    if prod.contains("PLAID_WEBHOOK_VERIFICATION_DISABLED")
+    let has_missing_delegation =
+        extract_all_rust_fn_spans(prod, None, "verify_plaid_webhook_headers")
+            .into_iter()
+            .any(|fn_body| {
+                !fn_body.contains("verify_plaid_webhook_jwt_header(")
+                    && !fn_body.contains("verify_plaid_webhook_jwt_with_client_header(")
+            });
+    if has_missing_delegation
+        || prod.contains("PLAID_WEBHOOK_VERIFICATION_DISABLED")
         || prod.contains("struct PlaidJwk")
         || prod.contains("struct PlaidWebhookClaims")
         || prod.contains("struct PlaidJwkResponse")
@@ -172,7 +208,8 @@ fn check_web_form_and_agreements_r17(
     findings: &mut Vec<Finding>,
 ) {
     let is_web_surface = rel_str.contains("/website/")
-        || rel_str.starts_with("relocated/web/")
+        || rel_str.contains("relocated/web/")
+        || rel_str.contains("/api/")
         || content.contains("@shared/lib/");
     if is_web_surface
         && rel_str.ends_with("/api/contact/route.ts")
@@ -186,34 +223,36 @@ fn check_web_form_and_agreements_r17(
             1,
         ));
     }
+    let is_tsx = rel_str.ends_with(".tsx");
     if content.contains("SOVEREIGN_AGENT_FORM_URL")
         && (is_web_surface || content.contains("createTwentyCrmService"))
         && !rel_str.ends_with("sovereign-form-forwarder.ts")
-        && (content.contains("createHmac(") || !content.contains("forwardSovereignFormWebhook"))
+        && (ts_calls_fn(content, is_tsx, "createHmac")
+            || !ts_calls_fn(content, is_tsx, "forwardSovereignFormWebhook"))
     {
         findings.push(make_finding(
             "WEB-FORM-SHARED-FORWARDER-001",
             Severity::High,
-            "Website form routes must use shared forwardSovereignFormWebhook instead of cloning inline HMAC fetchers",
+            "Website form routes must invoke shared forwardSovereignFormWebhook instead of cloning inline HMAC fetchers",
             file.to_path_buf(),
             1,
         ));
     }
-    let is_lead_route = rel_str.ends_with("calculator-lead/route.ts")
-        || rel_str.ends_with("launch-signup/route.ts")
-        || rel_str.ends_with("partner-application/route.ts")
-        || rel_str.ends_with("provider-application/route.ts");
-    if is_lead_route
-        && content.contains("createTwentyCrmService")
-        && !content.contains("forwardSovereignFormWebhook")
-    {
-        findings.push(make_finding(
-            "WEB-FORM-SHARED-FORWARDER-001",
-            Severity::High,
-            "CRM lead route must forward submissions via shared forwardSovereignFormWebhook",
-            file.to_path_buf(),
-            1,
-        ));
+    let is_route_handler = rel_str.ends_with("/route.ts") || rel_str.ends_with("/route.tsx");
+    if is_route_handler && !rel_str.ends_with("/api/contact/route.ts") {
+        let crm_fns = ts_fn_bodies_calling(content, is_tsx, "createTwentyCrmService");
+        if crm_fns
+            .iter()
+            .any(|fn_body| !ts_calls_fn(fn_body, is_tsx, "forwardSovereignFormWebhook"))
+        {
+            findings.push(make_finding(
+                "WEB-FORM-SHARED-FORWARDER-001",
+                Severity::High,
+                "CRM route handler must invoke shared forwardSovereignFormWebhook inside the handler body",
+                file.to_path_buf(),
+                1,
+            ));
+        }
     }
     if rel_str.ends_with("agreements.ts")
         && content.contains("CONVERSATIONAL_FORM_URLS")

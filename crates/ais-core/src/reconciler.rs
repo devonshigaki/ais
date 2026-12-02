@@ -186,6 +186,21 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("CONSISTENCY-FENCED-RELEASE")
         || rule_code.starts_with("KEPLER-PER-DIE-SLEW-FENCEPOST")
         || rule_code.starts_with("AUTORESEARCH-MULTISEED-HOLDOUT")
+        || rule_code.starts_with("TWENTY-METADATA-GQL-STRICT")
+        || rule_code.starts_with("MAIL-RSPAMD-RFC3834-DEMOTE")
+        || rule_code.starts_with("CAL-JITSI-JWT-AND-MEET-META")
+        || rule_code.starts_with("TRAEFIK-PRIORITY-AND-WEBHOOK-SCOPE")
+        || rule_code.starts_with("EDGE-FAILOVER-AGENT-WEBHOOK-BUFFER")
+        || rule_code.starts_with("TELEMETRY-SIGNAL-NOISE-CALIBRATION")
+        || rule_code.starts_with("BRAND-CROSS-BLEED")
+        || rule_code.starts_with("PROTO-VENDOR-AGNOSTIC")
+        || rule_code.starts_with("HTTP-AUTH-RFC9110-BEARER")
+        || rule_code.starts_with("AI-PROMPT-REDACT-AND-IMDS")
+        || rule_code.starts_with("WEB-SSR-BOUNDED-FETCH")
+        || rule_code.starts_with("CRYPTO-MERKLE-RFC9162")
+        || rule_code.starts_with("PROTO-MASTER-LAW-DOMAIN-AND-HLC")
+        || rule_code.starts_with("STAT-DELONG-AND-MURPHY")
+        || rule_code.starts_with("FOUNDATION-ISOLATION-TOTALITY")
         || rule_code.starts_with("SH-HEREDOC-BARE-CONF")
         || rule_code.starts_with("SRV-DEPLOY-CGROUP-CRI")
         || rule_code.starts_with("SRV-GOV-BOUNDED")
@@ -642,6 +657,21 @@ mod tests {
             "CAL-SIGNED-WEBHOOK-AND-CANCEL-REVOKE-001",
             "FOUNDATION-GIT-REV-FRESHNESS-003",
             "SRV-WEBSITE-DEPLOY-CGROUP-001",
+            "TWENTY-METADATA-GQL-STRICT-001",
+            "MAIL-RSPAMD-RFC3834-DEMOTE-002",
+            "CAL-JITSI-JWT-AND-MEET-META-001",
+            "TRAEFIK-PRIORITY-AND-WEBHOOK-SCOPE-001",
+            "EDGE-FAILOVER-AGENT-WEBHOOK-BUFFER-001",
+            "TELEMETRY-SIGNAL-NOISE-CALIBRATION-001",
+            "BRAND-CROSS-BLEED-001",
+            "PROTO-VENDOR-AGNOSTIC-001",
+            "HTTP-AUTH-RFC9110-BEARER-001",
+            "AI-PROMPT-REDACT-AND-IMDS-003",
+            "WEB-SSR-BOUNDED-FETCH-002",
+            "CRYPTO-MERKLE-RFC9162-002",
+            "PROTO-MASTER-LAW-DOMAIN-AND-HLC-001",
+            "STAT-DELONG-AND-MURPHY-002",
+            "FOUNDATION-ISOLATION-TOTALITY-003",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

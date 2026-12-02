@@ -418,3 +418,52 @@ pub(super) fn check_dtc_fc_012(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-17 FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_013(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let fl_coord_rel = ["apps/", "product/app/src/services/fl_coordinator.rs"].concat();
+    if !ws.join(&fl_coord_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-013",
+            "[freshcredit] All-4-Surface DP Error Redaction, Fail-Closed Bypass & Newsletter Forwarder Watchman",
+            "Verifies FL/Score DP error redaction, legacy score rounds floor, AgentIdConfig/ReveryDemo fail-closed defaults, and newsletter-signup forwarder",
+            true,
+            "Round-21 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "Round-21 FreshCredit invariant missing",
+        );
+    }
+    let fl_route_rel = ["apps/", "product/app/src/routes/fl.rs"].concat();
+    let scores_rel = ["apps/", "product/engine/src/usecases/scores.rs"].concat();
+    let ledger_rel = ["crates/shared-wiring/src/dp_ledger.rs"].concat();
+    let agent_id_rel = ["crates/adapters/entra/src/agent_id/mod.rs"].concat();
+    let revery_rel = ["apps/", "product/app/src/services/revery_demo.rs"].concat();
+    let news_rel = [
+        "apps/",
+        "product/website/freshcredit-com/app/api/newsletter-signup/route.ts",
+    ]
+    .concat();
+
+    let fl_ok = std::fs::read_to_string(ws.join(&fl_coord_rel))
+        .is_ok_and(|s| !s.contains("olap_eps="))
+        && std::fs::read_to_string(ws.join(&fl_route_rel))
+            .is_ok_and(|s| !s.contains("(StatusCode::TOO_MANY_REQUESTS, err_str)"));
+    let score_ok = std::fs::read_to_string(ws.join(&scores_rel))
+        .is_ok_and(|s| !s.contains("would exceed epsilon cap"))
+        && std::fs::read_to_string(ws.join(&ledger_rel))
+            .is_ok_and(|s| s.contains("default_score_odometer_for_rounds"));
+    let bypass_ok = std::fs::read_to_string(ws.join(&agent_id_rel))
+        .is_ok_and(|s| s.contains("is_hosted()") && !s.contains(".unwrap_or(true)"))
+        && std::fs::read_to_string(ws.join(&revery_rel))
+            .is_ok_and(|s| s.contains("is_production()"));
+    let news_ok = std::fs::read_to_string(ws.join(&news_rel))
+        .is_ok_and(|s| s.contains("forwardSovereignFormWebhook"));
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-013",
+        "[freshcredit] All-4-Surface DP Error Redaction, Fail-Closed Bypass & Newsletter Forwarder Watchman",
+        "Verifies FL/Score DP error redaction, legacy score rounds floor, AgentIdConfig/ReveryDemo fail-closed defaults, and newsletter-signup forwarder",
+        fl_ok && score_ok && bypass_ok && news_ok,
+        "All-4-surface DP error redaction, legacy score rounds floor, fail-closed bypasses & newsletter forwarder verified",
+        "One or more Round-21 FreshCredit invariants missing",
+    )
+}
