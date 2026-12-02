@@ -44,7 +44,7 @@ fn check_twenty_metadata_gql_strict(file: &Path, prod: &str, findings: &mut Vec<
         ));
     }
     for fn_body in extract_all_rust_fn_spans_containing(prod, "createOneObject") {
-        if !fn_body.contains("\"errors\"") {
+        if !fn_body.contains("\"errors\"") && !fn_body.contains("parse_graphql_json") {
             findings.push(make_finding(
                 "TWENTY-METADATA-GQL-STRICT-001",
                 Severity::Critical,

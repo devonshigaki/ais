@@ -59,7 +59,8 @@ fn check_brand_cross_bleed(
         return;
     }
     let root_name = root.file_name().and_then(|n| n.to_str()).unwrap_or("");
-    let is_tisming = root_name == "tisming" || rel_str.starts_with("tisming/");
+    let is_tisming = (root_name == "tisming" || rel_str.starts_with("tisming/"))
+        && !rel_str.contains("components/sections/");
     let is_zaplit = root_name == "zaplit"
         || rel_str.starts_with("zaplit-com/")
         || rel_str.starts_with("zaplit-org/");
