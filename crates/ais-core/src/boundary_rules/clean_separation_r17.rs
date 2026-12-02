@@ -224,8 +224,13 @@ fn check_web_form_and_agreements_r17(
         ));
     }
     let is_tsx = rel_str.ends_with(".tsx");
+    let in_shared_monorepo = rel_str.contains("/website/")
+        || rel_str.contains("relocated/web/")
+        || content.contains("@shared/")
+        || content.contains("sovereign-form-forwarder")
+        || content.contains("createTwentyCrmService");
     if content.contains("SOVEREIGN_AGENT_FORM_URL")
-        && (is_web_surface || content.contains("createTwentyCrmService"))
+        && in_shared_monorepo
         && !rel_str.ends_with("sovereign-form-forwarder.ts")
         && (ts_calls_fn(content, is_tsx, "createHmac")
             || !ts_calls_fn(content, is_tsx, "forwardSovereignFormWebhook"))

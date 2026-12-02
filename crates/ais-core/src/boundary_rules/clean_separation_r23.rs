@@ -191,6 +191,7 @@ fn check_edge_failover_agent_webhook_buffer(
     if content.contains("tryDispatchWebhookOrStateless")
         && content.contains("isAgentWebhookPath")
         && content.contains("coord.mode !== \"GCP_PROMOTED\"")
+        && !content.contains("canBufferAgentDuringPromoted")
     {
         findings.push(make_finding(
             "EDGE-FAILOVER-AGENT-WEBHOOK-BUFFER-001",

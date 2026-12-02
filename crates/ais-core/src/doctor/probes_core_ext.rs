@@ -4014,3 +4014,56 @@ pub fn check_dtc_105_v24_autoresearch_v8_holdout_and_taint() -> DiagnosticTroubl
         &format!("autoresearch v8 holdout regression: {tp}/{total} (missed={missed:?})"),
     )
 }
+
+pub fn check_dtc_106_v25_x402_nullifier_holm_and_cst_precision() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let x402_hex_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/pay/proof.rs"),
+        "impl PaymentProof { fn replay_key(&self) -> String { match self { Self::Arc { tx_hash, .. } => format!(\"arc:{tx_hash}\") } } }\n",
+        &core_pallets,
+    );
+    let x402_err_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/mcp/x402.rs"),
+        "async fn claim_proof_single_use_tx() -> Result<(), (&'static str, String)> { Err((\"database_error\", format!(\"failed: {e}\"))) }\n",
+        &core_pallets,
+    );
+    let ab_holm_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/ab/analytics.rs"),
+        "fn summarize_ab_test_rows(r: Vec<R>) { let _ = msprt_always_valid_p_value(1, 0, 1, 0, 0.01); }\n",
+        &core_pallets,
+    );
+    let sibling_bypass_tn = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/cfg/flags.rs"),
+        "fn from_env() -> Flags { Flags { auth_bypass: std::env::var(\"BYPASS\").unwrap_or(false), other: std::env::var(\"OTHER\").unwrap_or(true) } }\n",
+        &core_pallets,
+    );
+    let (tp, total, score, _) =
+        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42);
+    let pass = x402_hex_bad
+        .iter()
+        .any(|f| f.rule_code == "X402-MULTI-ALIAS-NULLIFIER-ATOMIC-001")
+        && x402_err_bad
+            .iter()
+            .any(|f| f.rule_code == "SEC-X402-DB-ERR-REDACT-001")
+        && ab_holm_bad
+            .iter()
+            .any(|f| f.rule_code == "STAT-AB-CONTROL-CASE-AND-HOLM-001")
+        && !sibling_bypass_tn
+            .iter()
+            .any(|f| f.rule_code == "SEC-BYPASS-DEFAULT-FAILCLOSED-001")
+        && tp == total
+        && total >= 78
+        && score >= 0.999;
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-106",
+        "AIS v2.5 x402 Multi-Alias Nullifier, Holm Multi-Arm & CST Bypass Precision Watchman",
+        "Asserts X402-MULTI-ALIAS-NULLIFIER-ATOMIC-001, SEC-X402-DB-ERR-REDACT-001, STAT-AB-CONTROL-CASE-AND-HOLM-001, sibling-field bypass TN, and 78-probe v12 holdout",
+        pass,
+        &format!("AIS v2.5 x402 nullifier, Holm FWER, CST precision & holdout {tp}/{total} verified"),
+        "One or more AIS v2.5 watchmen or CST precision checks failed",
+    )
+}

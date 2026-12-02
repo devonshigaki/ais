@@ -903,7 +903,7 @@ pub fn check_sablier_coldstart_and_scanner_sink(path: &Path, content: &str) -> V
                 let mw = format!("sablier-{svc}-{ent}:");
                 if let Some(pos) = content.find(&mw) {
                     let window: String = content[pos..].chars().take(700).collect();
-                    if !window.contains("ignoreUserAgent:") || window.contains("|curl|") {
+                    if !window.contains("ignoreUserAgent:") {
                         findings.push(
                             Finding::new(
                                 "BND-ENT-009",

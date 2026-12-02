@@ -82,6 +82,10 @@ fn is_test_or_vendor(rel_str: &str) -> bool {
         || lower.contains("crates/ais-core/src/boundary_rules")
         || lower.ends_with("crates/ais-core/src/autoresearch_scanner.rs")
         || lower.ends_with("crates/ais-core/src/autoresearch_holdout.rs")
+        || lower == "tests.rs"
+        || lower == "test.rs"
+        || lower.ends_with("/tests.rs")
+        || lower.ends_with("/test.rs")
         || lower.ends_with("_test.rs")
         || lower.ends_with("_tests.rs")
         || lower.ends_with(".test.ts")

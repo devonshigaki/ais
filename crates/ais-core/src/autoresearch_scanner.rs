@@ -356,6 +356,16 @@ fn eval_clean_corpus() -> (usize, usize) {
             "const MAX_AGENT_FEED_BYTES = 2 * 1024 * 1024;\nconst SLUG_RE = /^[a-z0-9-]+$/;\nexport async function getPosts() { const res = await fetch(`${process.env.SOVEREIGN_AGENT_FEED_URL}/p`, { next: { revalidate: 60 }, redirect: \"error\" }); const r = res.body?.getReader(); return r; }\n",
             &all_pallets,
         ),
+        (
+            "relocated/clean/x402_nullifier.rs",
+            "pub struct PaymentProof { pub tx_hash: String }\nimpl PaymentProof { pub fn replay_key(&self) -> String { format!(\"arc:{}\", self.tx_hash.trim().to_ascii_lowercase()) } }\npub async fn verify_and_consume_x402_proof(db: &Db) -> Result<(), (&'static str, String)> { let conn = db.hardened_conn().await.map_err(|_| (\"database_error\", \"unavailable\".into()))?; let _tx = conn.transaction_with_behavior(TransactionBehavior::Immediate).await; Ok(()) }\n",
+            &all_pallets,
+        ),
+        (
+            "relocated/clean/ab_holm.rs",
+            "fn summarize_ab_test_rows(rows: Vec<Row>) { let p = msprt_always_valid_p_value(10, 1, 10, 2, 0.01); let _adj = holm_adjust_p_values(&[p]); }\n",
+            &all_pallets,
+        ),
     ];
 
     let mut false_positives = 0usize;

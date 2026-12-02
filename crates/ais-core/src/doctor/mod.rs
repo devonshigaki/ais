@@ -217,6 +217,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext::check_dtc_103_v24_crypto_math_stat_and_prompt_invariants(),
         probes_core_ext::check_dtc_104_v24_clean_separation_auth_ssr_and_brand(),
         probes_core_ext::check_dtc_105_v24_autoresearch_v8_holdout_and_taint(),
+        probes_core_ext::check_dtc_106_v25_x402_nullifier_holm_and_cst_precision(),
     ] {
         report.record(dtc);
     }
@@ -274,6 +275,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_freshcredit::check_dtc_fc_011(root),
             pallet_freshcredit::check_dtc_fc_012(root),
             pallet_freshcredit::check_dtc_fc_013(root),
+            pallet_freshcredit::check_dtc_fc_014(root),
         ] {
             report.record(dtc);
         }
@@ -317,7 +319,7 @@ mod tests {
             "Core DTCs failed: {:?}",
             report.dtcs
         );
-        assert_eq!(report.passed_tests, 103);
+        assert_eq!(report.passed_tests, 104);
         assert!(!report
             .dtcs
             .iter()
@@ -342,6 +344,6 @@ mod tests {
             "All-pallet DTCs failed: {:?}",
             report.dtcs
         );
-        assert_eq!(report.passed_tests, 161);
+        assert_eq!(report.passed_tests, 163);
     }
 }

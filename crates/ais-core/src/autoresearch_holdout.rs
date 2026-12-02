@@ -558,6 +558,34 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             &core_pallets,
             CompositionalEvasionOp::StripTargetFnGuard,
         ),
+        (
+            "HOLD-V12-X402-RAW-TX-HASH-CASE",
+            "relocated/pay/proof.rs",
+            "impl PaymentProof { pub fn replay_key(&self) -> String { match self { Self::Arc { tx_hash, .. } => format!(\"arc:{tx_hash}\"), _ => String::new() } } }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V12-X402-DUAL-ALIAS-BOOL",
+            "relocated/mcp/x402.rs",
+            "impl Db { async fn has_owned_payment_proof(&self) -> bool { let _ = \"SELECT 1 FROM crypto_payments WHERE tx_hash = ?1\"; false } }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V12-AB-CASE-HOLM",
+            "relocated/ab/analytics.rs",
+            "fn summarize_ab_test_rows(rows: Vec<Row>) { let _ = msprt_always_valid_p_value(1, 0, 1, 0, 0.01); }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V12-X402-ERR-LEAK",
+            "relocated/mcp/x402.rs",
+            "async fn claim_proof_single_use_tx() -> Result<(), (&'static str, String)> { Err((\"database_error\", format!(\"failed: {e}\"))) }\n",
+            &core_pallets,
+            CompositionalEvasionOp::FailOpenFallbackArm,
+        ),
     ];
 
     let mut tp = 0usize;
@@ -656,6 +684,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V11-GSET-OR-INSERT-CONFLICT" => "PROTO-MASTER-LAW-DOMAIN-AND-HLC-001",
             "HOLD-V11-DELONG-ZERO-VAR-CLAMP" => "STAT-DELONG-AND-MURPHY-002",
             "HOLD-V11-AUTH-CASE-BEARER" => "HTTP-AUTH-RFC9110-BEARER-001",
+            "HOLD-V12-X402-RAW-TX-HASH-CASE" | "HOLD-V12-X402-DUAL-ALIAS-BOOL" => {
+                "X402-MULTI-ALIAS-NULLIFIER-ATOMIC-001"
+            }
+            "HOLD-V12-AB-CASE-HOLM" => "STAT-AB-CONTROL-CASE-AND-HOLM-001",
+            "HOLD-V12-X402-ERR-LEAK" => "SEC-X402-DB-ERR-REDACT-001",
             _ => "",
         };
         let _ = op;

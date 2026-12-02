@@ -467,3 +467,51 @@ pub(super) fn check_dtc_fc_013(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-21 FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_014(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let mcp_x402_rel = ["apps/", "product/mcp/src/db/x402.rs"].concat();
+    if !ws.join(&mcp_x402_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-014",
+            "[freshcredit] Cross-Surface x402 Dual-Alias/Hex-Case Nullifier & Holm A/B Watchman",
+            "Verifies x402 hex-case normalization, dual-alias atomic receipt persistence, and Holm-adjusted multi-arm A/B significance",
+            true,
+            "Round-22 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "Round-22 FreshCredit invariant missing",
+        );
+    }
+    let pg_rel = "crates/engine-ports/src/domain/payment_gateway/mod.rs";
+    let wf_rel = ["apps/", "product/mcp/src/tools/workflows.rs"].concat();
+    let ab_rel = ["apps/", "product/engine/src/usecases/ab_testing.rs"].concat();
+    let analytics_rel = [
+        "apps/",
+        "product/app/src/routes/business/offers/analytics.rs",
+    ]
+    .concat();
+
+    let x402_ok = std::fs::read_to_string(ws.join(&mcp_x402_rel)).is_ok_and(|s| {
+        s.contains("resolve_owned_payment_nullifiers_tx")
+            && s.contains("LOWER(tx_hash)")
+            && s.contains("verify_and_consume_x402_with_integration_receipt")
+            && s.contains("hardened_conn")
+    }) && std::fs::read_to_string(ws.join(pg_rel))
+        .is_ok_and(|s| s.contains("to_ascii_lowercase"))
+        && std::fs::read_to_string(ws.join(&wf_rel)).is_ok_and(|s| {
+            s.contains("verify_and_consume_x402_with_integration_receipt")
+                && !s.contains("record_service_integration(\n")
+        });
+    let ab_ok = std::fs::read_to_string(ws.join(&ab_rel))
+        .is_ok_and(|s| s.contains("is_control_variant") && s.contains("holm_adjust_p_values"))
+        && std::fs::read_to_string(ws.join(&analytics_rel))
+            .is_ok_and(|s| s.contains("holm_adjust_p_values"));
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-014",
+        "[freshcredit] Cross-Surface x402 Dual-Alias/Hex-Case Nullifier & Holm A/B Watchman",
+        "Verifies x402 hex-case normalization, dual-alias atomic receipt persistence, and Holm-adjusted multi-arm A/B significance",
+        x402_ok && ab_ok,
+        "Cross-surface x402 dual-alias/hex-case nullifier & Holm A/B invariants verified",
+        "One or more Round-22 FreshCredit x402 or Holm A/B invariants missing",
+    )
+}

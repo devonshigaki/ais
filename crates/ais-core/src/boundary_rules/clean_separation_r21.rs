@@ -79,18 +79,75 @@ fn check_dp_cross_surface_err_oracle_and_legacy_floor(
     }
 }
 
-fn check_bypass_default_failclosed(file: &Path, prod: &str, findings: &mut Vec<Finding>) {
-    for fn_body in extract_all_rust_fn_spans_containing(prod, "unwrap_or(true)") {
-        if fn_body.contains("BYPASS") || fn_body.contains("VERIFICATION_DISABLED") {
-            findings.push(make_finding(
-                "SEC-BYPASS-DEFAULT-FAILCLOSED-001",
-                Severity::Critical,
-                "Bypass/verification-disable env vars must never default to unwrap_or(true)",
-                file.to_path_buf(),
-                1,
-            ));
-            break;
+fn rust_node_has_bypass_unwrap_or_true(node: tree_sitter::Node<'_>, bytes: &[u8]) -> bool {
+    if node.kind() == "call_expression" {
+        let is_unwrap_or = node.child_by_field_name("function").and_then(|f| {
+            if f.kind() == "field_expression" {
+                f.child_by_field_name("field")
+                    .and_then(|fld| fld.utf8_text(bytes).ok())
+            } else {
+                None
+            }
+        }) == Some("unwrap_or");
+        let is_true_arg = node
+            .child_by_field_name("arguments")
+            .and_then(|a| a.utf8_text(bytes).ok())
+            .is_some_and(|txt| txt.trim() == "(true)");
+        if is_unwrap_or && is_true_arg {
+            if let Ok(call_txt) = node.utf8_text(bytes) {
+                if call_txt.contains("BYPASS") || call_txt.contains("VERIFICATION_DISABLED") {
+                    return true;
+                }
+            }
         }
+    }
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        if rust_node_has_bypass_unwrap_or_true(child, bytes) {
+            return true;
+        }
+    }
+    false
+}
+
+fn has_bypass_unwrap_or_true_cst(prod: &str) -> bool {
+    if !prod.contains("unwrap_or(true)")
+        || (!prod.contains("BYPASS") && !prod.contains("VERIFICATION_DISABLED"))
+    {
+        return false;
+    }
+    thread_local! {
+        static RUST_BYPASS_PARSER: std::cell::RefCell<Option<tree_sitter::Parser>> =
+            const { std::cell::RefCell::new(None) };
+    }
+    RUST_BYPASS_PARSER.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        if slot.is_none() {
+            let mut p = tree_sitter::Parser::new();
+            if p.set_language(&tree_sitter_rust::language()).is_err() {
+                return false;
+            }
+            *slot = Some(p);
+        }
+        let Some(parser) = slot.as_mut() else {
+            return false;
+        };
+        let Some(tree) = parser.parse(prod, None) else {
+            return false;
+        };
+        rust_node_has_bypass_unwrap_or_true(tree.root_node(), prod.as_bytes())
+    })
+}
+
+fn check_bypass_default_failclosed(file: &Path, prod: &str, findings: &mut Vec<Finding>) {
+    if has_bypass_unwrap_or_true_cst(prod) {
+        findings.push(make_finding(
+            "SEC-BYPASS-DEFAULT-FAILCLOSED-001",
+            Severity::Critical,
+            "Bypass/verification-disable env vars must never default to unwrap_or(true)",
+            file.to_path_buf(),
+            1,
+        ));
     }
     for fn_body in extract_all_rust_fn_spans(prod, Some("AgentIdConfig"), "default") {
         if !fn_body.contains("is_hosted()") || fn_body.contains("unwrap_or(true)") {
