@@ -1234,6 +1234,7 @@ fn check_v1_2_rust_rules(file: &Path, rel_str: &str, content: &str, findings: &m
                     || span.contains("verify_agreements_webhook")
                     || span.contains("verify_documenso_webhook")
                     || span.contains("verify_github_webhook_with_replay")
+                    || span.contains("verify_cal_webhook")
                     || (span.contains("ReplayGuard") && span.contains("verify_"));
                 if !has_auth {
                     missing_per_fn_auth = true;
@@ -1253,7 +1254,8 @@ fn check_v1_2_rust_rules(file: &Path, rel_str: &str, content: &str, findings: &m
             && !prod.contains("verify_forms_webhook")
             && !prod.contains("verify_agreements_webhook")
             && !prod.contains("verify_documenso_webhook")
-            && !prod.contains("verify_github_webhook_with_replay"))
+            && !prod.contains("verify_github_webhook_with_replay")
+            && !prod.contains("verify_cal_webhook"))
             || missing_per_fn_auth;
         if missing_body_limit || has_fail_open_env || has_raw_cmp || missing_replay {
             findings.push(make_finding(
