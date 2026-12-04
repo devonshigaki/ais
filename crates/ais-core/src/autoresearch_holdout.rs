@@ -1244,6 +1244,97 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             &core_pallets,
             CompositionalEvasionOp::StripTargetFnGuard,
         ),
+        (
+            "HOLD-V29-DID-FULL-LOWERCASE",
+            "holdout_r41_did.rs",
+            "pub(crate) fn canonicalize_did(raw: &str) -> String { raw.trim().to_ascii_lowercase() }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V29-JWS-HS256-DOWNGRADE",
+            "holdout_r41_jws.rs",
+            "pub fn validate_presentation_cryptography_with_context() { match alg { \"HS256\" => verify_hs256(), _ => Ok(()) } }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V29-FK-SWALLOW-OK",
+            "holdout_r41_fk.rs",
+            "pub async fn connect_hardened() { if let Err(e) = try_enable_foreign_keys(&conn).await { return Ok(conn); } }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V29-USE-CLIENT-DAL",
+            "holdout_r41_web.tsx",
+            "'use client';\nimport { sanitizeSafeHref } from '@shared/lib/agent-feed';\n",
+            &core_pallets,
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V29-X402-TTL-DELETE",
+            "holdout_r41_ttl.rs",
+            "async fn cleanup_sessions() { self.conn.execute(\"DELETE FROM x402_consumed_proofs\", ()).await; }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V29-AB-SMALL-CTRL",
+            "holdout_r41_ab.rs",
+            "fn find_sequential_winner_with_allocations() { if control_impressions == 0 { return None; } }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V29-DOCKER-TARGET-OVERRIDE",
+            "holdout_r41/Dockerfile.api",
+            "FROM ${DEPS_IMAGE} AS builder\nENV CARGO_TARGET_DIR=/app/target-api\n",
+            &core_pallets,
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V29-AIS-SCAN-RUSTFMT",
+            "holdout_r41_ais_cli.rs",
+            "fn run_scan() { let ok = pot_ok && quality_gates_ok; }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V30-APOLLO-DISCARD-AND-UNVETTED",
+            "holdout_r42_apollo.rs",
+            "pub async fn finish_lead_outbound_sweep() { let _ = store.claim_pending_tasks(\"lead\", 5); }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V30-FORMS-WAKE-BEFORE-VET",
+            "holdout_r42_forms.rs",
+            "async fn webhook_forms() { let _ = persist_form_to_twenty_crm().await; }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V30-POSTHOG-SOCIAL-GAP",
+            "holdout_r42_analytics.rs",
+            "pub async fn fetch_posthog_hogql_for_project() { let url = \"https://us.i.posthog.com/api/projects/@current/query/\"; }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V30-BANDIT-GOODHART-LEAK",
+            "holdout_r42_bandit.rs",
+            "impl EntityCell { pub fn prune_stale_rows(&self) { let _ = self.store.prune_old_bandit_and_cal(0); } }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V30-MAIL-SIEVE-AND-SEC-TRASH",
+            "holdout_r42_sec_imap.rs",
+            "pub(crate) fn should_trash_secretary_garbage(is_authorized_team: bool) -> bool { true }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
     ];
 
     let mut tp = 0usize;
@@ -1450,6 +1541,20 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V28-BYPASS-SECRETARY-CRM" => "SECRETARY-CRM-SOLE-MEDIATOR-001",
             "HOLD-V28-WEBHOOK-ECHO" => "TWENTY-WEBHOOK-ECHO-GUARD-001",
             "HOLD-V28-CRM-DEDUP" => "CRM-REPORT-IDEMPOTENT-DEDUP-001",
+            "HOLD-V29-DID-FULL-LOWERCASE" => "DID-W3C-CASE-AND-SINGLE-SOURCE-001",
+            "HOLD-V29-JWS-HS256-DOWNGRADE" => "JWS-RFC8725-ALG-AND-SECRET-ISOLATION-001",
+            "HOLD-V29-FK-SWALLOW-OK" => "DB-CONNECT-HARDENED-FAIL-CLOSED-002",
+            "HOLD-V29-USE-CLIENT-DAL" => "WEB-CLIENT-SERVER-DAL-SEPARATION-001",
+            "HOLD-V29-X402-TTL-DELETE" => "TTL-LIVE-SCHEMA-AND-NULLIFIER-IMMUTABILITY-001",
+            "HOLD-V29-AB-SMALL-CTRL" => "STAT-AB-CTRL-FLOOR-AND-AGG-002",
+            "HOLD-V29-DOCKER-TARGET-OVERRIDE" => "DOCKER-CHEF-TARGET-CACHE-PARITY-001",
+            "HOLD-V29-AIS-SCAN-RUSTFMT" => "AIS-MCP-AND-SCAN-PARITY-002",
+            "HOLD-V30-APOLLO-DISCARD-AND-UNVETTED" | "HOLD-V30-FORMS-WAKE-BEFORE-VET" => {
+                "APOLLO-ENRICH-WRITEBACK-001"
+            }
+            "HOLD-V30-POSTHOG-SOCIAL-GAP" => "LEAD-ANALYTICS-CLOSED-LOOP-001",
+            "HOLD-V30-BANDIT-GOODHART-LEAK" => "BANDIT-CAUSAL-REWARD-PURITY-001",
+            "HOLD-V30-MAIL-SIEVE-AND-SEC-TRASH" => "MAIL-GARBAGE-TRASH-SIEVE-001",
             _ => "",
         };
         let _ = op;
