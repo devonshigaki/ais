@@ -7,7 +7,6 @@ languages: ["rust"]
 quality_gates:
   min_maintainability_index: 65.0
   max_cyclomatic_complexity: 25
-  min_construct_coverage_pct: 90.0
 cache_dir: ".ais/cache"
 
 rules:

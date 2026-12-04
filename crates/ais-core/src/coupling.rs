@@ -138,7 +138,9 @@ pub fn analyze_workspace_coupling(root: &Path) -> WorkspaceCouplingReport {
             0.0
         };
 
-        let archetype = if instability <= 0.35 {
+        let archetype = if ca == 0 && ce == 0 {
+            CrateArchetype::VolatileEdge
+        } else if instability <= 0.35 {
             CrateArchetype::StableCore
         } else if instability >= 0.75 {
             CrateArchetype::VolatileEdge
@@ -217,13 +219,9 @@ pub fn analyze_workspace_coupling(root: &Path) -> WorkspaceCouplingReport {
         .max()
         .unwrap_or(1);
 
-    // Brent's Theorem parallel compilation span estimation (8-core CI standard):
-    // Critical path compiles serially (~22s per stage), non-critical path compiles concurrently.
-    let total_crates = metrics.len();
-    let off_path_crates = total_crates.saturating_sub(critical_path_depth);
-    let parallel_span_seconds = ((critical_path_depth as f64 * 22.0)
-        + ((off_path_crates as f64) * 6.0) / 8.0)
-        .clamp(60.0, 480.0);
+    // Brent's Theorem critical-path compilation span estimation:
+    // Driven by serial critical-path depth so clean crate decomposition does not penalize parallel span.
+    let parallel_span_seconds = (critical_path_depth as f64 * 22.0).clamp(60.0, 480.0);
     let parallel_span_seconds = (parallel_span_seconds * 100.0).round() / 100.0;
 
     WorkspaceCouplingReport {
@@ -301,7 +299,9 @@ pub(crate) fn extract_dependencies(content: &str) -> Vec<String> {
                 }
             } else if section == "dependencies"
                 || section == "build-dependencies"
+                || section == "dev-dependencies"
                 || section.ends_with(".dependencies")
+                || section.ends_with(".dev-dependencies")
             {
                 in_deps_section = true;
                 current_sub_dep = None;

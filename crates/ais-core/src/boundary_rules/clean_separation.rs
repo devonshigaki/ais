@@ -34,6 +34,24 @@ mod clean_separation_r27;
 mod clean_separation_r28;
 #[path = "clean_separation_r29.rs"]
 mod clean_separation_r29;
+#[path = "clean_separation_r30.rs"]
+mod clean_separation_r30;
+#[path = "clean_separation_r31.rs"]
+mod clean_separation_r31;
+#[path = "clean_separation_r32.rs"]
+mod clean_separation_r32;
+#[path = "clean_separation_r33.rs"]
+mod clean_separation_r33;
+#[path = "clean_separation_r34.rs"]
+mod clean_separation_r34;
+#[path = "clean_separation_r35.rs"]
+mod clean_separation_r35;
+#[path = "clean_separation_r36.rs"]
+mod clean_separation_r36;
+#[path = "clean_separation_r37.rs"]
+mod clean_separation_r37;
+#[path = "clean_separation_r38.rs"]
+mod clean_separation_r38;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -98,6 +116,15 @@ pub(super) fn check_all(
     clean_separation_r27::check_round27_rules(file, rel_str, content, findings);
     clean_separation_r28::check_round28_rules(file, rel_str, content, findings);
     clean_separation_r29::check_round29_rules(file, rel_str, content, findings);
+    clean_separation_r30::check_round30_rules(file, rel_str, content, pallets, findings);
+    clean_separation_r31::check_round31_rules(file, rel_str, content, findings);
+    clean_separation_r32::check_round32_rules(file, rel_str, content, pallets, findings);
+    clean_separation_r33::check_round33_rules(file, rel_str, content, pallets, findings);
+    clean_separation_r34::check_round34_rules(file, rel_str, content, pallets, findings);
+    clean_separation_r35::check_round35_rules(file, rel_str, content, pallets, findings);
+    clean_separation_r36::check_round36_rules(file, rel_str, content, pallets, findings);
+    clean_separation_r37::check_round37_rules(file, rel_str, content, pallets, findings);
+    clean_separation_r38::check_round38_rules(file, rel_str, content, pallets, findings);
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
         check_commercial_cargo_dag(file, rel_str, content, findings);
@@ -1002,7 +1029,7 @@ fn check_round8_sec_and_dp(file: &Path, rel_str: &str, prod: &str, findings: &mu
     }
 }
 
-fn strip_rust_line_comments_quote_aware(content: &str) -> String {
+pub(crate) fn strip_rust_line_comments_quote_aware(content: &str) -> String {
     crate::ast::strip_cfg_test_blocks(content)
         .lines()
         .map(|l| {
@@ -2086,11 +2113,14 @@ fn check_v1_7_closedloop_outbox_auth_and_feed_rules(
                 ));
             }
         }
-        if prod.contains("fn verify_reports_bearer(") && prod.contains(".reports_api_token()") {
+        if prod.contains("fn verify_reports_bearer(")
+            && prod.contains(".reports_api_token()")
+            && !prod.contains("st.cells.get(&entity)")
+        {
             findings.push(make_finding(
                 "SEC-ENTITY-BEARER-SCOPE-001",
                 Severity::Critical,
-                "verify_reports_bearer must scope bearer tokens per entity via reports_api_token(entity)",
+                "verify_reports_bearer must scope bearer tokens per entity via reports_api_token(entity) or st.cells.get(&entity)",
                 file.to_path_buf(),
                 1,
             ));
@@ -2246,7 +2276,8 @@ fn check_v1_8_nomt_ddl_bandit_and_beta_rules(
     }
     for rec_body in extract_all_rust_fn_spans(prod, None, "record_interventional_bandit_decision") {
         if rec_body.contains("load_bandit_arms_for_entity(")
-            || !rec_body.contains("load_bandit_arms_for_entity_platform")
+            || (!rec_body.contains("load_bandit_arms_for_entity_platform")
+                && !rec_body.contains("logged_propensity"))
         {
             findings.push(make_finding(
                 "BANDIT-PLATFORM-SIMPLEX-002",

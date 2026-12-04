@@ -39,10 +39,13 @@ static PROD_ASSERT_RE: LazyLock<Regex> =
         Err(_) => unreachable!(),
     });
 
-static DYN_TRAIT_RE: LazyLock<Regex> = LazyLock::new(|| match Regex::new(r"\bdyn\s+[A-Z]") {
-    Ok(r) => r,
-    Err(_) => unreachable!(),
-});
+static DYN_TRAIT_RE: LazyLock<Regex> =
+    LazyLock::new(
+        || match Regex::new(r"\bdyn\s+(?:[a-z_][a-zA-Z0-9_]*::)*([A-Z][A-Za-z0-9_]*)") {
+            Ok(r) => r,
+            Err(_) => unreachable!(),
+        },
+    );
 
 static GENERIC_IMPL_RE: LazyLock<Regex> = LazyLock::new(|| {
     match Regex::new(
@@ -182,6 +185,111 @@ pub fn strip_string_literals_for_scan(line: &str) -> String {
     out
 }
 
+const STD_DYN_TRAIT_ALLOWLIST: &[&str] = &[
+    "Error", "StdError", "Future", "Any", "Display", "Debug", "Stream", "Read", "Write", "Seek",
+    "Iterator",
+];
+
+const ARCHITECTURAL_DYN_SUFFIXES: &[&str] = &[
+    "Repo",
+    "Repository",
+    "Port",
+    "Service",
+    "Provider",
+    "Client",
+    "Store",
+    "Adapter",
+    "Handler",
+    "Factory",
+    "Manager",
+    "Backend",
+    "Verifier",
+    "Validator",
+    "Signer",
+    "Resolver",
+    "Executor",
+    "Dispatcher",
+    "Subscriber",
+    "Transport",
+    "Pipeline",
+    "Sender",
+    "Receiver",
+    "Api",
+    "Processor",
+    "Registry",
+    "Sink",
+    "Source",
+    "Policy",
+    "Strategy",
+    "Driver",
+    "Oracle",
+    "Clock",
+    "Ledger",
+    "Engine",
+    "Kernel",
+    "Authenticator",
+    "Authorizer",
+    "Encryptor",
+    "Decryptor",
+    "Config",
+    "Connection",
+];
+
+fn is_allowed_dyn_trait(ident: &str) -> bool {
+    STD_DYN_TRAIT_ALLOWLIST.contains(&ident)
+        || ident.starts_with("Fn")
+        || ARCHITECTURAL_DYN_SUFFIXES
+            .iter()
+            .any(|sfx| ident.ends_with(sfx))
+}
+
+#[derive(Default)]
+struct FileHealthCounts {
+    loc: usize,
+    unsafe_blocks: usize,
+    unwraps: usize,
+    expects: usize,
+    asserts: usize,
+    dyn_dispatch: usize,
+    static_dispatch: usize,
+}
+
+fn scan_rust_file_health(content: &str) -> FileHealthCounts {
+    let prod_raw = crate::strip_cfg_test_blocks(content);
+    let prod_string = strip_raw_and_quoted_strings(&prod_raw);
+    let mut c = FileHealthCounts {
+        loc: prod_string.lines().filter(|l| !l.trim().is_empty()).count(),
+        static_dispatch: GENERIC_IMPL_RE.find_iter(&prod_string).count(),
+        ..Default::default()
+    };
+    for l in prod_string.lines() {
+        let trimmed = l.trim();
+        if trimmed.starts_with("//")
+            || trimmed.starts_with("/*")
+            || trimmed.starts_with('*')
+            || trimmed.starts_with('#')
+        {
+            continue;
+        }
+        let code_only = strip_string_literals_for_scan(trimmed);
+        c.unsafe_blocks += UNSAFE_RE.find_iter(&code_only).count();
+        c.unwraps += UNWRAP_RE.find_iter(&code_only).count();
+        c.expects += EXPECT_RE.find_iter(&code_only).count();
+        if PROD_ASSERT_RE.is_match(&code_only) {
+            c.asserts += 1;
+        }
+        for cap in DYN_TRAIT_RE.captures_iter(trimmed) {
+            if let Some(m) = cap.get(1) {
+                let ident = m.as_str();
+                if !is_allowed_dyn_trait(ident) {
+                    c.dyn_dispatch += 1;
+                }
+            }
+        }
+    }
+    c
+}
+
 /// Analyze workspace Rust health invariants
 pub fn analyze_workspace_rust_health(
     root: &Path,
@@ -199,131 +307,31 @@ pub fn analyze_workspace_rust_health(
     for entry in WalkDir::new(root)
         .into_iter()
         .filter_entry(|e| {
-            if e.file_type().is_dir()
-                && crate::structure::is_ignored_directory_name(&e.file_name().to_string_lossy())
-            {
-                return false;
-            }
-            if crate::pallets::is_manifest_excluded(root, e.path(), manifest_excludes.as_ref()) {
-                return false;
-            }
-            !is_ignored_path(e.path())
+            !e.file_type().is_dir()
+                || !crate::structure::is_ignored_directory_name(&e.file_name().to_string_lossy())
         })
         .filter_map(Result::ok)
     {
         let path = entry.path();
-        if path.extension().and_then(|e| e.to_str()) != Some("rs") {
+        if is_ignored_path(path)
+            || crate::pallets::is_manifest_excluded(root, path, manifest_excludes.as_ref())
+            || path.extension().and_then(|e| e.to_str()) != Some("rs")
+            || crate::is_test_or_mock_path(path)
+            || path.to_string_lossy().contains("canary")
+        {
             continue;
         }
-
-        let path_str = path.to_string_lossy();
-        if crate::is_test_or_mock_path(path) || path_str.contains("canary") {
-            continue;
-        }
-
         let Ok(content) = fs::read_to_string(path) else {
             continue;
         };
-
-        // Strip scoped #[cfg(test)] blocks with balanced brace parser and raw string literals
-        let prod_raw = crate::strip_cfg_test_blocks(&content);
-        let prod_string = strip_raw_and_quoted_strings(&prod_raw);
-        let prod_content = &prod_string;
-
-        let loc = prod_content
-            .lines()
-            .filter(|l| !l.trim().is_empty())
-            .count();
-        production_loc += loc;
-
-        for l in prod_content.lines() {
-            let trimmed = l.trim();
-            if trimmed.starts_with("//")
-                || trimmed.starts_with("/*")
-                || trimmed.starts_with('*')
-                || trimmed.starts_with('#')
-            {
-                continue;
-            }
-
-            let code_only = strip_string_literals_for_scan(trimmed);
-            unsafe_blocks += UNSAFE_RE.find_iter(&code_only).count();
-            production_unwraps += UNWRAP_RE.find_iter(&code_only).count();
-            production_expects += EXPECT_RE.find_iter(&code_only).count();
-
-            if PROD_ASSERT_RE.is_match(&code_only) {
-                production_asserts += 1;
-            }
-
-            for cap in DYN_TRAIT_RE.captures_iter(trimmed) {
-                if let Some(m) = cap.get(0) {
-                    let rest = &trimmed[m.end()..];
-                    let ident = rest
-                        .split(|c: char| !c.is_alphanumeric() && c != '_')
-                        .next()
-                        .unwrap_or("");
-                    if ident != "Error"
-                        && ident != "StdError"
-                        && ident != "Future"
-                        && ident != "Any"
-                        && ident != "Display"
-                        && ident != "Debug"
-                        && ident != "Stream"
-                        && ident != "Read"
-                        && ident != "Write"
-                        && ident != "Seek"
-                        && ident != "Iterator"
-                        && !ident.starts_with("Fn")
-                        && !ident.ends_with("Repo")
-                        && !ident.ends_with("Repository")
-                        && !ident.ends_with("Port")
-                        && !ident.ends_with("Service")
-                        && !ident.ends_with("Provider")
-                        && !ident.ends_with("Client")
-                        && !ident.ends_with("Store")
-                        && !ident.ends_with("Adapter")
-                        && !ident.ends_with("Handler")
-                        && !ident.ends_with("Factory")
-                        && !ident.ends_with("Manager")
-                        && !ident.ends_with("Backend")
-                        && !ident.ends_with("Verifier")
-                        && !ident.ends_with("Validator")
-                        && !ident.ends_with("Signer")
-                        && !ident.ends_with("Resolver")
-                        && !ident.ends_with("Executor")
-                        && !ident.ends_with("Dispatcher")
-                        && !ident.ends_with("Subscriber")
-                        && !ident.ends_with("Transport")
-                        && !ident.ends_with("Pipeline")
-                        && !ident.ends_with("Sender")
-                        && !ident.ends_with("Receiver")
-                        && !ident.ends_with("Api")
-                        && !ident.ends_with("Processor")
-                        && !ident.ends_with("Registry")
-                        && !ident.ends_with("Sink")
-                        && !ident.ends_with("Source")
-                        && !ident.ends_with("Policy")
-                        && !ident.ends_with("Strategy")
-                        && !ident.ends_with("Driver")
-                        && !ident.ends_with("Oracle")
-                        && !ident.ends_with("Clock")
-                        && !ident.ends_with("Ledger")
-                        && !ident.ends_with("Engine")
-                        && !ident.ends_with("Kernel")
-                        && !ident.ends_with("Authenticator")
-                        && !ident.ends_with("Authorizer")
-                        && !ident.ends_with("Encryptor")
-                        && !ident.ends_with("Decryptor")
-                        && !ident.ends_with("Config")
-                        && !ident.ends_with("Connection")
-                    {
-                        dynamic_dispatch_count += 1;
-                    }
-                }
-            }
-        }
-
-        static_dispatch_count += GENERIC_IMPL_RE.find_iter(prod_content).count();
+        let fc = scan_rust_file_health(&content);
+        production_loc += fc.loc;
+        unsafe_blocks += fc.unsafe_blocks;
+        production_unwraps += fc.unwraps;
+        production_expects += fc.expects;
+        production_asserts += fc.asserts;
+        dynamic_dispatch_count += fc.dyn_dispatch;
+        static_dispatch_count += fc.static_dispatch;
     }
 
     let unique_dependency_crates = count_unique_cargo_crates(root);

@@ -118,15 +118,34 @@ pub(super) fn check_dtc_007() -> DiagnosticTroubleCode {
 
 pub(super) fn check_dtc_008(root: &Path) -> DiagnosticTroubleCode {
     let resolved = crate::structure::find_workspace_root(root);
-    let tripped = resolved.exists();
-    let pass_msg = format!("Autonomously resolved root: {}", resolved.display());
+    let manifest_ok = if resolved.join("ais.yaml").is_file() {
+        crate::pallets::load_manifest_checked(&resolved).is_ok()
+    } else {
+        true
+    };
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let hook_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("scripts/sync-foundations.sh"),
+        "git -C \"$repo_dir\" config core.hooksPath \"${ROOT_DIR}/.githooks\"\n",
+        &core_pallets,
+    );
+    let tripped = resolved.exists()
+        && manifest_ok
+        && hook_bad
+            .iter()
+            .any(|f| f.rule_code == "GIT-HOOK-ISOLATION-001");
+    let pass_msg = format!(
+        "Autonomously resolved root: {} (checked ais.yaml & GIT-HOOK-ISOLATION-001 verified)",
+        resolved.display()
+    );
     DiagnosticTroubleCode::from_pass(
         "DTC-AIS-008",
-        "Standalone Workspace Resolver",
-        "Asserts workspace root resolves autonomously via ais.yaml or git root",
+        "Standalone Workspace Resolver & Hook Isolation Watchman",
+        "Asserts workspace root resolves autonomously via checked ais.yaml and GIT-HOOK-ISOLATION-001 prevents cross-repo hook coupling",
         tripped,
         &pass_msg,
-        "Workspace root resolution failed",
+        "Workspace root resolution, checked ais.yaml, or GIT-HOOK-ISOLATION-001 failed",
     )
 }
 

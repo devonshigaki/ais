@@ -121,6 +121,30 @@ fn parse_cargo_mutants_outcomes(val: &serde_json::Value) -> Option<(u64, u64)> {
     None
 }
 
+fn is_outcomes_complete(outcomes_path: &Path, val: &serde_json::Value) -> bool {
+    let Some(arr) = val.get("outcomes").and_then(|v| v.as_array()) else {
+        return true;
+    };
+    let tested_mutants = arr
+        .iter()
+        .filter(|item| item.get("scenario").and_then(|s| s.get("Mutant")).is_some())
+        .count();
+    let Some(parent) = outcomes_path.parent() else {
+        return false;
+    };
+    let mutants_json = parent.join("mutants.json");
+    if mutants_json.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(&mutants_json) {
+            if let Ok(all_mutants) = serde_json::from_str::<Vec<serde_json::Value>>(&raw) {
+                if !all_mutants.is_empty() && tested_mutants < all_mutants.len() {
+                    return false;
+                }
+            }
+        }
+    }
+    tested_mutants > 0
+}
+
 fn is_outcomes_fresh(root: &Path, outcomes_path: &Path, val: &serde_json::Value) -> bool {
     let Ok(out_mtime) = std::fs::metadata(outcomes_path).and_then(|m| m.modified()) else {
         return false;
@@ -348,7 +372,9 @@ pub fn analyze_mutation_coverage(root: &Path) -> MutationAnalysisReport {
         if mutants_path.is_file() {
             if let Ok(content) = std::fs::read_to_string(mutants_path) {
                 if let Ok(val) = serde_json::from_str::<serde_json::Value>(&content) {
-                    if !is_outcomes_fresh(root, mutants_path, &val) {
+                    if !is_outcomes_fresh(root, mutants_path, &val)
+                        || !is_outcomes_complete(mutants_path, &val)
+                    {
                         saw_stale_outcomes = true;
                         continue;
                     }
@@ -648,5 +674,36 @@ mod tests {
             corpus.contains("beta()"),
             "string literal '}}}}' must not truncate mod tests: {corpus}"
         );
+    }
+
+    #[test]
+    fn test_partial_mutants_outcomes_rejected_when_incomplete() {
+        let dir = std::env::temp_dir().join(format!("ais_mut_partial_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("mkdir");
+        let out_p = dir.join("outcomes.json");
+        let mut_p = dir.join("mutants.json");
+        std::fs::write(
+            &mut_p,
+            serde_json::json!([{"name": "m1"}, {"name": "m2"}, {"name": "m3"}]).to_string(),
+        )
+        .expect("write mutants");
+        let partial_val = serde_json::json!({
+            "outcomes": [
+                { "scenario": "Baseline", "summary": "Success" },
+                { "scenario": { "Mutant": { "name": "m1" } }, "summary": "CaughtMutant" }
+            ]
+        });
+        assert!(!is_outcomes_complete(&out_p, &partial_val));
+        let full_val = serde_json::json!({
+            "outcomes": [
+                { "scenario": "Baseline", "summary": "Success" },
+                { "scenario": { "Mutant": { "name": "m1" } }, "summary": "CaughtMutant" },
+                { "scenario": { "Mutant": { "name": "m2" } }, "summary": "CaughtMutant" },
+                { "scenario": { "Mutant": { "name": "m3" } }, "summary": "CaughtMutant" }
+            ]
+        });
+        assert!(is_outcomes_complete(&out_p, &full_val));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

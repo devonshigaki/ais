@@ -57,11 +57,19 @@ fn check_clean_sep_7repo_totality(
                 1,
             ));
         }
-        if rel_str == "ais.yaml" && content.contains("packages/vscode-shim") {
+        if rel_str == "ais.yaml"
+            && (content.contains("packages/vscode-shim")
+                || content.lines().any(|l| {
+                    matches!(
+                        l.trim(),
+                        "- \"packages\"" | "- 'packages'" | "- packages" | "- \"packages/**\""
+                    )
+                }))
+        {
             findings.push(make_finding(
                 "CLEAN-SEP-7REPO-TOTALITY-001",
                 Severity::High,
-                "agents/ais.yaml must not exclude packages/vscode-shim/** from SEC-IPC-SOCKET-001 scanning",
+                "agents/ais.yaml must not exclude packages or packages/vscode-shim/** from SEC-IPC-SOCKET-001 scanning",
                 file.to_path_buf(),
                 1,
             ));

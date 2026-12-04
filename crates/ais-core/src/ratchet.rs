@@ -166,7 +166,7 @@ pub struct RatchetPayload {
     pub goals: BTreeMap<String, f64>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MetricEvaluation {
     pub name: String,
     pub current: f64,
@@ -181,7 +181,7 @@ pub struct MetricEvaluation {
     pub tier: GoalTier,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MetricStatus {
     Held,
     Improved,

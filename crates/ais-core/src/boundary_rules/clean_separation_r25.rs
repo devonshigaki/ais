@@ -25,7 +25,9 @@ pub(super) fn check_round25_rules(
 
 fn check_x402_multi_alias_nullifier_atomic(file: &Path, prod: &str, findings: &mut Vec<Finding>) {
     for fn_body in extract_all_rust_fn_spans(prod, None, "replay_key") {
-        if (fn_body.contains("Self::Arc") || fn_body.contains("Self::Substrate"))
+        if (fn_body.contains("Self::Arc")
+            || fn_body.contains("Self::Substrate")
+            || fn_body.contains("tx_hash"))
             && !fn_body.contains("to_ascii_lowercase")
         {
             findings.push(make_finding(

@@ -36,6 +36,13 @@ pub struct ScannerAutoresearchReport {
     pub precision: f64,
     pub score: f64,
     pub elapsed_ms: f64,
+    pub holdout_co_edited: bool,
+    #[serde(default)]
+    pub live_workspace_tp: usize,
+    #[serde(default)]
+    pub live_workspace_total: usize,
+    #[serde(default)]
+    pub live_workspace_fp: usize,
     pub missed_probes: Vec<EvasionProbeResult>,
 }
 
@@ -53,7 +60,7 @@ fn eval_clean_corpus() -> (usize, usize) {
         PalletKind::Research,
         PalletKind::SovereignSrv,
     ]);
-    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+    let _res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
     let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
 
     let c_mjs = [
@@ -70,6 +77,7 @@ fn eval_clean_corpus() -> (usize, usize) {
         "product/website/freshcredit-com/app/api/newsletter-signup/route.ts",
     ]
     .concat();
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
     let clean_cases: &[(&str, &str, &BTreeSet<PalletKind>)] = &[
         (
             "code/tools/autoresearch/prepare.py",
@@ -158,7 +166,7 @@ fn eval_clean_corpus() -> (usize, usize) {
         ),
         (
             "crates/shigaki-srv/src/cf.rs",
-            "fn check_token_workers_only_blast_radius() {}\nasync fn run_cf_deploy_worker_async() { let _ = (\"/content\", \"main_module\", \"BUILTIN_WORKER_SCRIPT_SHA256\", \"cf_worker_deployed.sha256\"); }\n",
+            "fn check_token_workers_only_blast_radius() {}\nasync fn run_cf_deploy_worker_async() { let _ = (\"/content\", \"main_module\", \"BUILTIN_WORKER_SCRIPT_SHA256\", \"cf_worker_deployed.sha256\", \"verify_live_worker_provenance\"); }\n",
             &all_pallets,
         ),
         (
@@ -384,6 +392,31 @@ fn eval_clean_corpus() -> (usize, usize) {
         (
             "relocated/clean/osv_mail_audit_v28.rs",
             "pub fn classify_osv_advisory(v: &Value) -> (ReportPriority, &'static str) { if v.get(\"withdrawn\").is_some() { return (ReportPriority::P3, \"WITHDRAWN\"); } let _ = v[\"affected\"][0][\"database_specific\"][\"informational\"].as_str(); let _ = \"CVSS_V4\"; (ReportPriority::P2, \"HIGH\") }\npub async fn scan_osv_batch(c: &Client) -> Result<Env, String> { let _ = (ReportPriority::P3, classify_osv_advisory(&json!({}))); Ok(Env::default()) }\npub fn is_automated_sender_or_header(from: &str, list_unsub: bool, precedence: &str, x_spam: &str) -> bool { list_unsub || !precedence.is_empty() || !x_spam.is_empty() || normalize_leetspeak(from).contains(\"noreply\") || is_spoofed_brand_or_unaligned(from) }\npub fn classify_entity_mailboxes(inbox: &[Msg]) -> Audit { let mut cold_alias_outreach = Vec::new(); cold_alias_outreach.clear(); Audit::default() }\n",
+            &all_pallets,
+        ),
+        (
+            "relocated/clean/cellgemma_perturbation.py",
+            "CELLGEMMA_REVISION_SHA = '6212145e0131d3744171739ea5232afc6aaa7c76'\nMODEL = 'google/cellgemma-e4b'\nSTATUS = ('EXPRESSED', 'INDETERMINATE_ZERO_BASAL')\nEPI = 'IN_SILICO_HYPOTHESIS'\nMEAN_SHIFT = 'mean_delta_global'\n",
+            &res_pallets,
+        ),
+        (
+            "relocated/clean/sim_core_genome.rs",
+            "impl Genome { pub fn isolation_resilience(&self) -> f32 { self.get_trait(22) } pub fn default_susceptibility(&self) -> f32 { 0.6 + self.get_trait(23) * 0.3 } pub fn cooperation_tendency(&self) -> f32 { self.get_trait(24) } pub fn risk_tolerance(&self) -> f32 { self.get_trait(15) } pub fn emotion_sensitivity(&self) -> f32 { self.get_trait(25) + 0.5 } }\n",
+            &all_pallets,
+        ),
+        (
+            "relocated/clean/cellgemma_contract.py",
+            "CELLGEMMA_REVISION_SHA = '6212145e0131d3744171739ea5232afc6aaa7c76'\nMODEL = 'google/cellgemma-e4b'\nSTATUS = ('EXPRESSED', 'INDETERMINATE_ZERO_BASAL')\nEPI = 'IN_SILICO_HYPOTHESIS'\nMEAN_SHIFT = 'mean_delta_global'\nclass ExpressionDecoder:\n    pass\nclass CellGemmaRunner:\n    def _load(self):\n        self._tokenizer.add_eos_token('<turn|>')\n    def load_decoder_and_controls(self):\n        return [g.upper() for g in genes]\ndef reconstruct_stage2_residual():\n    task_oh = [0.0] * 7 + [1.0]\n    return task_oh\n",
+            &res_pallets,
+        ),
+        (
+            "relocated/clean/sim-service/src/router.rs",
+            "async fn sim_service_auth_middleware(auth: SimAuthState, req: Request, next: Next) { if auth.fail_closed { return Err(StatusCode::SERVICE_UNAVAILABLE); } Ok(next.run(req).await) }\nfn build_cors_layer() -> [&'static str; 1] { [\"http://localhost:3000\"] }\n",
+            &all_pallets,
+        ),
+        (
+            "relocated/clean/blockchain-node/src/helpers.rs",
+            "async fn jwt_auth_middleware(token: &str) -> Result<(), &'static str> { let _claims = validate_jwt(token).map_err(|_e| \"Invalid or expired token\")?; Ok(()) }\n",
             &all_pallets,
         ),
     ];
@@ -1621,6 +1654,90 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
             "if [ ! -d \"$up_p\" ]; then return 0; fi\n",
             &fc_pallets,
             "FOUNDATION-SYNC-PARITY-001",
+        ),
+        (
+            "EVADE-SRV-STONITH-FENCE-001",
+            "crates/shigaki-srv/src/psi.rs",
+            "fn wait_for_fence_pods_terminated() -> bool { std::thread::sleep(std::time::Duration::from_secs(8)); false }\n",
+            &srv_pallets,
+            "SRV-STONITH-FENCE-001",
+        ),
+        (
+            "EVADE-EDGE-DEPLOY-VERIFY-003",
+            "infra/cloudflare/failover-worker.js",
+            "computeView() { return { workerScriptSha256: (this.env && this.env.WORKER_SCRIPT_SHA256) || BUILTIN_WORKER_SCRIPT_SHA256 }; }\n",
+            &srv_pallets,
+            "EDGE-DEPLOY-VERIFY-003",
+        ),
+        (
+            "EVADE-SRV-POLICY-LIVE-DIFF-001",
+            "crates/shigaki-srv/src/verify/security.rs",
+            "fn check_live_repo_parity(errs: &mut Vec<String>) { check_legacy_cron_hygiene(errs); }\n",
+            &srv_pallets,
+            "SRV-POLICY-LIVE-DIFF-001",
+        ),
+        (
+            "EVADE-GIT-HOOK-ISOLATION-001",
+            "scripts/sync-foundations.sh",
+            "git -C \"$repo_dir\" config core.hooksPath \"${ROOT_DIR}/.githooks\"\n",
+            &core_pallets,
+            "GIT-HOOK-ISOLATION-001",
+        ),
+        (
+            "EVADE-SRV-BUILD-NONROOT-001",
+            "crates/shigaki-srv/src/ops/host_ops.rs",
+            "pub fn run_self_deploy() { let _ = Command::new(\"cargo\").args([\"build\", \"--release\"]); }\n",
+            &srv_pallets,
+            "SRV-BUILD-NONROOT-001",
+        ),
+        (
+            "EVADE-UDEV-NONBLOCK-SYSTEMCTL-001",
+            "infra/host-configs/99-apc-ups.rules",
+            "ACTION==\"add\", SUBSYSTEM==\"usb\", RUN+=\"/bin/systemctl try-restart nut-driver@apc.service\"\n",
+            &srv_pallets,
+            "UDEV-NONBLOCK-SYSTEMCTL-001",
+        ),
+        (
+            "EVADE-K8S-PROBE-TIMEOUT-EXPLICIT-001",
+            "infra/k8s/04-entity-satellites.yaml",
+            "kind: Deployment\nmetadata:\n  name: cal-org\nspec:\n  template:\n    spec:\n      containers:\n        - name: cal\n          startupProbe: { httpGet: { path: /, port: 3000 }, failureThreshold: 30, periodSeconds: 5 }\n",
+            &srv_pallets,
+            "K8S-PROBE-TIMEOUT-EXPLICIT-001",
+        ),
+        (
+            "EVADE-PRECOMMIT-RATCHET-GATE-001",
+            ".githooks/pre-commit",
+            "cargo run -p xtask -- compliance --tier=all\n",
+            &core_pallets,
+            "PRECOMMIT-RATCHET-GATE-001",
+        ),
+        (
+            "EVADE-AIS-PURE-RUSTLS-AND-PARITY-001",
+            "Cargo.toml",
+            "name = \"ais\"\nreqwest = { version = \"0.12\", features = [\"json\"] }\n",
+            &core_pallets,
+            "AIS-PURE-RUSTLS-AND-PARITY-001",
+        ),
+        (
+            "EVADE-CARGO-DENY-NO-YANKED-001",
+            "deny.toml",
+            "[advisories]\nignore = []\n",
+            &core_pallets,
+            "CARGO-DENY-NO-YANKED-001",
+        ),
+        (
+            "EVADE-SRV-DEPLOY-DIST-NONROOT-002",
+            "crates/shigaki-srv/src/ops/agent_deploy.rs",
+            "pub fn run_agent_deploy() { fs::create_dir_all(&dist_dir); let _ = Command::new(\"git\"); }\n",
+            &srv_pallets,
+            "SRV-DEPLOY-DIST-NONROOT-002",
+        ),
+        (
+            "EVADE-AI-GSD-SQL-FIRST-NO-HALLUCINATION-001",
+            "crates/shigaki-srv/src/ai_gsd.rs",
+            "fn run_db_sandbox() { let s = json!({\"schema_name\": {\"type\": \"string\"}, \"table_name\": {\"type\": \"string\"}}); }\n",
+            &srv_pallets,
+            "AI-GSD-SQL-FIRST-NO-HALLUCINATION-001",
         ),
         (
             "EVADE-COOKIE-RFC6265-GRAMMAR-001",
@@ -3427,6 +3544,686 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
             ),
             "SRV-MAINT-GRACE-FENCE-001",
         ),
+        (
+            "EVADE-ROUND30-SIM-MASTERLAW-UNCHECKED",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("simulator/crates/sim-core/src/master_law.rs"),
+                "impl MasterLawConfig { pub fn step_fixed_i64(&self, s: i64, v: i64, e: i64, r: i64) -> i64 { (i128::from(v) * i128::from(r)) as i64 } }\n",
+                &res_pallets,
+            ),
+            "PROTO-MASTER-LAW-TOTAL-PARITY-002",
+        ),
+        (
+            "EVADE-ROUND30-SIM-LOCUS-COLLISION",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("simulator/crates/sim-core/src/genome.rs"),
+                "impl Genome { pub fn isolation_resilience(&self) -> f32 { self.get_trait(12) } pub fn emotion_sensitivity(&self) -> f32 { self.alleles[30][0] } }\n",
+                &res_pallets,
+            ),
+            "SIM-GENOME-LOCUS-BIJECTION-001",
+        ),
+        (
+            "EVADE-ROUND30-DOCAS-TAU-EXPECTATION",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("simulator/crates/sim-core/src/agent.rs"),
+                "impl Agent { pub fn update_trust_master_law(&mut self) { let expectation_s = (current_tau * 0.5).clamp(0.0, 1.0); } }\n",
+                &res_pallets,
+            ),
+            "SIM-DOCAS-GERSHGORIN-AND-EXPECTATION-001",
+        ),
+        (
+            "EVADE-ROUND30-CELLGEMMA-GINA-BLEED",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("apps/product/engine/src/lib.rs"),
+                "pub fn score() { let _ = \"ExpressionDecoder\"; }\n",
+                &fc_pallets,
+            ),
+            "FC-GINA-CELLGEMMA-AND-PERTURB-003",
+        ),
+        (
+            "EVADE-ROUND30-BIO-PERTURB-UNPINNED",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("code/empirical/genomics_panel/docas_genomics/cellgemma_perturbation.py"),
+                "def run(): model = 'google/cellgemma-e4b'\n",
+                &res_pallets,
+            ),
+            "BIO-PERTURB-RESIDUAL-AND-ASSAY-GUARD-001",
+        ),
+        (
+            "EVADE-ROUND30-BIO-PDE-TORUS-MISLABEL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("code/simulations/brainit_fmri/insilico/sim_g24.py"),
+                "# 4-neighbor Laplacian with Neumann (reflective) boundaries\nlap = np.roll(cAMP, 1, axis=0)\n",
+                &res_pallets,
+            ),
+            "BIO-PDE-BOUNDARY-HONESTY-001",
+        ),
+        (
+            "EVADE-ROUND30-SRV-KEPLER-CELLGEMMA",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/systemd/sovereign-cellgemma.service"),
+                "ExecStart=/usr/bin/python3 -m transformers google/cellgemma-e4b\n",
+                &srv_pallets,
+            ),
+            "SRV-VRAM-BUDGET-AND-KEPLER-FIT-001",
+        ),
+        (
+            "EVADE-SRV-SWAP-BOOT-CGROUP-001",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/cgroups.rs"),
+                "pub fn enforce_slice_swap_zero(_s: &[&str]) {}\n",
+                &srv_pallets,
+            ),
+            "SRV-SWAP-BOOT-001",
+        ),
+        (
+            "EVADE-SRV-CRON-LEGACY-002",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/verify/security.rs"),
+                "fn check_live_repo_parity(errs: &mut Vec<String>) {}\n",
+                &srv_pallets,
+            ),
+            "SRV-CRON-002",
+        ),
+        (
+            "EVADE-HW-CGROUP-BUILD-007",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/ops/agent_deploy.rs"),
+                "fn d() { let _ = (\"MemoryHigh=6G\", \"MemoryMax=8G\", \"MemorySwapMax=0\"); }\n",
+                &srv_pallets,
+            ),
+            "HW-CGROUP-007",
+        ),
+        (
+            "EVADE-K8S-VAP-AUTH-002",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/k8s/00-admission-policies.yaml"),
+                "kind: ValidatingAdmissionPolicy\nmetadata:\n  name: traefik\n",
+                &srv_pallets,
+            ),
+            "K8S-VAP-AUTH-002",
+        ),
+        (
+            "EVADE-SRV-CONSENSUS-REPLAY-005",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/cloudflare/failover-worker.js"),
+                "async replayBufferedWebhookRow(row, liveView) { const targetUrl = `https://${row.host}${row.path}`; }\n",
+                &srv_pallets,
+            ),
+            "SRV-CONSENSUS-005",
+        ),
+        (
+            "EVADE-HW-SLA-WEIBULL-001",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/hw_reliability.rs"),
+                "pub fn compute_component_risk() { let p30 = 1.0 - (-h * 720.0).exp(); }\n",
+                &srv_pallets,
+            ),
+            "HW-SLA-WEIBULL-001",
+        ),
+        (
+            "EVADE-ROUND31-CELLGEMMA-TASKOH",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("code/empirical/genomics_panel/docas_genomics/cellgemma_perturbation.py"),
+                "CELLGEMMA_REVISION_SHA = '6212145e0131d3744171739ea5232afc6aaa7c76'\nSTATUS = ('INDETERMINATE_ZERO_BASAL', 'IN_SILICO_HYPOTHESIS')\nMEAN_SHIFT = 'mean_delta_global'\nclass ExpressionDecoder: pass\nclass CellGemmaRunner:\n    def load_decoder_and_controls(self): return genes\ndef reconstruct_stage2_residual():\n    task_oh = [1.0 if dataset == 'tahoe' else 0.0]\n",
+                &res_pallets,
+            ),
+            "BIO-CELLGEMMA-DECODER-CONTRACT-001",
+        ),
+        (
+            "EVADE-ROUND31-SIM-CG1-TRUNC256",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("code/empirical/simCG1/run_sim_cg1.py"),
+                "max_new_tokens=256\n",
+                &res_pallets,
+            ),
+            "BIO-CELLGEMMA-DECODER-CONTRACT-001",
+        ),
+        (
+            "EVADE-ROUND31-SIM-HOSTED-FAILOPEN",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/sim-service/src/router.rs"),
+                "async fn sim_service_auth_middleware(expected: Option<String>, req: Request, next: Next) { Ok(next.run(req).await) }\n",
+                &core_pallets,
+            ),
+            "SIM-HOSTED-AUTH-FAILCLOSED-AND-ENV-001",
+        ),
+        (
+            "EVADE-ROUND31-SIM-PROD-ISOK",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/testnet-agent-bridge/src/cors.rs"),
+                "pub fn cors_layer() { if std::env::var(\"PRODUCTION\").is_ok() {} }\n",
+                &core_pallets,
+            ),
+            "SIM-HOSTED-AUTH-FAILCLOSED-AND-ENV-001",
+        ),
+        (
+            "EVADE-ROUND31-SIM-COMMERCIAL-ORIGIN",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/sim-service/src/router.rs"),
+                &format!("fn origins() -> &'static str {{ \"https://app.{}credit.io\" }}\n", "fresh"),
+                &core_pallets,
+            ),
+            "CLEAN-SEP-SIM-ZERO-COMMERCIAL-ORIGIN-001",
+        ),
+        (
+            "EVADE-ROUND31-JWT-ERR-ORACLE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/blockchain-node/src/helpers.rs"),
+                "async fn jwt_auth_middleware() { let msg = format!(\"Invalid token: {e}\"); }\n",
+                &core_pallets,
+            ),
+            "SEC-AUTH-JWT-ERR-ORACLE-001",
+        ),
+        (
+            "EVADE-ROUND32-AI-SSRF-USERINFO",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-core/src/inference.rs"),
+                "pub fn is_local_inference_url(url: &str) -> bool { url.trim().strip_prefix(\"http://\").is_some() }\n",
+                &core_pallets,
+            ),
+            "AI-SSRF-USERINFO-001",
+        ),
+        (
+            "EVADE-ROUND32-MCP-2025-AUTH",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-service/src/lib.rs"),
+                "async fn mcp_rpc_handler() { verify_reports_bearer(&st, entity, &headers); cell.mcp.call_tool(GovernorRole::Secretary, name, args).await; }\n",
+                &core_pallets,
+            ),
+            "MCP-2025-SPEC-AUTH-001",
+        ),
+        (
+            "EVADE-ROUND32-SPLITBRAIN-DB",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-service/src/lib.rs"),
+                "pub async fn run_server() { let _ = OutboxStore::open(&state_dir.join(\"agent_service.db\")); let _ = entity_cell::boot_all_entity_cells(); }\n",
+                &core_pallets,
+            ),
+            "ENTITY-CELL-SPLITBRAIN-001",
+        ),
+        (
+            "EVADE-ROUND32-MAIL-SNI-DOMAIN",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/mail_audit.rs"),
+                "fn connect() { let sni = ServerName::try_from(format!(\"mail.{}\", entity.canonical_mail_domain())); }\n",
+                &core_pallets,
+            ),
+            "MAIL-TLS-IP-SNI-001",
+        ),
+        (
+            "EVADE-ROUND32-BANDIT-FISHER-SNIPS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-service/src/sweeps_ext.rs"),
+                "pub fn compute_by_fdr_summary() -> (usize, usize) { let p = fisher_exact_upper_tail_p(1, 10, 1, 10); (0, 2) }\n",
+                &core_pallets,
+            ),
+            "BANDIT-PHIPSON-SMYTH-001",
+        ),
+        (
+            "EVADE-ROUND32-KEPLER-SPEC-ONLY",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-harness/src/gpu_autoresearch.rs"),
+                "pub fn verify_kepler_evaluator_lock() { let _ = sha256_hex(KEPLER_EVALUATOR_SPEC.as_bytes()); }\n",
+                &core_pallets,
+            ),
+            "AUTO-KEPLER-FULLSRC-001",
+        ),
+        (
+            "EVADE-EDGE-PROVENANCE-STRICT-002",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/verify/telemetry.rs"),
+                "pub fn evaluate_epoch_coordinator_json(v: &Value) -> Result<String, String> { let req = false; evaluate_epoch_coordinator_json_strict(v, req) }\n",
+                &srv_pallets,
+            ),
+            "EDGE-PROVENANCE-STRICT-002",
+        ),
+        (
+            "EVADE-SRV-PG-AMCHECK-001",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/ops/pg_integrity.rs"),
+                "pub fn run_pg_integrity_check() -> bool { true }\n",
+                &srv_pallets,
+            ),
+            "SRV-PG-AMCHECK-001",
+        ),
+        (
+            "EVADE-SYSTEMD-DYNAMIC-USER-001",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/systemd/sovereign-llama-cni-proxy.service"),
+                "[Service]\nUser=nobody\nGroup=nogroup\n",
+                &srv_pallets,
+            ),
+            "SYSTEMD-DYNAMIC-USER-001",
+        ),
+        (
+            "EVADE-SRV-PAM-NO-SUDO-001",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("xtask/src/autoresearch.rs"),
+                "fn d() { let _ = Command::new(\"sudo\").arg(\"docker\"); }\n",
+                &srv_pallets,
+            ),
+            "SRV-PAM-NO-SUDO-001",
+        ),
+        (
+            "EVADE-ROUND33-MCP-SCHEMA",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-mcp/src/lib.rs"),
+                "pub struct McpToolDef { pub name: String, pub description: String }\n",
+                &core_pallets,
+            ),
+            "MCP-2025-SCHEMA-001",
+        ),
+        (
+            "EVADE-ROUND33-GRACEFUL-WAL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-service/src/lib.rs"),
+                "pub async fn run_server() { let _ = axum::serve(listener, app).await; }\n",
+                &core_pallets,
+            ),
+            "GRACEFUL-SHUTDOWN-WAL-001",
+        ),
+        (
+            "EVADE-ROUND33-BANDIT-DRIFT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-service/src/sweeps_ext.rs"),
+                "fn phipson_smyth_platform_pvals() -> Vec<f64> { vec![1.0] }\n",
+                &core_pallets,
+            ),
+            "BANDIT-DRIFT-FDR-001",
+        ),
+        (
+            "EVADE-ROUND33-FORM-CHANNEL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-service/src/lib.rs"),
+                "async fn webhook_forms() { let _ = emit_support_to_lead_handoff(&cell.store, entity, \"website_form\"); }\n",
+                &core_pallets,
+            ),
+            "FORM-CHANNEL-PRESERVE-001",
+        ),
+        (
+            "EVADE-ROUND33-SBOM-NPM",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-service/src/sweeps_ext.rs"),
+                "fn entity_sbom_repos() -> &'static [&'static str] { &[\"agents\"] }\n",
+                &core_pallets,
+            ),
+            "SBOM-NPM-LOCK-001",
+        ),
+        (
+            "EVADE-ROUND33-WATERMARK-GATE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-service/src/scheduler.rs"),
+                "fn emit_eod_rollups() { let _ = compute_by_fdr_summary(&cell.store, entity); }\n",
+                &core_pallets,
+            ),
+            "BANDIT-WATERMARK-GATE-001",
+        ),
+        (
+            "EVADE-ROUND33-AIS-MANIFEST-PARSE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/ais-core/src/pallets.rs"),
+                "pub struct QualityGatesConfig { pub max_cyclomatic_complexity: Option<usize> }\n",
+                &core_pallets,
+            ),
+            "AIS-MANIFEST-PARSE-001",
+        ),
+        (
+            "EVADE-ROUND33-TISMING-DOMAIN",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("lib/posts.ts"),
+                "export const SITE = \"https://tisming.com\";\n",
+                &res_pallets,
+            ),
+            "TISMING-DOMAIN-CONTRACT-001",
+        ),
+        (
+            "EVADE-ROUND34-MCP-TYPED-ARGS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-mcp/src/lib.rs"),
+                "async fn dispatch_tool(&self, name: &str, args: &Value) { let _ = args[\"query\"].as_str(); }\n",
+                &core_pallets,
+            ),
+            "MCP-2025-TYPED-ARGS-001",
+        ),
+        (
+            "EVADE-ROUND34-MCP-NO-BATCH",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-service/src/lib.rs"),
+                "async fn mcp_rpc_handler() { let method = req[\"method\"].as_str().unwrap_or(\"\"); }\n",
+                &core_pallets,
+            ),
+            "MCP-2025-NO-BATCH-001",
+        ),
+        (
+            "EVADE-ROUND34-REQWEST-URL-LEAK",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-mcp/src/crm_analytics.rs"),
+                "pub async fn fetch_pagespeed_insights() -> Result<(), String> { Err(format!(\"pagespeed: err\")) }\n",
+                &core_pallets,
+            ),
+            "REQWEST-ERR-NO-URL-LEAK-001",
+        ),
+        (
+            "EVADE-ROUND34-OUTBOUND-URL-GUARD",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-mcp/src/research_gov.rs"),
+                "pub async fn fetch_treasury_fiscal() { if clean.contains(\"..\") {} }\n",
+                &core_pallets,
+            ),
+            "MCP-OUTBOUND-URL-GUARD-001",
+        ),
+        (
+            "EVADE-ROUND34-BANDIT-MONOTONIC",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-core/src/outbox.rs"),
+                "pub fn resolve_pending_bandit_decisions() { let _ = tx.commit(); }\n",
+                &core_pallets,
+            ),
+            "BANDIT-MONOTONIC-WATERMARK-001",
+        ),
+        (
+            "EVADE-ROUND34-SPAWN-BLOCKING-IMG",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-media/src/lib.rs"),
+                "pub async fn synthesize_and_composite_asset() { let _ = image::load_from_memory(&[]); }\n",
+                &core_pallets,
+            ),
+            "TOKIO-SPAWN-BLOCKING-IMAGE-001",
+        ),
+        (
+            "EVADE-ROUND34-LOOP-SUBSHELL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-loop/src/hooks.rs"),
+                "pub fn find_forbidden_command(cmd_text: &str) { for seg in cmd_text.split(['\\n', ';']) {} }\n",
+                &core_pallets,
+            ),
+            "AGENT-LOOP-UNIFIED-BRANCH-GUARD-001",
+        ),
+        (
+            "EVADE-ROUND34-MUTATION-PARTIAL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/ais-core/src/mutation.rs"),
+                "pub fn analyze_mutation_coverage() { let _ = is_outcomes_fresh(); }\n",
+                &core_pallets,
+            ),
+            "MUTATION-PARTIAL-OUTCOMES-001",
+        ),
+        (
+            "EVADE-ROUND35-SMTP-DOTSTUFF",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/secretary_tunnel.rs"),
+                "pub async fn send_entity_email_with_cap() { let _ = body.replace(\"\\r\\n.\\r\\n\", \"\\r\\n..\\r\\n\"); }\n",
+                &core_pallets,
+            ),
+            "MAIL-RFC5321-DOTSTUFF-001",
+        ),
+        (
+            "EVADE-ROUND35-IMAP-CRED-ECHO",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/secretary_imap.rs"),
+                "async fn imap_cmd(tag: &str, cmd: &str) -> Result<(), String> { Err(format!(\"imap {cmd} failed\")) }\n",
+                &core_pallets,
+            ),
+            "MAIL-IMAP-NO-CRED-ECHO-001",
+        ),
+        (
+            "EVADE-ROUND35-KEYRING-PRECEDENCE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-core/src/entity_cell_crypto.rs"),
+                "pub fn from_env_for() { ring.load_env(slot, var); }\n",
+                &core_pallets,
+            ),
+            "KEYRING-ENTITY-PRECEDENCE-001",
+        ),
+        (
+            "EVADE-ROUND35-JITSI-HOST-MODE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/meet_jitsi.rs"),
+                "pub fn extract_jitsi_room_for_base_url(p: &Value, b: &str) -> Option<String> { None }\n",
+                &core_pallets,
+            ),
+            "MEET-JITSI-HOST-AND-MODE-001",
+        ),
+        (
+            "EVADE-ROUND35-DOCUMENSO-DOMAIN",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/lead.rs"),
+                "async fn execute_documenso_sync_job() { let _ = \"signer+org@freshcredit.com\"; }\n",
+                &core_pallets,
+            ),
+            "DOCUMENSO-ENTITY-DOMAIN-001",
+        ),
+        (
+            "EVADE-ROUND35-SECRETARY-DRAFT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/secretary_tunnel.rs"),
+                "pub async fn dispatch_daily_role_digests() { let _ = store.complete_entity_task(tid, \"DONE\", \"x\", \"h\", 0); }\n",
+                &core_pallets,
+            ),
+            "SECRETARY-DRAFT-COMPLETION-SCOPE-001",
+        ),
+        (
+            "EVADE-ROUND35-WEBHOOK-DRAIN",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-service/src/lib.rs"),
+                "async fn webhook_cal() { tokio::spawn(async move {}); }\n",
+                &core_pallets,
+            ),
+            "WEBHOOK-BG-SHUTDOWN-DRAIN-001",
+        ),
+        (
+            "EVADE-ROUND35-BANDIT-EPSILON",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-core/src/bandit.rs"),
+                "pub fn select_arm_thompson_with_propensity() -> Option<(usize, f64)> { None }\n",
+                &core_pallets,
+            ),
+            "BANDIT-EPSILON-PROPENSITY-001",
+        ),
+        (
+            "EVADE-ROUND36-GPU-SLOT-RAII",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-core/src/inference.rs"),
+                "async fn chat_json_schema_for(&self) { let _t = self.rent_with_retry().await; let _hb = spawn_slot_heartbeat(); }\n",
+                &core_pallets,
+            ),
+            "GPU-SLOT-RAII-GUARD-001",
+        ),
+        (
+            "EVADE-ROUND36-OSV-PAGINATION",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/security.rs"),
+                "async fn fetch_osv_chunk_hits() -> Option<Vec<(String, String)>> { None }\n",
+                &core_pallets,
+            ),
+            "OSV-BATCH-PAGINATION-PRIORITY-001",
+        ),
+        (
+            "EVADE-ROUND36-TASK-CLAIM-LEASE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-core/src/cell_store.rs"),
+                "pub fn claim_pending_tasks(&self) -> Vec<EntityTask> { let _ = conn.prepare(\"SELECT task_id FROM entity_tasks\"); vec![] }\n",
+                &core_pallets,
+            ),
+            "TASK-CLAIM-ATOMIC-LEASE-001",
+        ),
+        (
+            "EVADE-ROUND36-LEAD-NO-SILENT-DROP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/crm_hygiene.rs"),
+                "pub async fn finish_lead_outbound_sweep() { let _ = store.complete_entity_task(tid, \"DONE\", \"x\", \"h\", 0); }\n",
+                &core_pallets,
+            ),
+            "LEAD-HANDOFF-NO-SILENT-DROP-001",
+        ),
+        (
+            "EVADE-ROUND36-DOMAIN-AUTHORITY",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/eventmanager-agent/src/lib.rs"),
+                "pub fn clean_company_domain(url: &str, c: &str) -> String { url.split('/').next().unwrap_or(\"\").to_string() }\n",
+                &core_pallets,
+            ),
+            "DOMAIN-CANONICAL-AUTHORITY-001",
+        ),
+        (
+            "EVADE-ROUND37-IMAP-LITERAL-FRAMING",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/mail_audit.rs"),
+                "async fn read_imap_tagged_frames<S>(r: &mut BufReader<S>, tag: &str) { let _ = r.read_until(b'\\n', &mut buf).await; }\n",
+                &core_pallets,
+            ),
+            "IMAP-LITERAL-FRAMING-001",
+        ),
+        (
+            "EVADE-ROUND37-BANDIT-POSTHOC",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-service/src/scheduler.rs"),
+                "fn record_interventional_bandit_decision() { let p = estimate_chosen_arm_propensity(&c, f, o, 0); }\n",
+                &core_pallets,
+            ),
+            "BANDIT-INTERVENTIONAL-PROPENSITY-001",
+        ),
+        (
+            "EVADE-ROUND37-CELL-REPLAY-LIFECYCLE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-service/src/entity_cell.rs"),
+                "impl EntityCell { pub fn checkpoint_truncate(&self) { self.store.checkpoint_truncate(); } }\n",
+                &core_pallets,
+            ),
+            "SQLITE-CELL-COMPLETE-LIFECYCLE-001",
+        ),
+        (
+            "EVADE-ROUND37-SOCIAL-HARDCODED-TS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/social_publish.rs"),
+                "async fn publish_bluesky() { let ts = payload[\"created_at\"].as_str().unwrap_or(\"2026-11-30T00:00:00Z\"); }\n",
+                &core_pallets,
+            ),
+            "SOCIAL-NO-HARDCODED-TIMESTAMP-001",
+        ),
+        (
+            "EVADE-ROUND37-FOUNDATION-AIS-PARITY",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("scripts/sync-foundations.sh"),
+                "verify_isolation() { verify_proto_lockfile_parity; }\n",
+                &core_pallets,
+            ),
+            "FOUNDATION-AIS-PARITY-005",
+        ),
+        (
+            "EVADE-ROUND38-MCP-ORIGIN-URL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-service/src/lib.rs"),
+                "fn is_allowed_mcp_origin(o: &str) -> bool { o.starts_with(\"http://127.0.0.1:\") }\n",
+                &core_pallets,
+            ),
+            "MCP-ORIGIN-URL-PARSE-AND-JSONRPC-001",
+        ),
+        (
+            "EVADE-ROUND38-JITSI-SUB-URL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/meet_jitsi.rs"),
+                "pub fn mint_jitsi_moderator_jwt(jitsi_base_url: &str) -> Option<String> { let p = json!({ \"sub\": jitsi_base_url }); Some(p.to_string()) }\n",
+                &core_pallets,
+            ),
+            "JITSI-JWT-SUB-XMPP-DOMAIN-001",
+        ),
+        (
+            "EVADE-ROUND38-CAL-EMPTY-TRIGGER",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-service/src/lib.rs"),
+                "async fn webhook_cal() { if matches!(t.as_str(), \"BOOKING_CREATED\" | \"BOOKING_CONFIRMED\" | \"\") { rec(); } }\n",
+                &core_pallets,
+            ),
+            "CAL-WEBHOOK-STRICT-TRIGGER-001",
+        ),
+        (
+            "EVADE-ROUND38-SECRETARY-ARCHIVE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/secretary.rs"),
+                "fn compact_archive_atomic(p: &Path) { let _ = OpenOptions::new().create(true).truncate(true).open(p); }\n",
+                &core_pallets,
+            ),
+            "SECRETARY-ARCHIVE-0600-ATOMIC-001",
+        ),
+        (
+            "EVADE-ROUND38-AIS-SCAN-JSON",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/ais-cli/src/main.rs"),
+                "fn run_scan() { if manifest.rules.contains_key(\"PERF-RATCHET-004\") { bleed(); } }\n",
+                &core_pallets,
+            ),
+            "AIS-SCAN-JSON-COMPLETE-FINDINGS-001",
+        ),
     ];
     for (id, hits, expected) in ent_probes {
         total += 1;
@@ -3443,6 +4240,162 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
     (tp, total, missed)
 }
 
+/// Evaluates live-workspace files present under `root` using in-memory subtractive mutations
+/// so `ais autoresearch` reports empirical coverage on the active repository alongside holdouts.
+fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<EvasionProbeResult>) {
+    let pallets = crate::pallets::active_pallets(root);
+    let cases: &[(&str, &str, &str, &str)] = &[
+        (
+            "crates/ais-core/src/pallets.rs",
+            "load_manifest_checked",
+            "load_manifest_silently",
+            "AIS-MANIFEST-PARSE-001",
+        ),
+        (
+            "crates/ais-core/src/mutation.rs",
+            "is_outcomes_complete",
+            "is_outcomes_unchecked",
+            "MUTATION-PARTIAL-OUTCOMES-001",
+        ),
+        (
+            "Cargo.toml",
+            "rustls-tls",
+            "native-tls",
+            "AIS-PURE-RUSTLS-AND-PARITY-001",
+        ),
+        (
+            "deny.toml",
+            "yanked = \"deny\"",
+            "yanked = \"warn\"",
+            "CARGO-DENY-NO-YANKED-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ai_gsd.rs",
+            "probe_db_candidate(",
+            "skip_probe_candidate(",
+            "AI-GSD-SQL-FIRST-NO-HALLUCINATION-001",
+        ),
+        (
+            "crates/shigaki-srv/src/cf.rs",
+            "verify_live_worker_provenance",
+            "skip_live_worker_provenance",
+            "EDGE-DEPLOY-VERIFY-003",
+        ),
+        (
+            "crates/shigaki-srv/src/psi.rs",
+            "--grace-period=1",
+            "--grace-period=30",
+            "SRV-STONITH-FENCE-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/host_ops.rs",
+            "--reuid=shigaki89",
+            "--reuid=root",
+            "SRV-BUILD-NONROOT-001",
+        ),
+        (
+            "crates/shigaki-srv/src/verify/telemetry.rs",
+            "evaluate_epoch_coordinator_json_strict(v, true)",
+            "evaluate_epoch_coordinator_json_strict(v, false)",
+            "EDGE-PROVENANCE-STRICT-002",
+        ),
+        (
+            "infra/host-configs/99-apc-ups.rules",
+            " --no-block",
+            "",
+            "UDEV-NONBLOCK-SYSTEMCTL-001",
+        ),
+        (
+            "crates/agent-core/src/inference.rs",
+            "SlotLeaseGuard",
+            "DroppedLease",
+            "GPU-SLOT-RAII-GUARD-001",
+        ),
+        (
+            "crates/agent-core/src/cell_store.rs",
+            "TransactionBehavior::Immediate",
+            "TransactionBehavior::Deferred",
+            "TASK-CLAIM-ATOMIC-LEASE-001",
+        ),
+        (
+            "crates/agent-roles/src/security.rs",
+            "next_page_token",
+            "ignored_page_token",
+            "OSV-BATCH-PAGINATION-PRIORITY-001",
+        ),
+        (
+            "scripts/sync-foundations.sh",
+            "verify_proto_lockfile_parity",
+            "skip_proto_lockfile_parity",
+            "FOUNDATION-LOCKFILE-HEAD-PARITY-004",
+        ),
+        (
+            "Cargo.toml",
+            "unwrap_used",
+            "unwrap_allowed",
+            "RUST-WORKSPACE-LINTS-PARITY-001",
+        ),
+        (
+            "deny.toml",
+            "wildcards = \"deny\"",
+            "wildcards = \"warn\"",
+            "CARGO-DENY-HAKARI-INTEGRITY-001",
+        ),
+        (
+            ".config/hakari.toml",
+            "fl-dp",
+            "no_excludes",
+            "CARGO-DENY-HAKARI-INTEGRITY-001",
+        ),
+        (
+            "apps/product/website/shared/lib/sovereign-form-forwarder.ts",
+            "64:ff9b:",
+            "999:ff9b:",
+            "WEB-SOVEREIGN-URL-ALLOWLIST-004",
+        ),
+        (
+            "apps/product/engine/src/repositories/scores_dp_ledger.rs",
+            "DELETE FROM",
+            "NOP FROM",
+            "DP-ALIAS-CONSOLIDATION-ATOMIC-001",
+        ),
+    ];
+
+    let mut tp = 0usize;
+    let mut total = 0usize;
+    let mut fp = 0usize;
+    let mut missed = Vec::new();
+    for (rel, needle, repl, expected_rule) in cases {
+        let full = root.join(rel);
+        let Ok(src) = fs::read_to_string(&full) else {
+            continue;
+        };
+        if *expected_rule == "AIS-PURE-RUSTLS-AND-PARITY-001" && !src.contains("name = \"ais\"") {
+            continue;
+        }
+        if !src.contains(needle) {
+            continue;
+        }
+        total += 1;
+        let clean_hits = scan_file_boundaries(root, Path::new(rel), &src, &pallets);
+        if clean_hits.iter().any(|f| f.rule_code == *expected_rule) {
+            fp += 1;
+        }
+        let sabotaged = src.replace(needle, repl);
+        let mut_hits = scan_file_boundaries(root, Path::new(rel), &sabotaged, &pallets);
+        if mut_hits.iter().any(|f| f.rule_code == *expected_rule) {
+            tp += 1;
+        } else {
+            missed.push(EvasionProbeResult {
+                id: format!("LIVE-SUBTRACTIVE-{expected_rule}"),
+                expected_rule: (*expected_rule).to_string(),
+                detected: false,
+            });
+        }
+    }
+    (tp, total, fp, missed)
+}
+
 /// Execute scanner evasion verification and optionally persist TSV telemetry.
 pub fn run_scanner_autoresearch(
     root: &Path,
@@ -3455,6 +4408,8 @@ pub fn run_scanner_autoresearch(
     let eval_sha = compute_scanner_evaluator_sha256();
     let holdout_sha = crate::autoresearch_holdout::compute_holdout_evaluator_sha256();
     let (fp, total_clean) = eval_clean_corpus();
+    let (live_workspace_tp, live_workspace_total, live_workspace_fp, live_missed) =
+        eval_live_workspace_subtractive(root);
     let (
         hold_tp,
         hold_total,
@@ -3510,6 +4465,7 @@ pub fn run_scanner_autoresearch(
     };
 
     let mut all_missed = final_missed;
+    all_missed.extend(live_missed);
     for hid in hold_missed {
         all_missed.push(EvasionProbeResult {
             id: hid,
@@ -3531,6 +4487,7 @@ pub fn run_scanner_autoresearch(
     };
     let score = (0.7 * recall + 0.3 * structural_depth_score) - (fp as f64 * 0.5);
     let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
+    let holdout_co_edited = detect_holdout_rule_co_mutation(root);
 
     if record_tsv {
         let tsv_path = root.join(".ais/cache/autoresearch_scanner.tsv");
@@ -3576,8 +4533,47 @@ pub fn run_scanner_autoresearch(
         precision,
         score,
         elapsed_ms,
+        holdout_co_edited,
+        live_workspace_tp,
+        live_workspace_total,
+        live_workspace_fp,
         missed_probes: all_missed,
     }
+}
+
+/// AUTO-HOLDOUT-LOCK-001: Flag simultaneous co-edits to `autoresearch_holdout.rs`
+/// and `boundary_rules/` across HEAD commit, staged index, or uncommitted worktree
+/// so holdout evaluators cannot be co-adapted alongside scanner rules.
+fn detect_holdout_rule_co_mutation(root: &Path) -> bool {
+    let check_lines = |txt: &str| -> bool {
+        let mut touched_holdout = false;
+        let mut touched_rules = false;
+        for line in txt.lines() {
+            if line.contains("autoresearch_holdout.rs") {
+                touched_holdout = true;
+            }
+            if line.contains("boundary_rules/") || line.contains("boundary_rules.rs") {
+                touched_rules = true;
+            }
+        }
+        touched_holdout && touched_rules
+    };
+    for args in [
+        &["status", "--porcelain"][..],
+        &["diff", "--cached", "--name-only"][..],
+        &["diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD"][..],
+    ] {
+        if let Ok(out) = std::process::Command::new("git")
+            .args(args)
+            .current_dir(root)
+            .output()
+        {
+            if out.status.success() && check_lines(&String::from_utf8_lossy(&out.stdout)) {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 #[cfg(test)]
@@ -3594,5 +4590,438 @@ mod tests {
             report.missed_probes
         );
         assert!((report.score - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn test_in_memory_workspace_mutation_power_agents_rules() {
+        let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+        let mutations = [
+            (
+                "crates/agent-core/src/inference.rs",
+                "pub fn is_local_inference_url(url: &str) -> bool {\n    let Ok(parsed) = url::Url::parse(url.trim()) else { return false; };\n    if !parsed.username().is_empty() || parsed.password().is_some() { return false; }\n    true\n}\n",
+                "if !parsed.username().is_empty() || parsed.password().is_some() { return false; }",
+                "",
+                "AI-SSRF-USERINFO-001",
+            ),
+            (
+                "crates/agent-service/src/lib.rs",
+                "async fn mcp_rpc_handler() {\n    let _ = cell.keyring.mcp_api_token();\n    if headers.contains_key(ORIGIN) {}\n    let v = \"MCP-Protocol-Version\"; let p = \"2025-06-18\";\n    let _ = cell.mcp.call_tool(GovernorRole::Research, name, args).await;\n}\n",
+                "GovernorRole::Research",
+                "GovernorRole::Secretary",
+                "MCP-2025-SPEC-AUTH-001",
+            ),
+            (
+                "crates/agent-service/src/sweeps_ext.rs",
+                "pub fn compute_by_fdr_summary(store: &OutboxStore, entity: EntitySlug) -> (usize, usize) {\n    let _ = phipson_smyth_platform_pvals(&[], entity);\n    (0, 0)\n}\n",
+                "phipson_smyth_platform_pvals(&[], entity)",
+                "fisher_exact_upper_tail_p(1, 10, 1, 10)",
+                "BANDIT-PHIPSON-SMYTH-001",
+            ),
+        ];
+        for (rel, baseline, pat, repl, expected_rule) in mutations {
+            let clean_hits = crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new(rel),
+                baseline,
+                &ag_pallets,
+            );
+            assert!(
+                !clean_hits.iter().any(|f| f.rule_code == expected_rule),
+                "Clean baseline unexpectedly triggered {expected_rule}"
+            );
+            let mutated = baseline.replacen(pat, repl, 1);
+            let mut_hits = crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new(rel),
+                &mutated,
+                &ag_pallets,
+            );
+            assert!(
+                mut_hits.iter().any(|f| f.rule_code == expected_rule),
+                "In-memory workspace mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_tree_subtractive_autoresearch_power_r33() {
+        let pallets_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/pallets.rs");
+        let live_src = std::fs::read_to_string(&pallets_path).expect("read pallets.rs");
+        let core_pallets = BTreeSet::from([PalletKind::Core]);
+        let clean = crate::boundary_rules::scan_file_boundaries(
+            Path::new("."),
+            Path::new("crates/ais-core/src/pallets.rs"),
+            &live_src,
+            &core_pallets,
+        );
+        assert!(
+            !clean
+                .iter()
+                .any(|f| f.rule_code == "AIS-MANIFEST-PARSE-001"),
+            "Live pallets.rs unexpectedly violated AIS-MANIFEST-PARSE-001"
+        );
+        let sabotaged = live_src.replacen("load_manifest_checked", "load_manifest_silently", 2);
+        let hits = crate::boundary_rules::scan_file_boundaries(
+            Path::new("."),
+            Path::new("crates/ais-core/src/pallets.rs"),
+            &sabotaged,
+            &core_pallets,
+        );
+        assert!(
+            hits.iter().any(|f| f.rule_code == "AIS-MANIFEST-PARSE-001"),
+            "Live subtractive mutation missed AIS-MANIFEST-PARSE-001"
+        );
+    }
+
+    #[test]
+    fn test_live_tree_subtractive_autoresearch_power_r34() {
+        let mut_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/mutation.rs");
+        let live_src = std::fs::read_to_string(&mut_path).expect("read mutation.rs");
+        let core_pallets = BTreeSet::from([PalletKind::Core]);
+        let clean = crate::boundary_rules::scan_file_boundaries(
+            Path::new("."),
+            Path::new("crates/ais-core/src/mutation.rs"),
+            &live_src,
+            &core_pallets,
+        );
+        assert!(
+            !clean
+                .iter()
+                .any(|f| f.rule_code == "MUTATION-PARTIAL-OUTCOMES-001"),
+            "Live mutation.rs unexpectedly violated MUTATION-PARTIAL-OUTCOMES-001"
+        );
+        let sabotaged = live_src.replace("is_outcomes_complete", "is_outcomes_unchecked");
+        let hits = crate::boundary_rules::scan_file_boundaries(
+            Path::new("."),
+            Path::new("crates/ais-core/src/mutation.rs"),
+            &sabotaged,
+            &core_pallets,
+        );
+        assert!(
+            hits.iter()
+                .any(|f| f.rule_code == "MUTATION-PARTIAL-OUTCOMES-001"),
+            "Live subtractive mutation missed MUTATION-PARTIAL-OUTCOMES-001"
+        );
+    }
+
+    #[test]
+    fn test_live_cross_workspace_subtractive_autoresearch_power_r35() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(agents_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+            .map(|dev| dev.join("agents"))
+            .filter(|p| p.join("Cargo.toml").is_file())
+        else {
+            return;
+        };
+        let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+        let live_cases = [
+            (
+                "crates/agent-roles/src/secretary_tunnel.rs",
+                "format_rfc5321_data_body",
+                "identity_body",
+                "MAIL-RFC5321-DOTSTUFF-001",
+            ),
+            (
+                "crates/agent-roles/src/meet_jitsi.rs",
+                "expected_host",
+                "ignored_host",
+                "MEET-JITSI-HOST-AND-MODE-001",
+            ),
+            (
+                "crates/agent-core/src/bandit.rs",
+                "EPSILON_EXPLORE",
+                "ZERO_EXPLORE",
+                "BANDIT-EPSILON-PROPENSITY-001",
+            ),
+            (
+                "crates/agent-core/src/entity_cell_crypto.rs",
+                "ring.secret(slot).is_none()",
+                "true",
+                "KEYRING-ENTITY-PRECEDENCE-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(agents_root.join(rel)).expect("read live agent file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &agents_root,
+                Path::new(rel),
+                &live_src,
+                &ag_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &agents_root,
+                Path::new(rel),
+                &sabotaged,
+                &ag_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live cross-workspace subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_cross_workspace_subtractive_autoresearch_power_r36() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(agents_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+            .map(|dev| dev.join("agents"))
+            .filter(|p| p.join("Cargo.toml").is_file())
+        else {
+            return;
+        };
+        let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+        let live_cases = [
+            (
+                "crates/agent-core/src/inference.rs",
+                "SlotLeaseGuard",
+                "DroppedLease",
+                "GPU-SLOT-RAII-GUARD-001",
+            ),
+            (
+                "crates/agent-roles/src/security.rs",
+                "next_page_token",
+                "ignored_page_token",
+                "OSV-BATCH-PAGINATION-PRIORITY-001",
+            ),
+            (
+                "crates/agent-core/src/cell_store.rs",
+                "TransactionBehavior::Immediate",
+                "TransactionBehavior::Deferred",
+                "TASK-CLAIM-ATOMIC-LEASE-001",
+            ),
+            (
+                "crates/agent-roles/src/crm_hygiene.rs",
+                "release_claimed_tasks",
+                "ignore_failed_tasks",
+                "LEAD-HANDOFF-NO-SILENT-DROP-001",
+            ),
+            (
+                "crates/eventmanager-agent/src/lib.rs",
+                "Url::parse",
+                "raw_url.split('/')",
+                "DOMAIN-CANONICAL-AUTHORITY-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(agents_root.join(rel)).expect("read live agent file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &agents_root,
+                Path::new(rel),
+                &live_src,
+                &ag_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &agents_root,
+                Path::new(rel),
+                &sabotaged,
+                &ag_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live cross-workspace subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_cross_workspace_subtractive_autoresearch_power_r37() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(agents_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+            .map(|dev| dev.join("agents"))
+            .filter(|p| p.join("Cargo.toml").is_file())
+        else {
+            return;
+        };
+        let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+        let live_cases = [
+            (
+                "crates/agent-roles/src/mail_audit.rs",
+                "read_exact",
+                "read_until_mock",
+                "IMAP-LITERAL-FRAMING-001",
+            ),
+            (
+                "crates/agent-roles/src/secretary_imap.rs",
+                "read_imap_greeting",
+                "ignore_greeting",
+                "IMAP-LITERAL-FRAMING-001",
+            ),
+            (
+                "crates/agent-service/src/scheduler.rs",
+                "logged_propensity",
+                "posthoc_prop",
+                "BANDIT-INTERVENTIONAL-PROPENSITY-001",
+            ),
+            (
+                "crates/agent-service/src/sweeps_ext.rs",
+                "compute_martingale_simplex_pvals",
+                "compute_unweighted_pvals",
+                "BANDIT-INTERVENTIONAL-PROPENSITY-001",
+            ),
+            (
+                "crates/agent-service/src/entity_cell.rs",
+                "self.replay.checkpoint_truncate()",
+                "// skip replay",
+                "SQLITE-CELL-COMPLETE-LIFECYCLE-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(agents_root.join(rel)).expect("read live agent file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &agents_root,
+                Path::new(rel),
+                &live_src,
+                &ag_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &agents_root,
+                Path::new(rel),
+                &sabotaged,
+                &ag_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live cross-workspace subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_metamorphic_rename_and_decoy_invariance_r35_r37() {
+        let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+        // Renamed local variables in dispatch_daily_role_digests must NOT trigger false positive
+        let clean_renamed = r#"
+            pub async fn dispatch_daily_role_digests() {
+                let any_board = matches!(pkt.scope, SecretaryScope::BoardAll);
+                let did_send = true;
+                if !did_send { let _ = store.release_claimed_tasks(&ids, now); }
+            }
+        "#;
+        let fp_hits = crate::boundary_rules::scan_file_boundaries(
+            Path::new("."),
+            Path::new("crates/agent-roles/src/secretary_tunnel.rs"),
+            clean_renamed,
+            &ag_pallets,
+        );
+        assert!(
+            !fp_hits
+                .iter()
+                .any(|f| f.rule_code == "SECRETARY-DRAFT-COMPLETION-SCOPE-001"),
+            "Renaming local variables triggered false positive: {fp_hits:?}"
+        );
+
+        // Decoy comment containing Url::parse must NOT suppress DOMAIN-CANONICAL-AUTHORITY-001
+        let decoy_bad = r#"
+            pub fn clean_company_domain(u: &str, c: &str) -> String {
+                // previously considered url::Url::parse(u)
+                u.split('/').next().unwrap_or("").to_string()
+            }
+        "#;
+        let fn_hits = crate::boundary_rules::scan_file_boundaries(
+            Path::new("."),
+            Path::new("crates/eventmanager-agent/src/lib.rs"),
+            decoy_bad,
+            &ag_pallets,
+        );
+        assert!(
+            fn_hits
+                .iter()
+                .any(|f| f.rule_code == "DOMAIN-CANONICAL-AUTHORITY-001"),
+            "Decoy comment bypassed DOMAIN-CANONICAL-AUTHORITY-001"
+        );
+    }
+
+    #[test]
+    fn test_live_cross_workspace_subtractive_autoresearch_power_r38() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(agents_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+            .map(|dev| dev.join("agents"))
+            .filter(|p| p.join("Cargo.toml").is_file())
+        else {
+            return;
+        };
+        let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+        let live_cases = [
+            (
+                "crates/agent-service/src/lib.rs",
+                "!req.is_object()",
+                "false",
+                "MCP-ORIGIN-URL-PARSE-AND-JSONRPC-001",
+            ),
+            (
+                "crates/agent-roles/src/meet_jitsi.rs",
+                "Url::parse",
+                "noop_parse",
+                "JITSI-JWT-SUB-XMPP-DOMAIN-001",
+            ),
+            (
+                "crates/agent-core/src/outbox.rs",
+                "WHERE created_at < ?1",
+                "WHERE resolved=1 AND created_at < ?1",
+                "CAL-WEBHOOK-STRICT-TRIGGER-001",
+            ),
+            (
+                "crates/agent-roles/src/secretary.rs",
+                "create_new(true)",
+                "create(true)",
+                "SECRETARY-ARCHIVE-0600-ATOMIC-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(agents_root.join(rel)).expect("read live agent file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &agents_root,
+                Path::new(rel),
+                &live_src,
+                &ag_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &agents_root,
+                Path::new(rel),
+                &sabotaged,
+                &ag_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live cross-workspace subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
     }
 }

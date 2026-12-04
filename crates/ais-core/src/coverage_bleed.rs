@@ -18,6 +18,10 @@ pub struct TableSchemaInfo {
     pub owner_columns: Vec<String>,
     pub status_column: Option<String>,
     pub file_path: PathBuf,
+    #[serde(default)]
+    pub columns: Vec<String>,
+    #[serde(default)]
+    pub canonical_columns: Vec<String>,
 }
 
 /// Dynamic repository-wide relational schema catalog
@@ -118,20 +122,186 @@ impl SchemaCatalog {
                 Self::parse_create_table_snippet(snippet)
             {
                 if !table_name.is_empty() && !pk.is_empty() {
+                    let cols = Self::parse_create_table_columns(snippet);
                     let rel_path = file_path.to_path_buf();
-                    tables
-                        .entry(table_name.clone())
-                        .or_insert_with(|| TableSchemaInfo {
-                            table_name,
-                            primary_key: pk,
-                            owner_columns: owners,
-                            status_column: status,
-                            file_path: rel_path,
-                        });
+                    let is_sql_file = rel_path.extension().and_then(|e| e.to_str()) == Some("sql");
+                    let entry =
+                        tables
+                            .entry(table_name.clone())
+                            .or_insert_with(|| TableSchemaInfo {
+                                table_name,
+                                primary_key: pk,
+                                owner_columns: owners,
+                                status_column: status,
+                                file_path: rel_path.clone(),
+                                columns: Vec::new(),
+                                canonical_columns: Vec::new(),
+                            });
+                    if is_sql_file {
+                        entry.file_path = rel_path;
+                    }
+                    for col in cols {
+                        if !entry.columns.contains(&col) {
+                            entry.columns.push(col.clone());
+                        }
+                        if is_sql_file && !entry.canonical_columns.contains(&col) {
+                            entry.canonical_columns.push(col);
+                        }
+                    }
                 }
             }
 
             search_idx = actual_pos + "CREATE TABLE".len();
+        }
+        Self::extract_ensure_table_calls(content, tables);
+        Self::extract_ensure_columns_calls(content, tables);
+        Self::extract_alter_table_columns(content, tables);
+    }
+
+    fn extract_ensure_columns_calls(content: &str, tables: &mut BTreeMap<String, TableSchemaInfo>) {
+        static SPEC_CALL_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+            regex::Regex::new(
+                r##"(?:ensure_columns|ensure_table)\s*\(\s*[^,]+,\s*"([a-zA-Z0-9_]+)"\s*,"##,
+            )
+            .unwrap_or_else(|_| unreachable!())
+        });
+        static COL_SPEC_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+            regex::Regex::new(r##"ColumnSpec::new\s*\(\s*"([a-zA-Z0-9_]+)"\s*,"##)
+                .unwrap_or_else(|_| unreachable!())
+        });
+        for cap in SPEC_CALL_RE.captures_iter(content) {
+            let tbl = cap[1].to_ascii_lowercase();
+            let Some(m) = cap.get(0) else { continue };
+            let rest = &content[m.end()..];
+            let end = rest.find(");").unwrap_or(rest.len()).min(4096);
+            let window = &rest[..end];
+            if let Some(info) = tables.get_mut(&tbl) {
+                for sc in COL_SPEC_RE.captures_iter(window) {
+                    let col = sc[1].to_ascii_lowercase();
+                    if !col.is_empty() && !info.columns.contains(&col) {
+                        info.columns.push(col.clone());
+                    }
+                    if !col.is_empty() && !info.canonical_columns.contains(&col) {
+                        info.canonical_columns.push(col);
+                    }
+                }
+            }
+        }
+    }
+
+    fn extract_ensure_table_calls(content: &str, tables: &mut BTreeMap<String, TableSchemaInfo>) {
+        static ENSURE_TABLE_RE: std::sync::LazyLock<regex::Regex> =
+            std::sync::LazyLock::new(|| {
+                regex::Regex::new(
+                    r##"ensure_table\s*\(\s*[^,]+,\s*"([a-zA-Z0-9_]+)"\s*,\s*(?:r#*)?""##,
+                )
+                .unwrap_or_else(|_| unreachable!())
+            });
+        for cap in ENSURE_TABLE_RE.captures_iter(content) {
+            let tbl = cap[1].to_ascii_lowercase();
+            let Some(m) = cap.get(0) else { continue };
+            let rest = &content[m.end()..];
+            let snippet = safe_slice(rest, 0, 2500);
+            let cols = Self::parse_create_table_columns(snippet);
+            if let Some(info) = tables.get_mut(&tbl) {
+                for col in cols {
+                    if !info.columns.contains(&col) {
+                        info.columns.push(col);
+                    }
+                }
+            }
+        }
+    }
+
+    fn extract_alter_table_columns(content: &str, tables: &mut BTreeMap<String, TableSchemaInfo>) {
+        static ALTER_ADD_COL_RE: std::sync::LazyLock<regex::Regex> =
+            std::sync::LazyLock::new(|| {
+                regex::Regex::new(
+                    r"(?i)ALTER\s+TABLE\s+([a-zA-Z0-9_`]+)\s+ADD\s+(?:COLUMN\s+)?([a-zA-Z0-9_`]+)",
+                )
+                .unwrap_or_else(|_| unreachable!())
+            });
+        for cap in ALTER_ADD_COL_RE.captures_iter(content) {
+            let tbl = cap[1].trim_matches('`').to_ascii_lowercase();
+            let col = cap[2].trim_matches('`').to_ascii_lowercase();
+            if let Some(info) = tables.get_mut(&tbl) {
+                if !col.is_empty() && !info.columns.contains(&col) {
+                    info.columns.push(col.clone());
+                }
+                if !col.is_empty() && !info.canonical_columns.contains(&col) {
+                    info.canonical_columns.push(col);
+                }
+            }
+        }
+    }
+
+    pub fn parse_create_table_columns(snippet: &str) -> Vec<String> {
+        let Some(open_paren) = snippet.find('(') else {
+            return Vec::new();
+        };
+        let mut depth = 0i32;
+        let mut body_end = snippet.len();
+        for (i, c) in snippet[open_paren..].char_indices() {
+            if c == '(' {
+                depth += 1;
+            } else if c == ')' {
+                depth -= 1;
+                if depth == 0 {
+                    body_end = open_paren + i;
+                    break;
+                }
+            }
+        }
+        let raw_body = &snippet[open_paren + 1..body_end];
+        let body: String = raw_body
+            .lines()
+            .map(|l| l.split("--").next().unwrap_or(l))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let mut cols = Vec::new();
+        // Walk top-level comma-separated items inside CREATE TABLE (...)
+        let mut item_start = 0usize;
+        let mut p_depth = 0i32;
+        for (idx, ch) in body.char_indices() {
+            match ch {
+                '(' => p_depth += 1,
+                ')' => p_depth -= 1,
+                ',' if p_depth == 0 => {
+                    Self::push_col_from_def(&body[item_start..idx], &mut cols);
+                    item_start = idx + 1;
+                }
+                _ => {}
+            }
+        }
+        Self::push_col_from_def(&body[item_start..], &mut cols);
+        cols
+    }
+
+    fn push_col_from_def(def: &str, cols: &mut Vec<String>) {
+        let trimmed = def
+            .lines()
+            .filter(|l| !l.trim_start().starts_with("--"))
+            .collect::<Vec<_>>()
+            .join(" ");
+        let first = trimmed
+            .split_whitespace()
+            .next()
+            .unwrap_or("")
+            .trim_matches(|c: char| matches!(c, '`' | '"' | '\'' | '[' | ']'))
+            .to_ascii_lowercase();
+        if first.is_empty()
+            || matches!(
+                first.as_str(),
+                "primary" | "foreign" | "unique" | "check" | "constraint" | "index"
+            )
+            || !first
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        {
+            return;
+        }
+        if !cols.contains(&first) {
+            cols.push(first);
         }
     }
 
@@ -297,10 +467,13 @@ fn is_const_or_safe_denominator(rhs: &str, base_denom: &str) -> bool {
     let is_safe_name = base_denom.starts_with("safe_")
         || base_denom.ends_with("_safe")
         || base_denom.contains("safe");
+    let is_inline_floor = rhs.contains(".max(1")
+        || rhs.contains(".max(0.0") && !rhs.contains(".max(0.0)") && !rhs.contains(".max(0.0_");
     base_denom.is_empty()
         || is_const
         || is_fn_call
         || is_safe_name
+        || is_inline_floor
         || !base_denom.chars().next().unwrap_or('0').is_alphabetic()
         || base_denom == "self"
         || base_denom == "std"
@@ -658,6 +831,7 @@ pub fn scan_sql_update_bleed(
                             || path_str_low.contains("ttl_cleanup");
 
                         let is_ttl_or_system = raw_snippet.contains("expires_at")
+                            || raw_snippet.contains("expiry_timestamp <")
                             || raw_snippet.contains("key_hash")
                             || raw_snippet.contains("created_at <");
 
@@ -809,6 +983,9 @@ pub fn scan_sql_delete_bleed(
                         || path_str_low.contains("ttl_cleanup");
 
                     let is_ttl_or_system = raw_snippet.contains("expires_at")
+                        || raw_snippet.contains("expiry_timestamp <")
+                        || raw_snippet.contains("created_at <")
+                        || raw_snippet.contains("acted_at <")
                         || raw_snippet.contains("status = 'dead_letter'")
                         || raw_snippet.contains("phone_number =");
 
@@ -1161,9 +1338,10 @@ pub fn scan_numerical_hazards(root: &Path) -> (usize, usize, Vec<ConstructCovera
         if is_bleed_skipped_path(rel_path, &["rs"], &["example", "doctor"]) {
             continue;
         }
-        let Some(content) = read_prod_content(root, rel_path) else {
+        let Some(raw_content) = read_prod_content(root, rel_path) else {
             continue;
         };
+        let content = crate::boundary_rules::strip_rust_line_comments_quote_aware(&raw_content);
         let path_str_low = rel_path.to_string_lossy().to_lowercase();
         let lines: Vec<&str> = content.lines().collect();
 
@@ -1391,6 +1569,7 @@ pub fn evaluate_construct_coverage(root: &Path) -> ConstructCoverageReport {
     let (noop_total, noop_guarded, noop_findings) = scan_silent_noop_writes(root);
     let (num_total, num_guarded, num_findings) = scan_numerical_hazards(root);
     let (sym_total, sym_tested, _sym_findings) = scan_uncalled_public_symbols(root);
+    let col_findings = scan_schema_query_column_bijection(root, &catalog);
 
     let multi_tenant_count = catalog
         .tables
@@ -1426,6 +1605,7 @@ pub fn evaluate_construct_coverage(root: &Path) -> ConstructCoverageReport {
     all_findings.extend(select_findings);
     all_findings.extend(noop_findings);
     all_findings.extend(num_findings);
+    all_findings.extend(col_findings);
 
     ConstructCoverageReport {
         total_tables_discovered: catalog.tables.len(),
@@ -1445,6 +1625,134 @@ pub fn evaluate_construct_coverage(root: &Path) -> ConstructCoverageReport {
         construct_coverage_pct: coverage_pct.clamp(0.0, 100.0),
         findings: all_findings,
     }
+}
+
+fn check_insert_columns_against_catalog(
+    rel_path: &Path,
+    prod_content: &str,
+    catalog: &SchemaCatalog,
+    findings: &mut Vec<ConstructCoverageFinding>,
+) {
+    static INSERT_COLS_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"(?is)INSERT\s+(?:OR\s+IGNORE\s+|OR\s+REPLACE\s+)?INTO\s+([a-zA-Z0-9_]+)\s*\(([^)]+)\)\s*(?:VALUES|SELECT)")
+            .unwrap_or_else(|_| unreachable!())
+    });
+    static UPDATE_SET_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r#"(?is)\bUPDATE\s+([a-zA-Z0-9_]+)\s+SET\s+([^;\n"]{3,600})"#)
+            .unwrap_or_else(|_| unreachable!())
+    });
+    for cap in INSERT_COLS_RE.captures_iter(prod_content) {
+        let tbl = cap[1].to_ascii_lowercase();
+        let Some(info) = catalog.tables.get(&tbl) else {
+            continue;
+        };
+        let schema_cols = if !info.canonical_columns.is_empty() {
+            &info.canonical_columns
+        } else {
+            &info.columns
+        };
+        if info.file_path.extension().and_then(|e| e.to_str()) != Some("sql")
+            || schema_cols.is_empty()
+        {
+            continue;
+        }
+        let line_no = prod_content[..cap.get(0).map_or(0, |m| m.start())]
+            .lines()
+            .count()
+            .max(1);
+        for raw_col in cap[2].split(',') {
+            let col = raw_col
+                .trim()
+                .trim_matches(|c: char| matches!(c, '`' | '"' | '\'' | '[' | ']'))
+                .to_ascii_lowercase();
+            if col.is_empty() || !col.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+                continue;
+            }
+            if !schema_cols.contains(&col) {
+                findings.push(ConstructCoverageFinding {
+                    rule_code: "SCHEMA-QUERY-COLUMN-BIJECTION-001".to_string(),
+                    file_path: rel_path.to_path_buf(),
+                    line_number: line_no,
+                    table_name: tbl.clone(),
+                    construct_type: "INSERT_COLUMN".to_string(),
+                    description: format!(
+                        "SQL write on '{tbl}' references column '{col}' which is absent from discovered schema"
+                    ),
+                });
+            }
+        }
+    }
+    for cap in UPDATE_SET_RE.captures_iter(prod_content) {
+        let tbl = cap[1].to_ascii_lowercase();
+        let Some(info) = catalog.tables.get(&tbl) else {
+            continue;
+        };
+        let schema_cols = if !info.canonical_columns.is_empty() {
+            &info.canonical_columns
+        } else {
+            &info.columns
+        };
+        if info.file_path.extension().and_then(|e| e.to_str()) != Some("sql")
+            || schema_cols.is_empty()
+        {
+            continue;
+        }
+        let set_body = cap[2].split(" WHERE ").next().unwrap_or(&cap[2]);
+        let set_body = set_body.split(" where ").next().unwrap_or(set_body);
+        if set_body.contains('{') || set_body.contains('}') {
+            continue;
+        }
+        let line_no = prod_content[..cap.get(0).map_or(0, |m| m.start())]
+            .lines()
+            .count()
+            .max(1);
+        for assign in set_body.split(',') {
+            let Some((lhs, _)) = assign.split_once('=') else {
+                continue;
+            };
+            let col = lhs
+                .trim()
+                .trim_matches(|c: char| matches!(c, '`' | '"' | '\'' | '[' | ']'))
+                .to_ascii_lowercase();
+            if col.is_empty() || !col.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+                continue;
+            }
+            if !schema_cols.contains(&col) {
+                findings.push(ConstructCoverageFinding {
+                    rule_code: "SCHEMA-QUERY-COLUMN-BIJECTION-001".to_string(),
+                    file_path: rel_path.to_path_buf(),
+                    line_number: line_no,
+                    table_name: tbl.clone(),
+                    construct_type: "UPDATE_COLUMN".to_string(),
+                    description: format!(
+                        "SQL UPDATE on '{tbl}' sets column '{col}' which is absent from discovered schema"
+                    ),
+                });
+            }
+        }
+    }
+}
+
+pub fn scan_schema_query_column_bijection(
+    root: &Path,
+    catalog: &SchemaCatalog,
+) -> Vec<ConstructCoverageFinding> {
+    let mut findings = Vec::new();
+    let inv = crate::structure::WorkspaceInventory::discover(root);
+    for abs_path in inv.collect_canonical_files(root) {
+        let rel = abs_path.strip_prefix(root).unwrap_or(&abs_path);
+        if is_bleed_skipped_path(
+            rel,
+            &["rs"],
+            &["platform_database/operations.rs", "plaid_freshness.rs"],
+        ) {
+            continue;
+        }
+        if let Some(prod) = read_prod_content(root, rel) {
+            check_insert_columns_against_catalog(rel, &prod, catalog, &mut findings);
+        }
+    }
+    findings
 }
 
 #[cfg(test)]
@@ -1472,5 +1780,43 @@ mod tests {
         let (table, _pk, owners) = target.unwrap();
         assert_eq!(table, "custom_orders");
         assert_eq!(owners, vec!["user_id".to_string()]);
+    }
+
+    #[test]
+    fn test_schema_query_column_bijection_catches_invalid_column() {
+        let mut catalog = SchemaCatalog::default();
+        let ddl = "CREATE TABLE crypto_payments (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, amount TEXT NOT NULL);";
+        let (name, pk, owners, status) = SchemaCatalog::parse_create_table_snippet(ddl).unwrap();
+        let cols = SchemaCatalog::parse_create_table_columns(ddl);
+        catalog.tables.insert(
+            name.clone(),
+            TableSchemaInfo {
+                table_name: name,
+                primary_key: pk,
+                owner_columns: owners,
+                status_column: status,
+                file_path: PathBuf::from("migrations/unified_schema.sql"),
+                columns: cols.clone(),
+                canonical_columns: cols,
+            },
+        );
+        let mut bad = Vec::new();
+        check_insert_columns_against_catalog(
+            Path::new("crates/adapters/src/db/payment/impls.rs"),
+            r#"conn.execute("INSERT INTO crypto_payments (payment_id, amount_usdc) VALUES (?1, ?2)", ())"#,
+            &catalog,
+            &mut bad,
+        );
+        assert_eq!(bad.len(), 2);
+        assert_eq!(bad[0].rule_code, "SCHEMA-QUERY-COLUMN-BIJECTION-001");
+
+        let mut good = Vec::new();
+        check_insert_columns_against_catalog(
+            Path::new("crates/adapters/src/db/payment/impls.rs"),
+            r#"conn.execute("INSERT INTO crypto_payments (id, user_id, amount) VALUES (?1, ?2, ?3)", ())"#,
+            &catalog,
+            &mut good,
+        );
+        assert!(good.is_empty());
     }
 }

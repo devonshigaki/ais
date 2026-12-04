@@ -214,9 +214,14 @@ pub(super) fn check_dtc_025_singleton_cache() -> DiagnosticTroubleCode {
     let reacquire_ok = lock3.is_ok();
     drop(lock3);
 
-    let resolved_cache = crate::cache::resolve_layer_cache_path(&nested_dir);
+    let resolved_cache = crate::cache::resolve_layer_cache_path_with_override(&nested_dir, None);
+    let override_cache = crate::cache::resolve_layer_cache_path_with_override(
+        &nested_dir,
+        Some("/tmp/ais_custom_cache"),
+    );
     let cache_anchored_at_root = resolved_cache.starts_with(&tmp_ws)
-        && resolved_cache.to_string_lossy().contains(".ais/cache");
+        && resolved_cache.to_string_lossy().contains(".ais/cache")
+        && override_cache == std::path::Path::new("/tmp/ais_custom_cache/ais_layer_cache.json");
 
     let mut iso_findings = Vec::new();
     let iso_hits = crate::structure::check_ais_isolation(&tmp_ws, &mut iso_findings);
@@ -347,6 +352,10 @@ pub(super) fn check_dtc_028_select_bleed() -> DiagnosticTroubleCode {
                 owner_columns,
                 status_column,
                 file_path: std::path::PathBuf::from("schema.sql"),
+                columns: crate::coverage_bleed::SchemaCatalog::parse_create_table_columns(ddl),
+                canonical_columns: crate::coverage_bleed::SchemaCatalog::parse_create_table_columns(
+                    ddl,
+                ),
             },
         );
     }
@@ -4359,5 +4368,578 @@ pub(super) fn check_dtc_112_v29_entity_cells_secretary_and_support_lead_split(
         pass,
         &format!("AIS v2.9 EntityCell, Support/Lead split, Secretary tunnel & holdout {tp}/{total} verified"),
         "One or more AIS v2.9 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_113_v30_masterlaw_total_gina_cellgemma_and_kepler() -> DiagnosticTroubleCode
+{
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let fc_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let ml_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/sim-core/src/master_law.rs"),
+        "impl MasterLawConfig { pub fn step_fixed_i64(&self, s: i64, v: i64, e: i64, r: i64) -> i64 { (i128::from(v) * i128::from(r)) as i64 } }\n",
+        &core_pallets,
+    );
+    let fc_engine_path = ["apps/", "product/engine/src/lib.rs"].concat();
+    let gina_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new(&fc_engine_path),
+        "pub fn score() { let _ = \"ExpressionDecoder\"; }\n",
+        &fc_pallets,
+    );
+    let vram_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/systemd/sovereign-cellgemma.service"),
+        "ExecStart=/usr/bin/python3 -m transformers google/cellgemma-e4b\n",
+        &srv_pallets,
+    );
+    let (tp, total, score, _) =
+        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42);
+    let pass = ml_bad
+        .iter()
+        .any(|f| f.rule_code == "PROTO-MASTER-LAW-TOTAL-PARITY-002")
+        && gina_bad
+            .iter()
+            .any(|f| f.rule_code == "FC-GINA-CELLGEMMA-AND-PERTURB-003")
+        && vram_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-VRAM-BUDGET-AND-KEPLER-FIT-001")
+        && tp == total
+        && total >= 101
+        && score >= 0.999;
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-113",
+        "AIS v3.0 Total MasterLaw Parity, GINA/CellGemma Bleed, Kepler VRAM Fit & Holdout v11 Watchman",
+        "Asserts PROTO-MASTER-LAW-TOTAL-PARITY-002, FC-GINA-CELLGEMMA-AND-PERTURB-003, SRV-VRAM-BUDGET-AND-KEPLER-FIT-001, and 101-probe holdout",
+        pass,
+        &format!("AIS v3.0 MasterLaw parity, CellGemma GINA block, Kepler VRAM & holdout {tp}/{total} verified"),
+        "One or more AIS v3.0 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_114_v31_sim_failclosed_origin_and_jwt_oracle() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let sim_auth_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/sim-service/src/router.rs"),
+        "async fn sim_service_auth_middleware(expected: Option<String>, req: Request, next: Next) { if let Some(k) = expected {} Ok(next.run(req).await) }\n",
+        &core_pallets,
+    );
+    let sim_origin_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/sim-service/src/router.rs"),
+        &format!(
+            "fn origins() -> &'static str {{ \"https://app.{}credit.io\" }}\n",
+            "fresh"
+        ),
+        &core_pallets,
+    );
+    let jwt_oracle_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/blockchain-node/src/helpers.rs"),
+        "async fn jwt_auth_middleware() { let msg = format!(\"Invalid token: {e}\"); }\n",
+        &core_pallets,
+    );
+    let (tp, total, score, _) =
+        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42);
+    let pass = sim_auth_bad
+        .iter()
+        .any(|f| f.rule_code == "SIM-HOSTED-AUTH-FAILCLOSED-AND-ENV-001")
+        && sim_origin_bad
+            .iter()
+            .any(|f| f.rule_code == "CLEAN-SEP-SIM-ZERO-COMMERCIAL-ORIGIN-001")
+        && jwt_oracle_bad
+            .iter()
+            .any(|f| f.rule_code == "SEC-AUTH-JWT-ERR-ORACLE-001")
+        && tp == total
+        && total >= 106
+        && score >= 0.999;
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-114",
+        "AIS v3.1 Hosted Sim Auth Fail-Closed, Zero Commercial CORS Origin, JWT Oracle & Holdout v12 Watchman",
+        "Asserts SIM-HOSTED-AUTH-FAILCLOSED-AND-ENV-001, CLEAN-SEP-SIM-ZERO-COMMERCIAL-ORIGIN-001, SEC-AUTH-JWT-ERR-ORACLE-001, and 106-probe holdout",
+        pass,
+        &format!("AIS v3.1 sim hosted fail-closed, zero commercial origin, JWT oracle & holdout {tp}/{total} verified"),
+        "One or more AIS v3.1 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_115_v32_agents_enclave_ssrf_mcp_mail_bandit_and_kepler(
+) -> DiagnosticTroubleCode {
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let ssrf_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-core/src/inference.rs"),
+        "pub fn is_local_inference_url(url: &str) -> bool { url.trim().strip_prefix(\"http://\").is_some() }\n",
+        &ag_pallets,
+    );
+    let mcp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/lib.rs"),
+        "async fn mcp_rpc_handler() { verify_reports_bearer(&st, entity, &headers); cell.mcp.call_tool(GovernorRole::Secretary, name, args).await; }\n",
+        &ag_pallets,
+    );
+    let split_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/lib.rs"),
+        "pub async fn run_server() { let _ = OutboxStore::open(&state_dir.join(\"agent_service.db\")); let _ = entity_cell::boot_all_entity_cells(); }\n",
+        &ag_pallets,
+    );
+    let mail_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/secretary_imap.rs"),
+        "fn sni() { let _ = ServerName::try_from(format!(\"mail.{}\", entity.canonical_mail_domain())); }\n",
+        &ag_pallets,
+    );
+    let fdr_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/sweeps_ext.rs"),
+        "pub fn compute_by_fdr_summary() -> (usize, usize) { let _ = fisher_exact_upper_tail_p(1, 10, 1, 10); (0, 2) }\n",
+        &ag_pallets,
+    );
+    let (tp, total, score, _) =
+        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42);
+    let pass = ssrf_bad
+        .iter()
+        .any(|f| f.rule_code == "AI-SSRF-USERINFO-001")
+        && mcp_bad
+            .iter()
+            .any(|f| f.rule_code == "MCP-2025-SPEC-AUTH-001")
+        && split_bad
+            .iter()
+            .any(|f| f.rule_code == "ENTITY-CELL-SPLITBRAIN-001")
+        && mail_bad
+            .iter()
+            .any(|f| f.rule_code == "MAIL-TLS-IP-SNI-001")
+        && fdr_bad
+            .iter()
+            .any(|f| f.rule_code == "BANDIT-PHIPSON-SMYTH-001")
+        && tp == total
+        && total >= 112
+        && score >= 0.999;
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-115",
+        "AIS v3.2 Agents Enclave Split-Brain, SSRF Userinfo, MCP 2025-06-18, Mail TLS/RFC 8601, Phipson-Smyth & Kepler Full-Src Watchman",
+        "Asserts AI-SSRF-USERINFO-001, MCP-2025-SPEC-AUTH-001, ENTITY-CELL-SPLITBRAIN-001, MAIL-TLS-IP-SNI-001, BANDIT-PHIPSON-SMYTH-001, AUTO-KEPLER-FULLSRC-001, and 112-probe holdout",
+        pass,
+        &format!("AIS v3.2 agents enclave/SSRF/MCP/mail/bandit/Kepler & holdout {tp}/{total} verified"),
+        "One or more AIS v3.2 watchmen failed",
+    )
+}
+
+pub fn check_dtc_116_v33_second_wave_hardening() -> DiagnosticTroubleCode {
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let mcp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-mcp/src/lib.rs"),
+        "pub struct McpToolDef { pub name: String }\n",
+        &ag_pallets,
+    );
+    let shut_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/lib.rs"),
+        "pub async fn run_server() { let _ = axum::serve(l, a).await; }\n",
+        &ag_pallets,
+    );
+    let drift_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/sweeps_ext.rs"),
+        "fn phipson_smyth_platform_pvals() -> Vec<f64> { vec![1.0] }\n",
+        &ag_pallets,
+    );
+    let k8s_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/11-agent-service.yaml"),
+        "spec:\n  terminationGracePeriodSeconds: 5\n",
+        &srv_pallets,
+    );
+    let pass = mcp_bad.iter().any(|f| f.rule_code == "MCP-2025-SCHEMA-001")
+        && shut_bad
+            .iter()
+            .any(|f| f.rule_code == "GRACEFUL-SHUTDOWN-WAL-001")
+        && drift_bad
+            .iter()
+            .any(|f| f.rule_code == "BANDIT-DRIFT-FDR-001")
+        && k8s_bad
+            .iter()
+            .any(|f| f.rule_code == "K8S-GRACE-PERIOD-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-116",
+        "AIS v3.3 Second-Wave Hardening (MCP Schema, WAL Graceful Shutdown, Drift-FDR, K8s Grace & Manifest Check)",
+        "Asserts MCP-2025-SCHEMA-001, GRACEFUL-SHUTDOWN-WAL-001, BANDIT-DRIFT-FDR-001, and K8S-GRACE-PERIOD-001",
+        pass,
+        "AIS v3.3 second-wave watchmen verified",
+        "One or more AIS v3.3 watchmen failed",
+    )
+}
+
+pub fn check_dtc_117_v34_typed_mcp_monotonic_fdr_and_cst_sqlite() -> DiagnosticTroubleCode {
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let typed_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-mcp/src/lib.rs"),
+        "async fn dispatch_tool(&self, name: &str, args: &Value) { let _ = args[\"query\"].as_str(); }\n",
+        &ag_pallets,
+    );
+    let batch_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/lib.rs"),
+        "async fn mcp_rpc_handler() { let method = req[\"method\"].as_str().unwrap_or(\"\"); }\n",
+        &ag_pallets,
+    );
+    let leak_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-mcp/src/crm_analytics.rs"),
+        "pub async fn fetch_pagespeed_insights() -> Result<(), String> { Err(format!(\"err\")) }\n",
+        &ag_pallets,
+    );
+    let cst_rusq = crate::ast_queries::scan_rust_declarative_queries(
+        Path::new("canary_rusq.rs"),
+        "pub fn open() { let _ = rusqlite::Connection::open(\"/tmp/a.db\"); }",
+    );
+    let pass = typed_bad
+        .iter()
+        .any(|f| f.rule_code == "MCP-2025-TYPED-ARGS-001")
+        && batch_bad
+            .iter()
+            .any(|f| f.rule_code == "MCP-2025-NO-BATCH-001")
+        && leak_bad
+            .iter()
+            .any(|f| f.rule_code == "REQWEST-ERR-NO-URL-LEAK-001")
+        && cst_rusq.iter().any(|q| q.rule_code == "DB-SQLITE-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-117",
+        "AIS v3.4 Typed MCP Contracts, Zero URL-Secret Leak, Monotonic Bandit Watermark & CST Rusqlite Guard",
+        "Asserts MCP-2025-TYPED-ARGS-001, MCP-2025-NO-BATCH-001, REQWEST-ERR-NO-URL-LEAK-001, and CST DB-SQLITE-001",
+        pass,
+        "AIS v3.4 typed MCP / leak / monotonic FDR / CST SQLite watchmen verified",
+        "One or more AIS v3.4 watchmen failed",
+    )
+}
+
+pub fn check_dtc_118_v35_mail_keyring_jitsi_drain_and_epsilon_bandit() -> DiagnosticTroubleCode {
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let smtp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/secretary_tunnel.rs"),
+        "pub async fn send_entity_email_with_cap() { let _ = body.replace(\"\\r\\n.\\r\\n\", \"\\r\\n..\\r\\n\"); }\n",
+        &ag_pallets,
+    );
+    let imap_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/secretary_imap.rs"),
+        "async fn imap_cmd(tag: &str, cmd: &str) -> Result<(), String> { Err(format!(\"imap {cmd} failed\")) }\n",
+        &ag_pallets,
+    );
+    let drain_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/lib.rs"),
+        "async fn webhook_cal() { tokio::spawn(async move {}); }\n",
+        &ag_pallets,
+    );
+    let eps_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-core/src/bandit.rs"),
+        "pub fn select_arm_thompson_with_propensity() -> Option<(usize, f64)> { None }\n",
+        &ag_pallets,
+    );
+    let pass = smtp_bad
+        .iter()
+        .any(|f| f.rule_code == "MAIL-RFC5321-DOTSTUFF-001")
+        && imap_bad
+            .iter()
+            .any(|f| f.rule_code == "MAIL-IMAP-NO-CRED-ECHO-001")
+        && drain_bad
+            .iter()
+            .any(|f| f.rule_code == "WEBHOOK-BG-SHUTDOWN-DRAIN-001")
+        && eps_bad
+            .iter()
+            .any(|f| f.rule_code == "BANDIT-EPSILON-PROPENSITY-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-118",
+        "AIS v3.5 RFC 5321 Dot-Stuffing, IMAP Zero-Cred-Echo, Webhook Permit Drain & Epsilon-Thompson Watchman",
+        "Asserts MAIL-RFC5321-DOTSTUFF-001, MAIL-IMAP-NO-CRED-ECHO-001, WEBHOOK-BG-SHUTDOWN-DRAIN-001, and BANDIT-EPSILON-PROPENSITY-001",
+        pass,
+        "AIS v3.5 mail / drain / epsilon-Thompson watchmen verified",
+        "One or more AIS v3.5 watchmen failed",
+    )
+}
+
+pub fn check_dtc_119_v36_gpu_raii_osv_atomic_claim_and_domain_authority() -> DiagnosticTroubleCode {
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let gpu_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-core/src/inference.rs"),
+        "async fn chat_json_schema_for(&self) { let _t = self.rent_with_retry().await; }\n",
+        &ag_pallets,
+    );
+    let osv_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/security.rs"),
+        "async fn fetch_osv_chunk_hits() -> Option<Vec<(String, String)>> { None }\n",
+        &ag_pallets,
+    );
+    let claim_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-core/src/cell_store.rs"),
+        "pub fn claim_pending_tasks(&self) -> Vec<EntityTask> { vec![] }\n",
+        &ag_pallets,
+    );
+    let lead_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/crm_hygiene.rs"),
+        "pub async fn finish_lead_outbound_sweep() { let _ = store.complete_entity_task(tid, \"DONE\", \"x\", \"h\", 0); }\n",
+        &ag_pallets,
+    );
+    let dom_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/eventmanager-agent/src/lib.rs"),
+        "pub fn clean_company_domain(url: &str, _c: &str) -> String { url.split('/').next().unwrap_or(\"\").to_string() }\n",
+        &ag_pallets,
+    );
+    let pass = gpu_bad
+        .iter()
+        .any(|f| f.rule_code == "GPU-SLOT-RAII-GUARD-001")
+        && osv_bad
+            .iter()
+            .any(|f| f.rule_code == "OSV-BATCH-PAGINATION-PRIORITY-001")
+        && claim_bad
+            .iter()
+            .any(|f| f.rule_code == "TASK-CLAIM-ATOMIC-LEASE-001")
+        && lead_bad
+            .iter()
+            .any(|f| f.rule_code == "LEAD-HANDOFF-NO-SILENT-DROP-001")
+        && dom_bad
+            .iter()
+            .any(|f| f.rule_code == "DOMAIN-CANONICAL-AUTHORITY-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-119",
+        "AIS v3.6 GPU RAII SlotLeaseGuard, OSV Pagination, Atomic Task Lease, Lead Handoff & Domain Authority Watchman",
+        "Asserts GPU-SLOT-RAII-GUARD-001, OSV-BATCH-PAGINATION-PRIORITY-001, TASK-CLAIM-ATOMIC-LEASE-001, LEAD-HANDOFF-NO-SILENT-DROP-001, and DOMAIN-CANONICAL-AUTHORITY-001",
+        pass,
+        "AIS v3.6 GPU RAII / OSV pagination / atomic lease / lead handoff / domain authority watchmen verified",
+        "One or more AIS v3.6 watchmen failed",
+    )
+}
+
+pub fn check_dtc_120_v36_freshcredit_supply_chain_dp_sql_fk_and_ssrf() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let prof_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new(".cargo/config.toml"),
+        "[profile.release]\npanic = \"abort\"\n",
+        &core_pallets,
+    );
+    let dp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("apps/product/engine/src/repositories/scores_dp_ledger.rs"),
+        "pub async fn upsert_score_dp_ledger_state_with_cap_tx() { let _ = resolve_subject_aliases_tx(tx, u).await; }\n",
+        &core_pallets,
+    );
+    let sql_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("apps/product/mcp/src/db/x402.rs"),
+        "fn q() { let _ = \"CAST(COALESCE(amount, '0') AS REAL) >= ?3\"; }\n",
+        &core_pallets,
+    );
+    let fk_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/libsql-local/src/schema/impls.rs"),
+        "pub async fn init(conn: &Connection) { conn.execute(\"PRAGMA foreign_keys = OFF\", ()).await; }\n",
+        &core_pallets,
+    );
+    let web_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("apps/product/website/shared/lib/sovereign-form-forwarder.ts"),
+        "export function isAllowedSovereignFormUrl(u: string) { const parsed = new URL(u); if (parsed.protocol === \"https:\") return !u.includes(\"192.168.\"); return false; }\nexport async function f(u: string) { return fetch(u); }\n",
+        &core_pallets,
+    );
+    let deny_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("deny.toml"),
+        "[bans]\nwildcards = \"warn\"\n[sources]\nunknown-registry = \"warn\"\nunknown-git = \"warn\"\n",
+        &core_pallets,
+    );
+    let pass = prof_bad
+        .iter()
+        .any(|f| f.rule_code == "CARGO-CONFIG-PROFILE-SHADOW-001")
+        && dp_bad
+            .iter()
+            .any(|f| f.rule_code == "DP-ALIAS-CONSOLIDATION-ATOMIC-001")
+        && sql_bad
+            .iter()
+            .any(|f| f.rule_code == "SQL-FIN-NO-FLOAT-CAST-001")
+        && fk_bad
+            .iter()
+            .any(|f| f.rule_code == "DB-PRAGMA-FK-RESTORE-001")
+        && web_bad
+            .iter()
+            .any(|f| f.rule_code == "WEB-SOVEREIGN-URL-ALLOWLIST-004")
+        && deny_bad
+            .iter()
+            .any(|f| f.rule_code == "CARGO-DENY-HAKARI-INTEGRITY-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-120",
+        "AIS v3.6 Profile Shadow, DP Alias Consolidation, x402 Fixed-Point, PRAGMA FK Restore, OWASP IPv6 SSRF & Deny/Hakari Watchman",
+        "Asserts CARGO-CONFIG-PROFILE-SHADOW-001, DP-ALIAS-CONSOLIDATION-ATOMIC-001, SQL-FIN-NO-FLOAT-CAST-001, DB-PRAGMA-FK-RESTORE-001, WEB-SOVEREIGN-URL-ALLOWLIST-004, and CARGO-DENY-HAKARI-INTEGRITY-001",
+        pass,
+        "AIS v3.6 profile/DP/SQL/FK/SSRF/supply-chain watchmen verified",
+        "One or more AIS v3.6 FreshCredit hardening watchmen failed",
+    )
+}
+
+pub fn check_dtc_121_v37_imap_literal_martingale_bandit_and_replay_lifecycle(
+) -> DiagnosticTroubleCode {
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let imap_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/mail_audit.rs"),
+        "async fn read_imap_tagged_frames<S>(r: &mut BufReader<S>, tag: &str) { let _ = r.read_until(b'\\n', &mut buf).await; }\n",
+        &ag_pallets,
+    );
+    let bandit_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/scheduler.rs"),
+        "fn record_interventional_bandit_decision() { let p = estimate_chosen_arm_propensity(&c, f, o, 0); }\n",
+        &ag_pallets,
+    );
+    let replay_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/entity_cell.rs"),
+        "impl EntityCell { pub fn checkpoint_truncate(&self) { self.store.checkpoint_truncate(); } }\n",
+        &ag_pallets,
+    );
+    let bsky_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/social_publish.rs"),
+        "async fn publish_bluesky() { let ts = payload[\"created_at\"].as_str().unwrap_or(\"2026-11-30T00:00:00Z\"); }\n",
+        &ag_pallets,
+    );
+    let parity_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("scripts/sync-foundations.sh"),
+        "verify_isolation() { verify_proto_lockfile_parity; }\n",
+        &ag_pallets,
+    );
+    let cst_reqwest = crate::ast_queries::scan_rust_declarative_queries(
+        Path::new("crates/agent-mcp/src/x.rs"),
+        "pub async fn f(c: &reqwest::Client) -> Result<(), String> { let _ = c.get(\"https://x\").send().await.map_err(|e| format!(\"{e}\"))?; Ok(()) }\n",
+    );
+    let pass = imap_bad
+        .iter()
+        .any(|f| f.rule_code == "IMAP-LITERAL-FRAMING-001")
+        && bandit_bad
+            .iter()
+            .any(|f| f.rule_code == "BANDIT-INTERVENTIONAL-PROPENSITY-001")
+        && replay_bad
+            .iter()
+            .any(|f| f.rule_code == "SQLITE-CELL-COMPLETE-LIFECYCLE-001")
+        && bsky_bad
+            .iter()
+            .any(|f| f.rule_code == "SOCIAL-NO-HARDCODED-TIMESTAMP-001")
+        && parity_bad
+            .iter()
+            .any(|f| f.rule_code == "FOUNDATION-AIS-PARITY-005")
+        && cst_reqwest
+            .iter()
+            .any(|q| q.rule_code == "REQWEST-ERR-NO-URL-LEAK-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-121",
+        "AIS v3.7 RFC 3501 IMAP Literal Framing, Martingale Bandit, Replay Lifecycle, CST Reqwest & Foundation Parity",
+        "Asserts IMAP-LITERAL-FRAMING-001, BANDIT-INTERVENTIONAL-PROPENSITY-001, SQLITE-CELL-COMPLETE-LIFECYCLE-001, SOCIAL-NO-HARDCODED-TIMESTAMP-001, FOUNDATION-AIS-PARITY-005, and CST REQWEST-ERR-NO-URL-LEAK-001",
+        pass,
+        "AIS v3.7 IMAP literal / martingale / lifecycle / CST reqwest / foundation parity watchmen verified",
+        "One or more AIS v3.7 watchmen failed",
+    )
+}
+
+pub fn check_dtc_122_v38_mcp_origin_jitsi_sub_cal_strict_and_archive_0600() -> DiagnosticTroubleCode
+{
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let mcp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/lib.rs"),
+        "fn is_allowed_mcp_origin(o: &str) -> bool { o.starts_with(\"http://127.0.0.1:\") }\n",
+        &ag_pallets,
+    );
+    let jitsi_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/meet_jitsi.rs"),
+        "pub fn mint_jitsi_moderator_jwt(jitsi_base_url: &str) -> Option<String> { let p = json!({ \"sub\": jitsi_base_url }); Some(p.to_string()) }\n",
+        &ag_pallets,
+    );
+    let cal_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/lib.rs"),
+        "async fn webhook_cal() { if matches!(t.as_str(), \"BOOKING_CREATED\" | \"BOOKING_CONFIRMED\" | \"\") { rec(); } }\n",
+        &ag_pallets,
+    );
+    let sec_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/secretary.rs"),
+        "fn compact_archive_atomic(p: &Path) { let _ = OpenOptions::new().create(true).truncate(true).open(p); }\n",
+        &ag_pallets,
+    );
+    let cli_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/ais-cli/src/main.rs"),
+        "fn run_scan() { if manifest.rules.contains_key(\"PERF-RATCHET-004\") { bleed(); } }\n",
+        &ag_pallets,
+    );
+    let pass = mcp_bad
+        .iter()
+        .any(|f| f.rule_code == "MCP-ORIGIN-URL-PARSE-AND-JSONRPC-001")
+        && jitsi_bad
+            .iter()
+            .any(|f| f.rule_code == "JITSI-JWT-SUB-XMPP-DOMAIN-001")
+        && cal_bad
+            .iter()
+            .any(|f| f.rule_code == "CAL-WEBHOOK-STRICT-TRIGGER-001")
+        && sec_bad
+            .iter()
+            .any(|f| f.rule_code == "SECRETARY-ARCHIVE-0600-ATOMIC-001")
+        && cli_bad
+            .iter()
+            .any(|f| f.rule_code == "AIS-SCAN-JSON-COMPLETE-FINDINGS-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-122",
+        "AIS v3.8 MCP Origin/JSON-RPC, Jitsi XMPP sub, Cal Trigger, 0600 Archive & Unified Scan",
+        "Asserts MCP-ORIGIN-URL-PARSE-AND-JSONRPC-001, JITSI-JWT-SUB-XMPP-DOMAIN-001, CAL-WEBHOOK-STRICT-TRIGGER-001, SECRETARY-ARCHIVE-0600-ATOMIC-001, and AIS-SCAN-JSON-COMPLETE-FINDINGS-001",
+        pass,
+        "AIS v3.8 MCP Origin / Jitsi sub / Cal / 0600 archive / unified scan watchmen verified",
+        "One or more AIS v3.8 watchmen failed",
     )
 }

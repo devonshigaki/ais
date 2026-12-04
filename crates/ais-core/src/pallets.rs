@@ -21,6 +21,8 @@ pub enum PalletKind {
     FreshCredit,
     /// Biometric, physiological, & statistical equivalence research (`tisming` / `research`)
     Research,
+    /// Multi-entity autonomous agent runtime, MCP, mail, & bandit telemetry (`agents`)
+    Agents,
 }
 
 impl PalletKind {
@@ -32,6 +34,7 @@ impl PalletKind {
             }
             "freshcredit" | "product" | "fintech" => Some(Self::FreshCredit),
             "research" | "biometric" | "biometrics" | "tisming" => Some(Self::Research),
+            "agents" | "agent" | "agent-service" => Some(Self::Agents),
             _ => None,
         }
     }
@@ -42,6 +45,7 @@ impl PalletKind {
             Self::SovereignSrv => "sovereign-srv",
             Self::FreshCredit => "freshcredit",
             Self::Research => "research",
+            Self::Agents => "agents",
         }
     }
 }
@@ -57,6 +61,32 @@ pub struct EntityMappingEntry {
     pub skins: Vec<String>,
     #[serde(default)]
     pub forbidden_keywords: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct BoundaryMatrixRule {
+    pub id: String,
+    pub path_glob: String,
+    #[serde(default)]
+    pub forbidden_substrings: Vec<String>,
+    #[serde(default)]
+    pub required_substrings: Vec<String>,
+    #[serde(default)]
+    pub severity: Option<String>,
+    #[serde(default)]
+    pub message: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct QualityGatesConfig {
+    #[serde(default)]
+    pub min_maintainability_index: Option<f64>,
+    #[serde(default)]
+    pub max_cyclomatic_complexity: Option<f64>,
+    #[serde(default)]
+    pub min_file_maintainability_index: Option<f64>,
+    #[serde(default)]
+    pub max_file_cyclomatic_complexity: Option<usize>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -77,6 +107,10 @@ pub struct AisManifest {
     pub root_allow_dirs: Vec<String>,
     #[serde(default)]
     pub entity_isolation: Vec<EntityMappingEntry>,
+    #[serde(default)]
+    pub boundary_matrix: Vec<BoundaryMatrixRule>,
+    #[serde(default)]
+    pub quality_gates: Option<QualityGatesConfig>,
     #[serde(default)]
     pub rules: BTreeMap<String, serde_yaml::Value>,
 }
@@ -151,12 +185,17 @@ pub fn is_manifest_excluded(root: &Path, path: &Path, excludes: Option<&regex::R
     set.is_match(&rel_str) || set.is_match(&format!("{rel_str}/"))
 }
 
-pub fn load_manifest(root: &Path) -> AisManifest {
+pub fn load_manifest_checked(root: &Path) -> Result<AisManifest, String> {
     let path = root.join("ais.yaml");
-    let Ok(raw) = fs::read_to_string(&path) else {
-        return AisManifest::default();
-    };
-    serde_yaml::from_str::<AisManifest>(&raw).unwrap_or_default()
+    if !path.is_file() {
+        return Ok(AisManifest::default());
+    }
+    let raw = fs::read_to_string(&path).map_err(|e| format!("ais.yaml read error: {e}"))?;
+    serde_yaml::from_str::<AisManifest>(&raw).map_err(|e| format!("ais.yaml parse error: {e}"))
+}
+
+pub fn load_manifest(root: &Path) -> AisManifest {
+    load_manifest_checked(root).unwrap_or_default()
 }
 
 pub fn active_pallets(root: &Path) -> BTreeSet<PalletKind> {
@@ -169,6 +208,7 @@ pub fn active_pallets(root: &Path) -> BTreeSet<PalletKind> {
             set.insert(PalletKind::SovereignSrv);
             set.insert(PalletKind::FreshCredit);
             set.insert(PalletKind::Research);
+            set.insert(PalletKind::Agents);
             return set;
         }
         for tok in env_val.split(',') {
@@ -193,6 +233,7 @@ pub fn all_pallets() -> BTreeSet<PalletKind> {
         PalletKind::SovereignSrv,
         PalletKind::FreshCredit,
         PalletKind::Research,
+        PalletKind::Agents,
     ]
     .into_iter()
     .collect()
@@ -234,6 +275,29 @@ mod tests {
         assert!(active.contains(&PalletKind::SovereignSrv));
         assert!(!active.contains(&PalletKind::FreshCredit));
         assert!(!active.contains(&PalletKind::Research));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_manifest_float_ccn_gate_parses_and_bad_yaml_fails_checked() {
+        let dir = std::env::temp_dir().join("ais_pallets_float_ccn_test");
+        let _ = fs::remove_dir_all(&dir);
+        let _ = fs::create_dir_all(&dir);
+        let _ = fs::write(
+            dir.join("ais.yaml"),
+            "pallets:\n  - research\nquality_gates:\n  min_maintainability_index: 65.0\n  max_cyclomatic_complexity: 15.0\n",
+        );
+        let parsed = load_manifest_checked(&dir).expect("float max_ccn must parse");
+        assert_eq!(parsed.pallets, vec!["research".to_string()]);
+        assert_eq!(
+            parsed
+                .quality_gates
+                .as_ref()
+                .and_then(|q| q.max_cyclomatic_complexity),
+            Some(15.0)
+        );
+        let _ = fs::write(dir.join("ais.yaml"), "pallets: [unclosed\n");
+        assert!(load_manifest_checked(&dir).is_err());
         let _ = fs::remove_dir_all(&dir);
     }
 }

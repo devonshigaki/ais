@@ -15,6 +15,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
+pub(crate) use clean_separation::strip_rust_line_comments_quote_aware;
+
 static MUTABLE_K8S_IMG_RE: LazyLock<Regex> = LazyLock::new(|| {
     match Regex::new(
         r#"(?i)image:\s*['"]?(?:docker\.io/)?(?:library/|hashicorp/|cloudflare/|pgbouncer/|calcom/|documenso/|twentycrm/|sablierapp/|tursodatabase/|cgr\.dev/[^/\s]+/)?(?:busybox|nginx|redis|postgres|alpine|velero|fluent|prom|grafana|vault|cloudflared|traefik|pgbouncer|cal\.com|documenso|twenty|sablier|libsql-server|minio)[^@\s"']*:[\w.\-]+['"]?"#,
@@ -144,7 +146,72 @@ pub fn scan_file_boundaries(
         check_research_file(file, &rel_str, content, &mut findings);
     }
 
+    evaluate_declarative_boundary_matrix(root, file, &rel_str, content, &mut findings);
+
     findings
+}
+
+fn evaluate_declarative_boundary_matrix(
+    root: &Path,
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    let manifest = load_manifest(root);
+    if manifest.boundary_matrix.is_empty() {
+        return;
+    }
+    for rule in &manifest.boundary_matrix {
+        if rule.id.trim().is_empty() || rule.path_glob.trim().is_empty() {
+            continue;
+        }
+        let pat = crate::pallets::glob_to_regex_pattern(&rule.path_glob);
+        let Ok(re) = regex::Regex::new(&pat) else {
+            continue;
+        };
+        if !re.is_match(rel_str) {
+            continue;
+        }
+        let sev = match rule
+            .severity
+            .as_deref()
+            .unwrap_or("HIGH")
+            .to_ascii_uppercase()
+            .as_str()
+        {
+            "CRITICAL" => Severity::Critical,
+            "MEDIUM" => Severity::Medium,
+            "LOW" => Severity::Low,
+            _ => Severity::High,
+        };
+        for bad in &rule.forbidden_substrings {
+            if !bad.is_empty() && content.contains(bad.as_str()) {
+                findings.push(make_finding(
+                    &rule.id,
+                    sev,
+                    rule.message
+                        .clone()
+                        .unwrap_or_else(|| format!("{rel_str} matched forbidden pattern '{bad}'")),
+                    file.to_path_buf(),
+                    1,
+                ));
+            }
+        }
+        for req in &rule.required_substrings {
+            if !req.is_empty() && !content.contains(req.as_str()) {
+                findings.push(make_finding(
+                    &rule.id,
+                    sev,
+                    rule.message
+                        .clone()
+                        .unwrap_or_else(|| format!("{rel_str} missing required pattern '{req}'")),
+                    file.to_path_buf(),
+                    1,
+                ));
+            }
+        }
+    }
 }
 
 /// Extract all Rust `function_item` spans matching `fn_name` (and optional `impl_type`) via Tree-sitter.
@@ -544,6 +611,28 @@ fn check_toolchain_parity_and_split_brain(
                 ));
             }
         }
+        if let Ok(git_cfg) = fs::read_to_string(root.join(".git/config")) {
+            for line in git_cfg.lines() {
+                let t = line.trim();
+                if let Some((k, v)) = t.split_once('=') {
+                    if k.trim().eq_ignore_ascii_case("hookspath") {
+                        let hp = v.trim();
+                        if hp.contains("../")
+                            || (hp.starts_with('/')
+                                && !hp.starts_with(&root.to_string_lossy().to_string()))
+                        {
+                            findings.push(make_finding(
+                                "GIT-HOOK-ISOLATION-001",
+                                Severity::High,
+                                format!("Repository .git/config core.hooksPath ({hp}) points into a sibling repository; use repo-local .githooks"),
+                                root.join(".git/config"),
+                                1,
+                            ));
+                        }
+                    }
+                }
+            }
+        }
         if !root.join(".mcp.json").is_file() && !root.join(".vscode/mcp.json").is_file() {
             findings.push(make_finding(
                 "MCP-LENS-PARITY-001",
@@ -552,6 +641,22 @@ fn check_toolchain_parity_and_split_brain(
                 root.join(".mcp.json"),
                 1,
             ));
+        }
+        if root.join("xtask/Cargo.toml").is_file()
+            && root.join("audit/raw/ratchet_baseline.json").is_file()
+        {
+            let hook_path = root.join(".githooks/pre-commit");
+            if let Ok(hook_txt) = fs::read_to_string(&hook_path) {
+                if !hook_txt.contains("ratchet") {
+                    findings.push(make_finding(
+                        "PRECOMMIT-RATCHET-GATE-001",
+                        Severity::High,
+                        ".githooks/pre-commit must enforce `xtask -- ratchet` when audit/raw/ratchet_baseline.json exists",
+                        hook_path,
+                        1,
+                    ));
+                }
+            }
         }
         if let Some(parent) = root.parent() {
             let auth_dir = parent.join("_archive/socialmedia-agent/auth");
@@ -590,6 +695,56 @@ fn check_tlc_formal_file(file: &Path, rel_str: &str, content: &str, findings: &m
             "CLEAN-SEP-SIM-NESTED-003",
             Severity::High,
             "Scripts must reference canonical research/simulator instead of retired sibling ../simulator fallback",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("scripts/sync-foundations.sh")
+        && content.contains("core.hooksPath")
+        && content.contains("${ROOT_DIR}/.githooks")
+    {
+        findings.push(make_finding(
+            "GIT-HOOK-ISOLATION-001",
+            Severity::High,
+            "sync-foundations.sh must configure repo-local .githooks instead of cross-wiring sibling repos to ${ROOT_DIR}/.githooks",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str == "Cargo.toml"
+        && content.contains("name = \"ais\"")
+        && content.contains("reqwest =")
+        && (!content.contains("rustls-tls") || !content.contains("default-features = false"))
+    {
+        findings.push(make_finding(
+            "AIS-PURE-RUSTLS-AND-PARITY-001",
+            Severity::High,
+            "ais Cargo.toml must configure reqwest with default-features = false and rustls-tls (no C OpenSSL)",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str == ".githooks/pre-commit"
+        && content.contains("xtask")
+        && content.contains("compliance")
+        && !content.contains("ratchet")
+    {
+        findings.push(make_finding(
+            "PRECOMMIT-RATCHET-GATE-001",
+            Severity::High,
+            ".githooks/pre-commit must invoke `xtask -- ratchet` alongside compliance checks",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if (rel_str == "deny.toml" || rel_str.ends_with("/deny.toml"))
+        && content.contains("[advisories]")
+        && (!content.contains("yanked = \"deny\"") || content.contains("version = 2"))
+    {
+        findings.push(make_finding(
+            "CARGO-DENY-NO-YANKED-001",
+            Severity::High,
+            "deny.toml [advisories] must enforce `yanked = \"deny\"` and omit deprecated `version = 2`",
             file.to_path_buf(),
             1,
         ));

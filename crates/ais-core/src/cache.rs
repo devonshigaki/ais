@@ -21,8 +21,16 @@ pub const AIS_LAYER_CACHE_FILE: &str = ".ais/cache/ais_layer_cache.json";
 /// Resolve the active layer-cache file path anchored at the canonical workspace root,
 /// honoring `AIS_CACHE_DIR` or `ais.yaml` `cache_dir:`/`cache_file:` before falling back to `.ais/cache`.
 pub fn resolve_layer_cache_path(root: &Path) -> std::path::PathBuf {
+    let env_dir = std::env::var("AIS_CACHE_DIR").ok();
+    resolve_layer_cache_path_with_override(root, env_dir.as_deref())
+}
+
+pub fn resolve_layer_cache_path_with_override(
+    root: &Path,
+    env_override: Option<&str>,
+) -> std::path::PathBuf {
     let canonical_root = crate::structure::find_workspace_root(root);
-    if let Ok(dir) = std::env::var("AIS_CACHE_DIR") {
+    if let Some(dir) = env_override {
         let trimmed = dir.trim();
         if !trimmed.is_empty() {
             let candidate = Path::new(trimmed);

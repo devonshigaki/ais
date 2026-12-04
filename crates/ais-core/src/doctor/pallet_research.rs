@@ -589,3 +589,120 @@ pub(super) fn check_dtc_033_custody_isolation() -> DiagnosticTroubleCode {
         "Research custody/hermeticity/PII/HPKE watchman blind",
     )
 }
+
+pub(super) fn check_dtc_034_sim_bijection_and_docas_coupling() -> DiagnosticTroubleCode {
+    let res_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Research]);
+    let genome_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("simulator/crates/sim-core/src/genome.rs"),
+        "impl Genome { pub fn isolation_resilience(&self) -> f32 { self.get_trait(12) } pub fn emotion_sensitivity(&self) -> f32 { self.alleles[30][0] } }\n",
+        &res_pallets,
+    );
+    let agent_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("simulator/crates/sim-core/src/agent.rs"),
+        "impl Agent { pub fn update_trust_master_law(&mut self) { let expectation_s = (current_tau * 0.5).clamp(0.0, 1.0); } }\n",
+        &res_pallets,
+    );
+    let docas_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("simulator/crates/sim-core/src/docas.rs"),
+        "pub struct DocasCouplingMatrix { pub weights: [[f32; 5]; 5] }\n",
+        &res_pallets,
+    );
+    let pass = genome_bad
+        .iter()
+        .any(|f| f.rule_code == "SIM-GENOME-LOCUS-BIJECTION-001")
+        && agent_bad
+            .iter()
+            .any(|f| f.rule_code == "SIM-DOCAS-GERSHGORIN-AND-EXPECTATION-001")
+        && docas_bad
+            .iter()
+            .any(|f| f.rule_code == "SIM-DOCAS-GERSHGORIN-AND-EXPECTATION-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-RES-034",
+        "[research] sim-core Locus Bijection, DOCAS Gershgorin Dominance & Expectation Watchman",
+        "Asserts SIM-GENOME-LOCUS-BIJECTION-001 and SIM-DOCAS-GERSHGORIN-AND-EXPECTATION-001",
+        pass,
+        "sim-core locus bijection, Gershgorin dominance & expectation watchmen verified",
+        "sim-core locus bijection or DOCAS coupling watchman blind",
+    )
+}
+
+pub(super) fn check_dtc_035_cellgemma_residual_fdr_and_pde() -> DiagnosticTroubleCode {
+    let res_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Research]);
+    let cg_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("code/empirical/genomics_panel/docas_genomics/cellgemma_perturbation.py"),
+        "def run(): model = 'google/cellgemma-e4b'\n",
+        &res_pallets,
+    );
+    let fdr_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("code/simulations/docas_legacy/genome_docas_mapper.py"),
+        "def find_significant_associations(self):\n    return [g for g in self.genes if pval < 0.05]\n",
+        &res_pallets,
+    );
+    let pde_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("code/simulations/brainit_fmri/insilico/sim_g24.py"),
+        "# 4-neighbor Laplacian with Neumann (reflective) boundaries\nlap = np.roll(cAMP, 1, axis=0)\n",
+        &res_pallets,
+    );
+    let fw_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("code/empirical/genomics_panel/ephemeral_compute/docas-genomics-promoter/src/firewall.rs"),
+        "pub enum ModelArtifact { Boltz2Mit }\n",
+        &res_pallets,
+    );
+    let pass = cg_bad
+        .iter()
+        .any(|f| f.rule_code == "BIO-PERTURB-RESIDUAL-AND-ASSAY-GUARD-001")
+        && fdr_bad
+            .iter()
+            .any(|f| f.rule_code == "STAT-MULTI-GENE-FDR-001")
+        && pde_bad
+            .iter()
+            .any(|f| f.rule_code == "BIO-PDE-BOUNDARY-HONESTY-001")
+        && fw_bad
+            .iter()
+            .any(|f| f.rule_code == "CUSTODY-FIREWALL-ENUM-PARITY-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-RES-035",
+        "[research] CellGemma Residual/Basal Guard, Multi-Gene FDR, PDE Honesty & Firewall Enum Watchman",
+        "Asserts BIO-PERTURB-RESIDUAL-AND-ASSAY-GUARD-001, STAT-MULTI-GENE-FDR-001, BIO-PDE-BOUNDARY-HONESTY-001, and CUSTODY-FIREWALL-ENUM-PARITY-001",
+        pass,
+        "CellGemma residual/basal guard, BY FDR, PDE boundary honesty & firewall parity verified",
+        "One or more CellGemma/FDR/PDE/firewall watchmen blind",
+    )
+}
+
+pub(super) fn check_dtc_036_cellgemma_decoder_contract() -> DiagnosticTroubleCode {
+    let res_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Research]);
+    let task_oh_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("code/empirical/genomics_panel/docas_genomics/cellgemma_perturbation.py"),
+        "CELLGEMMA_REVISION_SHA = '6212145e0131d3744171739ea5232afc6aaa7c76'\nSTATUS = ('INDETERMINATE_ZERO_BASAL', 'IN_SILICO_HYPOTHESIS')\nMEAN_SHIFT = 'mean_delta_global'\nclass ExpressionDecoder: pass\nclass CellGemmaRunner:\n    def load_decoder_and_controls(self): return genes\ndef reconstruct_stage2_residual():\n    task_oh = [1.0 if dataset == 'tahoe' else 0.0]\n",
+        &res_pallets,
+    );
+    let trunc_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("code/empirical/simCG1/run_sim_cg1.py"),
+        "max_new_tokens=256\n",
+        &res_pallets,
+    );
+    let pass = task_oh_bad
+        .iter()
+        .any(|f| f.rule_code == "BIO-CELLGEMMA-DECODER-CONTRACT-001")
+        && trunc_bad
+            .iter()
+            .any(|f| f.rule_code == "BIO-CELLGEMMA-DECODER-CONTRACT-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-RES-036",
+        "[research] CellGemma Stage-2 Task-OH, <turn|> EOS & Generation Horizon Watchman",
+        "Asserts BIO-CELLGEMMA-DECODER-CONTRACT-001 enforces [0.0]*7+[1.0] task_oh, .upper(), <turn|> EOS, and 2048-token horizon",
+        pass,
+        "CellGemma Stage-2 task_oh, <turn|> EOS & generation horizon watchman verified",
+        "CellGemma Stage-2 decoder contract watchman blind",
+    )
+}

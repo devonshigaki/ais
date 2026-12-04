@@ -536,4 +536,454 @@ fn check_srv_capsule_and_closed_world(
             1,
         ));
     }
+    check_srv_boot_swap_and_cron(file, rel_str, content, findings);
+    check_srv_cgroup_vap_consensus_weibull(file, rel_str, content, findings);
+}
+
+fn check_srv_boot_swap_and_cron(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    if rel_str.ends_with("crates/shigaki-srv/src/cgroups.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if (prod.contains("fn enforce_slices(") || prod.contains("fn enforce_slice_swap_zero("))
+            && !prod.contains("kubepods.slice")
+        {
+            findings.push(make_finding(
+                "SRV-SWAP-BOOT-001",
+                Severity::Critical,
+                "cgroups.rs must enforce memory.swap.max=0 on kubepods.slice alongside aiops/dr/docker slices",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/ebpf_trace.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("fn collect_protected_vmswap_bytes(") && !prod.contains("SwapPss") {
+            findings.push(make_finding(
+                "SRV-SWAP-BOOT-001",
+                Severity::Critical,
+                "ebpf_trace.rs must prefer SwapPss over raw VmSwap to avoid fork() CoW PTE double-counting false alerts",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/verify/security.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("fn check_live_repo_parity(") && !prod.contains("audit_legacy_cron_entry")
+        {
+            findings.push(make_finding(
+                "SRV-CRON-002",
+                Severity::High,
+                "verify/security.rs must audit /etc/cron* for dangling symlinks, sudo+kubectl scripts, and tombstoned `-n freshcredit`",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/main.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("fn main()") && !prod.contains("pg-integrity-check") {
+            findings.push(make_finding(
+                "SRV-CRON-002",
+                Severity::High,
+                "shigaki-srv/src/main.rs must expose native `pg-integrity-check` command replacing legacy cron script",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+}
+
+fn check_srv_cgroup_vap_consensus_weibull(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    if rel_str.ends_with("crates/shigaki-srv/src/ops/agent_deploy.rs")
+        || rel_str.ends_with("crates/shigaki-srv/src/ops/beta_deploy.rs")
+    {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("MemorySwapMax=0")
+            && ((prod.contains("MemoryHigh=6G") && prod.contains("MemoryMax=8G"))
+                || (prod.contains("MemoryHigh=10G") && prod.contains("MemoryMax=12G")))
+        {
+            findings.push(make_finding(
+                "HW-CGROUP-007",
+                Severity::High,
+                format!("{rel_str} sets MemoryHigh < MemoryMax on a swapless MemorySwapMax=0 build scope"),
+                file.to_path_buf(),
+                1,
+            ));
+        }
+        if prod.contains("\"docker\"") && prod.contains("\"build\"") && !prod.contains("--memory=")
+        {
+            findings.push(make_finding(
+                "HW-CGROUP-007",
+                Severity::High,
+                format!(
+                    "{rel_str} must pass --memory= and --memory-swap= directly to `docker build`"
+                ),
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/ops/web_deploy.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("\"docker\"") && prod.contains("\"build\"") && !prod.contains("--memory=")
+        {
+            findings.push(make_finding(
+                "HW-CGROUP-007",
+                Severity::High,
+                "ops/web_deploy.rs must pass --memory= and --memory-swap= directly to `docker build`",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/ops/host_ops.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("\"cargo\"")
+            && prod.contains("\"build\"")
+            && !prod.contains("\"--locked\"")
+        {
+            findings.push(make_finding(
+                "HW-CGROUP-007",
+                Severity::High,
+                "ops/host_ops.rs cargo build invocations must pass --locked for supply-chain determinism",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("infra/k8s/00-admission-policies.yaml")
+        && content.contains("kind: ValidatingAdmissionPolicy")
+        && content.contains("traefik")
+        && (!content.contains("request.userInfo.username") || !content.contains("runAsNonRoot"))
+    {
+        findings.push(make_finding(
+            "K8S-VAP-AUTH-002",
+            Severity::Critical,
+            "00-admission-policies.yaml Traefik exemptions must bind request.userInfo.username and enforce runAsNonRoot=true",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("infra/cloudflare/failover-worker.js")
+        && content.contains("replayBufferedWebhookRow(")
+        && !content.contains("if (!targetGcp && !replaySecret)")
+    {
+        findings.push(make_finding(
+            "SRV-CONSENSUS-005",
+            Severity::Critical,
+            "failover-worker.js replayBufferedWebhookRow must fail closed when !targetGcp && !replaySecret to prevent 202 re-buffer loops",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/psi.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("fn run_k3s_checked(") && !prod.contains("\"timeout\"") {
+            findings.push(make_finding(
+                "SRV-CONSENSUS-005",
+                Severity::Critical,
+                "psi.rs run_k3s_checked must execute k3s under bounded `timeout` inside the failover fence window",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/hw_reliability.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if (prod.contains("fn compute_component_risk(") && !prod.contains("cum_hazard_delta"))
+            || (prod.contains("fn evaluate_fault_tree(") && !prod.contains("kepler_gpu0"))
+        {
+            findings.push(make_finding(
+                "HW-SLA-WEIBULL-001",
+                Severity::High,
+                "hw_reliability.rs must integrate exact conditional Weibull hazard over [t, t+dt] and wire kepler_gpu0/1 into fault tree",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    check_srv_provenance_amcheck_dynamic_user_sudo(file, rel_str, content, findings);
+}
+
+fn check_srv_provenance_amcheck_dynamic_user_sudo(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    if rel_str.ends_with("crates/shigaki-srv/src/verify/telemetry.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("fn evaluate_epoch_coordinator_json(")
+            && !prod.contains("evaluate_epoch_coordinator_json_strict(v, true)")
+        {
+            findings.push(make_finding(
+                "EDGE-PROVENANCE-STRICT-002",
+                Severity::Critical,
+                "verify/telemetry.rs evaluate_epoch_coordinator_json must unconditionally pass require_provenance=true (no conditional skip)",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/ops/pg_integrity.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("fn run_pg_integrity_check(")
+            && (!prod.contains("pg_amcheck")
+                || !prod.contains("--heapallindexed")
+                || !prod.contains("maintenance_work_mem"))
+        {
+            findings.push(make_finding(
+                "SRV-PG-AMCHECK-001",
+                Severity::High,
+                "ops/pg_integrity.rs must invoke pg_amcheck --heapallindexed under bounded maintenance_work_mem",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.contains("infra/systemd/")
+        && rel_str.ends_with(".service")
+        && (content.contains("User=nobody") || content.contains("Group=nogroup"))
+    {
+        findings.push(make_finding(
+            "SYSTEMD-DYNAMIC-USER-001",
+            Severity::High,
+            format!("{rel_str} configures shared User=nobody/Group=nogroup; use DynamicUser=yes"),
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if (rel_str.starts_with("crates/shigaki-srv") || rel_str.starts_with("xtask/src/"))
+        && rel_str.ends_with(".rs")
+    {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("Command::new(\"sudo\")") {
+            findings.push(make_finding(
+                "SRV-PAM-NO-SUDO-001",
+                Severity::High,
+                format!("{rel_str} invokes Command::new(\"sudo\") despite PAM hardware gatekeeper"),
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    check_srv_stonith_edge_verify_policy_diff(file, rel_str, content, findings);
+}
+
+fn check_srv_stonith_edge_verify_policy_diff(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    if rel_str.ends_with("crates/shigaki-srv/src/workloads_cfg.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("fn default(")
+            && prod.split("pg(").skip(1).any(|seg| {
+                seg.split(')')
+                    .next()
+                    .is_some_and(|args| args.trim_end().ends_with("false"))
+            })
+        {
+            findings.push(make_finding(
+                "SRV-STONITH-FENCE-001",
+                Severity::Critical,
+                "workloads_cfg.rs must set terminate_writers=true across all Postgres clusters to prevent post-reload split-brain writers",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/psi.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if (prod.contains("fn wait_for_fence_pods_terminated(")
+            && !prod.contains("--grace-period=1"))
+            || (prod.contains("fn apply_k8s_write_fence(")
+                && prod.contains(".filter(|p| p.terminate_writers)"))
+        {
+            findings.push(make_finding(
+                "SRV-STONITH-FENCE-001",
+                Severity::Critical,
+                "psi.rs must preempt lingering fenced pods (--grace-period=1) inside [22s,35s] and terminate active Postgres writers unconditionally during emergency fence",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("infra/cloudflare/failover-worker.js")
+        && content.contains("workerScriptSha256:")
+        && content.contains("workerScriptSha256: (this.env")
+    {
+        findings.push(make_finding(
+            "EDGE-DEPLOY-VERIFY-003",
+            Severity::Critical,
+            "failover-worker.js must prioritize stamped BUILTIN_WORKER_SCRIPT_SHA256 before env.WORKER_SCRIPT_SHA256",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/cf.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if (prod.contains("fn build_worker_content_metadata(")
+            && !prod.contains("compatibility_date"))
+            || (prod.contains("fn run_cf_deploy_worker_async(")
+                && !prod.contains("verify_live_worker_provenance"))
+            || (prod.contains("fn verify_live_worker_provenance(") && !prod.contains("0..30"))
+        {
+            findings.push(make_finding(
+                "EDGE-DEPLOY-VERIFY-003",
+                Severity::Critical,
+                "cf.rs must pass compatibility_date in /content metadata and poll live /_sovereign/status workerScriptSha256 across >=60s edge rollover (0..30 x 3s) before writing cf_worker_deployed.sha256",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/verify/security.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("fn check_live_repo_parity(")
+            && (!prod.contains("check_static_k8s_and_compose_parity")
+                || !prod.contains("has_meaningful_k8s_diff")
+                || !prod.contains("docker-compose.mail.yml"))
+        {
+            findings.push(make_finding(
+                "SRV-POLICY-LIVE-DIFF-001",
+                Severity::High,
+                "verify/security.rs check_live_repo_parity must verify static K8s security policy diff and mail/meet docker-compose parity",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    check_srv_nonroot_build_udev_and_probes(file, rel_str, content, findings);
+}
+
+fn check_srv_nonroot_build_udev_and_probes(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    if rel_str.ends_with("crates/shigaki-srv/src/ops/host_ops.rs")
+        || rel_str.ends_with("crates/shigaki-srv/src/ops/agent_deploy.rs")
+        || rel_str.ends_with("crates/shigaki-srv/src/ops/beta_deploy.rs")
+    {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        let invokes_cargo_build = prod.contains("\"cargo\"")
+            && prod.contains("\"build\"")
+            && prod.contains("\"--release\"");
+        if invokes_cargo_build && (!prod.contains("setpriv") || !prod.contains("--reuid=shigaki89"))
+        {
+            findings.push(make_finding(
+                "SRV-BUILD-NONROOT-001",
+                Severity::Critical,
+                format!(
+                    "{rel_str} must drop root privileges via setpriv --reuid=shigaki89 --clear-groups when running cargo build"
+                ),
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if (rel_str.contains("infra/host-configs/") || rel_str.contains("infra/udev/"))
+        && rel_str.ends_with(".rules")
+        && content.contains("RUN+=")
+        && content.contains("systemctl")
+        && !content.contains("--no-block")
+    {
+        findings.push(make_finding(
+            "UDEV-NONBLOCK-SYSTEMCTL-001",
+            Severity::High,
+            format!("{rel_str} invokes synchronous systemctl in udev RUN+= without --no-block"),
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("infra/k8s/04-entity-satellites.yaml") {
+        for doc in content.split("\n---") {
+            if !doc.contains("kind: Deployment") {
+                continue;
+            }
+            if doc.contains("name: cal-")
+                && doc.contains("startupProbe:")
+                && doc.contains("path: /,")
+            {
+                findings.push(make_finding(
+                    "K8S-PROBE-TIMEOUT-EXPLICIT-001",
+                    Severity::High,
+                    "04-entity-satellites.yaml cal-* startupProbe must target /api/auth/csrf instead of multi-hop redirect /",
+                    file.to_path_buf(),
+                    1,
+                ));
+                break;
+            }
+            for probe in ["startupProbe:", "readinessProbe:"] {
+                if let Some(pos) = doc.find(probe) {
+                    let snippet: String = doc[pos..].chars().take(160).collect();
+                    let line = snippet.lines().next().unwrap_or("");
+                    if !line.contains("timeoutSeconds:") && !snippet.contains("timeoutSeconds:") {
+                        findings.push(make_finding(
+                            "K8S-PROBE-TIMEOUT-EXPLICIT-001",
+                            Severity::High,
+                            format!(
+                                "04-entity-satellites.yaml {probe} omits explicit timeoutSeconds (defaults to 1s under Kubelet)"
+                            ),
+                            file.to_path_buf(),
+                            1,
+                        ));
+                        return;
+                    }
+                }
+            }
+        }
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/ops/agent_deploy.rs")
+        || rel_str.ends_with("crates/shigaki-srv/src/ops/beta_deploy.rs")
+    {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        let root_dist_copy = prod.contains("fs::create_dir_all(&dist_dir)")
+            || prod.contains("fs::copy(&src, &dst)")
+            || prod.contains("fs::copy(&bin_src, &bin_dst)");
+        let missing_git_locks =
+            prod.contains("Command::new(\"git\")") && !prod.contains("GIT_OPTIONAL_LOCKS");
+        if root_dist_copy || missing_git_locks {
+            findings.push(make_finding(
+                "SRV-DEPLOY-DIST-NONROOT-002",
+                Severity::High,
+                format!(
+                    "{rel_str} must stage dist/ binaries and run git operations via non-root setpriv with GIT_OPTIONAL_LOCKS=0"
+                ),
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/ai_gsd.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if let Some(idx) = prod.find("fn run_db_sandbox(") {
+            let body: String = prod[idx..].chars().take(6500).collect();
+            let unconstrained_llm = body.contains("\"schema_name\": {\"type\": \"string\"")
+                && body.contains("\"table_name\": {\"type\": \"string\"");
+            if unconstrained_llm || !body.contains("probe_db_candidate(") {
+                findings.push(make_finding(
+                    "AI-GSD-SQL-FIRST-NO-HALLUCINATION-001",
+                    Severity::High,
+                    "ai_gsd.rs run_db_sandbox must evaluate deterministic SQL probe_db_candidate before GPU LLM rationale and use enum-grounded schema",
+                    file.to_path_buf(),
+                    1,
+                ));
+            }
+        }
+    }
 }

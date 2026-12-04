@@ -248,15 +248,7 @@ fn count_functions(content: &str, ext: &str) -> usize {
                 Err(_) => unreachable!(),
             }
         });
-        static RUST_DECL_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-            match regex::Regex::new(
-                r#"(?m)^\s*(?:pub(?:\([^\)]+\))?\s+)?(?:struct|enum|trait|type|const|static|impl|mod)\s+[a-zA-Z0-9_]+"#,
-            ) {
-                Ok(r) => r,
-                Err(_) => unreachable!(),
-            }
-        });
-        RUST_FN_RE.find_iter(content).count() + RUST_DECL_RE.find_iter(content).count()
+        RUST_FN_RE.find_iter(content).count()
     } else if ext == "py" {
         static PY_DEF_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
             match regex::Regex::new(r#"(?m)^\s*(?:async\s+)?def\s+[a-zA-Z0-9_]+"#) {
@@ -264,31 +256,17 @@ fn count_functions(content: &str, ext: &str) -> usize {
                 Err(_) => unreachable!(),
             }
         });
-        static PY_CLASS_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-            match regex::Regex::new(r#"(?m)^\s*class\s+[a-zA-Z0-9_]+"#) {
-                Ok(r) => r,
-                Err(_) => unreachable!(),
-            }
-        });
-        PY_DEF_RE.find_iter(content).count() + PY_CLASS_RE.find_iter(content).count()
+        PY_DEF_RE.find_iter(content).count()
     } else if ext == "swift" {
         static SWIFT_FN_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
             match regex::Regex::new(
-                r#"(?m)^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|private|internal|fileprivate|open|nonisolated)\s+)?(?:(?:static|class|mutating|override|final)\s+)?(?:func\s+[a-zA-Z0-9_]+|init\s*(?:<[^>]+>)?\s*\(|var\s+[a-zA-Z0-9_]+\s*:[^{]+?\{)"#,
+                r#"(?m)^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|private|internal|fileprivate|open|nonisolated)\s+)?(?:(?:static|class|mutating|override|final)\s+)?(?:func\s+[a-zA-Z0-9_]+|init\s*(?:<[^>]+>)?\s*\()"#,
             ) {
                 Ok(r) => r,
                 Err(_) => unreachable!(),
             }
         });
-        static SWIFT_DECL_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-            match regex::Regex::new(
-                r#"(?m)^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|private|internal|fileprivate|open)\s+)?(?:struct|enum|class|protocol|actor)\s+[a-zA-Z0-9_]+"#,
-            ) {
-                Ok(r) => r,
-                Err(_) => unreachable!(),
-            }
-        });
-        SWIFT_FN_RE.find_iter(content).count() + SWIFT_DECL_RE.find_iter(content).count()
+        SWIFT_FN_RE.find_iter(content).count()
     } else if ext == "kt" || ext == "kts" {
         static KT_FN_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
             match regex::Regex::new(
@@ -298,15 +276,7 @@ fn count_functions(content: &str, ext: &str) -> usize {
                 Err(_) => unreachable!(),
             }
         });
-        static KT_DECL_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-            match regex::Regex::new(
-                r#"(?m)^\s*(?:(?:public|private|internal|protected|sealed|data|inner)\s+)*(?:class|interface|object|enum\s+class)\s+[a-zA-Z0-9_]+"#,
-            ) {
-                Ok(r) => r,
-                Err(_) => unreachable!(),
-            }
-        });
-        KT_FN_RE.find_iter(content).count() + KT_DECL_RE.find_iter(content).count()
+        KT_FN_RE.find_iter(content).count()
     } else if ext == "sol" {
         static SOL_FN_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
             match regex::Regex::new(r#"(?m)^\s*function\s+[a-zA-Z0-9_]+"#) {
@@ -362,21 +332,39 @@ fn count_functions(content: &str, ext: &str) -> usize {
     } else {
         static TS_FN_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
             match regex::Regex::new(
-                r#"(?m)(?:export\s+(?:default\s+)?)?(?:async\s+)?function(?:\s+[a-zA-Z0-9_]+)?|(?:const|let|var)\s+[a-zA-Z0-9_]+(?:\s*:\s*[^=]+)?\s*=\s*(?:async\s*)?(?:<[^>]+>)?\s*(?:\([^)]*\)|[a-zA-Z0-9_]+)\s*=>|(?:async\s+)?[a-zA-Z0-9_]+\s*\([^)]*\)\s*(?::\s*[^\{]+)?\s*\{|\buse[A-Z]\w*\(|\bdefineLogicFunction\(|(?:handler|execute|run|resolve):\s*(?:async\s*)?(?:\([^)]*\)|[a-zA-Z0-9_]+)\s*=>"#,
+                r#"(?m)^\s*(?:export\s+(?:default\s+)?)?(?:async\s+)?function(?:\s+[a-zA-Z0-9_]+)?\s*\(|^\s*(?:export\s+)?(?:const|let|var)\s+[a-zA-Z0-9_]+(?:\s*:\s*[^=]+)?\s*=\s*(?:async\s*)?(?:<[^>]+>)?\s*(?:\([^)]*\)|[a-zA-Z0-9_]+)\s*=>"#,
             ) {
                 Ok(r) => r,
                 Err(_) => unreachable!(),
             }
         });
-        static TS_DECL_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        static TS_METHOD_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
             match regex::Regex::new(
-                r#"(?m)^\s*(?:export\s+(?:default\s+)?)?(?:class|interface|type|enum)\s+[a-zA-Z0-9_]+|^\s*(?:export\s+)?const\s+[a-zA-Z0-9_]+\s*(?::\s*[^=]+)?\s*=\s*[\[\{]"#,
+                r#"(?m)^\s*(?:(?:public|private|protected|static|async|override)\s+)*([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\([^)]*\)\s*(?::\s*[^\{]+)?\s*\{"#,
             ) {
                 Ok(r) => r,
                 Err(_) => unreachable!(),
             }
         });
-        TS_FN_RE.find_iter(content).count() + TS_DECL_RE.find_iter(content).count()
+        let method_cnt = TS_METHOD_RE
+            .captures_iter(content)
+            .filter(|cap| {
+                let name = cap.get(1).map(|m| m.as_str()).unwrap_or("");
+                !matches!(
+                    name,
+                    "if" | "else"
+                        | "for"
+                        | "while"
+                        | "switch"
+                        | "catch"
+                        | "with"
+                        | "return"
+                        | "typeof"
+                        | "delete"
+                )
+            })
+            .count();
+        TS_FN_RE.find_iter(content).count() + method_cnt
     }
 }
 
@@ -385,9 +373,11 @@ fn is_brace_fn_start(trimmed: &str, ext: &str) -> bool {
         return (trimmed.starts_with("fn ")
             || trimmed.starts_with("pub fn ")
             || trimmed.starts_with("pub async fn ")
+            || trimmed.starts_with("pub const fn ")
             || trimmed.starts_with("pub(crate) fn ")
             || trimmed.starts_with("pub(crate) async fn ")
             || trimmed.starts_with("pub(super) fn ")
+            || trimmed.starts_with("pub(super) async fn ")
             || trimmed.starts_with("async fn ")
             || trimmed.starts_with("unsafe fn ")
             || trimmed.starts_with("const fn "))
@@ -397,9 +387,19 @@ fn is_brace_fn_start(trimmed: &str, ext: &str) -> bool {
         return trimmed.contains("fun ") && trimmed.contains('{');
     }
     if ext == "swift" {
-        return trimmed.contains("func ") && trimmed.contains('{');
+        return (trimmed.starts_with("func ") || trimmed.contains(" func "))
+            && trimmed.contains('{');
     }
     if matches!(ext, "ts" | "tsx" | "js" | "jsx" | "mjs") {
+        if trimmed.starts_with("(function")
+            || trimmed.starts_with("(() =>")
+            || trimmed.starts_with("(async function")
+            || trimmed.contains("= (function")
+            || trimmed.contains("= (() =>")
+            || trimmed.contains("= (async function")
+        {
+            return false;
+        }
         if (trimmed.contains("function ") || trimmed.contains("=> {")) && trimmed.contains('{') {
             return true;
         }
@@ -431,7 +431,40 @@ fn is_brace_fn_start(trimmed: &str, ext: &str) -> bool {
     false
 }
 
-pub fn compute_max_function_metrics(content: &str, ext: &str) -> Option<(usize, usize)> {
+fn update_brace_depth_quote_aware(line: &str, depth: &mut i32, seen_brace: &mut bool) {
+    let bytes = line.as_bytes();
+    let mut i = 0usize;
+    let mut in_quote: Option<u8> = None;
+    let mut escaped = false;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if let Some(q) = in_quote {
+            if escaped {
+                escaped = false;
+            } else if b == b'\\' {
+                escaped = true;
+            } else if b == q {
+                in_quote = None;
+            }
+            i += 1;
+            continue;
+        }
+        if b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
+            break;
+        }
+        if b == b'"' || b == b'\'' || b == b'`' {
+            in_quote = Some(b);
+        } else if b == b'{' {
+            *depth += 1;
+            *seen_brace = true;
+        } else if b == b'}' {
+            *depth -= 1;
+        }
+        i += 1;
+    }
+}
+
+fn compute_function_stats(content: &str, ext: &str) -> Option<(usize, usize, usize, usize)> {
     if !matches!(
         ext,
         "rs" | "ts" | "tsx" | "js" | "jsx" | "mjs" | "kt" | "kts" | "swift"
@@ -444,7 +477,8 @@ pub fn compute_max_function_metrics(content: &str, ext: &str) -> Option<(usize, 
     let mut cur_lines: Vec<&str> = Vec::new();
     let mut max_ccn = 0usize;
     let mut max_loc = 0usize;
-    let mut found = false;
+    let mut total_fn_loc = 0usize;
+    let mut fn_count = 0usize;
 
     for line in content.lines() {
         let trimmed = line.trim();
@@ -456,14 +490,7 @@ pub fn compute_max_function_metrics(content: &str, ext: &str) -> Option<(usize, 
         }
         if in_fn {
             cur_lines.push(line);
-            for ch in trimmed.chars() {
-                if ch == '{' {
-                    depth += 1;
-                    seen_brace = true;
-                } else if ch == '}' {
-                    depth -= 1;
-                }
-            }
+            update_brace_depth_quote_aware(trimmed, &mut depth, &mut seen_brace);
             if !seen_brace && trimmed.ends_with(';') {
                 in_fn = false;
                 cur_lines.clear();
@@ -473,17 +500,53 @@ pub fn compute_max_function_metrics(content: &str, ext: &str) -> Option<(usize, 
                 let loc = cur_lines.iter().filter(|l| !l.trim().is_empty()).count();
                 max_ccn = max_ccn.max(ccn);
                 max_loc = max_loc.max(loc);
-                found = true;
+                total_fn_loc += loc;
+                fn_count += 1;
                 in_fn = false;
                 cur_lines.clear();
             }
         }
     }
-    if found {
-        Some((max_ccn, max_loc))
+    if fn_count > 0 {
+        Some((max_ccn, max_loc, total_fn_loc, fn_count))
     } else {
         None
     }
+}
+
+pub fn compute_max_function_metrics(content: &str, ext: &str) -> Option<(usize, usize)> {
+    compute_function_stats(content, ext).map(|(max_ccn, max_loc, _, _)| (max_ccn, max_loc))
+}
+
+fn summarize_eval_content(eval_content: &str, ext: &str) -> Option<(usize, f64, usize)> {
+    let loc = eval_content
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .count();
+    if loc == 0 {
+        return None;
+    }
+    let ccn = compute_ccn(eval_content);
+    let raw_routines = count_functions(eval_content, ext);
+    let effective_routines = if raw_routines > 0 {
+        raw_routines.max(1)
+    } else {
+        loc.div_ceil(25).max(1)
+    };
+    let fn_stats = compute_function_stats(eval_content, ext);
+    let avg_loc = if let Some((_, _, total_fn_loc, fn_count)) = fn_stats {
+        (total_fn_loc / fn_count).max(1)
+    } else if ccn <= 2 {
+        loc.clamp(1, 25)
+    } else {
+        (loc / effective_routines).max(1)
+    };
+    let avg_ccn = (ccn / effective_routines).max(1);
+    let fn_ccn = fn_stats
+        .map(|(m_ccn, _, _, _)| m_ccn.max(avg_ccn))
+        .unwrap_or(avg_ccn);
+    let mi = compute_maintainability_index(fn_ccn, avg_loc);
+    Some((fn_ccn, mi, loc))
 }
 
 pub fn analyze_file_metrics(path: &Path) -> Option<(usize, f64, usize)> {
@@ -497,27 +560,7 @@ pub fn analyze_file_metrics(path: &Path) -> Option<(usize, f64, usize)> {
     } else {
         content
     };
-    let loc = eval_content
-        .lines()
-        .filter(|l| !l.trim().is_empty())
-        .count();
-    if loc == 0 {
-        return None;
-    }
-    let ccn = compute_ccn(&eval_content);
-    let raw_routines = count_functions(&eval_content, ext);
-    let effective_routines = if raw_routines > 0 {
-        raw_routines.max(1)
-    } else {
-        loc.div_ceil(25).max(1)
-    };
-    let avg_loc = (loc / effective_routines).max(1);
-    let avg_ccn = (ccn / effective_routines).max(1);
-    let fn_ccn = compute_max_function_metrics(&eval_content, ext)
-        .map(|(m_ccn, _)| m_ccn.max(avg_ccn))
-        .unwrap_or(avg_ccn);
-    let mi = compute_maintainability_index(fn_ccn, avg_loc);
-    Some((fn_ccn, mi, loc))
+    summarize_eval_content(&eval_content, ext)
 }
 
 fn is_ignored_dir(e: &walkdir::DirEntry) -> bool {
@@ -586,19 +629,7 @@ pub fn scan_codebase_metrics(root: &Path) -> QualityMetricsReport {
                 }
             }
 
-            let ccn = compute_ccn(&eval_content);
-            let raw_routines = count_functions(&eval_content, ext);
-            let effective_routines = if raw_routines > 0 {
-                raw_routines.max(1)
-            } else {
-                loc.div_ceil(25).max(1)
-            };
-            let avg_loc = (loc / effective_routines).max(1);
-            let avg_ccn = (ccn / effective_routines).max(1);
-            let fn_ccn = compute_max_function_metrics(&eval_content, ext)
-                .map(|(m_ccn, _)| m_ccn.max(avg_ccn))
-                .unwrap_or(avg_ccn);
-            let mi = compute_maintainability_index(fn_ccn, avg_loc);
+            let (fn_ccn, mi, loc) = summarize_eval_content(&eval_content, ext)?;
 
             Some((rel_path, rel_str, hash, fn_ccn, mi, loc))
         })
@@ -723,5 +754,14 @@ mod tests {
         src.push_str("    acc\n}\n");
         let (max_ccn, _max_loc) = compute_max_function_metrics(&src, "rs").unwrap();
         assert!(max_ccn >= 26, "expected monolith CCN >= 26, got {max_ccn}");
+    }
+
+    #[test]
+    fn test_count_functions_ignores_control_flow_and_data_decls() {
+        let js = "const CFG = {\n  a: 1,\n};\nasync function handle(x) {\n  if (x) {\n    for (let i = 0; i < 3; i++) {\n      if (i > 1) { return i; }\n    }\n  }\n}\n";
+        assert_eq!(count_functions(js, "js"), 1);
+
+        let rs = "pub struct S { a: i32 }\npub const C: i32 = 1;\nimpl S {\n  pub fn f(&self) -> i32 { self.a }\n}\n";
+        assert_eq!(count_functions(rs, "rs"), 1);
     }
 }

@@ -109,6 +109,15 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("SRV-SELF-DEPLOY")
         || rule_code.starts_with("SRV-KUBELET-RESERVE")
         || rule_code.starts_with("SRV-PV-DOCKER")
+        || rule_code.starts_with("SRV-SWAP-BOOT")
+        || rule_code.starts_with("SRV-CRON")
+        || rule_code.starts_with("HW-CGROUP-007")
+        || rule_code.starts_with("K8S-VAP-AUTH")
+        || rule_code.starts_with("SRV-CONSENSUS-005")
+        || rule_code.starts_with("HW-SLA-WEIBULL")
+        || rule_code.starts_with("SRV-PG-AMCHECK")
+        || rule_code.starts_with("SYSTEMD-DYNAMIC-USER")
+        || rule_code.starts_with("SRV-PAM-NO-SUDO")
         || rule_code.starts_with("TEST-ENV-MUTATION")
         || rule_code.starts_with("RECOURSE-ROUNDING")
         || rule_code.starts_with("DP-BUDGET-CANONICAL")
@@ -164,6 +173,33 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("K8S-SABLIER-ZERO-REPLICA")
         || rule_code.starts_with("SRV-BETA-CANARY-SHA")
         || rule_code.starts_with("CAL-V2-ENVELOPE")
+        || rule_code.starts_with("AI-SSRF-USERINFO")
+        || rule_code.starts_with("MCP-2025-")
+        || rule_code.starts_with("ENTITY-CELL-")
+        || rule_code.starts_with("MAIL-TLS-IP-SNI")
+        || rule_code.starts_with("BANDIT-")
+        || rule_code.starts_with("AUTO-KEPLER-")
+        || rule_code.starts_with("GRACEFUL-SHUTDOWN-WAL")
+        || rule_code.starts_with("FORM-CHANNEL-PRESERVE")
+        || rule_code.starts_with("DOCKER-PROVENANCE-SHA")
+        || rule_code.starts_with("SBOM-NPM-LOCK")
+        || rule_code.starts_with("AIS-MANIFEST-PARSE")
+        || rule_code.starts_with("K8S-GRACE-PERIOD")
+        || rule_code.starts_with("TISMING-DOMAIN-CONTRACT")
+        || rule_code.starts_with("SQLITE-RETENTION-PRUNE")
+        || rule_code.starts_with("MCP-2025-")
+        || rule_code.starts_with("REQWEST-ERR-NO-URL-LEAK")
+        || rule_code.starts_with("MCP-OUTBOUND-URL-GUARD")
+        || rule_code.starts_with("TOKIO-SPAWN-BLOCKING")
+        || rule_code.starts_with("AGENT-LOOP-UNIFIED")
+        || rule_code.starts_with("MUTATION-PARTIAL-OUTCOMES")
+        || rule_code.starts_with("MAIL-RFC5321-DOTSTUFF")
+        || rule_code.starts_with("MAIL-IMAP-NO-CRED-ECHO")
+        || rule_code.starts_with("KEYRING-ENTITY-PRECEDENCE")
+        || rule_code.starts_with("MEET-JITSI-HOST-AND-MODE")
+        || rule_code.starts_with("DOCUMENSO-ENTITY-DOMAIN")
+        || rule_code.starts_with("SECRETARY-DRAFT-COMPLETION-SCOPE")
+        || rule_code.starts_with("WEBHOOK-BG-SHUTDOWN-DRAIN")
         || rule_code.starts_with("STAT-EXACT-BINOMIAL")
         || rule_code.starts_with("AIS-WALKDIR-SUBTREE-PRUNE")
         || rule_code.starts_with("AGENT-BOOT-JITTER-AND-CADENCE")
@@ -207,6 +243,44 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("NOMT-SIDECAR-FAILCLOSED-AND-TIMEOUT")
         || rule_code.starts_with("WEB-STANDALONE-FORM-RELAY")
         || rule_code.starts_with("AIS-MUTATION-QUOTE-AWARE")
+        || rule_code.starts_with("PROTO-MASTER-LAW-TOTAL-PARITY")
+        || rule_code.starts_with("SIM-GENOME-LOCUS-BIJECTION")
+        || rule_code.starts_with("SIM-DOCAS-GERSHGORIN")
+        || rule_code.starts_with("CUSTODY-FIREWALL-ENUM-PARITY")
+        || rule_code.starts_with("FC-GINA-CELLGEMMA")
+        || rule_code.starts_with("SRV-VRAM-BUDGET")
+        || rule_code.starts_with("BIO-PERTURB-RESIDUAL")
+        || rule_code.starts_with("STAT-MULTI-GENE-FDR")
+        || rule_code.starts_with("BIO-PDE-BOUNDARY-HONESTY")
+        || rule_code.starts_with("BIO-CELLGEMMA-DECODER-CONTRACT")
+        || rule_code.starts_with("SIM-HOSTED-AUTH-FAILCLOSED")
+        || rule_code.starts_with("CLEAN-SEP-SIM-ZERO-COMMERCIAL-ORIGIN")
+        || rule_code.starts_with("SEC-AUTH-JWT-ERR-ORACLE")
+        || rule_code.starts_with("AI-SSRF-USERINFO")
+        || rule_code.starts_with("MCP-2025-SPEC-AUTH")
+        || rule_code.starts_with("CARGO-CONFIG-PROFILE-SHADOW")
+        || rule_code.starts_with("RUST-WORKSPACE-LINTS-PARITY")
+        || rule_code.starts_with("CARGO-DENY-HAKARI-INTEGRITY")
+        || rule_code.starts_with("DP-ALIAS-CONSOLIDATION")
+        || rule_code.starts_with("SQL-FIN-NO-FLOAT-CAST")
+        || rule_code.starts_with("WEB-SOVEREIGN-URL-ALLOWLIST")
+        || rule_code.starts_with("FOUNDATION-LOCKFILE-HEAD-PARITY")
+        || rule_code.starts_with("FOUNDATION-BIDIRECTIONAL-PARITY")
+        || rule_code.starts_with("FOUNDATION-AIS-PARITY")
+        || rule_code.starts_with("DB-PRAGMA-FK-RESTORE")
+        || rule_code.starts_with("SCHEMA-QUERY-COLUMN-BIJECTION")
+        || rule_code.starts_with("IMAP-LITERAL-FRAMING")
+        || rule_code.starts_with("BANDIT-INTERVENTIONAL-PROPENSITY")
+        || rule_code.starts_with("SQLITE-CELL-COMPLETE-LIFECYCLE")
+        || rule_code.starts_with("SOCIAL-NO-HARDCODED-TIMESTAMP")
+        || rule_code.starts_with("MCP-ORIGIN-URL-PARSE-AND-JSONRPC")
+        || rule_code.starts_with("JITSI-JWT-SUB-XMPP-DOMAIN")
+        || rule_code.starts_with("CAL-WEBHOOK-STRICT-TRIGGER")
+        || rule_code.starts_with("SECRETARY-ARCHIVE-0600-ATOMIC")
+        || rule_code.starts_with("AIS-SCAN-JSON-COMPLETE-FINDINGS")
+        || rule_code.starts_with("ENTITY-CELL-SPLITBRAIN")
+        || rule_code.starts_with("MAIL-TLS-IP-SNI")
+        || rule_code.starts_with("BANDIT-PHIPSON-SMYTH")
         || rule_code.starts_with("SH-HEREDOC-BARE-CONF")
         || rule_code.starts_with("SRV-DEPLOY-CGROUP-CRI")
         || rule_code.starts_with("SRV-GOV-BOUNDED")
@@ -464,6 +538,16 @@ mod tests {
             "FS-ATOMIC-001",
             "SRV-AUTH-ENV-001",
             "SRV-EBPF-EXEC-001",
+            "SRV-SWAP-BOOT-001",
+            "SRV-CRON-002",
+            "HW-CGROUP-007",
+            "K8S-VAP-AUTH-002",
+            "SRV-CONSENSUS-005",
+            "HW-SLA-WEIBULL-001",
+            "EDGE-PROVENANCE-STRICT-002",
+            "SRV-PG-AMCHECK-001",
+            "SYSTEMD-DYNAMIC-USER-001",
+            "SRV-PAM-NO-SUDO-001",
             "REPO-SEP-001",
             "AUTO-STAT-001",
             "AUTO-STAT-002",
@@ -686,6 +770,40 @@ mod tests {
             "NOMT-SIDECAR-FAILCLOSED-AND-TIMEOUT-002",
             "WEB-STANDALONE-FORM-RELAY-002",
             "AIS-MUTATION-QUOTE-AWARE-001",
+            "PROTO-MASTER-LAW-TOTAL-PARITY-002",
+            "SIM-GENOME-LOCUS-BIJECTION-001",
+            "SIM-DOCAS-GERSHGORIN-AND-EXPECTATION-001",
+            "CUSTODY-FIREWALL-ENUM-PARITY-001",
+            "FC-GINA-CELLGEMMA-AND-PERTURB-003",
+            "SRV-VRAM-BUDGET-AND-KEPLER-FIT-001",
+            "BIO-PERTURB-RESIDUAL-AND-ASSAY-GUARD-001",
+            "STAT-MULTI-GENE-FDR-001",
+            "BIO-PDE-BOUNDARY-HONESTY-001",
+            "AI-SSRF-USERINFO-001",
+            "MCP-2025-SPEC-AUTH-001",
+            "ENTITY-CELL-SPLITBRAIN-001",
+            "MAIL-TLS-IP-SNI-001",
+            "BANDIT-PHIPSON-SMYTH-001",
+            "AUTO-KEPLER-FULLSRC-001",
+            "CARGO-CONFIG-PROFILE-SHADOW-001",
+            "RUST-WORKSPACE-LINTS-PARITY-001",
+            "CARGO-DENY-HAKARI-INTEGRITY-001",
+            "DP-ALIAS-CONSOLIDATION-ATOMIC-001",
+            "SQL-FIN-NO-FLOAT-CAST-001",
+            "WEB-SOVEREIGN-URL-ALLOWLIST-004",
+            "FOUNDATION-LOCKFILE-HEAD-PARITY-004",
+            "DB-PRAGMA-FK-RESTORE-001",
+            "SCHEMA-QUERY-COLUMN-BIJECTION-001",
+            "IMAP-LITERAL-FRAMING-001",
+            "BANDIT-INTERVENTIONAL-PROPENSITY-001",
+            "SQLITE-CELL-COMPLETE-LIFECYCLE-001",
+            "SOCIAL-NO-HARDCODED-TIMESTAMP-001",
+            "FOUNDATION-AIS-PARITY-005",
+            "MCP-ORIGIN-URL-PARSE-AND-JSONRPC-001",
+            "JITSI-JWT-SUB-XMPP-DOMAIN-001",
+            "CAL-WEBHOOK-STRICT-TRIGGER-001",
+            "SECRETARY-ARCHIVE-0600-ATOMIC-001",
+            "AIS-SCAN-JSON-COMPLETE-FINDINGS-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

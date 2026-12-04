@@ -35,6 +35,8 @@ enum Commands {
         ci: bool,
         #[arg(long)]
         update: bool,
+        #[arg(long)]
+        json: bool,
     },
     /// Closed-loop autonomous self-healing agent (Gemini 3.1 Pro / 3.8)
     Heal {
@@ -161,7 +163,7 @@ fn main() -> ExitCode {
 
     match cli.command {
         Commands::Metrics { json } => run_metrics(&root, json),
-        Commands::Ratchet { ci, update } => run_ratchet(&root, ci, update),
+        Commands::Ratchet { ci, update, json } => run_ratchet(&root, ci, update, json),
         Commands::Heal {
             apply,
             auto_commit,
@@ -483,14 +485,14 @@ fn collect_workspace_findings(root: &Path) -> Vec<Finding> {
     findings
 }
 
-fn run_ratchet(root: &Path, ci: bool, update: bool) -> ExitCode {
+fn run_ratchet(root: &Path, ci: bool, update: bool, json_mode: bool) -> ExitCode {
     let valid_root = if root.join("Cargo.toml").exists() {
         root.to_path_buf()
     } else {
         ais_core::structure::find_workspace_root(root)
     };
 
-    if valid_root.join("xtask/Cargo.toml").exists() {
+    if !json_mode && valid_root.join("xtask/Cargo.toml").exists() {
         let mut cmd = Command::new("cargo");
         cmd.args(["xtask", "ratchet"]).current_dir(&valid_root);
         if ci {
@@ -561,26 +563,43 @@ fn run_ratchet(root: &Path, ci: bool, update: bool) -> ExitCode {
     let (evals, regressions) =
         ais_core::evaluate_ratchet_metrics_for_pallets(&current, &baseline, &pallets);
 
-    println!("╔══════════════════════════════════════════════════════════════════╗");
-    println!("║   AIS STANDALONE UNIVERSAL RATCHET                               ║");
-    println!("╚══════════════════════════════════════════════════════════════════╝\n");
-    for ev in &evals {
-        println!(
-            "  {:<28} curr={:<8.2} base={:<8.2} goal={:<8.2} [{}]",
-            ev.name, ev.current, ev.baseline, ev.goal, ev.status
-        );
-    }
     if update {
         let updated =
             ais_core::update_ratchet_baseline_monotonic_for_pallets(&baseline, &current, &pallets);
         ais_core::save_ratchet_baseline_for_pallets(&baseline_path, &updated, &pallets);
+        if !json_mode {
+            println!(
+                "\n✅ Monotonic baseline saved to {}",
+                baseline_path.display()
+            );
+        }
+    }
+    if json_mode {
         println!(
-            "\n✅ Monotonic baseline saved to {}",
-            baseline_path.display()
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "status": if regressions > 0 { "regression" } else { "ok" },
+                "regressions": regressions,
+                "baseline_path": baseline_path,
+                "evaluations": evals,
+            }))
+            .unwrap_or_default()
         );
+    } else {
+        println!("╔══════════════════════════════════════════════════════════════════╗");
+        println!("║   AIS STANDALONE UNIVERSAL RATCHET                               ║");
+        println!("╚══════════════════════════════════════════════════════════════════╝\n");
+        for ev in &evals {
+            println!(
+                "  {:<28} curr={:<8.2} base={:<8.2} goal={:<8.2} [{}]",
+                ev.name, ev.current, ev.baseline, ev.goal, ev.status
+            );
+        }
     }
     if ci && regressions > 0 {
-        eprintln!("\n🛑 RATCHET FAILED: {regressions} regression(s) detected.");
+        if !json_mode {
+            eprintln!("\n🛑 RATCHET FAILED: {regressions} regression(s) detected.");
+        }
         ExitCode::FAILURE
     } else {
         ExitCode::SUCCESS
@@ -687,19 +706,101 @@ fn collect_standalone_ast_findings(root: &Path) -> Vec<Finding> {
 
 fn run_scan(root: &Path, json: bool, sync_docs: bool) -> ExitCode {
     let report = scan_codebase_metrics(root);
+    let manifest_res = ais_core::pallets::load_manifest_checked(root);
+    let manifest_err = manifest_res.as_ref().err().cloned();
+    let manifest = manifest_res.unwrap_or_default();
+    let qg_mi_ok = manifest
+        .quality_gates
+        .as_ref()
+        .and_then(|q| q.min_maintainability_index)
+        .is_none_or(|min_mi| report.avg_mi >= min_mi);
+    let qg_ccn_ok = manifest
+        .quality_gates
+        .as_ref()
+        .and_then(|q| q.max_cyclomatic_complexity)
+        .is_none_or(|max_ccn| report.avg_ccn <= max_ccn);
+    let qg_file_mi_ok = manifest
+        .quality_gates
+        .as_ref()
+        .and_then(|q| q.min_file_maintainability_index)
+        .is_none_or(|min_f| report.min_mi >= min_f);
+    let qg_file_ccn_ok = manifest
+        .quality_gates
+        .as_ref()
+        .and_then(|q| q.max_file_cyclomatic_complexity)
+        .is_none_or(|max_f| report.max_ccn <= max_f);
+    let quality_gates_ok =
+        manifest_err.is_none() && qg_mi_ok && qg_ccn_ok && qg_file_mi_ok && qg_file_ccn_ok;
     if json {
+        let rustfmt_ok = if root.join("Cargo.toml").exists() {
+            Command::new("cargo")
+                .args(["fmt", "--all", "--", "--check"])
+                .current_dir(root)
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false)
+        } else {
+            true
+        };
         let rust_health = ais_core::analyze_workspace_rust_health(root, 0);
         let ast_findings = collect_standalone_ast_findings(root);
         let (_g, taint_findings) = ais_core::scan_taint_violations(root);
         let struct_report = ais_core::scan_codebase_structure(root);
         let ent_findings = ais_core::scan_entity_isolation(root);
         let bnd_findings = ais_core::scan_workspace_boundaries(root);
+        let bleed_findings: Vec<Finding> =
+            ais_core::coverage_bleed::evaluate_construct_coverage(root)
+                .findings
+                .into_iter()
+                .map(|f| {
+                    Finding::new(
+                        f.rule_code,
+                        ais_core::Severity::High,
+                        f.description,
+                        f.file_path,
+                        f.line_number,
+                    )
+                })
+                .collect();
         let pot_ok = rust_health.production_unwraps == 0 && ast_findings.is_empty();
         let ok = pot_ok
+            && manifest_err.is_none()
             && taint_findings.is_empty()
             && ent_findings.is_empty()
             && bnd_findings.is_empty()
-            && struct_report.total_violations == 0;
+            && bleed_findings.is_empty()
+            && struct_report.total_violations == 0
+            && quality_gates_ok;
+        let mut all_findings = Vec::new();
+        if let Some(err) = manifest_err {
+            all_findings.push(Finding::new(
+                "AIS-MANIFEST-PARSE-001",
+                ais_core::Severity::Critical,
+                err,
+                PathBuf::from("ais.yaml"),
+                1,
+            ));
+        }
+        if !quality_gates_ok {
+            all_findings.push(Finding::new(
+                "METRIC-GATE-001",
+                ais_core::Severity::High,
+                format!(
+                    "Quality gate failed (avg_mi={:.1}, avg_ccn={:.1}, min_mi={:.1}, max_ccn={})",
+                    report.avg_mi, report.avg_ccn, report.min_mi, report.max_ccn
+                ),
+                PathBuf::from("ais.yaml"),
+                1,
+            ));
+        }
+        all_findings.extend(ast_findings.clone());
+        all_findings.extend(taint_findings.clone());
+        all_findings.extend(ent_findings.clone());
+        all_findings.extend(bnd_findings.clone());
+        all_findings.extend(bleed_findings.clone());
+        all_findings.extend(struct_report.findings.clone());
         println!(
             "{}",
             serde_json::json!({
@@ -707,13 +808,19 @@ fn run_scan(root: &Path, json: bool, sync_docs: bool) -> ExitCode {
                 "files_scanned": report.files_scanned,
                 "total_loc": report.total_loc,
                 "avg_ccn": (report.avg_ccn * 10.0).round() / 10.0,
+                "max_ccn": report.max_ccn,
                 "avg_mi": (report.avg_mi * 10.0).round() / 10.0,
+                "min_mi": (report.min_mi * 10.0).round() / 10.0,
+                "rustfmt_ok": rustfmt_ok,
+                "quality_gates_ok": quality_gates_ok,
                 "production_unwraps": rust_health.production_unwraps,
                 "ast_violations": ast_findings.len(),
                 "taint_findings": taint_findings.len(),
                 "entity_violations": ent_findings.len(),
                 "boundary_violations": bnd_findings.len(),
+                "bleed_violations": bleed_findings.len(),
                 "structural_violations": struct_report.total_violations,
+                "findings": all_findings,
             })
         );
         return if ok {
@@ -997,16 +1104,35 @@ fn run_scan(root: &Path, json: bool, sync_docs: bool) -> ExitCode {
 
     let ent_findings = ais_core::scan_entity_isolation(root);
     let bnd_findings = ais_core::scan_workspace_boundaries(root);
-    if !ent_findings.is_empty() || !bnd_findings.is_empty() || struct_report.total_violations > 0 {
+    let bleed_findings: Vec<Finding> = ais_core::coverage_bleed::evaluate_construct_coverage(root)
+        .findings
+        .into_iter()
+        .map(|f| {
+            Finding::new(
+                f.rule_code,
+                ais_core::Severity::High,
+                f.description,
+                f.file_path,
+                f.line_number,
+            )
+        })
+        .collect();
+    if !ent_findings.is_empty()
+        || !bnd_findings.is_empty()
+        || !bleed_findings.is_empty()
+        || struct_report.total_violations > 0
+    {
         eprintln!(
-            "\n🛑 AIS SCAN FAILED: {} entity-isolation, {} boundary, {} structure violation(s):",
+            "\n🛑 AIS SCAN FAILED: {} entity-isolation, {} boundary, {} bleed, {} structure violation(s):",
             ent_findings.len(),
             bnd_findings.len(),
+            bleed_findings.len(),
             struct_report.total_violations
         );
         for f in ent_findings
             .iter()
             .chain(bnd_findings.iter())
+            .chain(bleed_findings.iter())
             .chain(struct_report.findings.iter())
         {
             eprintln!(
@@ -1018,10 +1144,16 @@ fn run_scan(root: &Path, json: bool, sync_docs: bool) -> ExitCode {
         }
         return ExitCode::FAILURE;
     }
-    if fmt_ok && comp_ok && audit_ok && pot_ok && taint_ok && recon_ok {
+    if fmt_ok && comp_ok && audit_ok && pot_ok && taint_ok && recon_ok && quality_gates_ok {
         println!("\n✅ Incremental AST & compliance scan completed with zero regression blocks.");
         ExitCode::SUCCESS
     } else {
+        if !quality_gates_ok {
+            eprintln!(
+                "  • Quality Gates (ais.yaml)... ❌ FAIL (min_mi={:.1}, max_ccn={})",
+                report.min_mi, report.max_ccn
+            );
+        }
         eprintln!("\n🛑 AIS SCAN FAILED: Violations detected across quality dimensions.");
         ExitCode::FAILURE
     }
@@ -1198,7 +1330,6 @@ languages: {:?}
 quality_gates:
   min_maintainability_index: 65.0
   max_cyclomatic_complexity: 25
-  min_construct_coverage_pct: 90.0
 cache_dir: ".ais/cache"
 "#,
         languages[0], languages
@@ -1361,7 +1492,8 @@ fn run_autoresearch(
     );
     let passed = report.false_positives == 0
         && report.true_positives == report.total_evasion_probes
-        && report.holdout_true_positives == report.holdout_total;
+        && report.holdout_true_positives == report.holdout_total
+        && (!verify_power || !report.holdout_co_edited);
     if json {
         println!(
             "{}",

@@ -1137,3 +1137,276 @@ pub(super) fn check_dtc_srv_031() -> DiagnosticTroubleCode {
         "One or more Round-14 sovereign-srv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_032() -> DiagnosticTroubleCode {
+    let pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let swap_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/cgroups.rs"),
+        "pub fn enforce_slice_swap_zero(_s: &[&str]) {}\n",
+        &pallets,
+    );
+    let ebpf_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ebpf_trace.rs"),
+        "fn collect_protected_vmswap_bytes() -> u64 { 0 }\n",
+        &pallets,
+    );
+    let cron_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/verify/security.rs"),
+        "fn check_live_repo_parity(errs: &mut Vec<String>) {}\n",
+        &pallets,
+    );
+    let cgroup_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/agent_deploy.rs"),
+        "fn d() { let _ = (\"MemoryHigh=6G\", \"MemoryMax=8G\", \"MemorySwapMax=0\"); }\n",
+        &pallets,
+    );
+    let vap_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/00-admission-policies.yaml"),
+        "kind: ValidatingAdmissionPolicy\nmetadata:\n  name: traefik\n",
+        &pallets,
+    );
+    let cons_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/psi.rs"),
+        "fn run_k3s_checked(args: &[&str]) -> bool { std::process::Command::new(\"k3s\").args(args).status().is_ok() }\n",
+        &pallets,
+    );
+    let weibull_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/hw_reliability.rs"),
+        "pub fn compute_component_risk() { let p30 = 1.0 - (-h * 720.0).exp(); }\n",
+        &pallets,
+    );
+    let pass = swap_bad.iter().any(|f| f.rule_code == "SRV-SWAP-BOOT-001")
+        && ebpf_bad.iter().any(|f| f.rule_code == "SRV-SWAP-BOOT-001")
+        && cron_bad.iter().any(|f| f.rule_code == "SRV-CRON-002")
+        && cgroup_bad.iter().any(|f| f.rule_code == "HW-CGROUP-007")
+        && vap_bad.iter().any(|f| f.rule_code == "K8S-VAP-AUTH-002")
+        && cons_bad.iter().any(|f| f.rule_code == "SRV-CONSENSUS-005")
+        && weibull_bad
+            .iter()
+            .any(|f| f.rule_code == "HW-SLA-WEIBULL-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-032",
+        "[sovereign-srv] Boot Swap Lock, Cron Hygiene, Swapless Build Cgroup, Controller VAP & Weibull Watchman",
+        "Asserts SRV-SWAP-BOOT-001, SRV-CRON-002, HW-CGROUP-007, K8S-VAP-AUTH-002, SRV-CONSENSUS-005 & HW-SLA-WEIBULL-001",
+        pass,
+        "SRV-SWAP-BOOT-001, SRV-CRON-002, HW-CGROUP-007, K8S-VAP-AUTH-002, SRV-CONSENSUS-005 & HW-SLA-WEIBULL-001 verified",
+        "One or more Phase-1 sovereign-srv swap/cron/cgroup/VAP/consensus/Weibull watchmen blind",
+    )
+}
+
+pub(super) fn check_dtc_srv_033() -> DiagnosticTroubleCode {
+    let pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let prov_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/verify/telemetry.rs"),
+        "pub fn evaluate_epoch_coordinator_json(v: &Value) -> Result<String, String> { let req = Path::new(\"/x\").is_file(); evaluate_epoch_coordinator_json_strict(v, req) }\n",
+        &pallets,
+    );
+    let amcheck_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/pg_integrity.rs"),
+        "pub fn run_pg_integrity_check() -> bool { true }\n",
+        &pallets,
+    );
+    let nobody_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/systemd/sovereign-llama-cni-proxy.service"),
+        "[Service]\nUser=nobody\nGroup=nogroup\n",
+        &pallets,
+    );
+    let sudo_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("xtask/src/autoresearch.rs"),
+        "fn d() { let _ = Command::new(\"sudo\").arg(\"docker\"); }\n",
+        &pallets,
+    );
+    let pass = prov_bad
+        .iter()
+        .any(|f| f.rule_code == "EDGE-PROVENANCE-STRICT-002")
+        && amcheck_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-PG-AMCHECK-001")
+        && nobody_bad
+            .iter()
+            .any(|f| f.rule_code == "SYSTEMD-DYNAMIC-USER-001")
+        && sudo_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-PAM-NO-SUDO-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-033",
+        "[sovereign-srv] Unconditional Edge Provenance, pg_amcheck, DynamicUser & Zero-Sudo Watchman",
+        "Asserts EDGE-PROVENANCE-STRICT-002, SRV-PG-AMCHECK-001, SYSTEMD-DYNAMIC-USER-001 & SRV-PAM-NO-SUDO-001",
+        pass,
+        "EDGE-PROVENANCE-STRICT-002, SRV-PG-AMCHECK-001, SYSTEMD-DYNAMIC-USER-001 & SRV-PAM-NO-SUDO-001 verified",
+        "One or more Phase-1 edge-provenance/pg_amcheck/DynamicUser/no-sudo watchmen blind",
+    )
+}
+
+pub(super) fn check_dtc_srv_034() -> DiagnosticTroubleCode {
+    let pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let wcfg_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/workloads_cfg.rs"),
+        "impl Default for WorkloadsConfig { fn default() -> Self { vec![pg(\"zaplit\", \"app=entity-postgres\", \"zaplit_admin\", false)] } }\n",
+        &pallets,
+    );
+    let psi_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/psi.rs"),
+        "fn wait_for_fence_pods_terminated() -> bool { false }\nfn apply_k8s_write_fence() { for pg in wcfg.postgres.iter().filter(|p| p.terminate_writers) {} }\n",
+        &pallets,
+    );
+    let worker_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/cloudflare/failover-worker.js"),
+        "computeView() { return { workerScriptSha256: (this.env && this.env.WORKER_SCRIPT_SHA256) || BUILTIN_WORKER_SCRIPT_SHA256 || null }; }\n",
+        &pallets,
+    );
+    let cf_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/cf.rs"),
+        "pub fn build_worker_content_metadata() -> String { json!({\"main_module\": \"failover-worker.js\"}).to_string() }\nasync fn run_cf_deploy_worker_async() {}\n",
+        &pallets,
+    );
+    let sec_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/verify/security.rs"),
+        "fn check_live_repo_parity(errs: &mut Vec<String>) { check_legacy_cron_hygiene(errs); }\n",
+        &pallets,
+    );
+    let agent_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/agent_deploy.rs"),
+        "pub fn run_agent_deploy() { let _ = Command::new(\"docker\").args([\"build\", \"-t\", \"x\", \".\"]); }\n",
+        &pallets,
+    );
+    let pass = wcfg_bad
+        .iter()
+        .any(|f| f.rule_code == "SRV-STONITH-FENCE-001")
+        && psi_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-STONITH-FENCE-001")
+        && worker_bad
+            .iter()
+            .any(|f| f.rule_code == "EDGE-DEPLOY-VERIFY-003")
+        && cf_bad
+            .iter()
+            .any(|f| f.rule_code == "EDGE-DEPLOY-VERIFY-003")
+        && sec_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-POLICY-LIVE-DIFF-001")
+        && agent_bad.iter().any(|f| f.rule_code == "HW-CGROUP-007");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-034",
+        "[sovereign-srv] STONITH Preemption & 5-PG Fence, CF Deploy Verification, Live Policy Diff & Agent Docker Cgroup Watchman",
+        "Asserts SRV-STONITH-FENCE-001, EDGE-DEPLOY-VERIFY-003, SRV-POLICY-LIVE-DIFF-001, and HW-CGROUP-007 (agent_deploy)",
+        pass,
+        "SRV-STONITH-FENCE-001, EDGE-DEPLOY-VERIFY-003, SRV-POLICY-LIVE-DIFF-001 & HW-CGROUP-007 verified",
+        "One or more Phase-1 consensus/CF-deploy/policy-diff/agent-cgroup watchmen blind",
+    )
+}
+
+pub(super) fn check_dtc_srv_035() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let root_build_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/host_ops.rs"),
+        "pub fn run_self_deploy() { let _ = Command::new(\"cargo\").args([\"build\", \"--release\"]); }\n",
+        &srv_pallets,
+    );
+    let udev_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/host-configs/99-apc-ups.rules"),
+        "ACTION==\"add\", SUBSYSTEM==\"usb\", RUN+=\"/bin/systemctl try-restart nut-driver@apc.service\"\n",
+        &srv_pallets,
+    );
+    let probe_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/04-entity-satellites.yaml"),
+        "kind: Deployment\nmetadata:\n  name: cal-org\nspec:\n  template:\n    spec:\n      containers:\n        - name: cal\n          startupProbe: { httpGet: { path: /, port: 3000 }, failureThreshold: 30, periodSeconds: 5 }\n",
+        &srv_pallets,
+    );
+    let hook_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new(".githooks/pre-commit"),
+        "cargo run -p xtask -- compliance --tier=all\n",
+        &core_pallets,
+    );
+    let tls_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("Cargo.toml"),
+        "name = \"ais\"\nreqwest = { version = \"0.12\", features = [\"json\"] }\n",
+        &core_pallets,
+    );
+    let pass = root_build_bad
+        .iter()
+        .any(|f| f.rule_code == "SRV-BUILD-NONROOT-001")
+        && udev_bad
+            .iter()
+            .any(|f| f.rule_code == "UDEV-NONBLOCK-SYSTEMCTL-001")
+        && probe_bad
+            .iter()
+            .any(|f| f.rule_code == "K8S-PROBE-TIMEOUT-EXPLICIT-001")
+        && hook_bad
+            .iter()
+            .any(|f| f.rule_code == "PRECOMMIT-RATCHET-GATE-001")
+        && tls_bad
+            .iter()
+            .any(|f| f.rule_code == "AIS-PURE-RUSTLS-AND-PARITY-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-035",
+        "[sovereign-srv] Non-Root Build Drop, Non-Blocking Udev, K8s Probe Timeout, Precommit Ratchet & Pure-Rustls Watchman",
+        "Asserts SRV-BUILD-NONROOT-001, UDEV-NONBLOCK-SYSTEMCTL-001, K8S-PROBE-TIMEOUT-EXPLICIT-001, PRECOMMIT-RATCHET-GATE-001 & AIS-PURE-RUSTLS-AND-PARITY-001",
+        pass,
+        "SRV-BUILD-NONROOT-001, UDEV-NONBLOCK-SYSTEMCTL-001, K8S-PROBE-TIMEOUT-EXPLICIT-001, PRECOMMIT-RATCHET-GATE-001 & AIS-PURE-RUSTLS-AND-PARITY-001 verified",
+        "One or more Phase-2 privilege-drop/udev/probe/ratchet/rustls watchmen blind",
+    )
+}
+
+pub(super) fn check_dtc_srv_036() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let deny_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("deny.toml"),
+        "[advisories]\nversion = 2\nignore = []\n",
+        &core_pallets,
+    );
+    let dist_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/agent_deploy.rs"),
+        "pub fn run_agent_deploy() { fs::create_dir_all(&dist_dir); let _ = Command::new(\"git\"); }\n",
+        &srv_pallets,
+    );
+    let gsd_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ai_gsd.rs"),
+        "fn run_db_sandbox() { let s = json!({\"schema_name\": {\"type\": \"string\"}, \"table_name\": {\"type\": \"string\"}}); }\n",
+        &srv_pallets,
+    );
+    let pass = deny_bad
+        .iter()
+        .any(|f| f.rule_code == "CARGO-DENY-NO-YANKED-001")
+        && dist_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-DEPLOY-DIST-NONROOT-002")
+        && gsd_bad
+            .iter()
+            .any(|f| f.rule_code == "AI-GSD-SQL-FIRST-NO-HALLUCINATION-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-036",
+        "[sovereign-srv] Yanked-Crate Ban, Non-Root Dist/Git Deploy & SQL-First GSD Sandbox Watchman",
+        "Asserts CARGO-DENY-NO-YANKED-001, SRV-DEPLOY-DIST-NONROOT-002 & AI-GSD-SQL-FIRST-NO-HALLUCINATION-001",
+        pass,
+        "CARGO-DENY-NO-YANKED-001, SRV-DEPLOY-DIST-NONROOT-002 & AI-GSD-SQL-FIRST-NO-HALLUCINATION-001 verified",
+        "One or more Phase-3 yanked-crate/dist-nonroot/sql-first-gsd watchmen blind",
+    )
+}

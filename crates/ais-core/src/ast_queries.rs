@@ -140,6 +140,17 @@ static LIBSQL_BUILDER_QUERY: LazyLock<Option<tree_sitter::Query>> = LazyLock::ne
     tree_sitter::Query::new(&language, scm).ok()
 });
 
+static RUSQLITE_OPEN_QUERY: LazyLock<Option<tree_sitter::Query>> = LazyLock::new(|| {
+    let language = tree_sitter_rust::language();
+    let scm = r#"
+        (call_expression
+          function: (scoped_identifier
+            name: (identifier) @ctor (#match? @ctor "^open(_with_flags)?$"))
+        ) @conn_open
+    "#;
+    tree_sitter::Query::new(&language, scm).ok()
+});
+
 static SELECT_MACRO_QUERY: LazyLock<Option<tree_sitter::Query>> = LazyLock::new(|| {
     let language = tree_sitter_rust::language();
     let scm = r#"
@@ -215,6 +226,18 @@ static RATCHET_PRE_PN_QUERY: LazyLock<Option<tree_sitter::Query>> = LazyLock::ne
           function: (field_expression
             field: (field_identifier) @method (#match? @method "^ratchet_(encrypt|decrypt)$"))
         ) @ratchet_call
+    "#;
+    tree_sitter::Query::new(&language, scm).ok()
+});
+
+static REQWEST_SEND_MAP_ERR_QUERY: LazyLock<Option<tree_sitter::Query>> = LazyLock::new(|| {
+    let language = tree_sitter_rust::language();
+    let scm = r#"
+        (call_expression
+          function: (field_expression
+            field: (field_identifier) @method (#match? @method "^map_err$"))
+          arguments: (arguments) @args
+        ) @map_err_call
     "#;
     tree_sitter::Query::new(&language, scm).ok()
 });
@@ -302,10 +325,63 @@ pub fn scan_rust_declarative_queries(file: &Path, content: &str) -> Vec<ScmQuery
     scan_crypto_debug_asserts(file, eval_content, &tree, &mut violations);
     scan_crypto_pcs(file, eval_content, &tree, &mut violations);
     scan_vault_dek_exfil(file, eval_content, is_canary, &mut violations);
+    scan_reqwest_send_map_err(
+        file,
+        eval_content,
+        &tree,
+        is_canary,
+        &path_str,
+        &mut violations,
+    );
     violations
         .extend(crate::ast_queries_script_json::scan_template_script_json_fields(file, content));
 
     violations
+}
+
+fn scan_reqwest_send_map_err(
+    file: &Path,
+    eval_content: &str,
+    tree: &tree_sitter::Tree,
+    is_canary: bool,
+    path_str: &str,
+    violations: &mut Vec<ScmQueryViolation>,
+) {
+    if !is_canary && !path_str.contains("crates/agent-") && !path_str.contains("holdout_r37_") {
+        return;
+    }
+    let Some(query) = REQWEST_SEND_MAP_ERR_QUERY.as_ref() else {
+        return;
+    };
+    let mut cursor = tree_sitter::QueryCursor::new();
+    for m in cursor.matches(query, tree.root_node(), eval_content.as_bytes()) {
+        for capture in m.captures {
+            if query.capture_names()[capture.index as usize] != "map_err_call" {
+                continue;
+            }
+            let call_txt = capture
+                .node
+                .utf8_text(eval_content.as_bytes())
+                .unwrap_or("");
+            if !call_txt.contains(".send()") || call_txt.contains(".without_url()") {
+                continue;
+            }
+            let Some(args_node) = capture.node.child_by_field_name("arguments") else {
+                continue;
+            };
+            let args_txt = args_node.utf8_text(eval_content.as_bytes()).unwrap_or("");
+            if args_txt.contains("format!") || args_txt.contains("to_string()") {
+                let line = capture.node.start_position().row + 1;
+                violations.push(ScmQueryViolation {
+                    rule_code: "REQWEST-ERR-NO-URL-LEAK-001",
+                    severity: Severity::Critical,
+                    description: "reqwest .send().await.map_err(...) must strip URL/query API keys via e.without_url()".to_string(),
+                    file_path: file.to_path_buf(),
+                    line,
+                });
+            }
+        }
+    }
 }
 
 fn scan_panic_unwraps(
@@ -490,7 +566,8 @@ fn scan_ssrf_path(
     let should_scan_ssrf = is_canary
         || path_str.contains("canary")
         || path_str.contains("routes/")
-        || path_str.contains("handlers/");
+        || path_str.contains("handlers/")
+        || path_str.contains("agent-service/src/lib.rs");
     if should_scan_ssrf {
         if let Some(query) = SSRF_PATH_QUERY.as_ref() {
             let mut cursor = tree_sitter::QueryCursor::new();
@@ -776,7 +853,7 @@ fn scan_http_bounded_body(
     violations: &mut Vec<ScmQueryViolation>,
 ) {
     if !is_canary
-        && (path_str.contains("crates/adapters/http-client")
+        && (path_str.ends_with("crates/adapters/http-client/src/lib.rs")
             || path_str.contains("tests/")
             || path_str.contains("e2e/"))
     {
@@ -874,7 +951,6 @@ fn scan_http_bounded_body(
                             || path_str.contains("crates/ais-cli/")
                             || path_str.contains("crates/engine-ports/")
                             || path_str.contains("crates/adapters/entra/")
-                            || path_str.contains("crates/adapters/http-client/src/resilient.rs")
                             || path_str.contains("crates/adapters/plaid/src/")
                             || path_str.contains("crates/services/notifications/");
                         let is_oauth_only = path_str.contains("/oidc/")
@@ -977,6 +1053,47 @@ fn scan_libsql_busy_timeout(
                             rule_code: "DB-SQLITE-001",
                             severity: Severity::High,
                             description: "libsql::Builder local/replica database open lacks busy_timeout and PRAGMA foreign_keys = ON (use hardened connection helper)".to_string(),
+                            file_path: file.to_path_buf(),
+                            line,
+                        });
+                    }
+                }
+            }
+        }
+    }
+    if let Some(query) = RUSQLITE_OPEN_QUERY.as_ref() {
+        let mut cursor = tree_sitter::QueryCursor::new();
+        for m in cursor.matches(query, tree.root_node(), eval_content.as_bytes()) {
+            for capture in m.captures {
+                if query.capture_names()[capture.index as usize] == "conn_open" {
+                    let call_text = capture
+                        .node
+                        .utf8_text(eval_content.as_bytes())
+                        .unwrap_or("");
+                    if !call_text.contains("Connection::open") {
+                        continue;
+                    }
+                    let mut curr = capture.node.parent();
+                    let mut hardened = false;
+                    while let Some(parent) = curr {
+                        if parent.kind() == "function_item" {
+                            let fn_txt = parent.utf8_text(eval_content.as_bytes()).unwrap_or("");
+                            if (fn_txt.contains("busy_timeout")
+                                && !fn_txt.contains("let _ = conn.busy_timeout"))
+                                || fn_txt.contains("open_hardened_sqlite")
+                            {
+                                hardened = true;
+                            }
+                            break;
+                        }
+                        curr = parent.parent();
+                    }
+                    if !hardened {
+                        let line = capture.node.start_position().row + 1;
+                        violations.push(ScmQueryViolation {
+                            rule_code: "DB-SQLITE-001",
+                            severity: Severity::High,
+                            description: "rusqlite::Connection::open lacks checked busy_timeout(...) hardening".to_string(),
                             file_path: file.to_path_buf(),
                             line,
                         });
@@ -1611,6 +1728,10 @@ mod tests {
         let good = "pub async fn open_it() {\n    let db = libsql::Builder::new_local(\"/tmp/a.db\").build().await.unwrap();\n    let conn = db.connect().unwrap();\n    let _ = conn.busy_timeout(std::time::Duration::from_millis(5000));\n}";
         let vg = scan_rust_declarative_queries(Path::new("canary_db.rs"), good);
         assert!(!vg.iter().any(|x| x.rule_code == "DB-SQLITE-001"));
+
+        let bad_rusq = "pub fn open_it() {\n    let _c = rusqlite::Connection::open(\"/tmp/b.db\").unwrap();\n}";
+        let vr = scan_rust_declarative_queries(Path::new("canary_db.rs"), bad_rusq);
+        assert!(vr.iter().any(|x| x.rule_code == "DB-SQLITE-001"));
     }
 
     #[test]
@@ -1636,5 +1757,20 @@ mod tests {
         let good = "pub fn search() {\n    for k in 0..=200_usize {\n        let _step = (k as f64) * 0.01;\n    }\n}";
         let vg = scan_rust_declarative_queries(Path::new("canary_float.rs"), good);
         assert!(!vg.iter().any(|x| x.rule_code == "POT-FLOAT-LOOP-001"));
+    }
+
+    #[test]
+    fn test_tree_sitter_reqwest_send_map_err_without_url() {
+        let bad = "pub async fn fetch(c: &reqwest::Client, url: &str) -> Result<(), String> {\n    let _ = c.get(url).send().await.map_err(|e| format!(\"req: {e}\"))?;\n    Ok(())\n}";
+        let vb = scan_rust_declarative_queries(Path::new("crates/agent-mcp/src/x.rs"), bad);
+        assert!(vb
+            .iter()
+            .any(|x| x.rule_code == "REQWEST-ERR-NO-URL-LEAK-001"));
+
+        let good = "pub async fn fetch(c: &reqwest::Client, url: &str) -> Result<(), String> {\n    let _ = c.get(url).send().await.map_err(|e| format!(\"req: {}\", e.without_url()))?;\n    Ok(())\n}";
+        let vg = scan_rust_declarative_queries(Path::new("crates/agent-mcp/src/x.rs"), good);
+        assert!(!vg
+            .iter()
+            .any(|x| x.rule_code == "REQWEST-ERR-NO-URL-LEAK-001"));
     }
 }

@@ -152,6 +152,7 @@ fn check_agent_publish_and_bandit_r14(
     if rel_str.ends_with("agent-service/src/scheduler.rs")
         && prod.contains("fn record_interventional_bandit_decision(")
         && !prod.contains("estimate_chosen_arm_propensity")
+        && !prod.contains("logged_propensity")
     {
         findings.push(make_finding(
             "BANDIT-PROPENSITY-BASELINE-002",

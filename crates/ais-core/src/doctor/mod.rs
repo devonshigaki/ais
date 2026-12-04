@@ -224,6 +224,16 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext::check_dtc_110_v27_dp_cap_jwt_bearer_srm_and_forwarder(),
         probes_core_ext::check_dtc_111_v28_osv_mail_homoglyph_and_maint_grace(),
         probes_core_ext::check_dtc_112_v29_entity_cells_secretary_and_support_lead_split(),
+        probes_core_ext::check_dtc_113_v30_masterlaw_total_gina_cellgemma_and_kepler(),
+        probes_core_ext::check_dtc_114_v31_sim_failclosed_origin_and_jwt_oracle(),
+        probes_core_ext::check_dtc_115_v32_agents_enclave_ssrf_mcp_mail_bandit_and_kepler(),
+        probes_core_ext::check_dtc_116_v33_second_wave_hardening(),
+        probes_core_ext::check_dtc_117_v34_typed_mcp_monotonic_fdr_and_cst_sqlite(),
+        probes_core_ext::check_dtc_118_v35_mail_keyring_jitsi_drain_and_epsilon_bandit(),
+        probes_core_ext::check_dtc_119_v36_gpu_raii_osv_atomic_claim_and_domain_authority(),
+        probes_core_ext::check_dtc_120_v36_freshcredit_supply_chain_dp_sql_fk_and_ssrf(),
+        probes_core_ext::check_dtc_121_v37_imap_literal_martingale_bandit_and_replay_lifecycle(),
+        probes_core_ext::check_dtc_122_v38_mcp_origin_jitsi_sub_cal_strict_and_archive_0600(),
     ] {
         report.record(dtc);
     }
@@ -261,6 +271,11 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_sovereign_srv::check_dtc_srv_029(),
             pallet_sovereign_srv::check_dtc_srv_030(),
             pallet_sovereign_srv::check_dtc_srv_031(),
+            pallet_sovereign_srv::check_dtc_srv_032(),
+            pallet_sovereign_srv::check_dtc_srv_033(),
+            pallet_sovereign_srv::check_dtc_srv_034(),
+            pallet_sovereign_srv::check_dtc_srv_035(),
+            pallet_sovereign_srv::check_dtc_srv_036(),
         ] {
             report.record(dtc);
         }
@@ -304,6 +319,9 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_research::check_dtc_031(),
             pallet_research::check_dtc_032(),
             pallet_research::check_dtc_033_custody_isolation(),
+            pallet_research::check_dtc_034_sim_bijection_and_docas_coupling(),
+            pallet_research::check_dtc_035_cellgemma_residual_fdr_and_pde(),
+            pallet_research::check_dtc_036_cellgemma_decoder_contract(),
         ] {
             report.record(dtc);
         }
@@ -326,7 +344,8 @@ mod tests {
             "Core DTCs failed: {:?}",
             report.dtcs
         );
-        assert_eq!(report.passed_tests, 110);
+        assert_eq!(report.passed_tests, report.total_tests);
+        assert!(report.total_tests >= 113);
         assert!(!report
             .dtcs
             .iter()
@@ -351,6 +370,7 @@ mod tests {
             "All-pallet DTCs failed: {:?}",
             report.dtcs
         );
-        assert_eq!(report.passed_tests, 170);
+        assert_eq!(report.passed_tests, report.total_tests);
+        assert!(report.total_tests >= 178);
     }
 }
