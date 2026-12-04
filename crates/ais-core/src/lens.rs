@@ -156,7 +156,11 @@ pub fn is_sensitive_workspace_path(rel_path: &str) -> bool {
         let lower = seg.to_ascii_lowercase();
         if lower == ".git"
             || lower == ".env"
-            || lower.starts_with(".env.")
+            || (lower.starts_with(".env.")
+                && !matches!(
+                    lower.as_str(),
+                    ".env.example" | ".env.sample" | ".env.template"
+                ))
             || lower == "_private_vault"
             || lower == ".npmrc"
             || lower == ".netrc"

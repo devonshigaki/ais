@@ -236,6 +236,8 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext::check_dtc_122_v38_mcp_origin_jitsi_sub_cal_strict_and_archive_0600(),
         probes_core_ext::check_dtc_123_v39_keyring_mcp_ssrf_martingale_task_kind_and_sbom(),
         probes_core_ext::check_dtc_124_v40_secretary_crm_schema_echo_and_dedup(),
+        probes_core_ext::check_dtc_125_v41_w3c_did_jws_fk_web_ttl_ab_docker_and_ais(),
+        probes_core_ext::check_dtc_126_v42_apollo_analytics_bandit_purity_and_mail_trash(),
     ] {
         report.record(dtc);
     }

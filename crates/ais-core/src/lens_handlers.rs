@@ -459,7 +459,11 @@ fn collect_preflight_raw_paths(root: &Path, args: &Value) -> (Vec<String>, bool)
                 }
                 if let Ok(rel) = abs_path.strip_prefix(root) {
                     let rel_s = rel.to_string_lossy().replace('\\', "/");
-                    if !rel_s.is_empty() && abs_path.is_file() && !raw_paths.contains(&rel_s) {
+                    if !rel_s.is_empty()
+                        && abs_path.is_file()
+                        && !is_sensitive_workspace_path(&rel_s)
+                        && !raw_paths.contains(&rel_s)
+                    {
                         raw_paths.push(rel_s);
                     }
                 }

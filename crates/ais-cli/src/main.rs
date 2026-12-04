@@ -18,6 +18,9 @@ use std::process::{Command, ExitCode};
     about = "Autonomous code quality, risk triage, and self-healing engine"
 )]
 struct Cli {
+    /// Override workspace root directory (defaults to auto-detected workspace root from CWD)
+    #[arg(long, global = true)]
+    root: Option<PathBuf>,
     #[command(subcommand)]
     command: Commands,
 }
@@ -158,8 +161,10 @@ fn install_broken_pipe_panic_hook() {
 fn main() -> ExitCode {
     install_broken_pipe_panic_hook();
     let cli = Cli::parse();
-    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    let root = ais_core::structure::find_workspace_root(&cwd);
+    let base_dir = cli
+        .root
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    let root = ais_core::structure::find_workspace_root(&base_dir);
 
     match cli.command {
         Commands::Metrics { json } => run_metrics(&root, json),
@@ -766,6 +771,7 @@ fn run_scan(root: &Path, json: bool, sync_docs: bool) -> ExitCode {
                 .collect();
         let pot_ok = rust_health.production_unwraps == 0 && ast_findings.is_empty();
         let ok = pot_ok
+            && rustfmt_ok
             && manifest_err.is_none()
             && taint_findings.is_empty()
             && ent_findings.is_empty()
@@ -774,6 +780,15 @@ fn run_scan(root: &Path, json: bool, sync_docs: bool) -> ExitCode {
             && struct_report.total_violations == 0
             && quality_gates_ok;
         let mut all_findings = Vec::new();
+        if !rustfmt_ok {
+            all_findings.push(Finding::new(
+                "RUST-FMT-001",
+                ais_core::Severity::High,
+                "Workspace formatting diffs detected; run `cargo fmt --all`",
+                PathBuf::from("Cargo.toml"),
+                1,
+            ));
+        }
         if let Some(err) = manifest_err {
             all_findings.push(Finding::new(
                 "AIS-MANIFEST-PARSE-001",

@@ -5076,3 +5076,142 @@ pub fn check_dtc_124_v40_secretary_crm_schema_echo_and_dedup() -> DiagnosticTrou
         "One or more AIS v4.0 watchmen failed",
     )
 }
+
+pub fn check_dtc_125_v41_w3c_did_jws_fk_web_ttl_ab_docker_and_ais() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let did_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/olap_budget.rs"),
+        "pub(crate) fn canonicalize_did(raw: &str) -> String { raw.trim().to_ascii_lowercase() }\n",
+        &core_pallets,
+    );
+    let jws_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/policy_jws.rs"),
+        "pub fn resolve_verification_secret_with() { let _ = get_var(\"JWT_SECRET\"); }\n",
+        &core_pallets,
+    );
+    let fk_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("shared-wiring/src/lib.rs"),
+        "pub async fn connect_hardened() { if let Err(e) = try_enable_foreign_keys(&conn).await { return Ok(conn); } }\n",
+        &core_pallets,
+    );
+    let web_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/blocks-renderer.tsx"),
+        "'use client';\nimport { sanitizeSafeHref } from '@shared/lib/agent-feed';\n",
+        &core_pallets,
+    );
+    let ttl_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("ttl_cleanup/src/operations.rs"),
+        "async fn cleanup_sessions() { self.conn.execute(\"DELETE FROM x402_consumed_proofs\", ()).await; }\n",
+        &core_pallets,
+    );
+    let ab_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/ab_testing.rs"),
+        "fn find_sequential_winner_with_allocations() { if control_impressions == 0 { return None; } }\n",
+        &core_pallets,
+    );
+    let doc_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/docker/Dockerfile.api"),
+        "FROM ${DEPS_IMAGE} AS builder\nENV CARGO_TARGET_DIR=/app/target-api\n",
+        &core_pallets,
+    );
+    let ais_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/ais-cli/src/main.rs"),
+        "fn run_scan() { let ok = pot_ok && quality_gates_ok; }\n",
+        &core_pallets,
+    );
+    let pass = did_bad
+        .iter()
+        .any(|f| f.rule_code == "DID-W3C-CASE-AND-SINGLE-SOURCE-001")
+        && jws_bad
+            .iter()
+            .any(|f| f.rule_code == "JWS-RFC8725-ALG-AND-SECRET-ISOLATION-001")
+        && fk_bad
+            .iter()
+            .any(|f| f.rule_code == "DB-CONNECT-HARDENED-FAIL-CLOSED-002")
+        && web_bad
+            .iter()
+            .any(|f| f.rule_code == "WEB-CLIENT-SERVER-DAL-SEPARATION-001")
+        && ttl_bad
+            .iter()
+            .any(|f| f.rule_code == "TTL-LIVE-SCHEMA-AND-NULLIFIER-IMMUTABILITY-001")
+        && ab_bad
+            .iter()
+            .any(|f| f.rule_code == "STAT-AB-CTRL-FLOOR-AND-AGG-002")
+        && doc_bad
+            .iter()
+            .any(|f| f.rule_code == "DOCKER-CHEF-TARGET-CACHE-PARITY-001")
+        && ais_bad
+            .iter()
+            .any(|f| f.rule_code == "AIS-MCP-AND-SCAN-PARITY-002");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-125",
+        "AIS v4.1 W3C DID, RFC 8725 JWS, Fail-Closed FK, Client DAL, Nullifier TTL, A/B Floor, Chef Cache & AIS Parity",
+        "Asserts DID-W3C-CASE-AND-SINGLE-SOURCE-001, JWS-RFC8725-ALG-AND-SECRET-ISOLATION-001, DB-CONNECT-HARDENED-FAIL-CLOSED-002, WEB-CLIENT-SERVER-DAL-SEPARATION-001, TTL-LIVE-SCHEMA-AND-NULLIFIER-IMMUTABILITY-001, STAT-AB-CTRL-FLOOR-AND-AGG-002, DOCKER-CHEF-TARGET-CACHE-PARITY-001, and AIS-MCP-AND-SCAN-PARITY-002",
+        pass,
+        "AIS v4.1 W3C DID / RFC 8725 JWS / FK / Client DAL / TTL / A/B / Docker / AIS parity watchmen verified",
+        "One or more AIS v4.1 watchmen failed",
+    )
+}
+
+pub fn check_dtc_126_v42_apollo_analytics_bandit_purity_and_mail_trash() -> DiagnosticTroubleCode {
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let apollo_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/crm_hygiene.rs"),
+        "pub async fn finish_lead_outbound_sweep() { let _ = store.claim_pending_tasks(\"lead\", 5); }\n",
+        &ag_pallets,
+    );
+    let analytics_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-mcp/src/crm_analytics.rs"),
+        "pub async fn fetch_posthog_hogql_for_project() { let u = \"https://us.i.posthog.com\"; }\n",
+        &ag_pallets,
+    );
+    let bandit_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/crm_hygiene.rs"),
+        "async fn poll_social_analytics_6h() { let _ = \"UPDATE bandit_decisions SET outcome_credit=1\"; }\n",
+        &ag_pallets,
+    );
+    let mail_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/mail/sieve/10-garbage-to-trash.sieve"),
+        "if header :is \"X-Spam\" \"Yes\" { keep; }\n",
+        &srv_pallets,
+    );
+    let pass = apollo_bad
+        .iter()
+        .any(|f| f.rule_code == "APOLLO-ENRICH-WRITEBACK-001")
+        && analytics_bad
+            .iter()
+            .any(|f| f.rule_code == "LEAD-ANALYTICS-CLOSED-LOOP-001")
+        && bandit_bad
+            .iter()
+            .any(|f| f.rule_code == "BANDIT-CAUSAL-REWARD-PURITY-001")
+        && mail_bad
+            .iter()
+            .any(|f| f.rule_code == "MAIL-GARBAGE-TRASH-SIEVE-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-126",
+        "AIS v4.2 Apollo Writeback/Vetting, PostHog/Social Analytics, Bandit Purity & Mail Trash Sieve Watchman",
+        "Asserts APOLLO-ENRICH-WRITEBACK-001, LEAD-ANALYTICS-CLOSED-LOOP-001, BANDIT-CAUSAL-REWARD-PURITY-001, and MAIL-GARBAGE-TRASH-SIEVE-001",
+        pass,
+        "AIS v4.2 Apollo vetting / analytics closed-loop / bandit purity / mail Trash Sieve watchmen verified",
+        "One or more AIS v4.2 watchmen failed",
+    )
+}

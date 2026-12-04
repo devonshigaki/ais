@@ -644,6 +644,57 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
             });
         }
     }
+    let r42_probes = [
+        (
+            "p_r42_apollo",
+            "crates/agent-roles/src/crm_hygiene.rs",
+            "pub async fn run_lead_cursor_and_outbound_sweep() { let _ = mcp.call_tool(Lead, \"crm.apollo_enrich\", &a).await; }\n",
+        ),
+        (
+            "p_r42_analytics",
+            "crates/agent-mcp/src/crm_analytics.rs",
+            "pub async fn fetch_posthog_hogql_for_project() { let _ = 1; }\n",
+        ),
+        (
+            "p_r42_bandit",
+            "crates/agent-roles/src/crm_hygiene.rs",
+            "async fn poll_social_analytics_6h() { let _ = \"UPDATE bandit_decisions\"; }\n",
+        ),
+        (
+            "p_r42_mail",
+            "infra/mail/sieve/10-garbage-to-trash.sieve",
+            "if header :is \"X-Spam\" \"Yes\" { keep; }\n",
+        ),
+    ];
+    let s_r42_apollo = collect_ag_pair(&r42_probes, "APOLLO-ENRICH-WRITEBACK-001");
+    let s_r42_analytics = collect_ag_pair(&r42_probes, "LEAD-ANALYTICS-CLOSED-LOOP-001");
+    let s_r42_bandit = collect_ag_pair(&r42_probes, "BANDIT-CAUSAL-REWARD-PURITY-001");
+    let s_r42_mail = collect_ag_pair(&r42_probes, "MAIL-GARBAGE-TRASH-SIEVE-001");
+    for (ra, sa, rb, sb) in [
+        (
+            "APOLLO-ENRICH-WRITEBACK-001",
+            &s_r42_apollo,
+            "LEAD-ANALYTICS-CLOSED-LOOP-001",
+            &s_r42_analytics,
+        ),
+        (
+            "BANDIT-CAUSAL-REWARD-PURITY-001",
+            &s_r42_bandit,
+            "MAIL-GARBAGE-TRASH-SIEVE-001",
+            &s_r42_mail,
+        ),
+    ] {
+        if sa.is_empty() || sb.is_empty() || compute_jaccard_overlap(sa, sb) >= 0.25 {
+            conflicts.push(RuleConflict {
+                rule_a: ra.to_string(),
+                rule_b: rb.to_string(),
+                domain: "ROUND42-ORTHOGONALITY".to_string(),
+                conflict_description: format!(
+                    "Empirical probe sets for {ra} and {rb} failed disjointness"
+                ),
+            });
+        }
+    }
     conflicts
 }
 

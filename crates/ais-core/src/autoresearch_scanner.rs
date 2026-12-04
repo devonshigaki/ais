@@ -4345,6 +4345,66 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
             ),
             "CRM-REPORT-IDEMPOTENT-DEDUP-001",
         ),
+        (
+            "EVADE-ROUND42-APOLLO-DISCARD",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/crm_hygiene.rs"),
+                "pub async fn run_lead_cursor_and_outbound_sweep() { let _ = mcp.call_tool(Lead, \"crm.apollo_enrich\", &a).await; }\n",
+                &core_pallets,
+            ),
+            "APOLLO-ENRICH-WRITEBACK-001",
+        ),
+        (
+            "EVADE-ROUND42-FORMS-SPAM-WAKE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-service/src/lib.rs"),
+                "async fn webhook_forms() { persist_form_to_twenty_crm().await; }\n",
+                &core_pallets,
+            ),
+            "APOLLO-ENRICH-WRITEBACK-001",
+        ),
+        (
+            "EVADE-ROUND42-POSTHOG-UNSAFE-HOST",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-mcp/src/crm_analytics.rs"),
+                "pub async fn fetch_posthog_hogql_for_project() { let url = format!(\"{base}/api/projects/@current/query/\"); }\n",
+                &core_pallets,
+            ),
+            "LEAD-ANALYTICS-CLOSED-LOOP-001",
+        ),
+        (
+            "EVADE-ROUND42-BANDIT-GOODHART",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/crm_hygiene.rs"),
+                "async fn poll_social_analytics_6h() { let _ = \"UPDATE bandit_decisions SET outcome_credit=1\"; }\n",
+                &core_pallets,
+            ),
+            "BANDIT-CAUSAL-REWARD-PURITY-001",
+        ),
+        (
+            "EVADE-ROUND42-MAIL-SIEVE-TRASH",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/mail/sieve/10-garbage-to-trash.sieve"),
+                "if header :is \"X-Spam\" \"Yes\" { keep; }\n",
+                &srv_pallets,
+            ),
+            "MAIL-GARBAGE-TRASH-SIEVE-001",
+        ),
+        (
+            "EVADE-ROUND42-SEC-IMAP-GARBAGE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/secretary_imap.rs"),
+                "pub async fn poll_secretary_inbox_once() { let _ = imap_cmd(r, \"M1\", \"UID STORE 1 +FLAGS (\\\\Seen)\").await; }\n",
+                &core_pallets,
+            ),
+            "MAIL-GARBAGE-TRASH-SIEVE-001",
+        ),
     ];
     for (id, hits, expected) in ent_probes {
         total += 1;
@@ -4497,6 +4557,30 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
             "DELETE FROM",
             "NOP FROM",
             "DP-ALIAS-CONSOLIDATION-ATOMIC-001",
+        ),
+        (
+            "crates/shared-wiring/src/lib.rs",
+            "Err(anyhow::anyhow!",
+            "Ok(conn);//",
+            "DB-CONNECT-HARDENED-FAIL-CLOSED-002",
+        ),
+        (
+            "crates/workers/ttl_cleanup/src/operations.rs",
+            "data_plane_consumed_jtis",
+            "noop_jtis",
+            "TTL-LIVE-SCHEMA-AND-NULLIFIER-IMMUTABILITY-001",
+        ),
+        (
+            "crates/ais-core/src/lens.rs",
+            ".env.example",
+            ".env.unused",
+            "AIS-MCP-AND-SCAN-PARITY-002",
+        ),
+        (
+            "crates/ais-cli/src/main.rs",
+            "&& rustfmt_ok",
+            "&& true",
+            "AIS-MCP-AND-SCAN-PARITY-002",
         ),
     ];
 
@@ -5299,6 +5383,100 @@ mod tests {
                 hits.iter().any(|f| f.rule_code == expected_rule),
                 "Live cross-workspace subtractive mutation missed {expected_rule} on {rel}"
             );
+        }
+    }
+
+    #[test]
+    fn test_live_cross_workspace_subtractive_autoresearch_power_r42() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let agents_root = dev_root.join("agents");
+        let srv_root = dev_root.join("shigaki-srv");
+        if !agents_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let live_cases = [
+            (
+                &agents_root,
+                &ag_pallets,
+                "crates/agent-roles/src/crm_hygiene.rs",
+                "vet_inbound_lead_deterministically",
+                "noop_vet",
+                "APOLLO-ENRICH-WRITEBACK-001",
+            ),
+            (
+                &agents_root,
+                &ag_pallets,
+                "crates/agent-mcp/src/crm_analytics.rs",
+                "is_readonly_hogql",
+                "always_true_hogql",
+                "LEAD-ANALYTICS-CLOSED-LOOP-001",
+            ),
+            (
+                &agents_root,
+                &ag_pallets,
+                "crates/agent-service/src/entity_cell.rs",
+                "prune_stale_cell_tables",
+                "skip_cell_prune",
+                "BANDIT-CAUSAL-REWARD-PURITY-001",
+            ),
+            (
+                &agents_root,
+                &ag_pallets,
+                "crates/agent-roles/src/secretary_imap.rs",
+                "should_trash_secretary_garbage",
+                "always_keep_garbage",
+                "MAIL-GARBAGE-TRASH-SIEVE-001",
+            ),
+        ];
+        for (root, pallets, rel, needle, repl, expected_rule) in live_cases {
+            let live_src = std::fs::read_to_string(root.join(rel)).expect("read live file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                root,
+                Path::new(rel),
+                &live_src,
+                pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                root,
+                Path::new(rel),
+                &sabotaged,
+                pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live cross-workspace subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+        if srv_root
+            .join("infra/mail/sieve/10-garbage-to-trash.sieve")
+            .is_file()
+        {
+            let sieve_rel = "infra/mail/sieve/10-garbage-to-trash.sieve";
+            let sieve_src = std::fs::read_to_string(srv_root.join(sieve_rel)).expect("sieve");
+            let sabotaged = sieve_src.replace("KNOWN_GOOD_SENDER_DOMAIN", "UNKNOWN_DOMAIN");
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(sieve_rel),
+                &sabotaged,
+                &srv_pallets,
+            );
+            assert!(hits
+                .iter()
+                .any(|f| f.rule_code == "MAIL-GARBAGE-TRASH-SIEVE-001"));
         }
     }
 }
