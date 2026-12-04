@@ -564,6 +564,37 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
     let s_r39_stat = collect_ag_pair(&stat_probes, "STAT-MARTINGALE-SIMPLEX-CONSERVATION-001");
     let s_r37_cell = collect_ag_pair(&sqlite_probes, "SQLITE-CELL-COMPLETE-LIFECYCLE-001");
     let s_r39_task = collect_ag_pair(&sqlite_probes, "SQLITE-SINGLE-HANDLE-AND-TASK-KIND-001");
+    let echo_probe = [
+        "async fn ",
+        "webhook_twenty_approval() { let _ = rec[\"status\"]; }\n",
+    ]
+    .concat();
+    let r40_probes = [
+        (
+            "p_r40_schema",
+            "crates/agent-roles/src/crm_hygiene.rs",
+            "fn content_object_specs() { let s = \"socialPost\"; }\n",
+        ),
+        (
+            "p_r40_med",
+            "crates/agent-roles/src/support.rs",
+            "async fn bypass() { let _ = client.post(\"/rest/tasks\"); }\n",
+        ),
+        (
+            "p_r40_echo",
+            "crates/agent-service/src/lib.rs",
+            echo_probe.as_str(),
+        ),
+        (
+            "p_r40_dedup",
+            "crates/agent-roles/src/secretary_crm.rs",
+            "pub async fn flush_staged_crm_activities() { let _ = 1; }\n",
+        ),
+    ];
+    let s_r40_schema = collect_ag_pair(&r40_probes, "TWENTY-SCHEMA-PAYLOAD-BIJECTION-001");
+    let s_r40_med = collect_ag_pair(&r40_probes, "SECRETARY-CRM-SOLE-MEDIATOR-001");
+    let s_r40_echo = collect_ag_pair(&r40_probes, "TWENTY-WEBHOOK-ECHO-GUARD-001");
+    let s_r40_dedup = collect_ag_pair(&r40_probes, "CRM-REPORT-IDEMPOTENT-DEDUP-001");
     for (ra, sa, rb, sb) in [
         (
             "MCP-ORIGIN-URL-PARSE-AND-JSONRPC-001",
@@ -588,6 +619,18 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
             &s_r37_cell,
             "SQLITE-SINGLE-HANDLE-AND-TASK-KIND-001",
             &s_r39_task,
+        ),
+        (
+            "TWENTY-SCHEMA-PAYLOAD-BIJECTION-001",
+            &s_r40_schema,
+            "SECRETARY-CRM-SOLE-MEDIATOR-001",
+            &s_r40_med,
+        ),
+        (
+            "TWENTY-WEBHOOK-ECHO-GUARD-001",
+            &s_r40_echo,
+            "CRM-REPORT-IDEMPOTENT-DEDUP-001",
+            &s_r40_dedup,
         ),
     ] {
         if sa.is_empty() || sb.is_empty() || compute_jaccard_overlap(sa, sb) >= 0.25 {

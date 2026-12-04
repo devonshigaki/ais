@@ -5025,3 +5025,54 @@ pub fn check_dtc_123_v39_keyring_mcp_ssrf_martingale_task_kind_and_sbom() -> Dia
         "One or more AIS v3.9 watchmen failed",
     )
 }
+
+pub fn check_dtc_124_v40_secretary_crm_schema_echo_and_dedup() -> DiagnosticTroubleCode {
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let schema_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/crm_hygiene.rs"),
+        "fn content_object_specs() { let s = \"socialPost\"; }\n",
+        &ag_pallets,
+    );
+    let med_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/support.rs"),
+        "async fn bypass() { let _ = client.post(\"/rest/tasks\"); }\n",
+        &ag_pallets,
+    );
+    let echo_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/lib.rs"),
+        "async fn webhook_twenty_approval() { let _ = rec[\"status\"]; }\n",
+        &ag_pallets,
+    );
+    let dedup_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/secretary_crm.rs"),
+        "pub async fn flush_staged_crm_activities() { let _ = 1; }\n",
+        &ag_pallets,
+    );
+    let pass = schema_bad
+        .iter()
+        .any(|f| f.rule_code == "TWENTY-SCHEMA-PAYLOAD-BIJECTION-001")
+        && med_bad
+            .iter()
+            .any(|f| f.rule_code == "SECRETARY-CRM-SOLE-MEDIATOR-001")
+        && echo_bad
+            .iter()
+            .any(|f| f.rule_code == "TWENTY-WEBHOOK-ECHO-GUARD-001")
+        && dedup_bad
+            .iter()
+            .any(|f| f.rule_code == "CRM-REPORT-IDEMPOTENT-DEDUP-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-124",
+        "AIS v4.0 Secretary-Mediated Twenty CRM Schema, Task Mediator, Echo Guard & Dedup Watchman",
+        "Asserts TWENTY-SCHEMA-PAYLOAD-BIJECTION-001, SECRETARY-CRM-SOLE-MEDIATOR-001, TWENTY-WEBHOOK-ECHO-GUARD-001, and CRM-REPORT-IDEMPOTENT-DEDUP-001",
+        pass,
+        "AIS v4.0 Secretary CRM schema / mediator / echo guard / dedup watchmen verified",
+        "One or more AIS v4.0 watchmen failed",
+    )
+}

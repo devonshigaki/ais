@@ -284,6 +284,10 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("STAT-MARTINGALE-SIMPLEX-CONSERVATION")
         || rule_code.starts_with("SQLITE-SINGLE-HANDLE-AND-TASK-KIND")
         || rule_code.starts_with("SBOM-CARGO-LOCK-PARITY")
+        || rule_code.starts_with("TWENTY-SCHEMA-PAYLOAD-BIJECTION")
+        || rule_code.starts_with("SECRETARY-CRM-SOLE-MEDIATOR")
+        || rule_code.starts_with("TWENTY-WEBHOOK-ECHO-GUARD")
+        || rule_code.starts_with("CRM-REPORT-IDEMPOTENT-DEDUP")
         || rule_code.starts_with("ENTITY-CELL-SPLITBRAIN")
         || rule_code.starts_with("MAIL-TLS-IP-SNI")
         || rule_code.starts_with("BANDIT-PHIPSON-SMYTH")
@@ -816,6 +820,10 @@ mod tests {
             "STAT-MARTINGALE-SIMPLEX-CONSERVATION-001",
             "SQLITE-SINGLE-HANDLE-AND-TASK-KIND-001",
             "SBOM-CARGO-LOCK-PARITY-001",
+            "TWENTY-SCHEMA-PAYLOAD-BIJECTION-001",
+            "SECRETARY-CRM-SOLE-MEDIATOR-001",
+            "TWENTY-WEBHOOK-ECHO-GUARD-001",
+            "CRM-REPORT-IDEMPOTENT-DEDUP-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

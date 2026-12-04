@@ -235,6 +235,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext::check_dtc_121_v37_imap_literal_martingale_bandit_and_replay_lifecycle(),
         probes_core_ext::check_dtc_122_v38_mcp_origin_jitsi_sub_cal_strict_and_archive_0600(),
         probes_core_ext::check_dtc_123_v39_keyring_mcp_ssrf_martingale_task_kind_and_sbom(),
+        probes_core_ext::check_dtc_124_v40_secretary_crm_schema_echo_and_dedup(),
     ] {
         report.record(dtc);
     }

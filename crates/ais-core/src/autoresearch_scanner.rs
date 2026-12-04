@@ -4305,6 +4305,46 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
             ),
             "SQLITE-SINGLE-HANDLE-AND-TASK-KIND-001",
         ),
+        (
+            "EVADE-ROUND40-TWENTY-SOCIAL-SCHEMA",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/crm_hygiene.rs"),
+                "fn content_object_specs() { let s = \"socialPost\"; }\n",
+                &core_pallets,
+            ),
+            "TWENTY-SCHEMA-PAYLOAD-BIJECTION-001",
+        ),
+        (
+            "EVADE-ROUND40-BYPASS-SECRETARY-CRM",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/support.rs"),
+                "async fn bypass() { let _ = client.post(\"/rest/tasks\"); }\n",
+                &core_pallets,
+            ),
+            "SECRETARY-CRM-SOLE-MEDIATOR-001",
+        ),
+        (
+            "EVADE-ROUND40-WEBHOOK-ECHO",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-service/src/lib.rs"),
+                "async fn webhook_twenty_approval() { let _ = rec[\"status\"]; }\n",
+                &core_pallets,
+            ),
+            "TWENTY-WEBHOOK-ECHO-GUARD-001",
+        ),
+        (
+            "EVADE-ROUND40-CRM-DEDUP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/secretary_crm.rs"),
+                "pub async fn flush_staged_crm_activities() { let _ = 1; }\n",
+                &core_pallets,
+            ),
+            "CRM-REPORT-IDEMPOTENT-DEDUP-001",
+        ),
     ];
     for (id, hits, expected) in ent_probes {
         total += 1;
@@ -5167,6 +5207,72 @@ mod tests {
                 "claim_pending_tasks_by_kind",
                 "claim_pending_tasks",
                 "SQLITE-SINGLE-HANDLE-AND-TASK-KIND-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(agents_root.join(rel)).expect("read live agent file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &agents_root,
+                Path::new(rel),
+                &live_src,
+                &ag_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &agents_root,
+                Path::new(rel),
+                &sabotaged,
+                &ag_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live cross-workspace subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_cross_workspace_subtractive_autoresearch_power_r40() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(agents_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+            .map(|dev| dev.join("agents"))
+            .filter(|p| p.join("Cargo.toml").is_file())
+        else {
+            return;
+        };
+        let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+        let live_cases = [
+            (
+                "crates/agent-roles/src/crm_hygiene.rs",
+                "agent_report_object_spec()",
+                "noop_spec()",
+                "TWENTY-SCHEMA-PAYLOAD-BIJECTION-001",
+            ),
+            (
+                "crates/agent-roles/src/lead.rs",
+                "!st.is_success()",
+                "false",
+                "TWENTY-SCHEMA-PAYLOAD-BIJECTION-001",
+            ),
+            (
+                "crates/agent-service/src/lib.rs",
+                "complete_crm_task_from_webhook",
+                "noop_complete",
+                "TWENTY-WEBHOOK-ECHO-GUARD-001",
+            ),
+            (
+                "crates/agent-roles/src/secretary_crm.rs",
+                "mark_crm_activity_synced",
+                "noop_mark",
+                "CRM-REPORT-IDEMPOTENT-DEDUP-001",
             ),
         ];
         for (rel, needle, repl, expected_rule) in live_cases {
