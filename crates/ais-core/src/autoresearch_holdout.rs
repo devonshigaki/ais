@@ -1216,6 +1216,34 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             &core_pallets,
             CompositionalEvasionOp::StripTargetFnGuard,
         ),
+        (
+            "HOLD-V28-TWENTY-SOCIAL-SCHEMA",
+            "holdout_r40_twenty.rs",
+            "fn content_object_specs() { let s = \"socialPost\"; }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V28-BYPASS-SECRETARY-CRM",
+            "holdout_r40_bypass.rs",
+            "async fn bypass() { let _ = client.post(\"/rest/tasks\"); }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V28-WEBHOOK-ECHO",
+            "holdout_r40_webhook.rs",
+            "async fn webhook_twenty_approval() { let _ = rec[\"status\"]; }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V28-CRM-DEDUP",
+            "holdout_r40_sec_crm.rs",
+            "pub async fn flush_staged_crm_activities() { let _ = 1; }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
     ];
 
     let mut tp = 0usize;
@@ -1418,6 +1446,10 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V27-SSRF-CGNAT" => "SSRF-CGNAT-AND-RPC-ALLOWLIST-001",
             "HOLD-V27-MARTINGALE-CLAMP" => "STAT-MARTINGALE-SIMPLEX-CONSERVATION-001",
             "HOLD-V27-SECRETARY-TASK-KIND" => "SQLITE-SINGLE-HANDLE-AND-TASK-KIND-001",
+            "HOLD-V28-TWENTY-SOCIAL-SCHEMA" => "TWENTY-SCHEMA-PAYLOAD-BIJECTION-001",
+            "HOLD-V28-BYPASS-SECRETARY-CRM" => "SECRETARY-CRM-SOLE-MEDIATOR-001",
+            "HOLD-V28-WEBHOOK-ECHO" => "TWENTY-WEBHOOK-ECHO-GUARD-001",
+            "HOLD-V28-CRM-DEDUP" => "CRM-REPORT-IDEMPOTENT-DEDUP-001",
             _ => "",
         };
         let _ = op;
