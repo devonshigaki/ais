@@ -278,6 +278,12 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("CAL-WEBHOOK-STRICT-TRIGGER")
         || rule_code.starts_with("SECRETARY-ARCHIVE-0600-ATOMIC")
         || rule_code.starts_with("AIS-SCAN-JSON-COMPLETE-FINDINGS")
+        || rule_code.starts_with("KEYRING-STRICT-ENTITY-ISOLATION")
+        || rule_code.starts_with("MCP-TRANSPORT-PARITY")
+        || rule_code.starts_with("SSRF-CGNAT-AND-RPC-ALLOWLIST")
+        || rule_code.starts_with("STAT-MARTINGALE-SIMPLEX-CONSERVATION")
+        || rule_code.starts_with("SQLITE-SINGLE-HANDLE-AND-TASK-KIND")
+        || rule_code.starts_with("SBOM-CARGO-LOCK-PARITY")
         || rule_code.starts_with("ENTITY-CELL-SPLITBRAIN")
         || rule_code.starts_with("MAIL-TLS-IP-SNI")
         || rule_code.starts_with("BANDIT-PHIPSON-SMYTH")
@@ -804,6 +810,12 @@ mod tests {
             "CAL-WEBHOOK-STRICT-TRIGGER-001",
             "SECRETARY-ARCHIVE-0600-ATOMIC-001",
             "AIS-SCAN-JSON-COMPLETE-FINDINGS-001",
+            "KEYRING-STRICT-ENTITY-ISOLATION-001",
+            "MCP-TRANSPORT-PARITY-002",
+            "SSRF-CGNAT-AND-RPC-ALLOWLIST-001",
+            "STAT-MARTINGALE-SIMPLEX-CONSERVATION-001",
+            "SQLITE-SINGLE-HANDLE-AND-TASK-KIND-001",
+            "SBOM-CARGO-LOCK-PARITY-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

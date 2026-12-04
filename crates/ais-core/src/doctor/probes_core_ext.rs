@@ -123,14 +123,17 @@ pub(super) fn check_dtc_022_metamorphic_cst() -> DiagnosticTroubleCode {
             .iter()
             .any(|v| v.rule_code == "DB-SQLITE-001");
 
-    let overlap_clean = crate::meta::audit_rule_overlap_matrix().is_empty();
+    let overlap = crate::meta::audit_rule_overlap_matrix();
+    let overlap_clean = overlap.is_empty();
     DiagnosticTroubleCode::from_pass(
         "DTC-AIS-022",
         "Metamorphic Line-Wrap AST Invariance & SQLite/HTTP/Secret CST Watchman",
         "Asserts multi-line CST detection for HTTP-BOUND-001, DB-SQLITE-001, mixed-struct AST-SECRET-EXPOSURE-001, and rule overlap orthogonality",
         http_hit && sec_hit && sqlite_hit && overlap_clean,
         "Metamorphic CST queries (HTTP-BOUND-001, DB-SQLITE-001, AST-SECRET-EXPOSURE-001) and overlap matrix verified",
-        "CST invariance or overlap matrix probe failed",
+        &format!(
+            "CST invariance or overlap matrix probe failed (http={http_hit} sec={sec_hit} sqlite={sqlite_hit} overlap={overlap:?})"
+        ),
     )
 }
 
@@ -2201,6 +2204,25 @@ pub(super) fn check_dtc_069_round9_inline_cfg_and_zero_self_bleed() -> Diagnosti
     );
     let expr_cfg_clean =
         !crate::test_gaps::is_tautological_inline_rust_test_block(expr_cfg_fixture);
+    let lexer_tricky_fixture = concat!(
+        "pub fn prod_before() -> &'static str { \"ok\" }\n",
+        "#[cfg(test)]\n",
+        "mod tests {\n",
+        "    #[test]\n",
+        "    fn edge() {\n",
+        "        let _a = r\"}}}\";\n",
+        "        let _b = r##\"{\"##;\n",
+        "        let _c = '{';\n",
+        "        let _d = '\\u{7b}';\n",
+        "        /* /* { */ } */\n",
+        "    }\n",
+        "}\n",
+        "pub fn prod_after() -> i32 { 42 }\n",
+    );
+    let stripped_tricky = crate::ast::strip_cfg_test_blocks(lexer_tricky_fixture);
+    let lexer_totality_ok = stripped_tricky.contains("pub fn prod_before")
+        && stripped_tricky.contains("pub fn prod_after")
+        && !stripped_tricky.contains("fn edge");
     let gina_self_clean = crate::boundary_rules::scan_file_boundaries(
         Path::new("."),
         Path::new("crates/ais-core/src/meta.rs"),
@@ -2220,12 +2242,12 @@ pub(super) fn check_dtc_069_round9_inline_cfg_and_zero_self_bleed() -> Diagnosti
         .any(|f| f.rule_code == "AIS-CORE-TOTAL-AGNOSTIC-002");
     DiagnosticTroubleCode::from_pass(
         "DTC-AIS-069",
-        "Round-9 Inline #[cfg(test)] Block-Expr & Zero AIS Self-Bleed Watchman",
-        "Verifies expression-scoped #[cfg(test)] handling and AIS-CORE-TOTAL-AGNOSTIC-002 parity",
-        expr_cfg_clean && gina_self_clean && ais_self_blocked,
-        "Inline cfg(test) expression guard and AIS zero self-bleed watchman verified",
+        "Round-9 Inline #[cfg(test)] Block-Expr, Spec-Complete Rust Lexer & Zero AIS Self-Bleed Watchman",
+        "Verifies expression-scoped #[cfg(test)] handling, AST-LEXER-CFG-TEST-TOTALITY-001, and AIS-CORE-TOTAL-AGNOSTIC-002 parity",
+        expr_cfg_clean && lexer_totality_ok && gina_self_clean && ais_self_blocked,
+        "Inline cfg(test) expression guard, spec-complete Rust lexer & AIS zero self-bleed watchman verified",
         &format!(
-            "expr_cfg_clean={expr_cfg_clean} gina_self_clean={gina_self_clean} ais_self_blocked={ais_self_blocked}"
+            "expr_cfg_clean={expr_cfg_clean} lexer_totality_ok={lexer_totality_ok} gina_self_clean={gina_self_clean} ais_self_blocked={ais_self_blocked}"
         ),
     )
 }
@@ -4941,5 +4963,65 @@ pub fn check_dtc_122_v38_mcp_origin_jitsi_sub_cal_strict_and_archive_0600() -> D
         pass,
         "AIS v3.8 MCP Origin / Jitsi sub / Cal / 0600 archive / unified scan watchmen verified",
         "One or more AIS v3.8 watchmen failed",
+    )
+}
+
+pub fn check_dtc_123_v39_keyring_mcp_ssrf_martingale_task_kind_and_sbom() -> DiagnosticTroubleCode {
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let key_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-core/src/entity_cell_crypto.rs"),
+        "pub fn from_env_for() { if ring.secret(slot).is_none() { ring.load_env(\"GITHUB_API_TOKEN\", \"GITHUB_TOKEN\"); } }\n",
+        &ag_pallets,
+    );
+    let mcp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/ais-core/src/lens.rs"),
+        "pub fn handle_mcp_jsonrpc_with_topology() { if id.is_none() { return (None, None); } }\n",
+        &ag_pallets,
+    );
+    let ssrf_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-core/src/inference.rs"),
+        "pub fn is_safe_public_https_url(raw: &str) -> bool { true }\n",
+        &ag_pallets,
+    );
+    let stat_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/sweeps_ext.rs"),
+        "fn compute_martingale_simplex_pvals() { let x = p.clamp(0.05, 0.95); }\n",
+        &ag_pallets,
+    );
+    let task_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/secretary_tunnel.rs"),
+        "pub async fn dispatch_daily_role_digests() { let _ = store.claim_pending_tasks(\"secretary\", 10); }\n",
+        &ag_pallets,
+    );
+    let pass = key_bad
+        .iter()
+        .any(|f| f.rule_code == "KEYRING-STRICT-ENTITY-ISOLATION-001")
+        && mcp_bad
+            .iter()
+            .any(|f| f.rule_code == "MCP-TRANSPORT-PARITY-002")
+        && ssrf_bad
+            .iter()
+            .any(|f| f.rule_code == "SSRF-CGNAT-AND-RPC-ALLOWLIST-001")
+        && stat_bad
+            .iter()
+            .any(|f| f.rule_code == "STAT-MARTINGALE-SIMPLEX-CONSERVATION-001")
+        && task_bad
+            .iter()
+            .any(|f| f.rule_code == "SQLITE-SINGLE-HANDLE-AND-TASK-KIND-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-123",
+        "AIS v3.9 Strict Keyring, MCP Envelope Parity, RFC6598 SSRF, Simplex Martingale & Task Kind",
+        "Asserts KEYRING-STRICT-ENTITY-ISOLATION-001, MCP-TRANSPORT-PARITY-002, SSRF-CGNAT-AND-RPC-ALLOWLIST-001, STAT-MARTINGALE-SIMPLEX-CONSERVATION-001, and SQLITE-SINGLE-HANDLE-AND-TASK-KIND-001",
+        pass,
+        "AIS v3.9 Keyring / MCP / SSRF / Martingale / Task-Kind watchmen verified",
+        "One or more AIS v3.9 watchmen failed",
     )
 }

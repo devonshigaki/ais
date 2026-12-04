@@ -40,57 +40,141 @@ impl SupportedLanguage {
     }
 }
 
-fn count_rust_syntax_braces(line: &str, in_raw_string: &mut bool) -> (i32, bool) {
-    let mut chars = line.chars().peekable();
-    let mut delta = 0;
+#[derive(Default)]
+struct RustLexState {
+    raw_string_hashes: Option<usize>,
+    block_comment_depth: usize,
+    in_string: bool,
+}
+
+#[inline]
+fn is_rust_ident_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_'
+}
+
+fn try_start_raw_string(bytes: &[u8], i: usize) -> Option<(usize, usize)> {
+    if i > 0 && is_rust_ident_byte(bytes[i - 1]) {
+        return None;
+    }
+    let r_pos = if bytes[i] == b'r' {
+        i
+    } else if (bytes[i] == b'b' || bytes[i] == b'c') && bytes.get(i + 1) == Some(&b'r') {
+        i + 1
+    } else {
+        return None;
+    };
+    let mut hashes = 0usize;
+    while bytes.get(r_pos + 1 + hashes) == Some(&b'#') {
+        hashes += 1;
+    }
+    if bytes.get(r_pos + 1 + hashes) == Some(&b'"') {
+        Some((hashes, r_pos + 1 + hashes + 1))
+    } else {
+        None
+    }
+}
+
+fn try_skip_char_literal(line: &str, i: usize) -> Option<usize> {
+    let bytes = line.as_bytes();
+    if bytes.get(i) != Some(&b'\'') {
+        return None;
+    }
+    let next = *bytes.get(i + 1)?;
+    if next == b'\\' {
+        let mut j = (i + 3).min(bytes.len());
+        while j < bytes.len() && j <= i + 12 {
+            if bytes[j] == b'\'' {
+                return Some(j + 1);
+            }
+            if matches!(bytes[j], b' ' | b';' | b'\t') {
+                break;
+            }
+            j += 1;
+        }
+        return None;
+    }
+    if line.is_char_boundary(i + 1) {
+        if let Some(ch) = line[i + 1..].chars().next() {
+            let end = i + 1 + ch.len_utf8();
+            if ch != '\'' && bytes.get(end) == Some(&b'\'') {
+                return Some(end + 1);
+            }
+        }
+    }
+    None
+}
+
+fn count_rust_syntax_braces(line: &str, state: &mut RustLexState) -> (i32, bool) {
+    let bytes = line.as_bytes();
+    let mut i = 0usize;
+    let mut delta = 0i32;
     let mut has_open = false;
-    let mut in_string = false;
-    let mut escape = false;
 
-    while let Some(ch) = chars.next() {
-        if *in_raw_string {
-            if ch == '"' && chars.peek() == Some(&'#') {
-                *in_raw_string = false;
-                chars.next();
+    while i < bytes.len() {
+        if state.block_comment_depth > 0 {
+            if bytes[i..].starts_with(b"/*") {
+                state.block_comment_depth += 1;
+                i += 2;
+            } else if bytes[i..].starts_with(b"*/") {
+                state.block_comment_depth -= 1;
+                i += 2;
+            } else {
+                i += 1;
             }
             continue;
         }
-
-        if in_string {
-            if escape {
-                escape = false;
-            } else if ch == '\\' {
-                escape = true;
-            } else if ch == '"' {
-                in_string = false;
+        if let Some(hashes) = state.raw_string_hashes {
+            if bytes[i] == b'"'
+                && i + 1 + hashes <= bytes.len()
+                && bytes[i + 1..i + 1 + hashes].iter().all(|&b| b == b'#')
+            {
+                state.raw_string_hashes = None;
+                i += 1 + hashes;
+            } else {
+                i += 1;
             }
             continue;
         }
-
-        if ch == 'r' && chars.peek() == Some(&'#') {
-            chars.next();
-            if chars.peek() == Some(&'"') {
-                chars.next();
-                *in_raw_string = true;
-                continue;
+        if state.in_string {
+            if bytes[i] == b'\\' {
+                i += 2.min(bytes.len() - i);
+            } else if bytes[i] == b'"' {
+                state.in_string = false;
+                i += 1;
+            } else {
+                i += 1;
             }
-        }
-
-        if ch == '"' {
-            in_string = true;
             continue;
         }
-
-        if ch == '/' && chars.peek() == Some(&'/') {
+        if bytes[i..].starts_with(b"//") {
             break;
         }
-
-        if ch == '{' {
+        if bytes[i..].starts_with(b"/*") {
+            state.block_comment_depth = 1;
+            i += 2;
+            continue;
+        }
+        if let Some((hashes, next_i)) = try_start_raw_string(bytes, i) {
+            state.raw_string_hashes = Some(hashes);
+            i = next_i;
+            continue;
+        }
+        if bytes[i] == b'"' {
+            state.in_string = true;
+            i += 1;
+            continue;
+        }
+        if let Some(next_i) = try_skip_char_literal(line, i) {
+            i = next_i;
+            continue;
+        }
+        if bytes[i] == b'{' {
             delta += 1;
             has_open = true;
-        } else if ch == '}' {
+        } else if bytes[i] == b'}' {
             delta -= 1;
         }
+        i += 1;
     }
 
     (delta, has_open)
@@ -112,7 +196,7 @@ pub fn strip_cfg_test_blocks(content: &str) -> String {
     let mut in_test_block = false;
     let mut brace_depth = 0;
     let mut found_open_brace = false;
-    let mut in_raw_string = false;
+    let mut lex_state = RustLexState::default();
 
     for line in content.lines() {
         let trimmed = line.trim();
@@ -127,18 +211,23 @@ pub fn strip_cfg_test_blocks(content: &str) -> String {
             || trimmed.starts_with("pub mod test ")
             || trimmed.starts_with("pub mod test{");
 
-        if trimmed.starts_with("#[cfg(test")
-            || trimmed.starts_with("#[cfg(any(test")
-            || trimmed.starts_with("#[test]")
-            || trimmed.starts_with("#[tokio::test]")
-            || is_mod_tests
+        let in_literal_or_comment = lex_state.raw_string_hashes.is_some()
+            || lex_state.block_comment_depth > 0
+            || lex_state.in_string;
+
+        if !in_literal_or_comment
+            && (trimmed.starts_with("#[cfg(test")
+                || trimmed.starts_with("#[cfg(any(test")
+                || trimmed.starts_with("#[test]")
+                || trimmed.starts_with("#[tokio::test]")
+                || is_mod_tests)
         {
             if !in_test_block {
                 in_test_block = true;
                 brace_depth = 0;
                 found_open_brace = false;
             }
-            let (delta, has_open) = count_rust_syntax_braces(line, &mut in_raw_string);
+            let (delta, has_open) = count_rust_syntax_braces(line, &mut lex_state);
             brace_depth += delta;
             if has_open {
                 found_open_brace = true;
@@ -147,8 +236,9 @@ pub fn strip_cfg_test_blocks(content: &str) -> String {
             continue;
         }
 
+        let (delta, has_open) = count_rust_syntax_braces(line, &mut lex_state);
+
         if in_test_block {
-            let (delta, has_open) = count_rust_syntax_braces(line, &mut in_raw_string);
             brace_depth += delta;
             if has_open {
                 found_open_brace = true;
@@ -1106,5 +1196,45 @@ pub fn prod_b() -> i32 { 2 }
         assert!(stripped.contains("pub fn prod_b"));
         assert!(!stripped.contains("test_prod_a"));
         assert!(!stripped.contains("mod tests"));
+    }
+
+    #[test]
+    fn test_strip_cfg_test_blocks_handles_raw_strings_comments_and_char_literals() {
+        let code = r####"
+pub fn prod_before() -> &'static str {
+    let _nested = r#"
+#[cfg(test)]
+mod decoy_inside_raw_string {}
+"#;
+    "ok"
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn lexer_edge_cases() {
+        let _zero_hash = r"}}}";
+        let _two_hash = r##"{"##;
+        let _three_hash = r###"
+        }}
+        "###;
+        let _char_l = '{';
+        let _char_r = '}';
+        let _char_q = '"';
+        let _char_u = '\u{7b}';
+        /* nested /* { */ } comment */
+        let _life: &'static str = "hi";
+        assert_eq!(_life, "hi");
+    }
+}
+
+pub fn prod_after() -> i32 { 42 }
+"####;
+        let stripped = strip_cfg_test_blocks(code);
+        assert!(stripped.contains("pub fn prod_before"));
+        assert!(stripped.contains("decoy_inside_raw_string"));
+        assert!(stripped.contains("pub fn prod_after"));
+        assert!(!stripped.contains("lexer_edge_cases"));
+        assert!(!stripped.contains("_two_hash"));
     }
 }

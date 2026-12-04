@@ -602,6 +602,34 @@ pub fn read_mcp_resource_with_topology(
     }
 }
 
+/// Validates a single JSON-RPC 2.0 request, notification, or response object.
+pub fn validate_jsonrpc_envelope(req: &Value) -> Result<(), (i32, &'static str)> {
+    let Some(obj) = req.as_object() else {
+        return Err((-32600, "Invalid Request: expected JSON-RPC 2.0 object"));
+    };
+    if obj.get("jsonrpc").and_then(Value::as_str) != Some("2.0") {
+        return Err((-32600, "Invalid Request: jsonrpc must be '2.0'"));
+    }
+    if let Some(id_val) = obj.get("id") {
+        if !matches!(id_val, Value::String(_) | Value::Number(_) | Value::Null) {
+            return Err((
+                -32600,
+                "Invalid Request: id must be string, number, or null",
+            ));
+        }
+    }
+    let has_valid_method = obj
+        .get("method")
+        .and_then(Value::as_str)
+        .is_some_and(|m| !m.trim().is_empty());
+    let is_client_response =
+        obj.get("method").is_none() && (obj.contains_key("result") || obj.contains_key("error"));
+    if !has_valid_method && !is_client_response {
+        return Err((-32600, "Invalid Request: missing non-empty method"));
+    }
+    Ok(())
+}
+
 /// Handle a single MCP JSON-RPC 2.0 request object and return a JSON-RPC response (or None for notifications).
 pub fn handle_mcp_jsonrpc(
     root: &Path,
@@ -619,10 +647,24 @@ pub fn handle_mcp_jsonrpc_with_topology(
     cached_topology: Option<&WorkspaceTopologyGraph>,
 ) -> (Option<Value>, Option<PublicPulseEvent>) {
     let id = req.get("id").cloned();
+    if let Err((code, msg)) = validate_jsonrpc_envelope(req) {
+        let safe_id = match id {
+            Some(v @ (Value::String(_) | Value::Number(_) | Value::Null)) => v,
+            _ => Value::Null,
+        };
+        return (
+            Some(json!({
+                "jsonrpc": "2.0",
+                "id": safe_id,
+                "error": { "code": code, "message": msg }
+            })),
+            None,
+        );
+    }
     let method = req.get("method").and_then(Value::as_str).unwrap_or("");
     let params = req.get("params").cloned().unwrap_or_else(|| json!({}));
 
-    if method.starts_with("notifications/") || id.is_none() {
+    if method.is_empty() || method.starts_with("notifications/") || id.is_none() {
         return (None, None);
     }
 
@@ -803,6 +845,17 @@ mod tests {
         let auto_sc = &auto_resp.unwrap()["result"]["structuredContent"];
         assert_eq!(auto_sc["false_positives"].as_u64(), Some(0));
         assert!(auto_sc["true_positives"].as_u64().unwrap_or(0) >= 26);
+
+        let (scalar_err, _) = handle_mcp_jsonrpc(&root, &json!(123), &mut reg);
+        assert_eq!(scalar_err.unwrap()["error"]["code"], -32600);
+        let (empty_err, _) = handle_mcp_jsonrpc(&root, &json!({}), &mut reg);
+        assert_eq!(empty_err.unwrap()["error"]["code"], -32600);
+        let (notif_resp, _) = handle_mcp_jsonrpc(
+            &root,
+            &json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
+            &mut reg,
+        );
+        assert!(notif_resp.is_none());
     }
 
     #[test]

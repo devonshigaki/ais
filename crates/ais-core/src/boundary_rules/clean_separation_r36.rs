@@ -180,10 +180,12 @@ fn check_agents_r36(file: &Path, rel: &str, prod: &str, findings: &mut Vec<Findi
     }
     if rel.ends_with("crates/agent-core/src/cell_store.rs") || rel.contains("holdout_r36_") {
         let target_fn =
-            if extract_all_rust_fn_spans(prod, None, "claim_pending_tasks_at").is_empty() {
-                "claim_pending_tasks"
-            } else {
+            if !extract_all_rust_fn_spans(prod, None, "claim_pending_tasks_filtered").is_empty() {
+                "claim_pending_tasks_filtered"
+            } else if !extract_all_rust_fn_spans(prod, None, "claim_pending_tasks_at").is_empty() {
                 "claim_pending_tasks_at"
+            } else {
+                "claim_pending_tasks"
             };
         for fn_body in extract_all_rust_fn_spans(prod, None, target_fn) {
             if !fn_body.contains("TransactionBehavior::Immediate") {

@@ -84,7 +84,8 @@ async fn forward_to_daemon(
     if resp.status() == StatusCode::ACCEPTED {
         return ForwardOutcome::AcceptedEmpty;
     }
-    if !resp.status().is_success() {
+    let is_bad_request = resp.status() == StatusCode::BAD_REQUEST;
+    if !resp.status().is_success() && !is_bad_request {
         return ForwardOutcome::Unavailable;
     }
     const MAX_DAEMON_RESP_BYTES: usize = 8 * 1024 * 1024;
@@ -454,6 +455,47 @@ mod tests {
             &mut reg,
         );
         assert!(out.is_none());
+        assert_eq!(reg.total_tool_calls, 0);
+    }
+
+    #[test]
+    fn test_forward_400_returns_daemon_error_without_local_fallback() {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let addr = rt.block_on(async {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let addr = listener.local_addr().unwrap();
+            tokio::spawn(async move {
+                use tokio::io::{AsyncReadExt, AsyncWriteExt};
+                if let Ok((mut stream, _)) = listener.accept().await {
+                    let mut buf = [0u8; 2048];
+                    let _ = stream.read(&mut buf).await;
+                    let body = r#"{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid Request"}}"#;
+                    let resp = format!(
+                        "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                    let _ = stream.write_all(resp.as_bytes()).await;
+                }
+            });
+            addr
+        });
+        let client = reqwest::Client::new();
+        let root = ais_core::structure::find_workspace_root(Path::new("."));
+        let mut reg = AgentRegistry::default();
+        let bad = json!(123);
+        let out = process_jsonrpc_message(
+            &root,
+            &rt,
+            &client,
+            &format!("http://{addr}"),
+            &bad,
+            &mut reg,
+        )
+        .expect("400 error JSON");
+        assert_eq!(out["error"]["code"], -32600);
         assert_eq!(reg.total_tool_calls, 0);
     }
 }

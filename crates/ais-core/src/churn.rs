@@ -56,7 +56,7 @@ pub fn analyze_workspace_churn(root: &Path, days: usize) -> ChurnAnalysisReport 
             "--no-pager",
             "log",
             &since_arg,
-            "--name-only",
+            "--numstat",
             "--format=COMMIT|%an",
         ])
         .current_dir(root)
@@ -70,6 +70,8 @@ pub fn analyze_workspace_churn(root: &Path, days: usize) -> ChurnAnalysisReport 
     let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
     let mut file_commits: HashMap<PathBuf, usize> = HashMap::new();
     let mut file_authors: HashMap<PathBuf, HashMap<String, usize>> = HashMap::new();
+    let mut file_lines_added: HashMap<PathBuf, usize> = HashMap::new();
+    let mut file_lines_deleted: HashMap<PathBuf, usize> = HashMap::new();
     let mut current_author = String::new();
     let mut total_commits = 0;
 
@@ -85,7 +87,16 @@ pub fn analyze_workspace_churn(root: &Path, days: usize) -> ChurnAnalysisReport 
             continue;
         }
 
-        let p = PathBuf::from(trimmed);
+        let mut parts = trimmed.splitn(3, '\t');
+        let (added, deleted, path_str) = match (parts.next(), parts.next(), parts.next()) {
+            (Some(a), Some(d), Some(p)) => (
+                a.trim().parse::<usize>().unwrap_or(0),
+                d.trim().parse::<usize>().unwrap_or(0),
+                p.trim(),
+            ),
+            _ => (0, 0, trimmed),
+        };
+        let p = PathBuf::from(path_str);
         if !is_code_source_file(&p)
             || crate::pallets::is_manifest_excluded(root, &p, manifest_excludes.as_ref())
             || (!p.is_file() && !root.join(&p).is_file())
@@ -94,6 +105,8 @@ pub fn analyze_workspace_churn(root: &Path, days: usize) -> ChurnAnalysisReport 
         }
 
         *file_commits.entry(p.clone()).or_insert(0) += 1;
+        *file_lines_added.entry(p.clone()).or_insert(0) += added;
+        *file_lines_deleted.entry(p.clone()).or_insert(0) += deleted;
         if !current_author.is_empty() {
             *file_authors
                 .entry(p)
@@ -153,8 +166,8 @@ pub fn analyze_workspace_churn(root: &Path, days: usize) -> ChurnAnalysisReport 
             file_path: path.clone(),
             commit_count: *commits,
             unique_authors: authors,
-            lines_added: 0,
-            lines_deleted: 0,
+            lines_added: *file_lines_added.get(path).unwrap_or(&0),
+            lines_deleted: *file_lines_deleted.get(path).unwrap_or(&0),
             hazard_score: (hazard * 10.0).round() / 10.0,
         });
     }

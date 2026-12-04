@@ -1740,6 +1740,27 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
             "AI-GSD-SQL-FIRST-NO-HALLUCINATION-001",
         ),
         (
+            "EVADE-MAIL-POSTFIX-ANVIL-PROXY-001",
+            "infra/mail/user-patches.sh",
+            "postconf -M \"10587/inet=${sub_line} -o smtpd_upstream_proxy_protocol=haproxy\"\n",
+            &srv_pallets,
+            "MAIL-POSTFIX-ANVIL-PROXY-001",
+        ),
+        (
+            "EVADE-SRV-DR-GIT-HEAD-VALID-001",
+            "crates/shigaki-srv/src/verify/security.rs",
+            "fn check_live_repo_parity(errs: &mut Vec<String>) { check_static_k8s_and_compose_parity(errs); }\n",
+            &srv_pallets,
+            "SRV-DR-GIT-HEAD-VALID-001",
+        ),
+        (
+            "EVADE-AI-GSD-LIVE-TUPLE-SQL-FILTER-002",
+            "crates/shigaki-srv/src/ai_gsd.rs",
+            "fn fetch_slow_db_context() -> String { \"SELECT pg_relation_size(cl.oid)\".into() }\n",
+            &srv_pallets,
+            "AI-GSD-LIVE-TUPLE-SQL-FILTER-002",
+        ),
+        (
             "EVADE-COOKIE-RFC6265-GRAMMAR-001",
             &p_auth,
             "pub fn hdr() -> &'static str { \"Set-Cookie: sid=1; Max-Age=3600 Secure\" }\n",
@@ -4224,6 +4245,66 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
             ),
             "AIS-SCAN-JSON-COMPLETE-FINDINGS-001",
         ),
+        (
+            "EVADE-ROUND39-KEYRING-UNSCOPED-GH",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-core/src/entity_cell_crypto.rs"),
+                "pub fn from_env_for() { if ring.secret(slot).is_none() { ring.load_env(\"GITHUB_API_TOKEN\", \"GITHUB_TOKEN\"); } }\n",
+                &core_pallets,
+            ),
+            "KEYRING-STRICT-ENTITY-ISOLATION-001",
+        ),
+        (
+            "EVADE-ROUND39-MCP-ORIGIN-NONUTF8",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-service/src/lib.rs"),
+                "async fn mcp_rpc_handler() { if let Some(origin) = headers.get(ORIGIN).and_then(|v| v.to_str().ok()) {} }\n",
+                &core_pallets,
+            ),
+            "MCP-TRANSPORT-PARITY-002",
+        ),
+        (
+            "EVADE-ROUND39-AIS-LENS-ENVELOPE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/ais-core/src/lens.rs"),
+                "pub fn handle_mcp_jsonrpc_with_topology() { if id.is_none() { return (None, None); } }\n",
+                &core_pallets,
+            ),
+            "MCP-TRANSPORT-PARITY-002",
+        ),
+        (
+            "EVADE-ROUND39-SSRF-CGNAT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-core/src/inference.rs"),
+                "pub fn is_safe_public_https_url(raw: &str) -> bool { true }\n",
+                &core_pallets,
+            ),
+            "SSRF-CGNAT-AND-RPC-ALLOWLIST-001",
+        ),
+        (
+            "EVADE-ROUND39-MARTINGALE-CLAMP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-service/src/sweeps_ext.rs"),
+                "fn compute_martingale_simplex_pvals() { let x = p.clamp(0.05, 0.95); }\n",
+                &core_pallets,
+            ),
+            "STAT-MARTINGALE-SIMPLEX-CONSERVATION-001",
+        ),
+        (
+            "EVADE-ROUND39-SECRETARY-TASK-KIND",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/secretary_tunnel.rs"),
+                "pub async fn dispatch_daily_role_digests() { let _ = store.claim_pending_tasks(\"secretary\", 10); }\n",
+                &core_pallets,
+            ),
+            "SQLITE-SINGLE-HANDLE-AND-TASK-KIND-001",
+        ),
     ];
     for (id, hits, expected) in ent_probes {
         total += 1;
@@ -4274,6 +4355,24 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
             "probe_db_candidate(",
             "skip_probe_candidate(",
             "AI-GSD-SQL-FIRST-NO-HALLUCINATION-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ai_gsd.rs",
+            "n_live_tup",
+            "n_dead_tup",
+            "AI-GSD-LIVE-TUPLE-SQL-FILTER-002",
+        ),
+        (
+            "infra/mail/user-patches.sh",
+            "smtpd_client_auth_rate_limit=",
+            "smtpd_noop_rate_limit=",
+            "MAIL-POSTFIX-ANVIL-PROXY-001",
+        ),
+        (
+            "crates/shigaki-srv/src/verify/security.rs",
+            "check_dr_bare_git_heads",
+            "skip_dr_bare_git_heads",
+            "SRV-DR-GIT-HEAD-VALID-001",
         ),
         (
             "crates/shigaki-srv/src/cf.rs",
@@ -4996,6 +5095,78 @@ mod tests {
                 "create_new(true)",
                 "create(true)",
                 "SECRETARY-ARCHIVE-0600-ATOMIC-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(agents_root.join(rel)).expect("read live agent file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &agents_root,
+                Path::new(rel),
+                &live_src,
+                &ag_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &agents_root,
+                Path::new(rel),
+                &sabotaged,
+                &ag_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live cross-workspace subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_cross_workspace_subtractive_autoresearch_power_r39() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(agents_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+            .map(|dev| dev.join("agents"))
+            .filter(|p| p.join("Cargo.toml").is_file())
+        else {
+            return;
+        };
+        let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+        let live_cases = [
+            (
+                "crates/agent-core/src/entity_cell_crypto.rs",
+                "EntitySlug::FreshcreditXyz",
+                "EntitySlug::FreshcreditCom",
+                "KEYRING-STRICT-ENTITY-ISOLATION-001",
+            ),
+            (
+                "crates/agent-service/src/lib.rs",
+                "is_allowed_mcp_origin(entity, origin)",
+                "is_allowed_mcp_origin(origin)",
+                "MCP-TRANSPORT-PARITY-002",
+            ),
+            (
+                "crates/agent-core/src/inference.rs",
+                "0xc0",
+                "0x00",
+                "SSRF-CGNAT-AND-RPC-ALLOWLIST-001",
+            ),
+            (
+                "crates/agent-service/src/sweeps_ext.rs",
+                "project_bounded_simplex",
+                "noop_simplex",
+                "STAT-MARTINGALE-SIMPLEX-CONSERVATION-001",
+            ),
+            (
+                "crates/agent-roles/src/secretary_tunnel.rs",
+                "claim_pending_tasks_by_kind",
+                "claim_pending_tasks",
+                "SQLITE-SINGLE-HANDLE-AND-TASK-KIND-001",
             ),
         ];
         for (rel, needle, repl, expected_rule) in live_cases {

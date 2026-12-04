@@ -487,6 +487,120 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
             });
         }
     }
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let collect_ag_pair =
+        |probes: &[(&str, &str, &str)], rule: &str| -> std::collections::BTreeSet<String> {
+            let mut out = std::collections::BTreeSet::new();
+            for &(pid, rel, code) in probes {
+                for f in crate::boundary_rules::scan_file_boundaries(
+                    Path::new("."),
+                    Path::new(rel),
+                    code,
+                    &ag_pallets,
+                ) {
+                    if f.rule_code == rule {
+                        out.insert(format!("{pid}:{}:{}", f.file.display(), f.line));
+                    }
+                }
+            }
+            out
+        };
+    let mcp_probes = [
+        (
+            "p_r38_mcp",
+            "crates/agent-service/src/lib.rs",
+            "fn is_allowed_mcp_origin(o: &str) -> bool { o.starts_with(\"http://127.0.0.1:\") }\n",
+        ),
+        (
+            "p_r39_mcp",
+            "crates/agent-service/src/lib.rs",
+            "async fn mcp_rpc_handler() { if !req.is_object() { return; } let v = \"2.0\"; if let Some(origin) = headers.get(ORIGIN).and_then(|v| v.to_str().ok()) {} }\n",
+        ),
+    ];
+    let key_probes = [
+        (
+            "p_r35_key",
+            "crates/agent-core/src/entity_cell_crypto.rs",
+            "pub fn from_env_for() { ring.load_env(\"X\", \"Y\"); }\n",
+        ),
+        (
+            "p_r39_key",
+            "crates/agent-core/src/entity_cell_crypto.rs",
+            "pub fn from_env_for() { if ring.secret(slot).is_none() { ring.load_env(\"GITHUB_API_TOKEN\", \"GITHUB_TOKEN\"); } }\n",
+        ),
+    ];
+    let stat_probes = [
+        (
+            "p_r37_ban",
+            "crates/agent-service/src/sweeps_ext.rs",
+            "fn phipson_smyth_platform_pvals() { let _ = 1; }\n",
+        ),
+        (
+            "p_r39_stat",
+            "crates/agent-service/src/sweeps_ext.rs",
+            "fn compute_martingale_simplex_pvals() { let x = p.clamp(0.05, 0.95); }\n",
+        ),
+    ];
+    let sqlite_probes = [
+        (
+            "p_r37_cell",
+            "crates/agent-service/src/entity_cell.rs",
+            "pub fn prune_stale_rows(&self) { let _ = self.store; }\n",
+        ),
+        (
+            "p_r39_task",
+            "crates/agent-roles/src/secretary_tunnel.rs",
+            "pub async fn dispatch_daily_role_digests() { let _ = store.claim_pending_tasks(\"secretary\", 10); }\n",
+        ),
+    ];
+    let s_r38_mcp = collect_ag_pair(&mcp_probes, "MCP-ORIGIN-URL-PARSE-AND-JSONRPC-001");
+    let s_r39_mcp = collect_ag_pair(&mcp_probes, "MCP-TRANSPORT-PARITY-002");
+    let s_r35_key = collect_ag_pair(&key_probes, "KEYRING-ENTITY-PRECEDENCE-001");
+    let s_r39_key = collect_ag_pair(&key_probes, "KEYRING-STRICT-ENTITY-ISOLATION-001");
+    let s_r37_ban = collect_ag_pair(&stat_probes, "BANDIT-INTERVENTIONAL-PROPENSITY-001");
+    let s_r39_stat = collect_ag_pair(&stat_probes, "STAT-MARTINGALE-SIMPLEX-CONSERVATION-001");
+    let s_r37_cell = collect_ag_pair(&sqlite_probes, "SQLITE-CELL-COMPLETE-LIFECYCLE-001");
+    let s_r39_task = collect_ag_pair(&sqlite_probes, "SQLITE-SINGLE-HANDLE-AND-TASK-KIND-001");
+    for (ra, sa, rb, sb) in [
+        (
+            "MCP-ORIGIN-URL-PARSE-AND-JSONRPC-001",
+            &s_r38_mcp,
+            "MCP-TRANSPORT-PARITY-002",
+            &s_r39_mcp,
+        ),
+        (
+            "KEYRING-ENTITY-PRECEDENCE-001",
+            &s_r35_key,
+            "KEYRING-STRICT-ENTITY-ISOLATION-001",
+            &s_r39_key,
+        ),
+        (
+            "BANDIT-INTERVENTIONAL-PROPENSITY-001",
+            &s_r37_ban,
+            "STAT-MARTINGALE-SIMPLEX-CONSERVATION-001",
+            &s_r39_stat,
+        ),
+        (
+            "SQLITE-CELL-COMPLETE-LIFECYCLE-001",
+            &s_r37_cell,
+            "SQLITE-SINGLE-HANDLE-AND-TASK-KIND-001",
+            &s_r39_task,
+        ),
+    ] {
+        if sa.is_empty() || sb.is_empty() || compute_jaccard_overlap(sa, sb) >= 0.25 {
+            conflicts.push(RuleConflict {
+                rule_a: ra.to_string(),
+                rule_b: rb.to_string(),
+                domain: "ROUND35-39-ORTHOGONALITY".to_string(),
+                conflict_description: format!(
+                    "Empirical probe sets for {ra} and {rb} failed disjointness"
+                ),
+            });
+        }
+    }
     conflicts
 }
 

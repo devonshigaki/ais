@@ -1410,3 +1410,51 @@ pub(super) fn check_dtc_srv_036() -> DiagnosticTroubleCode {
         "One or more Phase-3 yanked-crate/dist-nonroot/sql-first-gsd watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_037() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let anvil_patch_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/mail/user-patches.sh"),
+        "postconf -M \"10587/inet=${sub_line} -o smtpd_upstream_proxy_protocol=haproxy\"\n",
+        &srv_pallets,
+    );
+    let anvil_verify_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/verify/mail.rs"),
+        "fn check_postscreen_and_dovecot(errs: &mut Vec<String>) {}\n",
+        &srv_pallets,
+    );
+    let dr_head_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/verify/security.rs"),
+        "fn check_live_repo_parity(errs: &mut Vec<String>) { check_static_k8s_and_compose_parity(errs); }\n",
+        &srv_pallets,
+    );
+    let gsd_tup_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ai_gsd.rs"),
+        "fn fetch_slow_db_context() -> String { \"SELECT pg_relation_size(cl.oid)\".into() }\n",
+        &srv_pallets,
+    );
+    let pass = anvil_patch_bad
+        .iter()
+        .any(|f| f.rule_code == "MAIL-POSTFIX-ANVIL-PROXY-001")
+        && anvil_verify_bad
+            .iter()
+            .any(|f| f.rule_code == "MAIL-POSTFIX-ANVIL-PROXY-001")
+        && dr_head_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-DR-GIT-HEAD-VALID-001")
+        && gsd_tup_bad
+            .iter()
+            .any(|f| f.rule_code == "AI-GSD-LIVE-TUPLE-SQL-FILTER-002");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-037",
+        "[sovereign-srv] Postfix Proxy Anvil SASL Limit, Bare DR Mirror HEAD & SQL Live-Tuple Filter Watchman",
+        "Asserts MAIL-POSTFIX-ANVIL-PROXY-001, SRV-DR-GIT-HEAD-VALID-001 & AI-GSD-LIVE-TUPLE-SQL-FILTER-002",
+        pass,
+        "MAIL-POSTFIX-ANVIL-PROXY-001, SRV-DR-GIT-HEAD-VALID-001 & AI-GSD-LIVE-TUPLE-SQL-FILTER-002 verified",
+        "One or more Phase-4 postfix-anvil/dr-git-head/ai-gsd-live-tuple watchmen blind",
+    )
+}

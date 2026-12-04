@@ -985,5 +985,59 @@ fn check_srv_nonroot_build_udev_and_probes(
                 ));
             }
         }
+        if let Some(idx) = prod.find("fn fetch_slow_db_context(") {
+            let body: String = prod[idx..].chars().take(2600).collect();
+            if !body.contains("pg_stat_user_tables") || !body.contains("n_live_tup") {
+                findings.push(make_finding(
+                    "AI-GSD-LIVE-TUPLE-SQL-FILTER-002",
+                    Severity::Medium,
+                    "ai_gsd.rs fetch_slow_db_context must filter candidate tables by pg_stat_user_tables.n_live_tup >= 200 to skip empty tables",
+                    file.to_path_buf(),
+                    1,
+                ));
+            }
+        }
+    }
+    if rel_str.ends_with("infra/mail/user-patches.sh")
+        && (content.contains("10587/inet") || content.contains("10465/inet"))
+        && (!content.contains("smtpd_client_auth_rate_limit=")
+            || !content.contains("smtpd_hard_error_limit="))
+    {
+        findings.push(make_finding(
+            "MAIL-POSTFIX-ANVIL-PROXY-001",
+            Severity::High,
+            "user-patches.sh must configure Postfix anvil per-service -o smtpd_client_auth_rate_limit and smtpd_hard_error_limit on public proxy listeners (10587/10465)",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/verify/mail.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("fn check_postscreen_and_dovecot(")
+            && !prod.contains("smtpd_client_auth_rate_limit")
+        {
+            findings.push(make_finding(
+                "MAIL-POSTFIX-ANVIL-PROXY-001",
+                Severity::High,
+                "verify/mail.rs must verify live Postfix anvil smtpd_client_auth_rate_limit on 10587/inet and 10465/inet",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("crates/shigaki-srv/src/verify/security.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("fn check_live_repo_parity(")
+            && !prod.contains("check_dr_bare_git_heads")
+            && !prod.contains("rev-parse --verify HEAD")
+        {
+            findings.push(make_finding(
+                "SRV-DR-GIT-HEAD-VALID-001",
+                Severity::High,
+                "verify/security.rs check_live_repo_parity must validate HEAD commit resolution on every bare mirror under /mnt/dr_mirror/git/*.git",
+                file.to_path_buf(),
+                1,
+            ));
+        }
     }
 }

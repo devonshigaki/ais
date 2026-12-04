@@ -160,8 +160,19 @@ async fn agent_pulse_handler(
 }
 
 async fn dispatch_single_mcp_request(state: &DaemonState, req: &Value) -> Option<Value> {
+    if let Err((code, msg)) = ais_core::lens::validate_jsonrpc_envelope(req) {
+        let safe_id = match req.get("id") {
+            Some(v @ (Value::String(_) | Value::Number(_) | Value::Null)) => v.clone(),
+            _ => Value::Null,
+        };
+        return Some(json!({
+            "jsonrpc": "2.0",
+            "id": safe_id,
+            "error": { "code": code, "message": msg }
+        }));
+    }
     let method = req.get("method").and_then(Value::as_str).unwrap_or("");
-    if method.starts_with("notifications/") || req.get("id").is_none() {
+    if method.is_empty() || method.starts_with("notifications/") || req.get("id").is_none() {
         return None;
     }
 
@@ -333,6 +344,15 @@ async fn mcp_http_handler(
     }
 
     match dispatch_single_mcp_request(&state, &req).await {
+        Some(body)
+            if body
+                .get("error")
+                .and_then(|e| e.get("code"))
+                .and_then(Value::as_i64)
+                == Some(-32600) =>
+        {
+            (StatusCode::BAD_REQUEST, Json(body)).into_response()
+        }
         Some(body) => (StatusCode::OK, Json(body)).into_response(),
         None => (StatusCode::ACCEPTED, Body::empty()).into_response(),
     }
@@ -945,8 +965,25 @@ mod tests {
             .header("mcp-protocol-version", "2025-06-18")
             .body(Body::from(r#"[{"jsonrpc":"2.0","id":8,"method":"ping"}]"#))
             .unwrap();
-        let batch_2025_06_res = app.oneshot(batch_2025_06_req).await.unwrap();
+        let batch_2025_06_res = app.clone().oneshot(batch_2025_06_req).await.unwrap();
         assert_eq!(batch_2025_06_res.status(), StatusCode::BAD_REQUEST);
+
+        // Non-object JSON & missing jsonrpc/method must return 400 Bad Request (-32600), NEVER 202 Accepted
+        for bad_body in [r#"123"#, r#"{}"#, r#"{"method":"ping"}"#] {
+            let bad_req = Request::builder()
+                .method("POST")
+                .uri("/mcp")
+                .header("host", "127.0.0.1:7331")
+                .header("content-type", "application/json")
+                .body(Body::from(bad_body))
+                .unwrap();
+            let bad_res = app.clone().oneshot(bad_req).await.unwrap();
+            assert_eq!(
+                bad_res.status(),
+                StatusCode::BAD_REQUEST,
+                "payload={bad_body}"
+            );
+        }
     }
 
     #[test]

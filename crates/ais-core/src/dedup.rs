@@ -339,6 +339,20 @@ pub fn detect_lsh_duplicate_clusters(
     clusters
 }
 
+fn is_branchless_dispatcher(fn_code: &str) -> bool {
+    let Some(open) = fn_code.find('{') else {
+        return false;
+    };
+    let body = &fn_code[open + 1..];
+    !body.contains("if ")
+        && !body.contains("match ")
+        && !body.contains("for ")
+        && !body.contains("while ")
+        && !body.contains("loop ")
+        && !body.contains("let ")
+        && !body.contains('"')
+}
+
 pub fn scan_workspace_semantic_duplicates(
     root: &Path,
     threshold: f64,
@@ -472,7 +486,7 @@ pub fn scan_workspace_semantic_duplicates(
 
                     let fn_code = lines[idx..end_idx].join("\n");
                     let fn_loc = fn_code.lines().filter(|l| !l.trim().is_empty()).count();
-                    if fn_loc >= 10 && fn_code.len() >= 180 {
+                    if fn_loc >= 10 && fn_code.len() >= 180 && !is_branchless_dispatcher(&fn_code) {
                         fingerprints.push(fingerprint_code_snippet(
                             rel_path.clone(),
                             fn_name,

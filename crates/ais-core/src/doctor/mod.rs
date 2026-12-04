@@ -234,6 +234,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext::check_dtc_120_v36_freshcredit_supply_chain_dp_sql_fk_and_ssrf(),
         probes_core_ext::check_dtc_121_v37_imap_literal_martingale_bandit_and_replay_lifecycle(),
         probes_core_ext::check_dtc_122_v38_mcp_origin_jitsi_sub_cal_strict_and_archive_0600(),
+        probes_core_ext::check_dtc_123_v39_keyring_mcp_ssrf_martingale_task_kind_and_sbom(),
     ] {
         report.record(dtc);
     }
@@ -276,6 +277,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_sovereign_srv::check_dtc_srv_034(),
             pallet_sovereign_srv::check_dtc_srv_035(),
             pallet_sovereign_srv::check_dtc_srv_036(),
+            pallet_sovereign_srv::check_dtc_srv_037(),
         ] {
             report.record(dtc);
         }
