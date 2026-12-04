@@ -255,3 +255,24 @@ fn check_mail_garbage_trash_sieve_r42(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn round42_catches_apollo_enrich_discard() {
+        let pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+        let mut findings = Vec::new();
+        check_round42_rules(
+            Path::new("crates/agent-roles/src/crm_hygiene.rs"),
+            "crates/agent-roles/src/crm_hygiene.rs",
+            "pub async fn run_lead_cursor_and_outbound_sweep() { let _ = mcp.call_tool(Lead, \"crm.apollo_enrich\", &a).await; }\n",
+            &pallets,
+            &mut findings,
+        );
+        assert!(findings
+            .iter()
+            .any(|f| f.rule_code == "APOLLO-ENRICH-WRITEBACK-001"));
+    }
+}

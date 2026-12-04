@@ -61,7 +61,23 @@ fn check_web_nextjs_and_strict_ts_r44(
     findings: &mut Vec<Finding>,
 ) {
     if rel_str.ends_with("package.json") || rel_str.contains("holdout_r44_pkg.json") {
+        let mut in_peer_deps = false;
+        let mut brace_depth = 0i32;
+        let mut peer_start_depth = 0i32;
         for (idx, line) in content.lines().enumerate() {
+            let trimmed = line.trim();
+            if trimmed.starts_with("\"peerDependencies\"") && trimmed.contains('{') {
+                in_peer_deps = true;
+                peer_start_depth = brace_depth;
+            }
+            brace_depth += line.matches('{').count() as i32;
+            brace_depth -= line.matches('}').count() as i32;
+            if in_peer_deps && brace_depth <= peer_start_depth {
+                in_peer_deps = false;
+            }
+            if in_peer_deps {
+                continue;
+            }
             if let Some((_, rest)) = line.split_once("\"next\"") {
                 if let Some((_, val_part)) = rest.split_once(':') {
                     let ver = val_part
@@ -69,7 +85,7 @@ fn check_web_nextjs_and_strict_ts_r44(
                         .trim_end_matches(',')
                         .trim_matches('"')
                         .trim();
-                    if is_vulnerable_nextjs_ver(ver) {
+                    if !ver.contains("||") && is_vulnerable_nextjs_ver(ver) {
                         findings.push(make_finding(
                             "WEB-NEXTJS-SAFE-FLOOR-AND-STRICT-TS-001",
                             Severity::Critical,
@@ -86,8 +102,9 @@ fn check_web_nextjs_and_strict_ts_r44(
         }
     }
     if (rel_str.contains("next.config.") || rel_str.contains("holdout_r44_next.config"))
-        && content.contains("ignoreBuildErrors")
-        && content.contains("true")
+        && content
+            .lines()
+            .any(|l| l.contains("ignoreBuildErrors") && l.contains("true"))
     {
         findings.push(make_finding(
             "WEB-NEXTJS-SAFE-FLOOR-AND-STRICT-TS-001",

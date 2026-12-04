@@ -505,8 +505,16 @@ fn check_srv_workloads_edge_and_beta(
     }
     if rel_str.ends_with("infra/k8s/dynamic-k8s.yml") {
         if let Some(pos) = content.find("sovereign-agent-http:") {
-            let slice: String = content[pos..].chars().take(480).collect();
-            if !slice.contains("edge-limits") && !slice.contains("edge-core-limits") {
+            let block: String = content[pos..]
+                .lines()
+                .enumerate()
+                .take_while(|(i, line)| {
+                    *i == 0 || line.trim().is_empty() || line.starts_with("      ")
+                })
+                .map(|(_, l)| l)
+                .collect::<Vec<_>>()
+                .join("\n");
+            if !block.contains("edge-limits") && !block.contains("edge-core-limits") {
                 findings.push(make_finding(
                     "BND-ENT-011",
                     Severity::High,
