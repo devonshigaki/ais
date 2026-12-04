@@ -695,6 +695,57 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
             });
         }
     }
+    let r43_probes = [
+        (
+            "p_r43_canary",
+            "crates/agent-service/src/sweeps_ext.rs",
+            "pub async fn sweep_platform_health_with_urls() { let p = prod_api_url.unwrap_or(sqld); }\n",
+        ),
+        (
+            "p_r43_sub",
+            "crates/agent-roles/src/security.rs",
+            "pub async fn audit_blockchain_finality() { let _ = client.get(\"/health\"); }\n",
+        ),
+        (
+            "p_r43_legacy",
+            "infra/k8s/04-satellites.yaml",
+            "metadata:\n  name: freshcredit-crm-integrations\n",
+        ),
+        (
+            "p_r43_res",
+            "crates/agent-roles/src/research.rs",
+            "pub async fn run_entity_research_sweep() { let _ = lease.embed_text(\"c\", \"x\").await; }\n",
+        ),
+    ];
+    let s_r43_canary = collect_ag_pair(&r43_probes, "CANARY-NO-SQLD-SELF-SUBSTITUTION-001");
+    let s_r43_sub = collect_ag_pair(&r43_probes, "SUBSTRATE-GRANDPA-FINALITY-LAG-001");
+    let s_r43_legacy = collect_ag_pair(&r43_probes, "NO-LEGACY-NODE-CRM-INTEGRATIONS-001");
+    let s_r43_res = collect_ag_pair(&r43_probes, "RESEARCH-NO-TAUTOLOGICAL-EMBED-001");
+    for (ra, sa, rb, sb) in [
+        (
+            "CANARY-NO-SQLD-SELF-SUBSTITUTION-001",
+            &s_r43_canary,
+            "SUBSTRATE-GRANDPA-FINALITY-LAG-001",
+            &s_r43_sub,
+        ),
+        (
+            "NO-LEGACY-NODE-CRM-INTEGRATIONS-001",
+            &s_r43_legacy,
+            "RESEARCH-NO-TAUTOLOGICAL-EMBED-001",
+            &s_r43_res,
+        ),
+    ] {
+        if sa.is_empty() || sb.is_empty() || compute_jaccard_overlap(sa, sb) >= 0.25 {
+            conflicts.push(RuleConflict {
+                rule_a: ra.to_string(),
+                rule_b: rb.to_string(),
+                domain: "ROUND43-ORTHOGONALITY".to_string(),
+                conflict_description: format!(
+                    "Empirical probe sets for {ra} and {rb} failed disjointness"
+                ),
+            });
+        }
+    }
     conflicts
 }
 

@@ -452,29 +452,28 @@ pub fn scan_workspace_semantic_duplicates(
                         continue;
                     }
 
-                    // Brace-balanced extraction of function body
-                    let mut brace_depth = 0;
+                    // Quote/comment-aware brace-balanced extraction of function body
+                    let mut brace_depth = 0i32;
                     let mut started = false;
                     let mut end_idx = idx;
                     let mut hit_semicolon_before_brace = false;
+                    let mut lex_state = crate::ast::RustLexState::default();
 
                     for (curr_idx, curr_line) in lines.iter().enumerate().skip(idx) {
-                        for ch in curr_line.chars() {
-                            if ch == ';' && !started {
-                                hit_semicolon_before_brace = true;
-                                break;
-                            }
-                            if ch == '{' {
-                                brace_depth += 1;
-                                started = true;
-                            } else if ch == '}' {
-                                brace_depth -= 1;
-                            }
-                        }
-                        if hit_semicolon_before_brace {
+                        if !started
+                            && !curr_line.contains('{')
+                            && curr_line.trim_end().ends_with(';')
+                        {
+                            hit_semicolon_before_brace = true;
                             break;
                         }
-                        if started && brace_depth == 0 {
+                        let (delta, has_open) =
+                            crate::ast::count_rust_syntax_braces(curr_line, &mut lex_state);
+                        if has_open {
+                            started = true;
+                        }
+                        brace_depth += delta;
+                        if started && brace_depth <= 0 {
                             end_idx = curr_idx + 1;
                             break;
                         }

@@ -60,6 +60,10 @@ mod clean_separation_r40;
 mod clean_separation_r41;
 #[path = "clean_separation_r42.rs"]
 mod clean_separation_r42;
+#[path = "clean_separation_r43.rs"]
+mod clean_separation_r43;
+#[path = "clean_separation_r44.rs"]
+mod clean_separation_r44;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -137,6 +141,8 @@ pub(super) fn check_all(
     clean_separation_r40::check_round40_rules(file, rel_str, content, pallets, findings);
     clean_separation_r41::check_round41_rules(file, rel_str, content, pallets, findings);
     clean_separation_r42::check_round42_rules(file, rel_str, content, pallets, findings);
+    clean_separation_r43::check_round43_rules(file, rel_str, content, pallets, findings);
+    clean_separation_r44::check_round44_rules(file, rel_str, content, pallets, findings);
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
         check_commercial_cargo_dag(file, rel_str, content, findings);
@@ -1298,6 +1304,10 @@ fn check_v1_2_rust_rules(file: &Path, rel_str: &str, content: &str, findings: &m
                 let s_idx = d.start_line.saturating_sub(1);
                 let e_idx = d.end_line.min(prod_lines.len());
                 let span = prod_lines[s_idx..e_idx].join("\n");
+                let apollo_inner_attested = span.contains("webhook_apollo_phone_inner")
+                    && prod.contains("fn webhook_apollo_phone_inner")
+                    && prod.contains("constant_time_compare_secrets")
+                    && prod.contains("claim_immutable_nonce");
                 let has_auth = span.contains("verify_twenty_webhook")
                     || span.contains("verify_forms_webhook")
                     || span.contains("verify_agreements_webhook")
@@ -1305,7 +1315,8 @@ fn check_v1_2_rust_rules(file: &Path, rel_str: &str, content: &str, findings: &m
                     || span.contains("verify_github_webhook_with_replay")
                     || span.contains("verify_cal_webhook")
                     || span.contains("verify_twilio_webhook_signature")
-                    || (span.contains("ReplayGuard") && span.contains("verify_"));
+                    || (span.contains("ReplayGuard") && span.contains("verify_"))
+                    || apollo_inner_attested;
                 if !has_auth {
                     missing_per_fn_auth = true;
                 }

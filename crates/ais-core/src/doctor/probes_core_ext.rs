@@ -5215,3 +5215,129 @@ pub fn check_dtc_126_v42_apollo_analytics_bandit_purity_and_mail_trash() -> Diag
         "One or more AIS v4.2 watchmen failed",
     )
 }
+
+pub(super) fn check_dtc_128_v44_nextjs_cvss_journal_enclave_and_shared_lexer(
+) -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let next_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("package.json"),
+        "{\n  \"dependencies\": {\n    \"next\": \"16.2.1\"\n  }\n}\n",
+        &core_pallets,
+    );
+    let ts_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("next.config.mjs"),
+        "export default { typescript: { ignoreBuildErrors: true } }\n",
+        &core_pallets,
+    );
+    let lex_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/ais-core/src/dedup.rs"),
+        "pub fn scan_workspace_semantic_duplicates() { for ch in curr_line.chars() {} }\n",
+        &core_pallets,
+    );
+    let osv_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/sweeps_ext.rs"),
+        "pub async fn sweep_platform_health() { let _ = scan_osv_batch().await; }\n",
+        &ag_pallets,
+    );
+    let cvss_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/security.rs"),
+        "fn classify_cvss_vector(v: &str) { if av == \"N\" || ac == \"L\" {} }\n",
+        &ag_pallets,
+    );
+    let mcp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-mcp/src/lib.rs"),
+        "pub async fn call_tool(&self, name: &str) { let _ = self.journal.append_step(wf, name, &h, &out_str, now); }\n",
+        &ag_pallets,
+    );
+    let pass = next_bad
+        .iter()
+        .any(|f| f.rule_code == "WEB-NEXTJS-SAFE-FLOOR-AND-STRICT-TS-001")
+        && ts_bad
+            .iter()
+            .any(|f| f.rule_code == "WEB-NEXTJS-SAFE-FLOOR-AND-STRICT-TS-001")
+        && lex_bad
+            .iter()
+            .any(|f| f.rule_code == "AST-SHARED-RUST-LEXER-002")
+        && osv_bad
+            .iter()
+            .any(|f| f.rule_code == "AGENT-SINGLE-OSV-AND-ENTITY-REPO-001")
+        && cvss_bad
+            .iter()
+            .any(|f| f.rule_code == "CVSS-STANDARD-BASE-SCORE-001")
+        && mcp_bad
+            .iter()
+            .any(|f| f.rule_code == "MCP-JOURNAL-BOUNDED-RECEIPT-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-128",
+        "AIS v4.4 Next.js 16.4.1+ RCE Floor, CVSS v3.1 Base Score, Bounded MCP Journal & Shared Lexer Watchman",
+        "Asserts WEB-NEXTJS-SAFE-FLOOR-AND-STRICT-TS-001, AST-SHARED-RUST-LEXER-002, AGENT-SINGLE-OSV-AND-ENTITY-REPO-001, CVSS-STANDARD-BASE-SCORE-001 & MCP-JOURNAL-BOUNDED-RECEIPT-001",
+        pass,
+        "AIS v4.4 Next.js RCE floor / CVSS v3.1 / bounded MCP journal / shared lexer watchmen verified",
+        "One or more AIS v4.4 watchmen failed",
+    )
+}
+
+pub fn check_dtc_127_v43_canary_substrate_legacy_crm_and_research() -> DiagnosticTroubleCode {
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let canary_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/sweeps_ext.rs"),
+        "pub async fn sweep_platform_health_with_urls() { let p = prod_api_url.unwrap_or(sqld); }\n",
+        &ag_pallets,
+    );
+    let sub_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/security.rs"),
+        "pub async fn audit_blockchain_finality() { let _ = client.get(\"/health\"); }\n",
+        &ag_pallets,
+    );
+    let legacy_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/04-satellites.yaml"),
+        "metadata:\n  name: freshcredit-crm-integrations\n",
+        &srv_pallets,
+    );
+    let res_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/research.rs"),
+        "pub async fn run_entity_research_sweep() { let _ = lease.embed_text(\"c\", \"x\").await; }\n",
+        &ag_pallets,
+    );
+    let pass = canary_bad
+        .iter()
+        .any(|f| f.rule_code == "CANARY-NO-SQLD-SELF-SUBSTITUTION-001")
+        && sub_bad
+            .iter()
+            .any(|f| f.rule_code == "SUBSTRATE-GRANDPA-FINALITY-LAG-001")
+        && legacy_bad
+            .iter()
+            .any(|f| f.rule_code == "NO-LEGACY-NODE-CRM-INTEGRATIONS-001")
+        && res_bad
+            .iter()
+            .any(|f| f.rule_code == "RESEARCH-NO-TAUTOLOGICAL-EMBED-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-127",
+        "AIS v4.3 API/SQLd Canary Separation, 3-Entity Substrate GRANDPA, Legacy CRM Retirement & Per-Entity Research Watchman",
+        "Asserts CANARY-NO-SQLD-SELF-SUBSTITUTION-001, SUBSTRATE-GRANDPA-FINALITY-LAG-001, NO-LEGACY-NODE-CRM-INTEGRATIONS-001, and RESEARCH-NO-TAUTOLOGICAL-EMBED-001",
+        pass,
+        "AIS v4.3 canary / Substrate GRANDPA / legacy CRM retirement / per-entity research watchmen verified",
+        "One or more AIS v4.3 watchmen failed",
+    )
+}

@@ -215,7 +215,10 @@ fn check_db_ttl_stat_and_ais_r41(
             ));
         }
         for fn_body in extract_all_rust_fn_spans(prod, None, "cleanup_sessions") {
-            if !fn_body.contains("data_plane_consumed_jtis") {
+            if !(fn_body.contains("data_plane_consumed_jtis")
+                || (fn_body.contains("cleanup_auth_and_replay_tables")
+                    && prod.contains("data_plane_consumed_jtis")))
+            {
                 findings.push(make_finding(
                     "TTL-LIVE-SCHEMA-AND-NULLIFIER-IMMUTABILITY-001",
                     Severity::High,
@@ -308,5 +311,36 @@ fn check_db_ttl_stat_and_ais_r41(
                 break;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn round41_catches_client_dal_and_allowlists_sanitize() {
+        let pallets = BTreeSet::from([PalletKind::Core]);
+        let mut f_bad = Vec::new();
+        check_round41_rules(
+            Path::new("blocks.tsx"),
+            "blocks.tsx",
+            "'use client';\nimport { x } from '../lib/agent-feed';\n",
+            &pallets,
+            &mut f_bad,
+        );
+        assert!(f_bad
+            .iter()
+            .any(|f| f.rule_code == "WEB-CLIENT-SERVER-DAL-SEPARATION-001"));
+
+        let mut f_ok = Vec::new();
+        check_round41_rules(
+            Path::new("blocks.tsx"),
+            "blocks.tsx",
+            "'use client';\nimport { x } from '../lib/agent-feed-sanitize';\n",
+            &pallets,
+            &mut f_ok,
+        );
+        assert!(f_ok.is_empty());
     }
 }

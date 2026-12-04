@@ -1458,3 +1458,51 @@ pub(super) fn check_dtc_srv_037() -> DiagnosticTroubleCode {
         "One or more Phase-4 postfix-anvil/dr-git-head/ai-gsd-live-tuple watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_038() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let udev_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/host-configs/99-apc-ups.rules"),
+        "ACTION==\"add\", SUBSYSTEM==\"usb\", RUN+=\"/bin/systemctl try-restart --no-block nut-driver@apc.service\"\n",
+        &srv_pallets,
+    );
+    let k8s_uid_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/11-agent-service.yaml"),
+        "spec:\n  template:\n    spec:\n      containers:\n        - securityContext:\n            runAsUser: 999\n",
+        &srv_pallets,
+    );
+    let web_psi_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/web_deploy.rs"),
+        "pub fn run_web_deploy(_a: &[String]) -> bool { true }\n",
+        &srv_pallets,
+    );
+    let sec_enclave_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/verify/security.rs"),
+        "fn check_live_repo_parity(errs: &mut Vec<String>) {}\n",
+        &srv_pallets,
+    );
+    let pass = udev_bad
+        .iter()
+        .any(|f| f.rule_code == "UDEV-HOTPLUG-NO-RESTART-KILL-002")
+        && k8s_uid_bad
+            .iter()
+            .any(|f| f.rule_code == "K8S-NONSYSTEM-UID-AND-ENCLAVE-MODE-001")
+        && web_psi_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-WEB-DEPLOY-PSI-GUARD-001")
+        && sec_enclave_bad
+            .iter()
+            .any(|f| f.rule_code == "K8S-NONSYSTEM-UID-AND-ENCLAVE-MODE-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-038",
+        "[sovereign-srv] Idempotent NUT Hotplug, Non-System UID 10001 Enclave & Web-Deploy PSI Watchman",
+        "Asserts UDEV-HOTPLUG-NO-RESTART-KILL-002, K8S-NONSYSTEM-UID-AND-ENCLAVE-MODE-001 & SRV-WEB-DEPLOY-PSI-GUARD-001",
+        pass,
+        "UDEV-HOTPLUG-NO-RESTART-KILL-002, K8S-NONSYSTEM-UID-AND-ENCLAVE-MODE-001 & SRV-WEB-DEPLOY-PSI-GUARD-001 verified",
+        "One or more Phase-5 NUT-udev/UID-10001/web-deploy-PSI watchmen blind",
+    )
+}

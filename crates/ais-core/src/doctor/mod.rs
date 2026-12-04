@@ -238,6 +238,8 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext::check_dtc_124_v40_secretary_crm_schema_echo_and_dedup(),
         probes_core_ext::check_dtc_125_v41_w3c_did_jws_fk_web_ttl_ab_docker_and_ais(),
         probes_core_ext::check_dtc_126_v42_apollo_analytics_bandit_purity_and_mail_trash(),
+        probes_core_ext::check_dtc_127_v43_canary_substrate_legacy_crm_and_research(),
+        probes_core_ext::check_dtc_128_v44_nextjs_cvss_journal_enclave_and_shared_lexer(),
     ] {
         report.record(dtc);
     }
@@ -281,6 +283,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_sovereign_srv::check_dtc_srv_035(),
             pallet_sovereign_srv::check_dtc_srv_036(),
             pallet_sovereign_srv::check_dtc_srv_037(),
+            pallet_sovereign_srv::check_dtc_srv_038(),
         ] {
             report.record(dtc);
         }

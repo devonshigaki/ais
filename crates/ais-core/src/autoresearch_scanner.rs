@@ -4405,6 +4405,116 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
             ),
             "MAIL-GARBAGE-TRASH-SIEVE-001",
         ),
+        (
+            "EVADE-ROUND43-SQLD-SELF-SUB",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-service/src/sweeps_ext.rs"),
+                "pub async fn sweep_platform_health_with_urls() { let p = prod_api_url.unwrap_or(sqld); }\n",
+                &core_pallets,
+            ),
+            "CANARY-NO-SQLD-SELF-SUBSTITUTION-001",
+        ),
+        (
+            "EVADE-ROUND43-SUBSTRATE-NO-RPC",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/security.rs"),
+                "pub async fn audit_blockchain_finality() { let _ = client.get(\"/health\"); }\n",
+                &core_pallets,
+            ),
+            "SUBSTRATE-GRANDPA-FINALITY-LAG-001",
+        ),
+        (
+            "EVADE-ROUND43-SUBSTRATE-BAD-FLAG",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/k8s/06-blockchain.yaml"),
+                "name: substrate-node-bob\nargs:\n  - \"--validator\"\n  - \"--rpc-external\"\n",
+                &srv_pallets,
+            ),
+            "SUBSTRATE-GRANDPA-FINALITY-LAG-001",
+        ),
+        (
+            "EVADE-ROUND43-LEGACY-CRM-REAPPEAR",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/k8s/04-satellites.yaml"),
+                "metadata:\n  name: freshcredit-crm-integrations\n",
+                &srv_pallets,
+            ),
+            "NO-LEGACY-NODE-CRM-INTEGRATIONS-001",
+        ),
+        (
+            "EVADE-ROUND43-RESEARCH-TAUTOLOGY",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/research.rs"),
+                "pub async fn run_entity_research_sweep() { let _ = lease.embed_text(\"c\", \"x\").await; }\n",
+                &core_pallets,
+            ),
+            "RESEARCH-NO-TAUTOLOGICAL-EMBED-001",
+        ),
+        (
+            "EVADE-ROUND44-NEXTJS-RCE-FLOOR",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("zaplit-com/package.json"),
+                "{\n  \"dependencies\": { \"next\": \"16.2.1\" }\n}\n",
+                &core_pallets,
+            ),
+            "WEB-NEXTJS-SAFE-FLOOR-AND-STRICT-TS-001",
+        ),
+        (
+            "EVADE-ROUND44-UDEV-TRY-RESTART",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/host-configs/99-apc-ups.rules"),
+                "ACTION==\"add\", SUBSYSTEM==\"usb\", RUN+=\"/bin/systemctl try-restart --no-block nut-driver@apc.service\"\n",
+                &srv_pallets,
+            ),
+            "UDEV-HOTPLUG-NO-RESTART-KILL-002",
+        ),
+        (
+            "EVADE-ROUND44-K8S-UID-999",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/k8s/11-agent-service.yaml"),
+                "spec:\n  template:\n    spec:\n      containers:\n        - securityContext:\n            runAsUser: 999\n",
+                &srv_pallets,
+            ),
+            "K8S-NONSYSTEM-UID-AND-ENCLAVE-MODE-001",
+        ),
+        (
+            "EVADE-ROUND44-CVSS-HEURISTIC",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-roles/src/security.rs"),
+                "fn classify_cvss_vector(v: &str) { if av == \"N\" || ac == \"L\" {} }\n",
+                &core_pallets,
+            ),
+            "CVSS-STANDARD-BASE-SCORE-001",
+        ),
+        (
+            "EVADE-ROUND44-MCP-JOURNAL-UNBOUNDED",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/agent-mcp/src/lib.rs"),
+                "pub async fn call_tool(&self, name: &str) { let _ = self.journal.append_step(wf, name, &h, &out_str, now); }\n",
+                &core_pallets,
+            ),
+            "MCP-JOURNAL-BOUNDED-RECEIPT-001",
+        ),
+        (
+            "EVADE-ROUND44-DEDUP-RAW-CHARS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/ais-core/src/dedup.rs"),
+                "pub fn scan_workspace_semantic_duplicates() { for ch in curr_line.chars() {} }\n",
+                &core_pallets,
+            ),
+            "AST-SHARED-RUST-LEXER-002",
+        ),
     ];
     for (id, hits, expected) in ent_probes {
         total += 1;
@@ -4503,6 +4613,30 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
             " --no-block",
             "",
             "UDEV-NONBLOCK-SYSTEMCTL-001",
+        ),
+        (
+            "infra/host-configs/99-apc-ups.rules",
+            "systemctl start",
+            "systemctl try-restart",
+            "UDEV-HOTPLUG-NO-RESTART-KILL-002",
+        ),
+        (
+            "crates/ais-core/src/dedup.rs",
+            "count_rust_syntax_braces",
+            "curr_line.chars()",
+            "AST-SHARED-RUST-LEXER-002",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/web_deploy.rs",
+            "get_memory_pressure",
+            "skip_memory_pressure",
+            "SRV-WEB-DEPLOY-PSI-GUARD-001",
+        ),
+        (
+            "crates/agent-mcp/src/lib.rs",
+            "receipt_sha256",
+            "raw_payload",
+            "MCP-JOURNAL-BOUNDED-RECEIPT-001",
         ),
         (
             "crates/agent-core/src/inference.rs",
@@ -5477,6 +5611,99 @@ mod tests {
             assert!(hits
                 .iter()
                 .any(|f| f.rule_code == "MAIL-GARBAGE-TRASH-SIEVE-001"));
+        }
+    }
+
+    #[test]
+    fn test_live_cross_workspace_subtractive_autoresearch_power_r43() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let agents_root = dev_root.join("agents");
+        let srv_root = dev_root.join("shigaki-srv");
+        if !agents_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let live_cases = [
+            (
+                &agents_root,
+                &ag_pallets,
+                "crates/agent-service/src/sweeps_ext.rs",
+                "emit_probe_degradation",
+                "noop_degradation",
+                "CANARY-NO-SQLD-SELF-SUBSTITUTION-001",
+            ),
+            (
+                &agents_root,
+                &ag_pallets,
+                "crates/agent-roles/src/security.rs",
+                "audit_substrate_rpc_finality",
+                "noop_substrate_rpc",
+                "SUBSTRATE-GRANDPA-FINALITY-LAG-001",
+            ),
+            (
+                &agents_root,
+                &ag_pallets,
+                "crates/agent-service/src/lib.rs",
+                "constant_time_compare_secrets(provided, expected)",
+                "provided == expected",
+                "NO-LEGACY-NODE-CRM-INTEGRATIONS-001",
+            ),
+            (
+                &agents_root,
+                &ag_pallets,
+                "crates/agent-roles/src/research.rs",
+                "corporate_gov_enabled",
+                "always_corp",
+                "RESEARCH-NO-TAUTOLOGICAL-EMBED-001",
+            ),
+            (
+                &srv_root,
+                &srv_pallets,
+                "infra/k8s/06-blockchain.yaml",
+                "--unsafe-rpc-external",
+                "--rpc-external",
+                "SUBSTRATE-GRANDPA-FINALITY-LAG-001",
+            ),
+            (
+                &srv_root,
+                &srv_pallets,
+                "infra/k8s/11-agent-service.yaml",
+                "PROD_API_URL_COM",
+                "UNUSED_API_URL",
+                "CANARY-NO-SQLD-SELF-SUBSTITUTION-001",
+            ),
+        ];
+        for (root, pallets, rel, needle, repl, expected_rule) in live_cases {
+            let live_src = std::fs::read_to_string(root.join(rel)).expect("read live file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                root,
+                Path::new(rel),
+                &live_src,
+                pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                root,
+                Path::new(rel),
+                &sabotaged,
+                pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live cross-workspace subtractive mutation missed {expected_rule} on {rel}"
+            );
         }
     }
 }

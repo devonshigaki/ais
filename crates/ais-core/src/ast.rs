@@ -41,7 +41,7 @@ impl SupportedLanguage {
 }
 
 #[derive(Default)]
-struct RustLexState {
+pub(crate) struct RustLexState {
     raw_string_hashes: Option<usize>,
     block_comment_depth: usize,
     in_string: bool,
@@ -104,7 +104,7 @@ fn try_skip_char_literal(line: &str, i: usize) -> Option<usize> {
     None
 }
 
-fn count_rust_syntax_braces(line: &str, state: &mut RustLexState) -> (i32, bool) {
+pub(crate) fn count_rust_syntax_braces(line: &str, state: &mut RustLexState) -> (i32, bool) {
     let bytes = line.as_bytes();
     let mut i = 0usize;
     let mut delta = 0i32;
