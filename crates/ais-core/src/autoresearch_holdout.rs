@@ -1174,6 +1174,48 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             &core_pallets,
             CompositionalEvasionOp::StripTargetFnGuard,
         ),
+        (
+            "HOLD-V27-KEYRING-UNSCOPED-GH",
+            "holdout_r39_keyring.rs",
+            "pub fn from_env_for() { if ring.secret(slot).is_none() { ring.load_env(\"GITHUB_API_TOKEN\", \"GITHUB_TOKEN\"); } }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V27-MCP-ORIGIN-NONUTF8",
+            "holdout_r39_mcp.rs",
+            "async fn mcp_rpc_handler() { if let Some(origin) = headers.get(ORIGIN).and_then(|v| v.to_str().ok()) {} }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V27-AIS-LENS-ENVELOPE",
+            "holdout_r39_lens.rs",
+            "pub fn handle_mcp_jsonrpc_with_topology() { if id.is_none() { return (None, None); } }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V27-SSRF-CGNAT",
+            "holdout_r39_ssrf.rs",
+            "pub fn is_safe_public_https_url(raw: &str) -> bool { true }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V27-MARTINGALE-CLAMP",
+            "holdout_r39_stat.rs",
+            "fn compute_martingale_simplex_pvals() { let x = p.clamp(0.05, 0.95); }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V27-SECRETARY-TASK-KIND",
+            "holdout_r39_sqlite.rs",
+            "pub async fn dispatch_daily_role_digests() { let _ = store.claim_pending_tasks(\"secretary\", 10); }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
     ];
 
     let mut tp = 0usize;
@@ -1369,6 +1411,13 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V26-CAL-EMPTY-TRIGGER" => "CAL-WEBHOOK-STRICT-TRIGGER-001",
             "HOLD-V26-SECRETARY-ARCHIVE-0600" => "SECRETARY-ARCHIVE-0600-ATOMIC-001",
             "HOLD-V26-AIS-SCAN-JSON-FINDINGS" => "AIS-SCAN-JSON-COMPLETE-FINDINGS-001",
+            "HOLD-V27-KEYRING-UNSCOPED-GH" => "KEYRING-STRICT-ENTITY-ISOLATION-001",
+            "HOLD-V27-MCP-ORIGIN-NONUTF8" | "HOLD-V27-AIS-LENS-ENVELOPE" => {
+                "MCP-TRANSPORT-PARITY-002"
+            }
+            "HOLD-V27-SSRF-CGNAT" => "SSRF-CGNAT-AND-RPC-ALLOWLIST-001",
+            "HOLD-V27-MARTINGALE-CLAMP" => "STAT-MARTINGALE-SIMPLEX-CONSERVATION-001",
+            "HOLD-V27-SECRETARY-TASK-KIND" => "SQLITE-SINGLE-HANDLE-AND-TASK-KIND-001",
             _ => "",
         };
         let _ = op;
