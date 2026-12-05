@@ -1930,6 +1930,34 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             &core_pallets,
             CompositionalEvasionOp::StripTargetFnGuard,
         ),
+        (
+            "HOLD-V46-PG-ARCHIVE-CP-N",
+            "holdout_r58_entity_pg.yaml",
+            "kind: Deployment\nargs:\n  - \"archive_command=mkdir -p /pg/wal && cp -n %p /pg/wal/%f\"\n",
+            &srv_pallets,
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V46-K8S-REDIS-NO-DATA-MOUNT",
+            "holdout_r58_redis.yaml",
+            "kind: Deployment\ncontainers:\n  - name: cache\n    image: redis@sha256:7f7d30b7fdd09467\n",
+            &srv_pallets,
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V46-VAULT-LOGROTATE-COPYTRUNCATE",
+            "holdout_r58_vault.logrotate",
+            "/var/lib/docker/volumes/v/_data/audit/vault_audit.log {\n    su root root\n    copytruncate\n}\n",
+            &srv_pallets,
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V46-PROMOTER-DUMP-NO-SENTINEL",
+            "holdout_r58_gcp.rs",
+            "pub async fn export_standby_sqlite() { let d = read_bounded_bytes(); gcs_upload_bytes(d).await; }\n",
+            &srv_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
     ];
 
     let mut tp = 0usize;
@@ -2245,6 +2273,10 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V45-WEBHOOK-PRE-NONCE-BLIND" => "WEBHOOK-PRE-NONCE-PERMIT-AND-REPLAY-CAP-001",
             "HOLD-V45-BANDIT-STRICT-TIE" => "BANDIT-RESERVOIR-TIE-BREAK-SYMMETRY-001",
             "HOLD-V45-DLQ-BARE-SKIP-LOCKED" => "DR-DLQ-ATOMIC-CTE-AND-SOVEREIGN-HMAC-001",
+            "HOLD-V46-PG-ARCHIVE-CP-N" => "PG-ARCHIVE-CMD-ATOMIC-FSYNC-NO-CP-N-001",
+            "HOLD-V46-K8S-REDIS-NO-DATA-MOUNT" => "K8S-DOCKER-CRI-IMAGE-VOLUME-EMPTYDIR-001",
+            "HOLD-V46-VAULT-LOGROTATE-COPYTRUNCATE" => "VAULT-LOGROTATE-SIGHUP-NONROOT-DAC-001",
+            "HOLD-V46-PROMOTER-DUMP-NO-SENTINEL" => "SRV-PROMOTER-DUMP-AND-PG-HEALTH-001",
             _ => "",
         };
         let _ = op;
