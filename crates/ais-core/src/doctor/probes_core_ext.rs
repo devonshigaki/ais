@@ -6104,3 +6104,93 @@ pub(crate) fn check_dtc_137_v55_two_stage_fdr_outbox_attempts_ssot_bleed_and_js_
         "One or more AIS v5.5 watchmen or HOLD-V44 holdouts failed",
     )
 }
+
+pub(crate) fn check_dtc_138_v57_rfc8601_fence_webhook_bandit_dlq_and_ts_bleed(
+) -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use std::collections::BTreeSet;
+    let core_pallets = BTreeSet::from([PalletKind::Core]);
+    let root = Path::new(".");
+
+    let mail_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("crates/agent-core/src/entity_cell_crypto.rs"),
+        "pub fn verify_trusted_auth_results() -> bool { if has_sasl || (has_dmarc && has_dkim_or_spf) { return true; } false }\n",
+        &core_pallets,
+    );
+    let fence_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("crates/agent-core/src/verifier.rs"),
+        "pub fn sanitize_untrusted_text(raw: &str, max_chars: usize) -> String { out.replace(\"<untrusted_input>\", \"\") }\n",
+        &core_pallets,
+    );
+    let hook_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("crates/agent-service/src/lib.rs"),
+        "async fn webhook_forms() { st.spawn_tracked_bg(async {}); }\n",
+        &core_pallets,
+    );
+    let bandit_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("crates/agent-core/src/bandit.rs"),
+        "pub fn compute_thompson_simplex() { if s > w_val { w_val = s; w_idx = idx; } }\n",
+        &core_pallets,
+    );
+    let dlq_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("scripts-ts/src/dr/retry-processor.ts"),
+        "async function claim() { return db.query('SELECT id FROM form_submission_dlq FOR UPDATE SKIP LOCKED'); }\nconst u = process.env.N8N_WEBHOOK_URL;\n",
+        &core_pallets,
+    );
+    let ts_bleed_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("crates/ais-core/src/coverage_bleed.rs"),
+        "pub fn scan_uncalled_public_symbols() { if ext != \"rs\" { continue; } }\n",
+        &core_pallets,
+    );
+    let tiers_ok = classify_rule_tier("MAIL-RFC8601-AUTH-TOPMOST-AND-MAILFROM-001")
+        == RulePriorityTier::SecurityAndPrivacy
+        && classify_rule_tier("AI-PROMPT-FENCE-FIXPOINT-STRIP-001")
+            == RulePriorityTier::SecurityAndPrivacy
+        && classify_rule_tier("WEBHOOK-PRE-NONCE-PERMIT-AND-REPLAY-CAP-001")
+            == RulePriorityTier::SecurityAndPrivacy
+        && classify_rule_tier("BANDIT-RESERVOIR-TIE-BREAK-SYMMETRY-001")
+            == RulePriorityTier::SecurityAndPrivacy
+        && classify_rule_tier("DR-DLQ-ATOMIC-CTE-AND-SOVEREIGN-HMAC-001")
+            == RulePriorityTier::SecurityAndPrivacy;
+
+    let (tp, total, _depth, _missed) =
+        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(57);
+
+    let pass = mail_bad
+        .iter()
+        .any(|f| f.rule_code == "MAIL-RFC8601-AUTH-TOPMOST-AND-MAILFROM-001")
+        && fence_bad
+            .iter()
+            .any(|f| f.rule_code == "AI-PROMPT-FENCE-FIXPOINT-STRIP-001")
+        && hook_bad
+            .iter()
+            .any(|f| f.rule_code == "WEBHOOK-PRE-NONCE-PERMIT-AND-REPLAY-CAP-001")
+        && bandit_bad
+            .iter()
+            .any(|f| f.rule_code == "BANDIT-RESERVOIR-TIE-BREAK-SYMMETRY-001")
+        && dlq_bad
+            .iter()
+            .any(|f| f.rule_code == "DR-DLQ-ATOMIC-CTE-AND-SOVEREIGN-HMAC-001")
+        && ts_bleed_bad
+            .iter()
+            .any(|f| f.rule_code == "AIS-COVERAGE-BLEED-SELECT-AND-CATALOG-HYGIENE-001")
+        && tiers_ok
+        && tp == total
+        && total >= 145;
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-138",
+        "AIS v5.7 RFC 8601 Auth Topmost, Fixpoint Prompt Fence, Pre-Nonce Permit/Replay Cap, Bandit Tie Symmetry, DLQ CTE/Sovereign HMAC & TS Bleed Watchman",
+        "Asserts all 5 AIS v5.7 rules, TS coverage_bleed enforcement, reconciler tier classification, and 100% HOLD-V45 compositional holdout catch rate",
+        pass,
+        "AIS v5.7 mail/fence/webhook/bandit/DLQ/TS-bleed watchmen and HOLD-V45 holdouts verified",
+        "One or more AIS v5.7 watchmen or HOLD-V45 holdouts failed",
+    )
+}

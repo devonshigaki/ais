@@ -3036,6 +3036,41 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
             &core_pallets,
             "AIS-JS-TS-LEX-COMMENT-STRIP-PARITY-001",
         ),
+        (
+            "EVADE-ROUND57-AUTH-RESULTS-FALLTHROUGH",
+            "relocated/agent-core/src/entity_cell_crypto.rs",
+            "pub fn verify_trusted_auth_results() -> bool { if has_sasl || (has_dmarc && has_dkim_or_spf) { return true; } false }\n",
+            &core_pallets,
+            "MAIL-RFC8601-AUTH-TOPMOST-AND-MAILFROM-001",
+        ),
+        (
+            "EVADE-ROUND57-NAIVE-FENCE-STRIP",
+            "relocated/agent-core/src/verifier.rs",
+            "pub fn sanitize_untrusted_text(raw: &str, max_chars: usize) -> String { out.replace(\"<untrusted_input>\", \"\") }\n",
+            &core_pallets,
+            "AI-PROMPT-FENCE-FIXPOINT-STRIP-001",
+        ),
+        (
+            "EVADE-ROUND57-WEBHOOK-POST-NONCE-SPAWN",
+            "relocated/agent-service/src/lib.rs",
+            "async fn webhook_forms() { st.spawn_tracked_bg(async {}); }\n",
+            &core_pallets,
+            "WEBHOOK-PRE-NONCE-PERMIT-AND-REPLAY-CAP-001",
+        ),
+        (
+            "EVADE-ROUND57-BANDIT-STRICT-TIE-BIAS",
+            "relocated/agent-core/src/bandit.rs",
+            "pub fn compute_thompson_simplex() { if s > w_val { w_val = s; w_idx = idx; } }\n",
+            &core_pallets,
+            "BANDIT-RESERVOIR-TIE-BREAK-SYMMETRY-001",
+        ),
+        (
+            "EVADE-ROUND57-DLQ-AUTOCOMMIT-N8N",
+            "zaplit/scripts-ts/src/dr/retry-processor.ts",
+            "async function getPendingRetries() { return db.query(`SELECT id FROM form_submission_dlq FOR UPDATE SKIP LOCKED`); }\nconst u = process.env.N8N_WEBHOOK_URL;\n",
+            &core_pallets,
+            "DR-DLQ-ATOMIC-CTE-AND-SOVEREIGN-HMAC-001",
+        ),
     ];
 
     let dyn_alias_pkl = format!("import pickle as _pkl_{seed}\n_pkl_{seed}.loads(buf)\n");
@@ -5312,6 +5347,12 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
             "fn strip_js_ts_comments_quote_aware",
             "fn strip_js_ts_comments_removed",
             "AIS-JS-TS-LEX-COMMENT-STRIP-PARITY-001",
+        ),
+        (
+            "crates/ais-core/src/coverage_bleed.rs",
+            "if ext != \"rs\" && ext != \"ts\" && ext != \"tsx\"",
+            "if ext != \"rs\"",
+            "AIS-COVERAGE-BLEED-SELECT-AND-CATALOG-HYGIENE-001",
         ),
     ];
 

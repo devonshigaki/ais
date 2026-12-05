@@ -1471,7 +1471,7 @@ fn check_unchecked_division(
     }
 }
 
-/// Scans production Rust files for declared public functions and verifies whether they are tested
+/// Scans production Rust and non-UI TypeScript files for declared public functions and verifies test coverage
 pub fn scan_uncalled_public_symbols(root: &Path) -> (usize, usize, Vec<ConstructCoverageFinding>) {
     let mut findings = Vec::new();
     let mut total_symbols = 0;
@@ -1482,7 +1482,10 @@ pub fn scan_uncalled_public_symbols(root: &Path) -> (usize, usize, Vec<Construct
     let mut test_corpus = String::new();
     for rel_path in &tracked {
         let path_str = rel_path.to_string_lossy();
-        if path_str.contains("test") || crate::provenance::is_test_or_mock_path(rel_path) {
+        if path_str.contains("test")
+            || path_str.contains("spec")
+            || crate::provenance::is_test_or_mock_path(rel_path)
+        {
             let abs_path = root.join(rel_path);
             if let Ok(c) = std::fs::read_to_string(&abs_path) {
                 test_corpus.push_str(&c);
@@ -1493,11 +1496,27 @@ pub fn scan_uncalled_public_symbols(root: &Path) -> (usize, usize, Vec<Construct
 
     for rel_path in &tracked {
         let ext = rel_path.extension().and_then(|e| e.to_str()).unwrap_or("");
-        if ext != "rs" {
+        if ext != "rs" && ext != "ts" && ext != "tsx" {
             continue;
         }
-
         if crate::provenance::is_test_or_mock_path(rel_path) {
+            continue;
+        }
+        let path_low = rel_path
+            .to_string_lossy()
+            .replace('\\', "/")
+            .to_ascii_lowercase();
+        if (ext == "ts" || ext == "tsx")
+            && (path_low.ends_with(".d.ts")
+                || path_low.contains("/app/")
+                || path_low.starts_with("app/")
+                || path_low.contains("/pages/")
+                || path_low.starts_with("pages/")
+                || path_low.contains("/components/")
+                || path_low.starts_with("components/")
+                || path_low.ends_with("middleware.ts")
+                || path_low.ends_with("next.config.ts"))
+        {
             continue;
         }
 
@@ -1506,46 +1525,84 @@ pub fn scan_uncalled_public_symbols(root: &Path) -> (usize, usize, Vec<Construct
             continue;
         };
 
-        let prod_content = crate::ast::strip_cfg_test_blocks(&content);
-        let inline_tests = if let Some(pos) = content.find("#[cfg(test)]") {
-            &content[pos..]
-        } else {
-            ""
-        };
+        if ext == "rs" {
+            let prod_content = crate::ast::strip_cfg_test_blocks(&content);
+            let inline_tests = if let Some(pos) = content.find("#[cfg(test)]") {
+                &content[pos..]
+            } else {
+                ""
+            };
 
-        for (line_idx, line) in prod_content.lines().enumerate() {
-            let trimmed = line.trim();
-            if (trimmed.starts_with("pub fn ") || trimmed.starts_with("pub async fn "))
-                && !trimmed.contains("CANARY")
-            {
-                let after_fn = trimmed
-                    .strip_prefix("pub async fn ")
-                    .or_else(|| trimmed.strip_prefix("pub fn "))
-                    .unwrap_or(trimmed);
+            for (line_idx, line) in prod_content.lines().enumerate() {
+                let trimmed = line.trim();
+                if (trimmed.starts_with("pub fn ") || trimmed.starts_with("pub async fn "))
+                    && !trimmed.contains("CANARY")
+                {
+                    let after_fn = trimmed
+                        .strip_prefix("pub async fn ")
+                        .or_else(|| trimmed.strip_prefix("pub fn "))
+                        .unwrap_or(trimmed);
 
-                let fn_name = after_fn
-                    .split(|c: char| c == '(' || c == '<' || c.is_whitespace())
-                    .next()
-                    .unwrap_or("");
-                if fn_name.is_empty() || fn_name == "new" || fn_name == "default" {
-                    continue;
+                    let fn_name = after_fn
+                        .split(|c: char| c == '(' || c == '<' || c.is_whitespace())
+                        .next()
+                        .unwrap_or("");
+                    if fn_name.is_empty() || fn_name == "new" || fn_name == "default" {
+                        continue;
+                    }
+
+                    total_symbols += 1;
+                    let is_called = inline_tests.contains(fn_name) || test_corpus.contains(fn_name);
+                    if is_called {
+                        tested_symbols += 1;
+                    } else if findings.len() < 10 {
+                        findings.push(ConstructCoverageFinding {
+                            rule_code: "SYMBOL-UNTESTED-AUTO".to_string(),
+                            file_path: rel_path.clone(),
+                            line_number: line_idx + 1,
+                            table_name: fn_name.to_string(),
+                            construct_type: "PUBLIC_FN".to_string(),
+                            description: format!(
+                                "Public API function '{fn_name}' has zero direct callgraph test coverage"
+                            ),
+                        });
+                    }
                 }
-
-                total_symbols += 1;
-                let is_called = inline_tests.contains(fn_name) || test_corpus.contains(fn_name);
-                if is_called {
-                    tested_symbols += 1;
-                } else if findings.len() < 10 {
-                    findings.push(ConstructCoverageFinding {
-                        rule_code: "SYMBOL-UNTESTED-AUTO".to_string(),
-                        file_path: rel_path.clone(),
-                        line_number: line_idx + 1,
-                        table_name: fn_name.to_string(),
-                        construct_type: "PUBLIC_FN".to_string(),
-                        description: format!(
-                            "Public API function '{fn_name}' has zero direct callgraph test coverage"
-                        ),
-                    });
+            }
+        } else {
+            let prod_ts = crate::ast::strip_js_ts_comments_quote_aware(&content);
+            for (line_idx, line) in prod_ts.lines().enumerate() {
+                let trimmed = line.trim();
+                if (trimmed.starts_with("export function ")
+                    || trimmed.starts_with("export async function "))
+                    && !trimmed.contains("CANARY")
+                {
+                    let after_fn = trimmed
+                        .strip_prefix("export async function ")
+                        .or_else(|| trimmed.strip_prefix("export function "))
+                        .unwrap_or(trimmed);
+                    let fn_name = after_fn
+                        .split(|c: char| c == '(' || c == '<' || c.is_whitespace())
+                        .next()
+                        .unwrap_or("");
+                    if fn_name.is_empty() {
+                        continue;
+                    }
+                    total_symbols += 1;
+                    if test_corpus.contains(fn_name) {
+                        tested_symbols += 1;
+                    } else if findings.len() < 10 {
+                        findings.push(ConstructCoverageFinding {
+                            rule_code: "SYMBOL-UNTESTED-AUTO".to_string(),
+                            file_path: rel_path.clone(),
+                            line_number: line_idx + 1,
+                            table_name: fn_name.to_string(),
+                            construct_type: "PUBLIC_FN".to_string(),
+                            description: format!(
+                                "Exported TS function '{fn_name}' has zero direct callgraph test coverage"
+                            ),
+                        });
+                    }
                 }
             }
         }
