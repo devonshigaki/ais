@@ -151,9 +151,12 @@ fn check_pnpm_ci_parity(file: &Path, norm: &str, content: &str, findings: &mut V
     if (norm.contains(".github/workflows/") && (norm.ends_with(".yml") || norm.ends_with(".yaml")))
         || norm.contains("holdout_r60_wf.yml")
     {
-        let bad_ctx = content.contains("docker build")
-            && content.contains("-f zaplit-")
-            && (content.contains("zaplit-com/") || content.contains("zaplit-org/"));
+        let bad_ctx = content.contains("context: ./zaplit-")
+            || content.split("docker build").skip(1).any(|seg| {
+                let cmd: String = seg.chars().take(240).collect();
+                cmd.contains("-f zaplit-")
+                    && (cmd.contains(" zaplit-com/") || cmd.contains(" zaplit-org/"))
+            });
         let floating_ref = content.lines().any(|l| {
             let t = l.trim();
             t.starts_with("uses:") && (t.ends_with("@main") || t.ends_with("@master"))
