@@ -155,7 +155,14 @@ fn check_pnpm_ci_parity(file: &Path, norm: &str, content: &str, findings: &mut V
             || content.split("docker build").skip(1).any(|seg| {
                 let cmd: String = seg.chars().take(240).collect();
                 cmd.contains("-f zaplit-")
-                    && (cmd.contains(" zaplit-com/") || cmd.contains(" zaplit-org/"))
+                    && cmd.lines().any(|l| {
+                        let t = l.trim().trim_end_matches('\\').trim();
+                        !t.starts_with("-f ")
+                            && (t == "zaplit-com/"
+                                || t == "zaplit-org/"
+                                || t == "./zaplit-com"
+                                || t == "./zaplit-org")
+                    })
             });
         let floating_ref = content.lines().any(|l| {
             let t = l.trim();
