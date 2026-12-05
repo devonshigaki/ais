@@ -1,4 +1,7 @@
-use super::{extract_all_rust_fn_spans, make_finding, strip_rust_line_comments_quote_aware};
+use super::{
+    extract_all_rust_fn_spans, make_finding, matches_round_target, should_skip_round_rule_path,
+    strip_rust_tests_and_comments,
+};
 use crate::findings::{Finding, Severity};
 use crate::pallets::PalletKind;
 use std::collections::BTreeSet;
@@ -12,30 +15,19 @@ pub(super) fn check_round49_rules(
     findings: &mut Vec<Finding>,
 ) {
     let norm = rel_str.replace('\\', "/");
-    if norm.contains("compliance/rules/")
-        || norm.contains("xtask/src/compliance/")
-        || norm.contains("autoresearch-harness/")
-        || norm.contains("boundary_rules/")
-        || norm.contains("doctor/")
-    {
+    if should_skip_round_rule_path(&norm) {
         return;
     }
 
-    if norm.ends_with(".ts")
-        || norm.ends_with(".tsx")
-        || norm.ends_with(".json")
-        || norm.ends_with(".yaml")
-        || norm.ends_with(".yml")
-    {
+    if matches!(
+        norm.rsplit('.').next(),
+        Some("ts" | "tsx" | "json" | "yaml" | "yml")
+    ) {
         check_web_ci_r49(file, &norm, content, findings);
-        return;
+    } else if norm.ends_with(".rs") {
+        let prod = strip_rust_tests_and_comments(content);
+        check_rust_r49(file, &norm, &prod, findings);
     }
-    if !norm.ends_with(".rs") {
-        return;
-    }
-    let no_cfg_test = crate::ast::strip_cfg_test_blocks(content);
-    let prod = strip_rust_line_comments_quote_aware(&no_cfg_test);
-    check_rust_r49(file, &norm, &prod, findings);
 }
 
 fn check_web_ci_r49(file: &Path, norm: &str, content: &str, findings: &mut Vec<Finding>) {
@@ -115,10 +107,7 @@ fn check_web_ci_r49(file: &Path, norm: &str, content: &str, findings: &mut Vec<F
 }
 
 fn check_rust_r49(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
-    if norm.ends_with("verifier.rs")
-        || norm.contains("holdout_r49_verifier.rs")
-        || norm.starts_with("relocated/")
-    {
+    if matches_round_target(norm, &["verifier.rs"], "holdout_r49_verifier.rs") {
         for fn_body in extract_all_rust_fn_spans(prod, None, "strip_stat_edges") {
             if !fn_body.contains("'*'") || !fn_body.contains("'`'") {
                 findings.push(make_finding(
@@ -181,10 +170,7 @@ fn check_rust_r49(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Findin
         }
     }
 
-    if norm.ends_with("reconciler.rs")
-        || norm.contains("holdout_r49_reconciler.rs")
-        || norm.starts_with("relocated/")
-    {
+    if matches_round_target(norm, &["reconciler.rs"], "holdout_r49_reconciler.rs") {
         for fn_body in extract_all_rust_fn_spans(prod, None, "classify_rule_tier") {
             if !fn_body.contains("\"SSRF-\"")
                 || !fn_body.contains("\"WEBHOOK-\"")

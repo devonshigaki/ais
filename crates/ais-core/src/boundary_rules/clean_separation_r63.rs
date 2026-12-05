@@ -20,22 +20,18 @@ pub(super) fn check_round63_rules(
         return;
     }
 
-    if norm.ends_with(".yml") || norm.ends_with(".yaml") {
-        check_ingress_r63(file, &norm, content, findings);
-        return;
+    match norm.rsplit('.').next() {
+        Some("yml" | "yaml") => check_ingress_r63(file, &norm, content, findings),
+        Some("js" | "mjs" | "ts") => {
+            let prod_js = crate::ast::strip_js_ts_comments_quote_aware(content);
+            check_js_ts_r63(file, &norm, &prod_js, findings);
+        }
+        Some("rs") => {
+            let prod = strip_rust_tests_and_comments(content);
+            check_rust_r63(file, &norm, &prod, findings);
+        }
+        _ => {}
     }
-
-    if norm.ends_with(".js") || norm.ends_with(".mjs") || norm.ends_with(".ts") {
-        let prod_js = crate::ast::strip_js_ts_comments_quote_aware(content);
-        check_js_ts_r63(file, &norm, &prod_js, findings);
-        return;
-    }
-
-    if !norm.ends_with(".rs") {
-        return;
-    }
-    let prod = strip_rust_tests_and_comments(content);
-    check_rust_r63(file, &norm, &prod, findings);
 }
 
 fn check_ingress_r63(file: &Path, norm: &str, content: &str, findings: &mut Vec<Finding>) {

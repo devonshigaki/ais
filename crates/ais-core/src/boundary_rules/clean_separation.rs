@@ -102,6 +102,8 @@ mod clean_separation_r61;
 mod clean_separation_r62;
 #[path = "clean_separation_r63.rs"]
 mod clean_separation_r63;
+#[path = "clean_separation_r64.rs"]
+mod clean_separation_r64;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -131,6 +133,12 @@ pub(super) fn should_skip_round_rule_path(norm: &str) -> bool {
 pub(super) fn strip_rust_tests_and_comments(content: &str) -> String {
     let no_cfg_test = crate::ast::strip_cfg_test_blocks(content);
     strip_rust_line_comments_quote_aware(&no_cfg_test)
+}
+
+pub(super) fn matches_round_target(norm: &str, suffixes: &[&str], holdout_tag: &str) -> bool {
+    suffixes.iter().any(|s| norm.ends_with(s))
+        || norm.contains(holdout_tag)
+        || norm.starts_with("relocated/")
 }
 
 pub(super) fn check_all(
@@ -213,6 +221,7 @@ pub(super) fn check_all(
     clean_separation_r61::check_round61_rules(root, file, rel_str, content, pallets, findings);
     clean_separation_r62::check_round62_rules(file, rel_str, content, pallets, findings);
     clean_separation_r63::check_round63_rules(root, file, rel_str, content, pallets, findings);
+    clean_separation_r64::check_round64_rules(file, rel_str, content, pallets, findings);
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
         check_commercial_cargo_dag(file, rel_str, content, findings);

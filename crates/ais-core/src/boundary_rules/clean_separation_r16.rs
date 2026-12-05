@@ -1,4 +1,7 @@
-use super::{extract_all_rust_fn_spans, make_finding, strip_rust_line_comments_quote_aware};
+use super::{
+    extract_all_rust_fn_spans, make_finding, should_skip_round_rule_path,
+    strip_rust_tests_and_comments,
+};
 use crate::findings::{Finding, Severity};
 use std::path::Path;
 
@@ -8,45 +11,53 @@ pub(super) fn check_round16_rules(
     content: &str,
     findings: &mut Vec<Finding>,
 ) {
-    check_workspace_canonical_paths(file, rel_str, content, findings);
-    check_systemd_governor_and_llama_r16(file, rel_str, content, findings);
-    if !rel_str.ends_with(".rs")
-        || rel_str.contains("xtask/src/compliance/")
-        || rel_str.contains("crates/autoresearch-harness/")
-    {
+    let norm = rel_str.replace('\\', "/");
+    if should_skip_round_rule_path(&norm) {
         return;
     }
-    let prod = strip_rust_line_comments_quote_aware(content);
-    check_governor_auth_and_recycle_r16(file, rel_str, &prod, findings);
-    check_sablier_kv_and_publish_r16(file, rel_str, &prod, findings);
-    check_bandit_conservation_and_by_r16(file, rel_str, &prod, findings);
+    if norm.ends_with(".sh")
+        || norm.ends_with(".toml")
+        || norm.ends_with(".yaml")
+        || norm.ends_with(".yml")
+    {
+        check_workspace_canonical_paths(file, &norm, content, findings);
+        return;
+    }
+    if norm.ends_with(".service") {
+        check_systemd_governor_and_llama_r16(file, &norm, content, findings);
+        return;
+    }
+    if !norm.ends_with(".rs") {
+        return;
+    }
+    let prod = strip_rust_tests_and_comments(content);
+    check_governor_auth_and_recycle_r16(file, &norm, &prod, findings);
+    check_sablier_kv_and_publish_r16(file, &norm, &prod, findings);
+    check_bandit_conservation_and_by_r16(file, &norm, &prod, findings);
 }
 
 fn check_workspace_canonical_paths(
     file: &Path,
-    rel_str: &str,
+    _rel_str: &str,
     content: &str,
     findings: &mut Vec<Finding>,
 ) {
-    let is_cfg_or_script = rel_str.ends_with(".sh")
-        || rel_str.ends_with(".toml")
-        || rel_str.ends_with(".yaml")
-        || rel_str.ends_with(".yml");
-    if !is_cfg_or_script {
-        return;
-    }
-    if content.contains("/Developer/_archive")
-        || content.contains("/Developer/ollama-models")
-        || content.contains("/Developer/.git-root")
-        || content.contains("/Developer/freshcredit-beta")
-    {
-        findings.push(make_finding(
-            "WS-TOPLEVEL-CANONICAL-001",
-            Severity::High,
-            "Config/script references retired top-level workspace directory (_archive, ollama-models, .git-root, or freshcredit-beta)",
-            file.to_path_buf(),
-            1,
-        ));
+    for legacy_dir in [
+        "/Developer/_archive",
+        "/Developer/ollama-models",
+        "/Developer/.git-root",
+        "/Developer/freshcredit-beta",
+    ] {
+        if content.contains(legacy_dir) {
+            findings.push(make_finding(
+                "WS-TOPLEVEL-CANONICAL-001",
+                Severity::High,
+                "Config/script references retired top-level workspace directory (_archive, ollama-models, .git-root, or freshcredit-beta)",
+                file.to_path_buf(),
+                1,
+            ));
+            break;
+        }
     }
 }
 

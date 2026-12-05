@@ -351,7 +351,7 @@ fn eval_clean_corpus() -> (usize, usize) {
         ),
         (
             "infra/systemd/sovereign-meet-transcriber.service",
-            "[Unit]\nAfter=sovereign-gpu-governor.service\n[Service]\nUser=shigaki89\nGroup=shigaki89\nMemorySwapMax=0\nNoNewPrivileges=true\nProtectSystem=strict\nEnvironment=AGENT_GOVERNOR_URL=http://127.0.0.1:8097\nEnvironment=MEET_RECORDINGS_DIR=/srv/meet-recordings/recordings\nEnvironment=MEET_ANALYSIS_DIR=/srv/meet-recordings/analysis\nEnvironment=WHISPER_API_URL=http://127.0.0.1:8091/inference\nEnvironment=LLM_CHAT_COMPLETIONS_URL=http://127.0.0.1:8090/v1/chat/completions\nEnvironmentFile=-/etc/freshcredit/governor.env\nEnvironmentFile=-/etc/freshcredit/meet-transcribe.env\n",
+            "[Unit]\nAfter=sovereign-gpu-governor.service\n[Service]\nUser=shigaki89\nGroup=shigaki89\nMemorySwapMax=0\nNoNewPrivileges=true\nProtectSystem=strict\nRestrictAddressFamilies=AF_INET AF_INET6\nInaccessiblePaths=-/run/docker.sock -/run/containerd -/run/k3s\nEnvironment=AGENT_GOVERNOR_URL=http://127.0.0.1:8097\nEnvironment=MEET_RECORDINGS_DIR=/srv/meet-recordings/recordings\nEnvironment=MEET_ANALYSIS_DIR=/srv/meet-recordings/analysis\nEnvironment=WHISPER_API_URL=http://127.0.0.1:8091/inference\nEnvironment=LLM_CHAT_COMPLETIONS_URL=http://127.0.0.1:8090/v1/chat/completions\nEnvironmentFile=-/etc/freshcredit/governor.env\nEnvironmentFile=-/etc/freshcredit/meet-transcribe.env\n",
             &all_pallets,
         ),
         (
@@ -3291,6 +3291,41 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
             "impl SchemaCatalog { pub fn discover(root: &Path) -> Self { for s_dir in &inv.source_roots { let _ = walkdir::WalkDir::new(s_dir); } Self::default() } }\n",
             &core_pallets,
             "AIS-CATALOG-CANONICAL-DISCOVERY-001",
+        ),
+        (
+            "EVADE-ROUND64-AI-SYSTEMD-DOCKER-SOCK",
+            "relocated/r64/sovereign-llama.service",
+            "[Service]\nUser=shigaki89\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX\n",
+            &srv_pallets,
+            "SYSTEMD-AI-NO-DOCKER-OR-LXD-SOCK-001",
+        ),
+        (
+            "EVADE-ROUND64-SPSC-UNSYNCED-CELL",
+            "relocated/r64/common_lib.rs",
+            "pub struct CacheAlignedSpscRing<T, const N: usize> { head: usize }\nunsafe impl<T: Send, const N: usize> Sync for CacheAlignedSpscRing<T, N> {}\nimpl<T, const N: usize> CacheAlignedSpscRing<T, N> { pub fn try_push(&self, _x: T) -> bool { true } }\n",
+            &srv_pallets,
+            "RUST-SPSC-SYNC-EXCLUSIVITY-001",
+        ),
+        (
+            "EVADE-ROUND64-HEARTBEAT-EPOCH-NONE",
+            "relocated/r64/psi.rs",
+            "async fn epoch_heartbeat_tick(client: &Client, coord_secret: &str) { let _ = http_post_json_async(client, &u, Some(&coord_secret),\n        None, body).await; }\n",
+            &srv_pallets,
+            "SRV-HEARTBEAT-EPOCH-HEADER-PROP-001",
+        ),
+        (
+            "EVADE-ROUND64-PROMOTER-UNBOUNDED-WRITE",
+            "relocated/r64/promoter_http.rs",
+            "async fn write_json_response_with_epoch(s: &mut TcpStream) { let _ = s.write_all(b\"ok\").await; }\n",
+            &srv_pallets,
+            "HTTP-PROMOTER-WRITE-DEADLINE-001",
+        ),
+        (
+            "EVADE-ROUND64-UFW-DEAD-8096",
+            "relocated/r64/host_ops.rs",
+            "fn apply_ufw() { for port in [\"8090\", \"8096\"] { allow(port); } }\n",
+            &srv_pallets,
+            "SRV-UFW-SD-SERVER-GATE-001",
         ),
     ];
 

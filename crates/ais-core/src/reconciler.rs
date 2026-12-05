@@ -365,6 +365,9 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("TOCTOU-")
         || rule_code.starts_with("HTTP-BOUND")
         || rule_code.starts_with("HTTP-WIRE-")
+        || rule_code.starts_with("HTTP-PROMOTER-")
+        || rule_code.starts_with("RUST-SPSC-")
+        || rule_code.starts_with("SYSTEMD-AI-")
         || rule_code.starts_with("VAULT-UNSEAL-PROM-")
         || rule_code.starts_with("VAULT-LOGROTATE-")
         || rule_code.starts_with("VAULT-NETNS-")
@@ -455,6 +458,8 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("SRV-WAL-")
         || rule_code.starts_with("SRV-WEB-")
         || rule_code.starts_with("SRV-ENTITY-")
+        || rule_code.starts_with("SRV-HEARTBEAT-")
+        || rule_code.starts_with("SRV-UFW-")
     {
         RulePriorityTier::SecurityAndPrivacy
     } else if rule_code.starts_with("DDIA")
@@ -1015,6 +1020,11 @@ mod tests {
             "STAT-MIXED-FILTRATION-NO-DATA-DROP-001",
             "DR-DLQ-LEASE-RECOVERY-AND-CB-ATOMIC-001",
             "AIS-CATALOG-CANONICAL-DISCOVERY-001",
+            "SYSTEMD-AI-NO-DOCKER-OR-LXD-SOCK-001",
+            "RUST-SPSC-SYNC-EXCLUSIVITY-001",
+            "SRV-HEARTBEAT-EPOCH-HEADER-PROP-001",
+            "HTTP-PROMOTER-WRITE-DEADLINE-001",
+            "SRV-UFW-SD-SERVER-GATE-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

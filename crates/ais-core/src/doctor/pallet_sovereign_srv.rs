@@ -1829,3 +1829,60 @@ pub(super) fn check_dtc_srv_044() -> DiagnosticTroubleCode {
         "One or more Round-62 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_045() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let sys_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/systemd/sovereign-llama.service"),
+        "[Service]\nUser=shigaki89\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX\n",
+        &srv_pallets,
+    );
+    let spsc_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv-common/src/lib.rs"),
+        "pub struct CacheAlignedSpscRing<T, const N: usize> { head: usize }\nunsafe impl<T: Send, const N: usize> Sync for CacheAlignedSpscRing<T, N> {}\nimpl<T, const N: usize> CacheAlignedSpscRing<T, N> { pub fn try_push(&self, _x: T) -> bool { true } }\n",
+        &srv_pallets,
+    );
+    let hb_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/psi.rs"),
+        "async fn epoch_heartbeat_tick(client: &Client, coord_secret: &str) { let _ = http_post_json_async(client, &u, Some(&coord_secret),\n        None, body).await; }\n",
+        &srv_pallets,
+    );
+    let prom_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-gcp-promoter/src/http.rs"),
+        "async fn write_json_response_with_epoch(s: &mut TcpStream) { let _ = s.write_all(b\"ok\").await; }\n",
+        &srv_pallets,
+    );
+    let ufw_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/host_ops.rs"),
+        "fn apply_ufw() { for port in [\"8090\", \"8096\"] { allow(port); } }\n",
+        &srv_pallets,
+    );
+    let pass = sys_bad
+        .iter()
+        .any(|f| f.rule_code == "SYSTEMD-AI-NO-DOCKER-OR-LXD-SOCK-001")
+        && spsc_bad
+            .iter()
+            .any(|f| f.rule_code == "RUST-SPSC-SYNC-EXCLUSIVITY-001")
+        && hb_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-HEARTBEAT-EPOCH-HEADER-PROP-001")
+        && prom_bad
+            .iter()
+            .any(|f| f.rule_code == "HTTP-PROMOTER-WRITE-DEADLINE-001")
+        && ufw_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-UFW-SD-SERVER-GATE-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-045",
+        "[sovereign-srv] AI Systemd Docker-Sock Masking, SPSC Sync Exclusivity, Heartbeat Epoch Propagation, Promoter Write Deadline & UFW 8096 Gate Watchman",
+        "Asserts SYSTEMD-AI-NO-DOCKER-OR-LXD-SOCK-001, RUST-SPSC-SYNC-EXCLUSIVITY-001, SRV-HEARTBEAT-EPOCH-HEADER-PROP-001, HTTP-PROMOTER-WRITE-DEADLINE-001 & SRV-UFW-SD-SERVER-GATE-001",
+        pass,
+        "All Round-64 SovereignSrv systemd-socket/spsc-sync/heartbeat-epoch/promoter-write/ufw-8096 watchmen verified",
+        "One or more Round-64 SovereignSrv watchmen blind",
+    )
+}

@@ -1,4 +1,7 @@
-use super::{extract_all_rust_fn_spans, make_finding, strip_rust_line_comments_quote_aware};
+use super::{
+    extract_all_rust_fn_spans, make_finding, matches_round_target, should_skip_round_rule_path,
+    strip_rust_tests_and_comments,
+};
 use crate::findings::{Finding, Severity};
 use crate::pallets::PalletKind;
 use std::collections::BTreeSet;
@@ -12,31 +15,22 @@ pub(super) fn check_round48_rules(
     findings: &mut Vec<Finding>,
 ) {
     let norm = rel_str.replace('\\', "/");
-    if norm.contains("compliance/rules/")
-        || norm.contains("xtask/src/compliance/")
-        || norm.contains("autoresearch-harness/")
-        || norm.contains("boundary_rules/")
-        || norm.contains("doctor/")
-    {
+    if should_skip_round_rule_path(&norm) {
         return;
     }
 
-    if norm.ends_with(".mjs")
-        || norm.ends_with(".ts")
-        || norm.ends_with(".tsx")
-        || norm.ends_with(".js")
-        || norm.ends_with(".yaml")
-        || norm.ends_with(".yml")
+    if [".mjs", ".ts", ".tsx", ".js", ".yaml", ".yml"]
+        .iter()
+        .any(|ext| norm.ends_with(ext))
     {
         check_web_and_edge_r48(file, &norm, content, findings);
         return;
     }
-    if !norm.ends_with(".rs") {
-        return;
+    if norm.ends_with(".rs") {
+        let prod = strip_rust_tests_and_comments(content);
+        check_rust_smtp_apollo_keyring_r48(file, &norm, &prod, findings);
+        check_rust_stripe_support_r48(file, &norm, &prod, findings);
     }
-    let no_cfg_test = crate::ast::strip_cfg_test_blocks(content);
-    let prod = strip_rust_line_comments_quote_aware(&no_cfg_test);
-    check_rust_r48(file, &norm, &prod, findings);
 }
 
 fn check_web_and_edge_r48(file: &Path, norm: &str, content: &str, findings: &mut Vec<Finding>) {
@@ -108,21 +102,13 @@ fn check_web_and_edge_r48(file: &Path, norm: &str, content: &str, findings: &mut
     }
 }
 
-fn check_rust_r48(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
-    check_rust_smtp_apollo_keyring_r48(file, norm, prod, findings);
-    check_rust_stripe_support_r48(file, norm, prod, findings);
-}
-
 fn check_rust_smtp_apollo_keyring_r48(
     file: &Path,
     norm: &str,
     prod: &str,
     findings: &mut Vec<Finding>,
 ) {
-    if norm.ends_with("secretary_tunnel.rs")
-        || norm.contains("holdout_r48_smtp.rs")
-        || norm.starts_with("relocated/")
-    {
+    if matches_round_target(norm, &["secretary_tunnel.rs"], "holdout_r48_smtp.rs") {
         for fn_body in extract_all_rust_fn_spans(prod, None, "smtp_expect_code") {
             if fn_body.contains("read_line(")
                 || !fn_body.contains(".take(")
@@ -166,10 +152,11 @@ fn check_rust_smtp_apollo_keyring_r48(
         }
     }
 
-    if norm.ends_with("agent-service/src/lib.rs")
-        || norm.contains("holdout_r48_apollo_hdr.rs")
-        || norm.starts_with("relocated/")
-    {
+    if matches_round_target(
+        norm,
+        &["agent-service/src/lib.rs"],
+        "holdout_r48_apollo_hdr.rs",
+    ) {
         for fn_body in extract_all_rust_fn_spans(prod, None, "webhook_apollo_phone_inner") {
             if fn_body.contains("q.get(\"token\")")
                 || fn_body.contains("Query(")
@@ -187,10 +174,7 @@ fn check_rust_smtp_apollo_keyring_r48(
         }
     }
 
-    if norm.ends_with("entity_cell_crypto.rs")
-        || norm.contains("holdout_r48_keyring.rs")
-        || norm.starts_with("relocated/")
-    {
+    if matches_round_target(norm, &["entity_cell_crypto.rs"], "holdout_r48_keyring.rs") {
         for fn_body in extract_all_rust_fn_spans(prod, Some("SingleEntityKeyring"), "insert_secret")
         {
             if !fn_body.contains("invalidate_for_secret_slot") && !fn_body.contains("oauth_cache") {
@@ -208,10 +192,7 @@ fn check_rust_smtp_apollo_keyring_r48(
 }
 
 fn check_rust_stripe_support_r48(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
-    if norm.ends_with("billing_security.rs")
-        || norm.contains("holdout_r48_stripe.rs")
-        || norm.starts_with("relocated/")
-    {
+    if matches_round_target(norm, &["billing_security.rs"], "holdout_r48_stripe.rs") {
         for fn_body in extract_all_rust_fn_spans(prod, None, "fetch_stripe_summary") {
             if !fn_body.contains("summarize_stripe_subscriptions")
                 && !fn_body.contains("fetch_stripe_summary_with_base")
@@ -258,10 +239,7 @@ fn check_rust_stripe_support_r48(file: &Path, norm: &str, prod: &str, findings: 
         }
     }
 
-    if norm.ends_with("support.rs")
-        || norm.contains("holdout_r48_support.rs")
-        || norm.starts_with("relocated/")
-    {
+    if matches_round_target(norm, &["support.rs"], "holdout_r48_support.rs") {
         for fn_body in extract_all_rust_fn_spans(prod, None, "persist_form_to_twenty_crm") {
             if fn_body.contains("emails.primaryEmail")
                 && !fn_body.contains("url_encode_component")
