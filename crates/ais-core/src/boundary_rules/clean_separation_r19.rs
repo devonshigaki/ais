@@ -125,7 +125,10 @@ pub(super) fn check_round19_rules(
             ));
             }
         }
-        if prod.contains("\"/webhooks/twenty/") && !prod.contains("\"/webhooks/cal/") {
+        if (prod.contains(".route(") || prod.contains("Router::new()"))
+            && prod.contains("\"/webhooks/twenty/")
+            && !prod.contains("\"/webhooks/cal/")
+        {
             findings.push(make_finding(
             "CAL-SIGNED-WEBHOOK-AND-CANCEL-REVOKE-001",
             Severity::High,
