@@ -2091,6 +2091,41 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             &srv_pallets,
             CompositionalEvasionOp::RelocatedPath,
         ),
+        (
+            "HOLD-V51-INGRESS-MISSING-ZAPLIT-ROUTER",
+            "holdout_r63_ingress.yml",
+            "  routers:\n    sovereign-agent-http:\n      rule: \"Host(`webhooks.freshcredit.com`)\"\n    sovereign-agent-https:\n      rule: \"Host(`webhooks.freshcredit.com`)\"\n",
+            &core_pallets,
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V51-EDGE-REPLAY-SHARED-FORMS-SCOPE",
+            "holdout_r63_crypto.rs",
+            "pub fn verify_forms_webhook_attested() -> bool { let scope = format!(\"forms:{}\", e); true }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V51-STAT-MIXED-DROP-LEGACY",
+            "holdout_r63_stat.rs",
+            "fn phipson_smyth_platform_pvals() { if simplex_rows.len() >= 8 { compute_martingale_simplex_pvals(&simplex_rows); continue; } }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V51-DLQ-MANUAL-RETRY-RACE",
+            "holdout_r63_dr.ts",
+            "class DlqManager { async manualRetry(id: string) { await this.pool.query(`SELECT reset_for_manual_retry($1, $2, $3)`); return this.triggerRetryWebhook(entry); } }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V51-CATALOG-RAW-SOURCE-ROOTS",
+            "holdout_r63_catalog.rs",
+            "impl SchemaCatalog { pub fn discover(root: &Path) -> Self { for s_dir in &inv.source_roots { let _ = walkdir::WalkDir::new(s_dir); } Self::default() } }\n",
+            &core_pallets,
+            CompositionalEvasionOp::RelocatedPath,
+        ),
     ];
 
     let mut tp = 0usize;
@@ -2429,6 +2464,13 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V50-VERIFY-ENTITY-PG-FALLBACK" => "SRV-VERIFY-ALL-ENTITY-PG-NO-SAT-FALLBACK-001",
             "HOLD-V50-RPO-SILENT-PG-SKIP" => "DR-RPO-ENTITY-LSN-AND-FAIL-CLOSED-001",
             "HOLD-V50-PROM-RAPL-TYPO" => "PROM-ALERT-EMITTED-METRIC-BIJECTION-001",
+            "HOLD-V51-INGRESS-MISSING-ZAPLIT-ROUTER" => "INGRESS-MULTI-ENTITY-AGENT-BIJECTION-001",
+            "HOLD-V51-EDGE-REPLAY-SHARED-FORMS-SCOPE" => {
+                "EDGE-REPLAY-PATH-BINDING-AND-WEBHOOK-SEP-001"
+            }
+            "HOLD-V51-STAT-MIXED-DROP-LEGACY" => "STAT-MIXED-FILTRATION-NO-DATA-DROP-001",
+            "HOLD-V51-DLQ-MANUAL-RETRY-RACE" => "DR-DLQ-LEASE-RECOVERY-AND-CB-ATOMIC-001",
+            "HOLD-V51-CATALOG-RAW-SOURCE-ROOTS" => "AIS-CATALOG-CANONICAL-DISCOVERY-001",
             _ => "",
         };
         let _ = op;
