@@ -30,20 +30,25 @@ pub(super) fn check_round59_rules(
 }
 
 fn check_vault_proc_and_http_r59(file: &Path, prod: &str, findings: &mut Vec<Finding>) {
-    for fn_body in extract_all_rust_fn_spans(prod, None, "find_process_pid_by_comm_and_arg") {
-        let scans_proc = fn_body.contains("\"/proc\"") || fn_body.contains("\"comm\"");
-        if scans_proc
-            && (!fn_body.contains("expected_pod_mount_spec")
-                || !fn_body.contains("verify_pod_proc_attestation"))
-        {
-            findings.push(make_finding(
-                "VAULT-NETNS-PROC-MOUNTINFO-ATTEST-001",
-                Severity::Critical,
-                "find_process_pid_by_comm_and_arg must attest kubepods cgroup + mountinfo via expected_pod_mount_spec and verify_pod_proc_attestation (CWE-290)",
-                file.to_path_buf(),
-                1,
-            ));
-            break;
+    for fn_name in [
+        "find_process_pid_by_comm_and_arg",
+        "open_verified_pod_netns",
+    ] {
+        for fn_body in extract_all_rust_fn_spans(prod, None, fn_name) {
+            let scans_proc = fn_body.contains("\"/proc\"") || fn_body.contains("\"comm\"");
+            if scans_proc
+                && (!fn_body.contains("expected_pod_mount_spec")
+                    || !fn_body.contains("verify_pod_proc_attestation"))
+            {
+                findings.push(make_finding(
+                    "VAULT-NETNS-PROC-MOUNTINFO-ATTEST-001",
+                    Severity::Critical,
+                    "pod netns discovery must attest kubepods cgroup + mountinfo via expected_pod_mount_spec and verify_pod_proc_attestation (CWE-290)",
+                    file.to_path_buf(),
+                    1,
+                ));
+                break;
+            }
         }
     }
 

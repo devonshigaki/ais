@@ -368,11 +368,14 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("VAULT-LOGROTATE-")
         || rule_code.starts_with("VAULT-NETNS-")
         || rule_code.starts_with("HTTP-NETNS-")
+        || rule_code.starts_with("PROM-ALERT-")
         || rule_code.starts_with("SRV-HOST-CONFIG-FULL-")
         || rule_code.starts_with("SRV-INFRA-SHELL-")
         || rule_code.starts_with("HTTP-ALERT-BRIDGE-")
         || rule_code.starts_with("MEET-RECORDINGS-SUBDIR-")
         || rule_code.starts_with("DR-COLD-CONFIG-")
+        || rule_code.starts_with("DR-VAULT-")
+        || rule_code.starts_with("DR-RPO-")
         || rule_code.starts_with("SSRF-")
         || rule_code.starts_with("HTTP-NO-UNBOUNDED-")
         || rule_code.starts_with("OAUTH-")
@@ -1001,6 +1004,11 @@ mod tests {
             "STRIPE-CURRENCY-STATUS-PAGINATION-001",
             "EDGE-MULTI-ENTITY-WEBHOOK-PARITY-001",
             "AIS-COVERAGE-BLEED-SYMBOL-SAMPLES-001",
+            "VAULT-NETNS-FD-ATTEST-NO-PID-TOCTOU-001",
+            "DR-VAULT-RAFT-SNAPSHOT-FAIL-CLOSED-001",
+            "SRV-VERIFY-ALL-ENTITY-PG-NO-SAT-FALLBACK-001",
+            "DR-RPO-ENTITY-LSN-AND-FAIL-CLOSED-001",
+            "PROM-ALERT-EMITTED-METRIC-BIJECTION-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

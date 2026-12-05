@@ -148,13 +148,11 @@ pub fn glob_to_regex_pattern(glob: &str) -> String {
     re
 }
 
-pub fn compile_manifest_excludes(root: &Path) -> Option<regex::RegexSet> {
-    let manifest = load_manifest(root);
-    if manifest.exclude.is_empty() {
+fn compile_glob_list(globs: &[String]) -> Option<regex::RegexSet> {
+    if globs.is_empty() {
         return None;
     }
-    let patterns: Vec<String> = manifest
-        .exclude
+    let patterns: Vec<String> = globs
         .iter()
         .filter(|s| !s.trim().is_empty())
         .map(|g| glob_to_regex_pattern(g))
@@ -162,18 +160,12 @@ pub fn compile_manifest_excludes(root: &Path) -> Option<regex::RegexSet> {
     regex::RegexSet::new(patterns).ok()
 }
 
+pub fn compile_manifest_excludes(root: &Path) -> Option<regex::RegexSet> {
+    compile_glob_list(&load_manifest(root).exclude)
+}
+
 pub fn compile_shell_allowlist(root: &Path) -> Option<regex::RegexSet> {
-    let manifest = load_manifest(root);
-    if manifest.shell_allowlist.is_empty() {
-        return None;
-    }
-    let patterns: Vec<String> = manifest
-        .shell_allowlist
-        .iter()
-        .filter(|s| !s.trim().is_empty())
-        .map(|g| glob_to_regex_pattern(g))
-        .collect();
-    regex::RegexSet::new(patterns).ok()
+    compile_glob_list(&load_manifest(root).shell_allowlist)
 }
 
 pub fn is_manifest_excluded(root: &Path, path: &Path, excludes: Option<&regex::RegexSet>) -> bool {

@@ -1772,3 +1772,60 @@ pub(super) fn check_dtc_srv_043() -> DiagnosticTroubleCode {
         "One or more Round-59 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_044() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let fd_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/vault_http.rs"),
+        "fn enter_netns(pid: u32) { let _ = format!(\"/proc/{pid}/ns/net\"); }\n",
+        &srv_pallets,
+    );
+    let raft_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/dr/backup.rs"),
+        "fn backup_k3s_and_vault() { let _ = \"tar vault fallback\"; }\n",
+        &srv_pallets,
+    );
+    let wk_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/verify/workloads.rs"),
+        "pub fn check_postgres_parity() -> bool { let _ = x.unwrap_or((\"freshcredit-com\", p, \"twenty\")); true }\n",
+        &srv_pallets,
+    );
+    let rpo_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/dr/rpo.rs"),
+        "fn sync_rpo_postgres() { if ready { dump_and_encrypt_pg(); } }\n",
+        &srv_pallets,
+    );
+    let prom_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/09-prometheus.yaml"),
+        "expr: shigaki_hw_rapl_pkg_watts >= 25\n",
+        &srv_pallets,
+    );
+    let pass = fd_bad
+        .iter()
+        .any(|f| f.rule_code == "VAULT-NETNS-FD-ATTEST-NO-PID-TOCTOU-001")
+        && raft_bad
+            .iter()
+            .any(|f| f.rule_code == "DR-VAULT-RAFT-SNAPSHOT-FAIL-CLOSED-001")
+        && wk_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-VERIFY-ALL-ENTITY-PG-NO-SAT-FALLBACK-001")
+        && rpo_bad
+            .iter()
+            .any(|f| f.rule_code == "DR-RPO-ENTITY-LSN-AND-FAIL-CLOSED-001")
+        && prom_bad
+            .iter()
+            .any(|f| f.rule_code == "PROM-ALERT-EMITTED-METRIC-BIJECTION-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-044",
+        "[sovereign-srv] Openat Netns FD, Fail-Closed Raft Snapshot, Entity PG Parity, 5-Cluster RPO LSN & PromQL Metric Bijection Watchman",
+        "Asserts VAULT-NETNS-FD-ATTEST-NO-PID-TOCTOU-001, DR-VAULT-RAFT-SNAPSHOT-FAIL-CLOSED-001, SRV-VERIFY-ALL-ENTITY-PG-NO-SAT-FALLBACK-001, DR-RPO-ENTITY-LSN-AND-FAIL-CLOSED-001 & PROM-ALERT-EMITTED-METRIC-BIJECTION-001",
+        pass,
+        "All Round-62 SovereignSrv FD-netns/raft-fail-closed/entity-pg/rpo-lsn/prom-bijection watchmen verified",
+        "One or more Round-62 SovereignSrv watchmen blind",
+    )
+}

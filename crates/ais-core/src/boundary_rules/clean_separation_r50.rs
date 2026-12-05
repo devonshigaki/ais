@@ -18,16 +18,16 @@ pub(super) fn check_round50_rules(
     if should_skip_round_rule_path(&norm) {
         return;
     }
-
-    if norm.ends_with(".ts") || norm.ends_with(".tsx") || norm.ends_with(".json") {
-        check_web_r50(file, &norm, content, findings);
-        return;
+    match norm.rsplit('.').next() {
+        Some("ts" | "tsx" | "json") => check_web_r50(file, &norm, content, findings),
+        Some("rs") => check_rust_r50(
+            file,
+            &norm,
+            &strip_rust_tests_and_comments(content),
+            findings,
+        ),
+        _ => {}
     }
-    if !norm.ends_with(".rs") {
-        return;
-    }
-    let prod = strip_rust_tests_and_comments(content);
-    check_rust_r50(file, &norm, &prod, findings);
 }
 
 fn check_web_r50(file: &Path, norm: &str, content: &str, findings: &mut Vec<Finding>) {

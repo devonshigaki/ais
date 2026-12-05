@@ -18,20 +18,16 @@ pub(super) fn check_round51_rules(
     if should_skip_round_rule_path(&norm) {
         return;
     }
-
     if norm.ends_with(".ts")
         || norm.ends_with(".tsx")
         || norm.ends_with(".mjs")
         || norm.ends_with(".json")
     {
         check_web_r51(file, &norm, content, findings);
-        return;
+    } else if norm.ends_with(".rs") {
+        let prod = strip_rust_tests_and_comments(content);
+        check_rust_r51(file, &norm, &prod, findings);
     }
-    if !norm.ends_with(".rs") {
-        return;
-    }
-    let prod = strip_rust_tests_and_comments(content);
-    check_rust_r51(file, &norm, &prod, findings);
 }
 
 fn check_web_r51(file: &Path, norm: &str, content: &str, findings: &mut Vec<Finding>) {

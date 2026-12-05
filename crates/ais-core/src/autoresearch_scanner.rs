@@ -479,6 +479,11 @@ fn eval_clean_corpus() -> (usize, usize) {
             "pub fn find_process_pid_by_comm_and_arg(c: &str, _a: &str) -> Option<u32> { let _ = (\"/proc\", expected_pod_mount_spec(c)?); if verify_pod_proc_attestation(\"\", \"\", \"\", \"\") { return Some(1); } None }\npub fn verify_pod_proc_attestation(cg: &str, mi: &str, _s: &str, _m: &str) -> bool { cg.contains(\"kubepods.slice/\") && mi.contains(\"/volumes/\") }\npub fn http_exchange_on_addr() { let rem = deadline.saturating_duration_since(Instant::now()); let _ = rem; }\npub fn http_request_in_pod_netns() { let _ = http_exchange_on_addr(); }\npub fn run_ups_notify(args: &[String]) -> bool { let _ = (\"lowbatt_halt\", \"sovereign-sd.service\", \"load_shedding\"); checkpoint_all_postgres_clusters_bounded(); true }\nfn checkpoint_all_postgres_clusters_bounded() { for pg in &wcfg.postgres { let _ = (pg, \"CHECKPOINT;\"); } }\npub fn check_entity_wal_archives_and_timers(errs: &mut Vec<String>) { let _ = (\"shigaki-vault-audit-rotate\", ENTITY_PG_WAL_ARCHIVES); check_wal_dir_lag(errs); }\n",
             &all_pallets,
         ),
+        (
+            "relocated/clean/r62/src/lib.rs",
+            "pub fn open_verified_pod_netns(c: &str, _a: &str) -> Option<PodNetnsHandle> { let _ = (libc::O_DIRECTORY, libc::openat, expected_pod_mount_spec(c)?, verify_pod_proc_attestation(\"\", \"\", \"\", \"\")); None }\nfn enter_netns(h: &PodNetnsHandle) -> Result<(), String> { let _ = h.pid(); Ok(()) }\npub fn backup_k3s_and_vault() { let _ = (vault_raft_snapshot, validate_vault_raft_snapshot_entries); }\npub fn sync_single_pg_rpo() { if should_dump_pg_rpo(\"a\", \"b\", true) { atomic_write_file(); } }\npub fn validate_ufw_status_lines(s: &str) { let _ = s.contains(\"22/udp\"); }\n",
+            &all_pallets,
+        ),
     ];
 
     let mut false_positives = 0usize;
@@ -3217,6 +3222,41 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
             &core_pallets,
             "AIS-COVERAGE-BLEED-SYMBOL-SAMPLES-001",
         ),
+        (
+            "EVADE-ROUND62-NETNS-RAW-PID-TOCTOU",
+            "relocated/r62/vault_http.rs",
+            "fn enter_netns(pid: u32) { let _ = format!(\"/proc/{pid}/ns/net\"); }\n",
+            &srv_pallets,
+            "VAULT-NETNS-FD-ATTEST-NO-PID-TOCTOU-001",
+        ),
+        (
+            "EVADE-ROUND62-RAFT-TAR-FALLBACK",
+            "relocated/r62/backup.rs",
+            "fn backup_k3s_and_vault() { let _ = \"tar vault fallback\"; }\n",
+            &srv_pallets,
+            "DR-VAULT-RAFT-SNAPSHOT-FAIL-CLOSED-001",
+        ),
+        (
+            "EVADE-ROUND62-VERIFY-ENTITY-PG-FALLBACK",
+            "relocated/r62/workloads.rs",
+            "pub fn check_postgres_parity() -> bool { let _ = x.unwrap_or((\"freshcredit-com\", p, \"twenty\")); true }\n",
+            &srv_pallets,
+            "SRV-VERIFY-ALL-ENTITY-PG-NO-SAT-FALLBACK-001",
+        ),
+        (
+            "EVADE-ROUND62-RPO-SILENT-SKIP",
+            "relocated/r62/rpo.rs",
+            "fn sync_rpo_postgres() { if ready { dump_and_encrypt_pg(); } }\n",
+            &srv_pallets,
+            "DR-RPO-ENTITY-LSN-AND-FAIL-CLOSED-001",
+        ),
+        (
+            "EVADE-ROUND62-PROM-RAPL-TYPO",
+            "relocated/r62/09-prometheus.yaml",
+            "expr: shigaki_hw_rapl_pkg_watts >= 25\n",
+            &srv_pallets,
+            "PROM-ALERT-EMITTED-METRIC-BIJECTION-001",
+        ),
     ];
 
     let dyn_alias_pkl = format!("import pickle as _pkl_{seed}\n_pkl_{seed}.loads(buf)\n");
@@ -5565,6 +5605,36 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
             "untested_symbol_samples: sym_findings.into_iter().take(25).collect(),",
             "/* _sym_findings discarded */",
             "AIS-COVERAGE-BLEED-SYMBOL-SAMPLES-001",
+        ),
+        (
+            "crates/shigaki-srv/src/vault_http.rs",
+            "let Some(ns_net_file) = openat_file(dir_fd, \"ns/net\", false) else {",
+            "let Some(ns_net_file) = fs::File::open(format!(\"/proc/{pid}/ns/net\")).ok() else {",
+            "VAULT-NETNS-FD-ATTEST-NO-PID-TOCTOU-001",
+        ),
+        (
+            "crates/shigaki-srv/src/dr/backup.rs",
+            "let snap_bytes = vault_raft_snapshot(&vault, tok)?;",
+            "let _ = \"tar vault fallback\";",
+            "DR-VAULT-RAFT-SNAPSHOT-FAIL-CLOSED-001",
+        ),
+        (
+            "crates/shigaki-srv/src/verify/workloads.rs",
+            "let Some(org_pod) = find_entity_pg_pod(\"freshcredit-org\") else {",
+            "let org_pod = find_entity_pg_pod(\"freshcredit-org\").unwrap_or((\"freshcredit-com\", pg_pod.clone(), \"twenty\").1);",
+            "SRV-VERIFY-ALL-ENTITY-PG-NO-SAT-FALLBACK-001",
+        ),
+        (
+            "crates/shigaki-srv/src/dr/rpo.rs",
+            "should_dump_pg_rpo(&pg_lsn, &prev_lsn, recent_pg)",
+            "true",
+            "DR-RPO-ENTITY-LSN-AND-FAIL-CLOSED-001",
+        ),
+        (
+            "infra/k8s/09-prometheus.yaml",
+            "shigaki_hw_rapl_package_watts >= 25",
+            "shigaki_hw_rapl_pkg_watts >= 25",
+            "PROM-ALERT-EMITTED-METRIC-BIJECTION-001",
         ),
     ];
 
