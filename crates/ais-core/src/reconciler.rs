@@ -34,69 +34,8 @@ pub struct ReconciliationReport {
     pub resolutions: Vec<ReconciledConflict>,
 }
 
-pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
-    if rule_code.starts_with("ZERO")
-        || rule_code.starts_with("CHAIN")
-        || rule_code.starts_with("DP")
-        || rule_code.starts_with("FC-GINA")
-        || rule_code.starts_with("RES-CUSTODY")
-        || rule_code.starts_with("RES-PII")
-        || rule_code.starts_with("RES-SHRED")
-        || rule_code.starts_with("SEC-HPKE")
-        || rule_code.starts_with("SEC-PROMOTER")
-        || rule_code.starts_with("SEC-CONTAINER-PHI")
-        || rule_code.starts_with("SEC-VAULT-TAIL")
-        || rule_code.starts_with("SEC-VAULT-PATH")
-        || rule_code.starts_with("SEC-EDGE-CT")
-        || rule_code.starts_with("SEC-BOOT-CRYPT")
-        || rule_code.starts_with("AUTO-VAULT")
-        || rule_code.starts_with("CRYPTO-KDF-BOUND")
-        || rule_code.starts_with("CRYPTO-HPKE-AAD")
-        || rule_code.starts_with("CRYPTO-SHIGV2")
-        || rule_code.starts_with("CRYPTO-MULTICLOUD")
-        || rule_code.starts_with("CRYPTO-DEBUG-ASSERT")
-        || rule_code.starts_with("CRYPTO-PCS")
-        || rule_code.starts_with("VAULT-DEK-EXFIL")
-        || rule_code.starts_with("ARCHIVE-SECRET-HYGIENE")
-        || rule_code.starts_with("NOMT-SIDECAR-DURABLE-PII")
-        || rule_code.starts_with("HPKE-")
-        || rule_code.starts_with("OAUTH-STATE-SINGLE-USE")
-        || rule_code.starts_with("PII-ENTITY-AAD-V2")
-        || rule_code.starts_with("VOTE-SERVICE-SECURITY")
-        || rule_code.starts_with("EDGE-PROVENANCE")
-        || rule_code.starts_with("X402-")
-        || rule_code.starts_with("SENDGRID-ECDSA-")
-        || rule_code.starts_with("ENTITY-JURISDICTION-")
-    {
-        RulePriorityTier::ZeroCustodyCryptography
-    } else if rule_code.starts_with("AUTO-STAT")
-        || rule_code.starts_with("AUTO-SUPERIORITY")
-        || rule_code.starts_with("AUTO-WARMUP")
-        || rule_code.starts_with("AUTO-QUIESCE")
-        || rule_code.starts_with("AUTO-DRIFT")
-        || rule_code.starts_with("AUTO-WINDOW-PSI")
-        || rule_code.starts_with("AUTO-SPEND")
-        || rule_code.starts_with("AUTO-CONTEMP")
-        || rule_code.starts_with("AUTO-CARRYOVER")
-        || rule_code.starts_with("AUTO-ACTUATOR")
-        || rule_code.starts_with("AUTO-TSV")
-        || rule_code.starts_with("HW-RAT")
-        || rule_code.starts_with("HW-BOOT")
-        || rule_code.starts_with("HW-CGROUP-PSI")
-        || rule_code.starts_with("PERF")
-        || rule_code.starts_with("WASM")
-        || rule_code.starts_with("OPP-PERF")
-        || rule_code.starts_with("HW-ALIGN")
-        || rule_code.starts_with("NET-ALIGN")
-        || rule_code.starts_with("SRV-PERF")
-        || rule_code.starts_with("KV-")
-        || rule_code.starts_with("LLM-")
-        || rule_code.starts_with("GPU-")
-        || rule_code.starts_with("GOV-")
-        || rule_code.starts_with("SABLIER-")
-    {
-        RulePriorityTier::PerformanceLatency
-    } else if rule_code.starts_with("SEC")
+fn is_security_rule_a(rule_code: &str) -> bool {
+    rule_code.starts_with("SEC")
         || rule_code.starts_with("AUTH")
         || rule_code.starts_with("PII")
         || rule_code.starts_with("HTMX-002")
@@ -147,7 +86,6 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("GOV-THERMAL-CLOSEDLOOP")
         || rule_code.starts_with("SEC-ENTITY-BEARER")
         || rule_code.starts_with("INGRESS-ROUTE-BIJECTION")
-        || rule_code.starts_with("INGRESS-MULTI-ENTITY-")
         || rule_code.starts_with("SQLITE-TXN-IMMEDIATE")
         || rule_code.starts_with("WEB-AGENT-FEED-SAFE")
         || rule_code.starts_with("FORMAL-TLC-BOUND")
@@ -272,11 +210,36 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("CARGO-DENY-HAKARI-INTEGRITY")
         || rule_code.starts_with("DP-ALIAS-CONSOLIDATION")
         || rule_code.starts_with("SQL-FIN-NO-FLOAT-CAST")
-        || rule_code.starts_with("SQL-DLQ-")
+}
+
+fn is_security_rule_b(rule_code: &str) -> bool {
+    rule_code.starts_with("SQL-DLQ-")
         || rule_code.starts_with("WEB-SOVEREIGN-URL-ALLOWLIST")
         || rule_code.starts_with("FOUNDATION-LOCKFILE-HEAD-PARITY")
         || rule_code.starts_with("FOUNDATION-BIDIRECTIONAL-PARITY")
         || rule_code.starts_with("FOUNDATION-AIS-PARITY")
+        || rule_code.starts_with("DB-WORKSPACE-")
+        || rule_code.starts_with("DB-WAL-CHECKPOINT-")
+        || rule_code.starts_with("DP-DELTA-CEILING-")
+        || rule_code.starts_with("DP-STATELESS-SCORE-")
+        || rule_code.starts_with("FL-STORE-WAL-")
+        || rule_code.starts_with("CRM-DEFAULT-DENY-")
+        || rule_code.starts_with("CRM-POLYGLOT-")
+        || rule_code.starts_with("WEB-BOUNDED-FORM-")
+        || rule_code.starts_with("WORKFLOW-TRIGGER-RUNNER-")
+        || rule_code.starts_with("HTTP-PROMOTER-")
+        || rule_code.starts_with("RUST-SPSC-")
+        || rule_code.starts_with("SYSTEMD-AI-")
+        || rule_code.starts_with("VAULT-LOGROTATE-")
+        || rule_code.starts_with("VAULT-NETNS-")
+        || rule_code.starts_with("HTTP-NETNS-")
+        || rule_code.starts_with("PROM-ALERT-")
+        || rule_code.starts_with("DR-VAULT-")
+        || rule_code.starts_with("DR-RPO-")
+        || rule_code.starts_with("PNPM-")
+        || rule_code.starts_with("SRV-VERIFY-")
+        || rule_code.starts_with("SRV-HEARTBEAT-")
+        || rule_code.starts_with("SRV-UFW-")
         || rule_code.starts_with("DB-PRAGMA-FK-RESTORE")
         || rule_code.starts_with("SCHEMA-QUERY-COLUMN-BIJECTION")
         || rule_code.starts_with("IMAP-LITERAL-FRAMING")
@@ -298,6 +261,10 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("SECRETARY-CRM-SOLE-MEDIATOR")
         || rule_code.starts_with("TWENTY-WEBHOOK-ECHO-GUARD")
         || rule_code.starts_with("CRM-REPORT-IDEMPOTENT-DEDUP")
+        || rule_code.starts_with("CRM-ACTIVITY-QUEUE-NON-STARVATION")
+        || rule_code.starts_with("MEET-ENTITY-ISOLATION-AND-ROOM-GUARD")
+        || rule_code.starts_with("MAIL-RFC7489-PUBLIC-SUFFIX-ALIGN")
+        || rule_code.starts_with("CLOUDRUN-PNPM11-AND-ENV-PRESERVE")
         || rule_code.starts_with("DID-W3C-CASE-AND-SINGLE-SOURCE")
         || rule_code.starts_with("JWS-RFC8725-ALG-AND-SECRET-ISOLATION")
         || rule_code.starts_with("DB-CONNECT-HARDENED-FAIL-CLOSED")
@@ -365,21 +332,12 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("TOCTOU-")
         || rule_code.starts_with("HTTP-BOUND")
         || rule_code.starts_with("HTTP-WIRE-")
-        || rule_code.starts_with("HTTP-PROMOTER-")
-        || rule_code.starts_with("RUST-SPSC-")
-        || rule_code.starts_with("SYSTEMD-AI-")
         || rule_code.starts_with("VAULT-UNSEAL-PROM-")
-        || rule_code.starts_with("VAULT-LOGROTATE-")
-        || rule_code.starts_with("VAULT-NETNS-")
-        || rule_code.starts_with("HTTP-NETNS-")
-        || rule_code.starts_with("PROM-ALERT-")
         || rule_code.starts_with("SRV-HOST-CONFIG-FULL-")
         || rule_code.starts_with("SRV-INFRA-SHELL-")
         || rule_code.starts_with("HTTP-ALERT-BRIDGE-")
         || rule_code.starts_with("MEET-RECORDINGS-SUBDIR-")
         || rule_code.starts_with("DR-COLD-CONFIG-")
-        || rule_code.starts_with("DR-VAULT-")
-        || rule_code.starts_with("DR-RPO-")
         || rule_code.starts_with("SSRF-")
         || rule_code.starts_with("HTTP-NO-UNBOUNDED-")
         || rule_code.starts_with("OAUTH-")
@@ -388,6 +346,7 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("MAIL-")
         || rule_code.starts_with("EDGE-")
         || rule_code.starts_with("WEB-")
+        || rule_code.starts_with("INGRESS-MULTI-ENTITY-")
         || rule_code.starts_with("JWS-")
         || rule_code.starts_with("DID-")
         || rule_code.starts_with("CVSS-")
@@ -433,7 +392,6 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("DR-RAID0-")
         || rule_code.starts_with("DR-DLQ-")
         || rule_code.starts_with("AI-PROMPT-FENCE-")
-        || rule_code.starts_with("PNPM-")
         || rule_code.starts_with("SRV-RPO-")
         || rule_code.starts_with("SRV-PITR-")
         || rule_code.starts_with("SRV-STONITH-")
@@ -454,12 +412,78 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("SRV-PROMOTER-")
         || rule_code.starts_with("SRV-SYSTEMD-")
         || rule_code.starts_with("SRV-UPS-")
-        || rule_code.starts_with("SRV-VERIFY-")
         || rule_code.starts_with("SRV-WAL-")
         || rule_code.starts_with("SRV-WEB-")
         || rule_code.starts_with("SRV-ENTITY-")
-        || rule_code.starts_with("SRV-HEARTBEAT-")
-        || rule_code.starts_with("SRV-UFW-")
+}
+
+pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
+    if rule_code.starts_with("ZERO")
+        || rule_code.starts_with("CHAIN")
+        || rule_code.starts_with("DP")
+        || rule_code.starts_with("FC-GINA")
+        || rule_code.starts_with("RES-CUSTODY")
+        || rule_code.starts_with("RES-PII")
+        || rule_code.starts_with("RES-SHRED")
+        || rule_code.starts_with("SEC-HPKE")
+        || rule_code.starts_with("SEC-PROMOTER")
+        || rule_code.starts_with("SEC-CONTAINER-PHI")
+        || rule_code.starts_with("SEC-VAULT-TAIL")
+        || rule_code.starts_with("SEC-VAULT-PATH")
+        || rule_code.starts_with("SEC-EDGE-CT")
+        || rule_code.starts_with("SEC-BOOT-CRYPT")
+        || rule_code.starts_with("AUTO-VAULT")
+        || rule_code.starts_with("CRYPTO-KDF-BOUND")
+        || rule_code.starts_with("CRYPTO-HPKE-AAD")
+        || rule_code.starts_with("CRYPTO-SHIGV2")
+        || rule_code.starts_with("CRYPTO-MULTICLOUD")
+        || rule_code.starts_with("CRYPTO-DEBUG-ASSERT")
+        || rule_code.starts_with("CRYPTO-PCS")
+        || rule_code.starts_with("VAULT-DEK-EXFIL")
+        || rule_code.starts_with("ARCHIVE-SECRET-HYGIENE")
+        || rule_code.starts_with("NOMT-SIDECAR-DURABLE-PII")
+        || rule_code.starts_with("HPKE-")
+        || rule_code.starts_with("OAUTH-STATE-SINGLE-USE")
+        || rule_code.starts_with("PII-ENTITY-AAD-V2")
+        || rule_code.starts_with("VOTE-SERVICE-SECURITY")
+        || rule_code.starts_with("EDGE-PROVENANCE")
+        || rule_code.starts_with("X402-")
+        || rule_code.starts_with("SENDGRID-ECDSA-")
+        || rule_code.starts_with("ENTITY-JURISDICTION-")
+    {
+        RulePriorityTier::ZeroCustodyCryptography
+    } else if rule_code.starts_with("AUTO-STAT")
+        || rule_code.starts_with("AUTO-SUPERIORITY")
+        || rule_code.starts_with("AUTO-WARMUP")
+        || rule_code.starts_with("AUTO-QUIESCE")
+        || rule_code.starts_with("AUTO-DRIFT")
+        || rule_code.starts_with("AUTO-WINDOW-PSI")
+        || rule_code.starts_with("AUTO-SPEND")
+        || rule_code.starts_with("AUTO-CONTEMP")
+        || rule_code.starts_with("AUTO-CARRYOVER")
+        || rule_code.starts_with("AUTO-ACTUATOR")
+        || rule_code.starts_with("AUTO-TSV")
+        || rule_code.starts_with("HW-RAT")
+        || rule_code.starts_with("HW-BOOT")
+        || rule_code.starts_with("HW-CGROUP-PSI")
+        || rule_code.starts_with("PERF")
+        || rule_code.starts_with("WASM")
+        || rule_code.starts_with("OPP-PERF")
+        || rule_code.starts_with("HW-ALIGN")
+        || rule_code.starts_with("NET-ALIGN")
+        || rule_code.starts_with("SRV-PERF")
+        || rule_code.starts_with("KV-")
+        || rule_code.starts_with("LLM-")
+        || rule_code.starts_with("GPU-")
+        || rule_code.starts_with("GOV-")
+        || rule_code.starts_with("SABLIER-")
+    {
+        RulePriorityTier::PerformanceLatency
+    } else if is_security_rule_a(rule_code)
+        || is_security_rule_b(rule_code)
+        || rule_code.starts_with("SSRF-")
+        || rule_code.starts_with("WEBHOOK-")
+        || rule_code.starts_with("AI-CLAIM-")
     {
         RulePriorityTier::SecurityAndPrivacy
     } else if rule_code.starts_with("DDIA")
@@ -471,6 +495,7 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("SOCIAL-")
         || rule_code.starts_with("LEAD-")
         || rule_code.starts_with("STAT-AB-")
+        || rule_code.starts_with("AB-UNIFIED-")
         || rule_code.starts_with("STAT-BANDIT-")
         || rule_code.starts_with("BANDIT-RESERVOIR-")
         || rule_code.starts_with("TTL-")
@@ -524,6 +549,7 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
     {
         RulePriorityTier::UserPsychologyAndUX
     } else if rule_code.starts_with("DDD")
+        || rule_code.starts_with("CLIPPY-")
         || rule_code.starts_with("POT")
         || rule_code.starts_with("ARCH")
         || rule_code.starts_with("AST-CCN")
@@ -998,6 +1024,17 @@ mod tests {
             "WEB-SHARED-FORM-SCHEMA-SSOT-AND-CI-GATE-001",
             "AIS-COVERAGE-BLEED-SELECT-AND-CATALOG-HYGIENE-001",
             "AIS-JS-TS-LEX-COMMENT-STRIP-PARITY-001",
+            "CLIPPY-SINGLETON-ROOT-CFG-001",
+            "WEBHOOK-OUTBOUND-SSRF-PIN-001",
+            "DB-EXECUTOR-POOL-ACQUIRE-001",
+            "AB-UNIFIED-CANONICAL-ENGINE-001",
+            "WEB-NO-DEAD-N8N-FORM-CLIENT-001",
+            "CRM-LOGIC-FN-SSRF-AND-TOKEN-SCOPE-001",
+            "DP-DURABLE-SYNC-BYPASS-AND-POISON-001",
+            "DB-POOL-SHARED-AND-AUTOCOMMIT-GUARD-001",
+            "DP-SCORE-LEDGER-SYNC-FAIL-CLOSED-001",
+            "CRYPTO-NO-BESPOKE-BASE64-WORKSPACE-001",
+            "CRM-UNIFIED-FETCH-AND-JITSI-AUTH-001",
             "PG-ARCHIVE-CMD-ATOMIC-FSYNC-NO-CP-N-001",
             "K8S-DOCKER-CRI-IMAGE-VOLUME-EMPTYDIR-001",
             "VAULT-LOGROTATE-SIGHUP-NONROOT-DAC-001",
@@ -1025,6 +1062,10 @@ mod tests {
             "SRV-HEARTBEAT-EPOCH-HEADER-PROP-001",
             "HTTP-PROMOTER-WRITE-DEADLINE-001",
             "SRV-UFW-SD-SERVER-GATE-001",
+            "FL-STORE-WAL-AND-DP-DECODER-001",
+            "DP-STATELESS-SCORE-HOSTED-GUARD-001",
+            "CRM-POLYGLOT-HTTP-JITSI-AND-GRAPHQL-001",
+            "WEB-BOUNDED-FORM-AND-FAILCLOSED-SINK-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

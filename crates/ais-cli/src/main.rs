@@ -211,8 +211,11 @@ fn run_metrics(root: &Path, json: bool) -> ExitCode {
     let report = scan_codebase_metrics(root);
     if json {
         println!(
-            "{{\"max_ccn\":{},\"avg_ccn\":{:.1},\"min_mi\":{:.1},\"avg_mi\":{:.1},\"total_loc\":{},\"files_scanned\":{}}}",
-            report.max_ccn, report.avg_ccn, report.min_mi, report.avg_mi, report.total_loc, report.files_scanned
+            "{}",
+            serde_json::to_string(&report).unwrap_or_else(|_| format!(
+                "{{\"max_ccn\":{},\"avg_ccn\":{:.1},\"min_mi\":{:.1},\"avg_mi\":{:.1},\"total_loc\":{},\"files_scanned\":{}}}",
+                report.max_ccn, report.avg_ccn, report.min_mi, report.avg_mi, report.total_loc, report.files_scanned
+            ))
         );
     } else {
         println!("╔══════════════════════════════════════════════════════════════════╗");

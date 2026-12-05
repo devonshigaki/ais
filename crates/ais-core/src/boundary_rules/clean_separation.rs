@@ -104,6 +104,16 @@ mod clean_separation_r62;
 mod clean_separation_r63;
 #[path = "clean_separation_r64.rs"]
 mod clean_separation_r64;
+#[path = "clean_separation_r65.rs"]
+mod clean_separation_r65;
+#[path = "clean_separation_r66.rs"]
+mod clean_separation_r66;
+#[path = "clean_separation_r67.rs"]
+mod clean_separation_r67;
+#[path = "clean_separation_r68.rs"]
+mod clean_separation_r68;
+#[path = "clean_separation_r69.rs"]
+mod clean_separation_r69;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -128,6 +138,8 @@ pub(super) fn should_skip_round_rule_path(norm: &str) -> bool {
         || norm.contains("autoresearch-harness/")
         || norm.contains("boundary_rules/")
         || norm.contains("doctor/")
+        || norm.contains("autoresearch_scanner")
+        || norm.contains("autoresearch_holdout")
 }
 
 pub(super) fn strip_rust_tests_and_comments(content: &str) -> String {
@@ -139,6 +151,23 @@ pub(super) fn matches_round_target(norm: &str, suffixes: &[&str], holdout_tag: &
     suffixes.iter().any(|s| norm.ends_with(s))
         || norm.contains(holdout_tag)
         || norm.starts_with("relocated/")
+}
+
+pub(super) fn contains_raw_fetch_call_js(ts_clean: &str) -> bool {
+    let bytes = ts_clean.as_bytes();
+    let needle = b"fetch(";
+    let mut i = 0;
+    while let Some(pos) = ts_clean[i..].find("fetch(") {
+        let abs = i + pos;
+        let prev = abs.checked_sub(1).map(|idx| bytes[idx]);
+        let is_ident_boundary =
+            prev.is_none_or(|b| !b.is_ascii_alphanumeric() && b != b'_' && b != b'.');
+        if is_ident_boundary {
+            return true;
+        }
+        i = abs + needle.len();
+    }
+    false
 }
 
 pub(super) fn check_all(
@@ -222,6 +251,11 @@ pub(super) fn check_all(
     clean_separation_r62::check_round62_rules(file, rel_str, content, pallets, findings);
     clean_separation_r63::check_round63_rules(root, file, rel_str, content, pallets, findings);
     clean_separation_r64::check_round64_rules(file, rel_str, content, pallets, findings);
+    clean_separation_r65::check_round65_rules(file, rel_str, content, pallets, findings);
+    clean_separation_r66::check_round66_rules(file, rel_str, content, pallets, findings);
+    clean_separation_r67::check_round67_rules(file, rel_str, content, pallets, findings);
+    clean_separation_r68::check_round68_rules(file, rel_str, content, pallets, findings);
+    clean_separation_r69::check_round69_rules(file, rel_str, content, pallets, findings);
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
         check_commercial_cargo_dag(file, rel_str, content, findings);

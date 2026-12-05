@@ -9,6 +9,7 @@ mod pallet_research;
 mod pallet_sovereign_srv;
 mod probes_core;
 mod probes_core_ext;
+mod probes_core_ext_v5;
 mod probes_sql_num;
 
 use crate::pallets::PalletKind;
@@ -234,25 +235,30 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext::check_dtc_120_v36_freshcredit_supply_chain_dp_sql_fk_and_ssrf(),
         probes_core_ext::check_dtc_121_v37_imap_literal_martingale_bandit_and_replay_lifecycle(),
         probes_core_ext::check_dtc_122_v38_mcp_origin_jitsi_sub_cal_strict_and_archive_0600(),
-        probes_core_ext::check_dtc_123_v39_keyring_mcp_ssrf_martingale_task_kind_and_sbom(),
-        probes_core_ext::check_dtc_124_v40_secretary_crm_schema_echo_and_dedup(),
-        probes_core_ext::check_dtc_125_v41_w3c_did_jws_fk_web_ttl_ab_docker_and_ais(),
-        probes_core_ext::check_dtc_126_v42_apollo_analytics_bandit_purity_and_mail_trash(),
-        probes_core_ext::check_dtc_127_v43_canary_substrate_legacy_crm_and_research(),
-        probes_core_ext::check_dtc_128_v44_nextjs_cvss_journal_enclave_and_shared_lexer(),
-        probes_core_ext::check_dtc_129_v45_db_sql_ssrf_did_jws_stat_and_parity(),
-        probes_core_ext::check_dtc_130_v46_research_cascade_social_bandit_apollo_and_edge(),
-        probes_core_ext::check_dtc_131_v47_hardened_http_ssrf_oauth_bandit_cascade_and_blocks(),
-        probes_core_ext::check_dtc_132_v48_smtp_apollo_keyring_stripe_support_edge_and_csp(),
-        probes_core_ext::check_dtc_133_v49_verifier_cors_docker_vitest_and_reconciler_totality(),
-        probes_core_ext::check_dtc_134_v50_oauth_revocation_social_health_eslint_and_dedup(),
-        probes_core_ext::check_dtc_135_v51_bandit_cdf_ddia_sqlite_wal_retry_after_and_workspace_parity(),
-        probes_core_ext::check_dtc_136_v53_report_drain_bandit_overlap_dockerignore_mw_dlq_and_reconciler_totality(),
-        probes_core_ext::check_dtc_137_v55_two_stage_fdr_outbox_attempts_ssot_bleed_and_js_lex(),
-        probes_core_ext::check_dtc_138_v57_rfc8601_fence_webhook_bandit_dlq_and_ts_bleed(),
-        probes_core_ext::check_dtc_139_v60_n8n_purge_pnpm_ci_rfc8601_ver_fdr_invariance_and_xff(),
-        probes_core_ext::check_dtc_140_v61_hogql_stripe_edge_webhook_and_symbol_bleed(),
-        probes_core_ext::check_dtc_141_v62_ingress_replay_path_mixed_stat_dlq_and_catalog(),
+        probes_core_ext_v5::check_dtc_123_v39_keyring_mcp_ssrf_martingale_task_kind_and_sbom(),
+        probes_core_ext_v5::check_dtc_124_v40_secretary_crm_schema_echo_and_dedup(),
+        probes_core_ext_v5::check_dtc_125_v41_w3c_did_jws_fk_web_ttl_ab_docker_and_ais(),
+        probes_core_ext_v5::check_dtc_126_v42_apollo_analytics_bandit_purity_and_mail_trash(),
+        probes_core_ext_v5::check_dtc_127_v43_canary_substrate_legacy_crm_and_research(),
+        probes_core_ext_v5::check_dtc_128_v44_nextjs_cvss_journal_enclave_and_shared_lexer(),
+        probes_core_ext_v5::check_dtc_129_v45_db_sql_ssrf_did_jws_stat_and_parity(),
+        probes_core_ext_v5::check_dtc_130_v46_research_cascade_social_bandit_apollo_and_edge(),
+        probes_core_ext_v5::check_dtc_131_v47_hardened_http_ssrf_oauth_bandit_cascade_and_blocks(),
+        probes_core_ext_v5::check_dtc_132_v48_smtp_apollo_keyring_stripe_support_edge_and_csp(),
+        probes_core_ext_v5::check_dtc_133_v49_verifier_cors_docker_vitest_and_reconciler_totality(),
+        probes_core_ext_v5::check_dtc_134_v50_oauth_revocation_social_health_eslint_and_dedup(),
+        probes_core_ext_v5::check_dtc_135_v51_bandit_cdf_ddia_sqlite_wal_retry_after_and_workspace_parity(),
+        probes_core_ext_v5::check_dtc_136_v53_report_drain_bandit_overlap_dockerignore_mw_dlq_and_reconciler_totality(),
+        probes_core_ext_v5::check_dtc_137_v55_two_stage_fdr_outbox_attempts_ssot_bleed_and_js_lex(),
+        probes_core_ext_v5::check_dtc_138_v57_rfc8601_fence_webhook_bandit_dlq_and_ts_bleed(),
+        probes_core_ext_v5::check_dtc_139_v60_n8n_purge_pnpm_ci_rfc8601_ver_fdr_invariance_and_xff(),
+        probes_core_ext_v5::check_dtc_140_v61_hogql_stripe_edge_webhook_and_symbol_bleed(),
+        probes_core_ext_v5::check_dtc_141_v62_ingress_replay_path_mixed_stat_dlq_and_catalog(),
+        probes_core_ext_v5::check_dtc_142_v65_webhook_ssrf_db_pool_ab_crm_and_dp_poison(),
+        probes_core_ext_v5::check_dtc_143_v66_shared_pool_autocommit_dp_sync_base64_and_crm_fetch(),
+        probes_core_ext_v5::check_dtc_144_v67_workspace_connect_wal_delta_crm_and_web_lead(),
+        probes_core_ext_v5::check_dtc_145_v68_fl_wal_hosted_dp_crm_polyglot_and_web_leads(),
+        probes_core_ext_v5::check_dtc_146_v69_crm_queue_meet_iso_psl_cloudrun_and_polyglot_sql(),
     ] {
         report.record(dtc);
     }
@@ -326,6 +332,8 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_freshcredit::check_dtc_fc_013(root),
             pallet_freshcredit::check_dtc_fc_014(root),
             pallet_freshcredit::check_dtc_fc_015(root),
+            pallet_freshcredit::check_dtc_fc_016(root),
+            pallet_freshcredit::check_dtc_fc_017(root),
         ] {
             report.record(dtc);
         }

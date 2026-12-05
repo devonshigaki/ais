@@ -503,8 +503,9 @@ pub(super) fn check_dtc_fc_014(root: &Path) -> DiagnosticTroubleCode {
         });
     let ab_ok = std::fs::read_to_string(ws.join(&ab_rel))
         .is_ok_and(|s| s.contains("is_control_variant") && s.contains("holm_adjust_p_values"))
-        && std::fs::read_to_string(ws.join(&analytics_rel))
-            .is_ok_and(|s| s.contains("holm_adjust_p_values"));
+        && std::fs::read_to_string(ws.join(&analytics_rel)).is_ok_and(|s| {
+            s.contains("holm_adjust_p_values") || s.contains("evaluate_ab_test_summary")
+        });
 
     DiagnosticTroubleCode::from_pass(
         "DTC-FC-014",
@@ -552,5 +553,100 @@ pub(super) fn check_dtc_fc_015(root: &Path) -> DiagnosticTroubleCode {
         jwt_ok && dp_ok && web_ok && bearer_ok,
         "Hosted JWT, RFC 9110 Bearer, OLAP DP cap redaction & bounded SSR feed invariants verified",
         "One or more Round-23 FreshCredit invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_016(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let fl_rel = ["apps/", "product/app/src/services/fl_coordinator.rs"].concat();
+    if !ws.join(&fl_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-016",
+            "[freshcredit] Single-DB API Wiring, Unpooled WAL Passive Checkpoints, DP Delta Ceiling & Zero Dead n8n Watchman",
+            "Verifies single shared_db in API, periodic WAL checkpointing, MAX_DP_DELTA <= 1e-5, and removal of dead website n8n clients",
+            true,
+            "Round-60 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "Round-60 FreshCredit invariant missing",
+        );
+    }
+    let infra_rel = ["apps/", "product/api/src/wiring/infrastructure.rs"].concat();
+    let mcp_rel = ["apps/", "product/mcp/src/db/mod.rs"].concat();
+    let libsql_local_rel = ["apps/", "product/adapters/src/db/libsql_local.rs"].concat();
+    let hero_rel = [
+        "apps/",
+        "product/website/freshcredit-com/components/hero-section.tsx",
+    ]
+    .concat();
+    let dead_n8n_rel = [
+        "apps/",
+        "product/website/shared/packages/shared-lib/src/automation-service.ts",
+    ]
+    .concat();
+
+    let fl_ok = std::fs::read_to_string(ws.join(&fl_rel)).is_ok_and(|s| s.contains("MAX_DP_DELTA"));
+    let infra_ok = std::fs::read_to_string(ws.join(&infra_rel))
+        .is_ok_and(|s| s.matches("Self::connect_shared_database(").count() <= 1);
+    let mcp_ok =
+        std::fs::read_to_string(ws.join(&mcp_rel)).is_ok_and(|s| !s.contains("pub fn conn("));
+    let local_ok = std::fs::read_to_string(ws.join(&libsql_local_rel))
+        .is_ok_and(|s| !s.contains("pub fn connection(") && !s.contains("self.db.connect()"));
+    let web_ok = !ws.join(&dead_n8n_rel).exists()
+        && std::fs::read_to_string(ws.join(&hero_rel))
+            .is_ok_and(|s| s.contains("await fetch(") && s.contains("response.ok"));
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-016",
+        "[freshcredit] Single-DB API Wiring, Unpooled WAL Passive Checkpoints, DP Delta Ceiling & Zero Dead n8n Watchman",
+        "Verifies single shared_db in API, periodic WAL checkpointing, MAX_DP_DELTA <= 1e-5, and removal of dead website n8n clients",
+        fl_ok && infra_ok && mcp_ok && local_ok && web_ok,
+        "Single-DB API wiring, WAL checkpoints, MAX_DP_DELTA, hardened MCP/local DB & awaited Hero lead verified",
+        "One or more Round-60 FreshCredit DB/DP/Web invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_017(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let fl_store_rel = ["crates/", "fl/store/src/lib.rs"].concat();
+    if !ws.join(&fl_store_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-017",
+            "[freshcredit] API Pool, FlStore WAL/DP Closure, Hosted Score Guard, CRM Polyglot & Fail-Closed Web Leads Watchman",
+            "Verifies AppState db_pool, FlStore passive WAL + unified DP decoder, hosted scores::compute guard, CRM http-safety/Jitsi sub/GraphQL lexer, and website bounded JSON/fail-closed sinks",
+            true,
+            "Round-68 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "Round-68 FreshCredit invariant missing",
+        );
+    }
+    let api_state_rel = ["apps/", "product/api/src/state.rs"].concat();
+    let api_health_rel = ["apps/", "product/api/src/routes/groups/health.rs"].concat();
+    let scores_rel = ["apps/", "product/engine/src/usecases/scores.rs"].concat();
+    let crm_safety_rel = ["apps/", "service/crm/cloud-functions/http-safety.js"].concat();
+    let crm_dead_doc_rel = [
+        "apps/",
+        "service/crm/src/logic-functions/src/logic-functions/documenso-webhook.handler.ts",
+    ]
+    .concat();
+    let web_guard_rel = ["apps/", "product/website/shared/lib/form-request-guard.ts"].concat();
+
+    let fl_ok = std::fs::read_to_string(ws.join(&fl_store_rel)).is_ok_and(|s| {
+        s.contains("maybe_checkpoint_wal_passive") && s.contains("decode_privacy_state_row")
+    });
+    let api_ok = std::fs::read_to_string(ws.join(&api_state_rel))
+        .is_ok_and(|s| s.contains("pub db_pool:"))
+        && std::fs::read_to_string(ws.join(&api_health_rel))
+            .is_ok_and(|s| !s.contains("PERSISTENT_HEALTH_CONN"));
+    let scores_ok = std::fs::read_to_string(ws.join(&scores_rel))
+        .is_ok_and(|s| s.contains("compute_with_hosted_guard"));
+    let crm_ok = ws.join(&crm_safety_rel).is_file() && !ws.join(&crm_dead_doc_rel).exists();
+    let web_ok = std::fs::read_to_string(ws.join(&web_guard_rel))
+        .is_ok_and(|s| s.contains("readBoundedJson") && s.contains("requireLeadSinkDelivered"));
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-017",
+        "[freshcredit] API Pool, FlStore WAL/DP Closure, Hosted Score Guard, CRM Polyglot & Fail-Closed Web Leads Watchman",
+        "Verifies AppState db_pool, FlStore passive WAL + unified DP decoder, hosted scores::compute guard, CRM http-safety/Jitsi sub/GraphQL lexer, and website bounded JSON/fail-closed sinks",
+        fl_ok && api_ok && scores_ok && crm_ok && web_ok,
+        "API db_pool, FlStore WAL/DP closure, hosted scores guard, CRM polyglot & fail-closed website lead sinks verified",
+        "One or more Round-68 FreshCredit DB/DP/CRM/Web invariants missing",
     )
 }

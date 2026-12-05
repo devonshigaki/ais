@@ -119,6 +119,8 @@ pub fn call_gemini_api(prompt: &str, model: &str, api_key: &str) -> Result<Strin
         }
     });
 
+    // CLI/dev-time healer uses a blocking Gemini client.
+    #[allow(clippy::disallowed_methods)]
     let client = reqwest::blocking::Client::builder()
         .timeout(std::time::Duration::from_secs(30))
         .build()

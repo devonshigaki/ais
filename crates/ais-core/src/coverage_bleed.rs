@@ -1684,6 +1684,105 @@ pub fn evaluate_construct_coverage(root: &Path) -> ConstructCoverageReport {
     }
 }
 
+fn strip_update_set_tail_clauses(s: &str) -> &str {
+    let bytes = s.as_bytes();
+    let mut in_single = false;
+    let mut in_double = false;
+    let mut paren_depth = 0usize;
+    let mut i = 0usize;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if in_single {
+            if b == b'\'' {
+                if i + 1 < bytes.len() && bytes[i + 1] == b'\'' {
+                    i += 2;
+                    continue;
+                }
+                in_single = false;
+            }
+            i += 1;
+            continue;
+        }
+        if in_double {
+            if b == b'"' && (i == 0 || bytes[i - 1] != b'\\') {
+                in_double = false;
+            }
+            i += 1;
+            continue;
+        }
+        match b {
+            b'\'' => in_single = true,
+            b'"' => in_double = true,
+            b'(' => paren_depth += 1,
+            b')' => paren_depth = paren_depth.saturating_sub(1),
+            _ if paren_depth == 0 => {
+                let prev_ws = i == 0 || bytes[i - 1].is_ascii_whitespace();
+                if prev_ws {
+                    let rest = &s[i..];
+                    for kw in ["WHERE", "FROM", "RETURNING", "ORDER", "LIMIT"] {
+                        if rest.len() > kw.len()
+                            && rest[..kw.len()].eq_ignore_ascii_case(kw)
+                            && rest.as_bytes()[kw.len()].is_ascii_whitespace()
+                        {
+                            return &s[..i];
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    s
+}
+
+fn split_sql_set_assignments(set_body: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let bytes = set_body.as_bytes();
+    let mut in_single = false;
+    let mut in_double = false;
+    let mut paren_depth = 0usize;
+    let mut start = 0usize;
+    let mut i = 0usize;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if in_single {
+            if b == b'\'' {
+                if i + 1 < bytes.len() && bytes[i + 1] == b'\'' {
+                    i += 2;
+                    continue;
+                }
+                in_single = false;
+            }
+            i += 1;
+            continue;
+        }
+        if in_double {
+            if b == b'"' && (i == 0 || bytes[i - 1] != b'\\') {
+                in_double = false;
+            }
+            i += 1;
+            continue;
+        }
+        match b {
+            b'\'' => in_single = true,
+            b'"' => in_double = true,
+            b'(' => paren_depth += 1,
+            b')' => paren_depth = paren_depth.saturating_sub(1),
+            b',' if paren_depth == 0 => {
+                out.push(&set_body[start..i]);
+                start = i + 1;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    if start < set_body.len() {
+        out.push(&set_body[start..]);
+    }
+    out
+}
+
 fn check_insert_columns_against_catalog(
     rel_path: &Path,
     prod_content: &str,
@@ -1691,11 +1790,11 @@ fn check_insert_columns_against_catalog(
     findings: &mut Vec<ConstructCoverageFinding>,
 ) {
     static INSERT_COLS_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-        regex::Regex::new(r"(?is)INSERT\s+(?:OR\s+IGNORE\s+|OR\s+REPLACE\s+)?INTO\s+([a-zA-Z0-9_]+)\s*\(([^)]+)\)\s*(?:VALUES|SELECT)")
+        regex::Regex::new(r#"(?is)INSERT\s+(?:OR\s+IGNORE\s+|OR\s+REPLACE\s+)?INTO\s+(?:[a-zA-Z0-9_]+\.)?[`"\[]?([a-zA-Z0-9_]+)[`"\]]?\s*\(([^)]+)\)\s*(?:VALUES|SELECT)"#)
             .unwrap_or_else(|_| unreachable!())
     });
     static UPDATE_SET_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-        regex::Regex::new(r#"(?is)\bUPDATE\s+([a-zA-Z0-9_]+)\s+SET\s+([^;\n"]{3,600})"#)
+        regex::Regex::new(r#"(?is)\bUPDATE\s+(?:[a-zA-Z0-9_]+\.)?[`"\[]?([a-zA-Z0-9_]+)[`"\]]?(?:\s+(?:AS\s+)?[a-zA-Z0-9_]+)?\s+SET\s+([^;`"]{3,1200})"#)
             .unwrap_or_else(|_| unreachable!())
     });
     for cap in INSERT_COLS_RE.captures_iter(prod_content) {
@@ -1754,8 +1853,7 @@ fn check_insert_columns_against_catalog(
         {
             continue;
         }
-        let set_body = cap[2].split(" WHERE ").next().unwrap_or(&cap[2]);
-        let set_body = set_body.split(" where ").next().unwrap_or(set_body);
+        let set_body = strip_update_set_tail_clauses(&cap[2]);
         if set_body.contains('{') || set_body.contains('}') {
             continue;
         }
@@ -1763,11 +1861,12 @@ fn check_insert_columns_against_catalog(
             .lines()
             .count()
             .max(1);
-        for assign in set_body.split(',') {
+        for assign in split_sql_set_assignments(set_body) {
             let Some((lhs, _)) = assign.split_once('=') else {
                 continue;
             };
-            let col = lhs
+            let lhs_col = lhs.trim().rsplit('.').next().unwrap_or("");
+            let col = lhs_col
                 .trim()
                 .trim_matches(|c: char| matches!(c, '`' | '"' | '\'' | '[' | ']'))
                 .to_ascii_lowercase();
@@ -1800,13 +1899,19 @@ pub fn scan_schema_query_column_bijection(
         let rel = abs_path.strip_prefix(root).unwrap_or(&abs_path);
         if is_bleed_skipped_path(
             rel,
-            &["rs"],
+            &["rs", "ts", "js"],
             &["platform_database/operations.rs", "plaid_freshness.rs"],
         ) {
             continue;
         }
         if let Some(prod) = read_prod_content(root, rel) {
-            check_insert_columns_against_catalog(rel, &prod, catalog, &mut findings);
+            let ext = rel.extension().and_then(|e| e.to_str()).unwrap_or("");
+            let cleaned = if matches!(ext, "ts" | "js") {
+                crate::ast::strip_js_ts_comments_quote_aware(&prod)
+            } else {
+                prod
+            };
+            check_insert_columns_against_catalog(rel, &cleaned, catalog, &mut findings);
         }
     }
     findings
@@ -1875,5 +1980,25 @@ mod tests {
             &mut good,
         );
         assert!(good.is_empty());
+
+        let mut ts_bad = Vec::new();
+        check_insert_columns_against_catalog(
+            Path::new("scripts-ts/src/dr/dlq-api.ts"),
+            "await pool.query(`\n  UPDATE crypto_payments d\n  SET amount = COALESCE($1, '0'),\n      bogus_col = $2\n  FROM other_tbl\n  WHERE d.id = $3\n`);",
+            &catalog,
+            &mut ts_bad,
+        );
+        assert_eq!(ts_bad.len(), 1);
+        assert_eq!(ts_bad[0].construct_type, "UPDATE_COLUMN");
+        assert!(ts_bad[0].description.contains("bogus_col"));
+
+        let mut ts_good = Vec::new();
+        check_insert_columns_against_catalog(
+            Path::new("scripts-ts/src/dr/dlq-api.ts"),
+            "await pool.query(`\n  UPDATE crypto_payments d\n  SET user_id = $1,\n      amount = COALESCE($2, '0')\n  WHERE d.id = $3\n`);",
+            &catalog,
+            &mut ts_good,
+        );
+        assert!(ts_good.is_empty());
     }
 }
