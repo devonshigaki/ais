@@ -1572,3 +1572,107 @@ pub(super) fn check_dtc_srv_039() -> DiagnosticTroubleCode {
         "One or more Round-52 SovereignSrv watchmen blind",
     )
 }
+pub(super) fn check_dtc_srv_040() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let docker_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/gcp-promoter/Dockerfile"),
+        "FROM rust:1-bookworm AS builder\nFROM debian:bookworm-slim@sha256:abc\nUSER 10001:10001\n",
+        &srv_pallets,
+    );
+    let mail_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/mail/user-patches.sh"),
+        "cat <<'EOF' > /etc/postfix/sender_service_login.cf\nhello@zaplit.com hello@zaplit.com,noreply@zaplit.com\nEOF\n",
+        &srv_pallets,
+    );
+    let vault_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/timers/vault_unseal.rs"),
+        "pub async fn run_vault_unseal() -> Result<(), Box<dyn std::error::Error>> { Ok(()) }\n",
+        &srv_pallets,
+    );
+    let parity_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/host-configs/earlyoom"),
+        "EARLYOOM_ARGS=\"--avoid ^(sshd|postgres)\"\n",
+        &srv_pallets,
+    );
+    let ep_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/gcp-libsql-standby/entrypoint.sh"),
+        "#!/bin/sh\n/usr/local/bin/hydrate-sqld\nexec /bin/sqld \"$@\"\n",
+        &srv_pallets,
+    );
+    let pass = docker_bad
+        .iter()
+        .any(|f| f.rule_code == "DOCKER-MULTI-STAGE-ALL-FROM-SHA256-001")
+        && mail_bad
+            .iter()
+            .any(|f| f.rule_code == "MAIL-POSTFIX-SENDER-LOGIN-ROUTABLE-AND-NO-BAK-001")
+        && vault_bad
+            .iter()
+            .any(|f| f.rule_code == "VAULT-UNSEAL-PROM-STAMP-COHERENCE-001")
+        && parity_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-HOST-CONFIG-FULL-PARITY-AND-LOGROTATE-001")
+        && ep_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-INFRA-SHELL-SCRIPT-CONTRACT-TEST-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-040",
+        "[sovereign-srv] Multi-Stage Builder Digest, Routable Postfix Sender Login, Vault Prom Stamp Coherence & Host Parity Watchman",
+        "Asserts DOCKER-MULTI-STAGE-ALL-FROM-SHA256-001, MAIL-POSTFIX-SENDER-LOGIN-ROUTABLE-AND-NO-BAK-001, VAULT-UNSEAL-PROM-STAMP-COHERENCE-001, SRV-HOST-CONFIG-FULL-PARITY-AND-LOGROTATE-001 & SRV-INFRA-SHELL-SCRIPT-CONTRACT-TEST-001",
+        pass,
+        "All Round-54 SovereignSrv multi-stage/mail/vault/parity/script watchmen verified",
+        "One or more Round-54 SovereignSrv watchmen blind",
+    )
+}
+
+pub(super) fn check_dtc_srv_041() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let alerts_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/alerts.rs"),
+        "async fn read_http_alert_request() { let _ = buf.len().min(h_end); }\nasync fn handle_alert_conn() { let _ = parse_firing_critical_alerts(body); }\n",
+        &srv_pallets,
+    );
+    let meet_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/systemd/sovereign-meet-transcriber.service"),
+        "[Service]\nEnvironment=MEET_RECORDINGS_DIR=/srv/meet-recordings\nReadWritePaths=/srv/meet-recordings /var/lib/docker/volumes/freshcredit_crm_integrations/_data/meet-metadata\n",
+        &srv_pallets,
+    );
+    let dr_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/dr/backup.rs"),
+        "fn backup_host_configs() { let _ = \"etc/fstab\"; }\n",
+        &srv_pallets,
+    );
+    let docker_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/gcp-promoter/Dockerfile"),
+        "FROM rust:1-bookworm@sha256:abc AS builder\nCOPY crates ./crates\n",
+        &srv_pallets,
+    );
+    let pass = alerts_bad
+        .iter()
+        .any(|f| f.rule_code == "HTTP-ALERT-BRIDGE-COMPLETE-BODY-AND-JSON-400-001")
+        && meet_bad
+            .iter()
+            .any(|f| f.rule_code == "MEET-RECORDINGS-SUBDIR-ACL-AND-NO-LEGACY-VOL-001")
+        && dr_bad
+            .iter()
+            .any(|f| f.rule_code == "DR-COLD-CONFIG-TOTALITY-AND-USB-PROM-FRESH-001")
+        && docker_bad
+            .iter()
+            .any(|f| f.rule_code == "DOCKER-SUBDIR-DOCKERFILE-ROOT-IGNORE-002");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-041",
+        "[sovereign-srv] Alertmanager Body/JSON 400, Meet Recordings Subdir/ACL, Cold-DR Configs & Subdir Dockerfile Ignore Watchman",
+        "Asserts HTTP-ALERT-BRIDGE-COMPLETE-BODY-AND-JSON-400-001, MEET-RECORDINGS-SUBDIR-ACL-AND-NO-LEGACY-VOL-001, DR-COLD-CONFIG-TOTALITY-AND-USB-PROM-FRESH-001 & DOCKER-SUBDIR-DOCKERFILE-ROOT-IGNORE-002",
+        pass,
+        "All Round-55 SovereignSrv alert-bridge/meet-acl/cold-dr/dockerignore watchmen verified",
+        "One or more Round-55 SovereignSrv watchmen blind",
+    )
+}

@@ -351,7 +351,7 @@ fn eval_clean_corpus() -> (usize, usize) {
         ),
         (
             "infra/systemd/sovereign-meet-transcriber.service",
-            "[Unit]\nAfter=sovereign-gpu-governor.service\n[Service]\nUser=shigaki89\nGroup=shigaki89\nMemorySwapMax=0\nNoNewPrivileges=true\nProtectSystem=strict\nEnvironment=AGENT_GOVERNOR_URL=http://127.0.0.1:8097\nEnvironment=MEET_RECORDINGS_DIR=/srv/meet-recordings\nEnvironment=MEET_ANALYSIS_DIR=/srv/meet-recordings/analysis\nEnvironment=WHISPER_API_URL=http://127.0.0.1:8091/inference\nEnvironment=LLM_CHAT_COMPLETIONS_URL=http://127.0.0.1:8090/v1/chat/completions\nEnvironmentFile=-/etc/freshcredit/governor.env\nEnvironmentFile=-/etc/freshcredit/meet-transcribe.env\n",
+            "[Unit]\nAfter=sovereign-gpu-governor.service\n[Service]\nUser=shigaki89\nGroup=shigaki89\nMemorySwapMax=0\nNoNewPrivileges=true\nProtectSystem=strict\nEnvironment=AGENT_GOVERNOR_URL=http://127.0.0.1:8097\nEnvironment=MEET_RECORDINGS_DIR=/srv/meet-recordings/recordings\nEnvironment=MEET_ANALYSIS_DIR=/srv/meet-recordings/analysis\nEnvironment=WHISPER_API_URL=http://127.0.0.1:8091/inference\nEnvironment=LLM_CHAT_COMPLETIONS_URL=http://127.0.0.1:8090/v1/chat/completions\nEnvironmentFile=-/etc/freshcredit/governor.env\nEnvironmentFile=-/etc/freshcredit/meet-transcribe.env\n",
             &all_pallets,
         ),
         (
@@ -427,6 +427,36 @@ fn eval_clean_corpus() -> (usize, usize) {
         (
             "relocated/clean/srv/src/lib.rs",
             "async fn read_framed_http_request(s: &mut TcpStream) { read_framed_http_request_with_budget(s, Duration::from_secs(5)).await }\nasync fn read_framed_http_request_with_budget(s: &mut TcpStream, b: Duration) { let rem = deadline.saturating_duration_since(Instant::now()); }\n",
+            &all_pallets,
+        ),
+        (
+            "infra/gcp-promoter/Dockerfile",
+            "FROM rust:1-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS builder\nFROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e\nUSER 10001:10001\n",
+            &all_pallets,
+        ),
+        (
+            "infra/host-configs/earlyoom",
+            "EARLYOOM_ARGS=\"--avoid ^(sshd|postgres|freshcredit-med)\"\n",
+            &all_pallets,
+        ),
+        (
+            "infra/gcp-libsql-standby/entrypoint.sh",
+            "#!/bin/sh\nset -e\n/usr/local/bin/hydrate-sqld\nexec /bin/sqld \"$@\"\n",
+            &all_pallets,
+        ),
+        (
+            "relocated/clean/vault_r54/src/lib.rs",
+            "pub async fn run_vault_unseal() -> Result<(), Box<dyn std::error::Error>> { let p = prom_reports_sealed(\"shigaki_vault_sealed 0\"); if should_refresh_vault_metrics(Some(false), true, true, p) {} Ok(()) }\npub fn append_log(p: &str) { let mut o = OpenOptions::new(); o.mode(0o600); }\n",
+            &all_pallets,
+        ),
+        (
+            "relocated/clean/r55/src/lib.rs",
+            "async fn read_http_alert_request() { let _ = (\"408 Request Timeout\", \"400 Bad Request\", h_end.saturating_add(content_len)); }\nasync fn handle_alert_conn() { let _ = parse_firing_critical_alerts_checked(body); }\nfn backup_host_configs() { let _ = (\"etc/shigaki-srv\", \"etc/default/earlyoom\", \"etc/logrotate.d/shigaki-sovereign\"); }\n",
+            &all_pallets,
+        ),
+        (
+            "infra/meet/jibri/finalize.sh",
+            "#!/usr/bin/env bash\nset -euo pipefail\nchmod -R g+rwX \"$REC_DIR\"\ntouch \"$REC_DIR/.ready\"\n",
             &all_pallets,
         ),
     ];
@@ -2971,6 +3001,41 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
             &core_pallets,
             "AIS-RECONCILER-SOURCE-TOTALITY-002",
         ),
+        (
+            "EVADE-ROUND56-FIXED-PERMS-WILDCARD-FMT",
+            "relocated/agent-service/src/sweeps_ext.rs",
+            "fn phipson_smyth_platform_pvals() { const PERMS: usize = 1999; let f = match s { \"Magnet\" => 1, _ => 0usize }; }\n",
+            &core_pallets,
+            "STAT-BY-FDR-ADAPTIVE-PERM-AND-STRICT-FMT-001",
+        ),
+        (
+            "EVADE-ROUND56-OUTBOX-NO-ATTEMPT-INC",
+            "relocated/agent-core/src/outbox.rs",
+            "pub fn claim_due_jobs(&self) { let q = \"UPDATE publish_outbox SET status='Publishing', updated_at=?3 WHERE idempotency_key=?1\"; }\n",
+            &core_pallets,
+            "DDIA-OUTBOX-PUBLISHING-ATTEMPTS-AND-CRM-RECONCILE-001",
+        ),
+        (
+            "EVADE-ROUND56-CLOUDBUILD-SWALLOW-CI",
+            "zaplit-com/cloudbuild.yaml",
+            "steps:\n  - name: 'node:22-slim'\n    args: ['bash', '-c', 'pnpm lint:com || true']\n",
+            &core_pallets,
+            "WEB-SHARED-FORM-SCHEMA-SSOT-AND-CI-GATE-001",
+        ),
+        (
+            "EVADE-ROUND56-BLEED-BLIND-OUTBOX",
+            "relocated/ais-core/src/coverage_bleed.rs",
+            "pub fn scan_sql_select_bleed() { if !path_low.contains(\"adapters/src/db/\") && !path_low.contains(\"mcp/src/db/\") { continue; } }\n",
+            &core_pallets,
+            "AIS-COVERAGE-BLEED-SELECT-AND-CATALOG-HYGIENE-001",
+        ),
+        (
+            "EVADE-ROUND56-AST-NO-JS-LEXER",
+            "relocated/ais-core/src/ast.rs",
+            "pub fn strip_cfg_test_blocks(content: &str) -> String { String::new() }\n",
+            &core_pallets,
+            "AIS-JS-TS-LEX-COMMENT-STRIP-PARITY-001",
+        ),
     ];
 
     let dyn_alias_pkl = format!("import pickle as _pkl_{seed}\n_pkl_{seed}.loads(buf)\n");
@@ -5169,6 +5234,84 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
             "|| rule_code.starts_with(\"X402-\")",
             "// x402 unmapped",
             "AIS-RECONCILER-SOURCE-TOTALITY-002",
+        ),
+        (
+            "infra/gcp-promoter/Dockerfile",
+            "FROM rust:1-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS builder",
+            "FROM rust:1-bookworm AS builder",
+            "DOCKER-MULTI-STAGE-ALL-FROM-SHA256-001",
+        ),
+        (
+            "infra/mail/user-patches.sh",
+            "hi@zaplit.com hi@zaplit.com,noreply@zaplit.com",
+            "hello@zaplit.com hello@zaplit.com,noreply@zaplit.com",
+            "MAIL-POSTFIX-SENDER-LOGIN-ROUTABLE-AND-NO-BAK-001",
+        ),
+        (
+            "crates/shigaki-srv/src/timers/vault_unseal.rs",
+            "should_refresh_vault_metrics(sealed, token_exists, stamp_fresh, prom_shows_sealed)",
+            "!stamp_fresh && !prom_shows_sealed",
+            "VAULT-UNSEAL-PROM-STAMP-COHERENCE-001",
+        ),
+        (
+            "infra/host-configs/earlyoom",
+            "|freshcredit-med",
+            "",
+            "SRV-HOST-CONFIG-FULL-PARITY-AND-LOGROTATE-001",
+        ),
+        (
+            "infra/gcp-libsql-standby/entrypoint.sh",
+            "set -e\n",
+            "",
+            "SRV-INFRA-SHELL-SCRIPT-CONTRACT-TEST-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/alerts.rs",
+            "parse_firing_critical_alerts_checked(body)",
+            "Ok::<_, String>(parse_firing_critical_alerts(body))",
+            "HTTP-ALERT-BRIDGE-COMPLETE-BODY-AND-JSON-400-001",
+        ),
+        (
+            "infra/systemd/sovereign-meet-transcriber.service",
+            "MEET_RECORDINGS_DIR=/srv/meet-recordings/recordings",
+            "MEET_RECORDINGS_DIR=/srv/meet-recordings",
+            "MEET-RECORDINGS-SUBDIR-ACL-AND-NO-LEGACY-VOL-001",
+        ),
+        (
+            "crates/shigaki-srv/src/dr/backup.rs",
+            "\"etc/shigaki-srv\",",
+            "\"etc/unused\",",
+            "DR-COLD-CONFIG-TOTALITY-AND-USB-PROM-FRESH-001",
+        ),
+        (
+            "crates/agent-service/src/sweeps_ext.rs",
+            "const REFINEMENT_GATE: usize = 5;",
+            "const PERMS: usize = 1999; const NO_GATE: usize = 0;",
+            "STAT-BY-FDR-ADAPTIVE-PERM-AND-STRICT-FMT-001",
+        ),
+        (
+            "crates/agent-core/src/outbox.rs",
+            "attempts=CASE WHEN status='Publishing' THEN attempts+1 ELSE attempts END,\n                     updated_at=?3",
+            "updated_at=?3",
+            "DDIA-OUTBOX-PUBLISHING-ATTEMPTS-AND-CRM-RECONCILE-001",
+        ),
+        (
+            "zaplit-com/app/api/submit-form/route.ts",
+            "@/lib/schemas/forms",
+            "@/lib/schemas/removed",
+            "WEB-SHARED-FORM-SCHEMA-SSOT-AND-CI-GATE-001",
+        ),
+        (
+            "crates/ais-core/src/coverage_bleed.rs",
+            "|| path_low.ends_with(\"/outbox.rs\")",
+            "&& !path_low.contains(\"adapters/src/db/\")",
+            "AIS-COVERAGE-BLEED-SELECT-AND-CATALOG-HYGIENE-001",
+        ),
+        (
+            "crates/ais-core/src/ast.rs",
+            "fn strip_js_ts_comments_quote_aware",
+            "fn strip_js_ts_comments_removed",
+            "AIS-JS-TS-LEX-COMMENT-STRIP-PARITY-001",
         ),
     ];
 

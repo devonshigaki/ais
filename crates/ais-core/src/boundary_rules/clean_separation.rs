@@ -82,6 +82,12 @@ mod clean_separation_r51;
 mod clean_separation_r52;
 #[path = "clean_separation_r53.rs"]
 mod clean_separation_r53;
+#[path = "clean_separation_r54.rs"]
+mod clean_separation_r54;
+#[path = "clean_separation_r55.rs"]
+mod clean_separation_r55;
+#[path = "clean_separation_r56.rs"]
+mod clean_separation_r56;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -99,6 +105,19 @@ static BROKEN_COOKIE_DELIM_RE: LazyLock<Regex> = LazyLock::new(|| {
         Err(_) => unreachable!(),
     }
 });
+
+pub(super) fn should_skip_round_rule_path(norm: &str) -> bool {
+    norm.contains("compliance/rules/")
+        || norm.contains("xtask/src/compliance/")
+        || norm.contains("autoresearch-harness/")
+        || norm.contains("boundary_rules/")
+        || norm.contains("doctor/")
+}
+
+pub(super) fn strip_rust_tests_and_comments(content: &str) -> String {
+    let no_cfg_test = crate::ast::strip_cfg_test_blocks(content);
+    strip_rust_line_comments_quote_aware(&no_cfg_test)
+}
 
 pub(super) fn check_all(
     root: &Path,
@@ -170,6 +189,9 @@ pub(super) fn check_all(
     clean_separation_r51::check_round51_rules(file, rel_str, content, pallets, findings);
     clean_separation_r52::check_round52_rules(file, rel_str, content, pallets, findings);
     clean_separation_r53::check_round53_rules(root, file, rel_str, content, pallets, findings);
+    clean_separation_r54::check_round54_rules(file, rel_str, content, pallets, findings);
+    clean_separation_r55::check_round55_rules(root, file, rel_str, content, pallets, findings);
+    clean_separation_r56::check_round56_rules(file, rel_str, content, pallets, findings);
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
         check_commercial_cargo_dag(file, rel_str, content, findings);

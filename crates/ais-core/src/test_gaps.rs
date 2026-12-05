@@ -205,13 +205,25 @@ fn script_or_spec_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool
         return content.contains("theorem ") || content.contains("lemma ");
     }
     let file_stem = rel_path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
-    content.contains("assert ")
+    if content.contains("assert ")
         || content.contains("test_")
         || dir_has_test_mentioning(
             &root.join("tests"),
             file_stem,
             &["sh", "rs", "py", "js", "ts"],
         )
+    {
+        return true;
+    }
+    if let Ok(entries) = fs::read_dir(root.join("crates")) {
+        for entry in entries.flatten() {
+            let crate_tests = entry.path().join("tests");
+            if dir_has_test_mentioning(&crate_tests, file_stem, &["sh", "rs", "py", "js", "ts"]) {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 fn mobile_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {

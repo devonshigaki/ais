@@ -87,8 +87,17 @@ impl SchemaCatalog {
                 }
                 let path = entry.path();
                 let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+                let rel_path = path.strip_prefix(root).unwrap_or(path);
+                if ext != "sql" && is_bleed_skipped_path(rel_path, &["rs", "ts", "js", "py"], &[]) {
+                    continue;
+                }
                 if matches!(ext, "sql" | "rs" | "ts" | "js" | "py") {
-                    if let Ok(content) = std::fs::read_to_string(path) {
+                    if let Ok(raw_content) = std::fs::read_to_string(path) {
+                        let content = if ext == "rs" {
+                            crate::ast::strip_cfg_test_blocks(&raw_content)
+                        } else {
+                            raw_content
+                        };
                         Self::extract_tables_from_content(path, &content, &mut tables);
                     }
                 }
@@ -1103,6 +1112,8 @@ fn select_has_owner_or_scope_guard(
     after_stmt.contains("WHERE ")
         || after_stmt.contains("WHERE_CLAUSE")
         || after_stmt.contains("PUSH_STR(\" WHERE")
+        || snippet_upper.contains("{WHERE_CLAUSE}")
+        || context.to_uppercase().contains("WHERE_CLAUSE")
 }
 
 /// Scans a single Rust source string for unscoped `SELECT ... FROM <multi_tenant_table>` queries.
@@ -1197,7 +1208,12 @@ pub fn scan_sql_select_bleed(
             continue;
         }
         let path_low = rel_path.to_string_lossy().to_lowercase();
-        if !path_low.contains("adapters/src/db/") && !path_low.contains("mcp/src/db/") {
+        let is_shared_store_module = path_low.contains("adapters/src/db/")
+            || path_low.contains("mcp/src/db/")
+            || path_low.ends_with("/outbox.rs")
+            || path_low.ends_with("/cell_store.rs")
+            || path_low.ends_with("/ai_gsd.rs");
+        if !is_shared_store_module {
             continue;
         }
         if let Some(content) = read_prod_content(root, rel_path) {

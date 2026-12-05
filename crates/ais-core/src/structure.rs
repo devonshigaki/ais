@@ -668,7 +668,11 @@ pub fn check_unauthorized_scripts(root: &Path, findings: &mut Vec<Finding>) -> u
             let fname = entry.file_name().to_str().unwrap_or("");
             let is_container_or_k3s_hook = matches!(
                 fname,
-                "entrypoint.sh" | "user-patches.sh" | "k3s-killall.sh" | "k3s-uninstall.sh"
+                "entrypoint.sh"
+                    | "finalize.sh"
+                    | "user-patches.sh"
+                    | "k3s-killall.sh"
+                    | "k3s-uninstall.sh"
             );
             let is_shell_allowlisted =
                 crate::pallets::is_manifest_excluded(root, entry.path(), shell_allow.as_ref());

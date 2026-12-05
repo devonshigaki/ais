@@ -248,6 +248,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext::check_dtc_134_v50_oauth_revocation_social_health_eslint_and_dedup(),
         probes_core_ext::check_dtc_135_v51_bandit_cdf_ddia_sqlite_wal_retry_after_and_workspace_parity(),
         probes_core_ext::check_dtc_136_v53_report_drain_bandit_overlap_dockerignore_mw_dlq_and_reconciler_totality(),
+        probes_core_ext::check_dtc_137_v55_two_stage_fdr_outbox_attempts_ssot_bleed_and_js_lex(),
     ] {
         report.record(dtc);
     }
@@ -293,6 +294,8 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_sovereign_srv::check_dtc_srv_037(),
             pallet_sovereign_srv::check_dtc_srv_038(),
             pallet_sovereign_srv::check_dtc_srv_039(),
+            pallet_sovereign_srv::check_dtc_srv_040(),
+            pallet_sovereign_srv::check_dtc_srv_041(),
         ] {
             report.record(dtc);
         }

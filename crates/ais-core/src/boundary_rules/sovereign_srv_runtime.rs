@@ -492,6 +492,7 @@ fn check_srv_capsule_and_closed_world(
         "infra/cloudflare/failover-worker.js"
             | "infra/cloudflare/failover-worker.test.mjs"
             | "infra/gcp-libsql-standby/entrypoint.sh"
+            | "infra/meet/jibri/finalize.sh"
             | "infra/mail/user-patches.sh"
             | "infra/mail/roundcube/mta-sts.php"
             | "infra/mail/roundcube/config/zz-freshcredit.inc.php"

@@ -364,6 +364,12 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("TOCTOU-")
         || rule_code.starts_with("HTTP-BOUND")
         || rule_code.starts_with("HTTP-WIRE-")
+        || rule_code.starts_with("VAULT-UNSEAL-PROM-")
+        || rule_code.starts_with("SRV-HOST-CONFIG-FULL-")
+        || rule_code.starts_with("SRV-INFRA-SHELL-")
+        || rule_code.starts_with("HTTP-ALERT-BRIDGE-")
+        || rule_code.starts_with("MEET-RECORDINGS-SUBDIR-")
+        || rule_code.starts_with("DR-COLD-CONFIG-")
         || rule_code.starts_with("SSRF-")
         || rule_code.starts_with("HTTP-NO-UNBOUNDED-")
         || rule_code.starts_with("OAUTH-")
@@ -969,6 +975,11 @@ mod tests {
             "WEB-MIDDLEWARE-REQID-SANITIZE-AND-FORWARD-001",
             "SQL-DLQ-IDENTIFIER-ALLOWLIST-AND-PARAM-INTERVAL-001",
             "AIS-RECONCILER-SOURCE-TOTALITY-002",
+            "STAT-BY-FDR-ADAPTIVE-PERM-AND-STRICT-FMT-001",
+            "DDIA-OUTBOX-PUBLISHING-ATTEMPTS-AND-CRM-RECONCILE-001",
+            "WEB-SHARED-FORM-SCHEMA-SSOT-AND-CI-GATE-001",
+            "AIS-COVERAGE-BLEED-SELECT-AND-CATALOG-HYGIENE-001",
+            "AIS-JS-TS-LEX-COMMENT-STRIP-PARITY-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

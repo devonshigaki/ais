@@ -6023,3 +6023,84 @@ pub(crate) fn check_dtc_136_v53_report_drain_bandit_overlap_dockerignore_mw_dlq_
         "One or more AIS v5.3 watchmen or HOLD-V41 holdouts failed",
     )
 }
+
+pub(crate) fn check_dtc_137_v55_two_stage_fdr_outbox_attempts_ssot_bleed_and_js_lex(
+) -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use std::collections::BTreeSet;
+    let core_pallets = BTreeSet::from([PalletKind::Core]);
+    let root = Path::new(".");
+
+    let stat_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("crates/agent-service/src/sweeps_ext.rs"),
+        "fn phipson_smyth_platform_pvals() { const PERMS: usize = 1999; }\n",
+        &core_pallets,
+    );
+    let outbox_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("crates/agent-core/src/outbox.rs"),
+        "pub fn claim_due_jobs(&self) { let q = \"UPDATE publish_outbox SET status='Publishing', updated_at=?3\"; }\n",
+        &core_pallets,
+    );
+    let web_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("zaplit-com/app/api/submit-form/route.ts"),
+        "const contactFormSchema = z.object({});\n",
+        &core_pallets,
+    );
+    let bleed_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("crates/ais-core/src/coverage_bleed.rs"),
+        "pub fn scan_sql_select_bleed() { if !path_low.contains(\"adapters/src/db/\") { continue; } }\n",
+        &core_pallets,
+    );
+    let ast_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("crates/ais-core/src/ast.rs"),
+        "pub fn strip_cfg_test_blocks(c: &str) -> String { c.to_string() }\n",
+        &core_pallets,
+    );
+    let tiers_ok = classify_rule_tier("STAT-BY-FDR-ADAPTIVE-PERM-AND-STRICT-FMT-001")
+        == RulePriorityTier::DataIntegrityAndDDIA
+        && classify_rule_tier("DDIA-OUTBOX-PUBLISHING-ATTEMPTS-AND-CRM-RECONCILE-001")
+            == RulePriorityTier::DataIntegrityAndDDIA
+        && classify_rule_tier("WEB-SHARED-FORM-SCHEMA-SSOT-AND-CI-GATE-001")
+            == RulePriorityTier::SecurityAndPrivacy
+        && classify_rule_tier("AIS-COVERAGE-BLEED-SELECT-AND-CATALOG-HYGIENE-001")
+            == RulePriorityTier::SecurityAndPrivacy
+        && classify_rule_tier("AIS-JS-TS-LEX-COMMENT-STRIP-PARITY-001")
+            == RulePriorityTier::SecurityAndPrivacy;
+
+    let (tp, total, _depth, _missed) =
+        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(55);
+
+    let pass = stat_bad
+        .iter()
+        .any(|f| f.rule_code == "STAT-BY-FDR-ADAPTIVE-PERM-AND-STRICT-FMT-001")
+        && outbox_bad
+            .iter()
+            .any(|f| f.rule_code == "DDIA-OUTBOX-PUBLISHING-ATTEMPTS-AND-CRM-RECONCILE-001")
+        && web_bad
+            .iter()
+            .any(|f| f.rule_code == "WEB-SHARED-FORM-SCHEMA-SSOT-AND-CI-GATE-001")
+        && bleed_bad
+            .iter()
+            .any(|f| f.rule_code == "AIS-COVERAGE-BLEED-SELECT-AND-CATALOG-HYGIENE-001")
+        && ast_bad
+            .iter()
+            .any(|f| f.rule_code == "AIS-JS-TS-LEX-COMMENT-STRIP-PARITY-001")
+        && tiers_ok
+        && tp == total
+        && total >= 140;
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-137",
+        "AIS v5.5 Two-Stage BY-FDR, Outbox Stale-Publishing & CRM Reconcile, Form Schema SSOT, Coverage-Bleed SELECT & JS/TS Comment Lexer Watchman",
+        "Asserts all 5 AIS v5.5 rules, reconciler tier classification, and 100% HOLD-V44 compositional holdout catch rate",
+        pass,
+        "AIS v5.5 two-stage BY-FDR/outbox/form-SSOT/coverage-bleed/JS-lexer watchmen and HOLD-V44 holdouts verified",
+        "One or more AIS v5.5 watchmen or HOLD-V44 holdouts failed",
+    )
+}

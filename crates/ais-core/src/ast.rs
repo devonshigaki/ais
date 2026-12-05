@@ -1169,6 +1169,88 @@ pub fn scan_tree_sitter_structural_violations(content: &str) -> Vec<AstPatternVi
     violations
 }
 
+/// Strip JS/TS/JSX/TSX `//` and `/* ... */` comments while preserving `'...'`, `"..."`,
+/// template literals `` `...` `` (including URLs like `"https://..."`), and `\n` line counts.
+pub fn strip_js_ts_comments_quote_aware(content: &str) -> String {
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum LexMode {
+        Code,
+        SingleQuote,
+        DoubleQuote,
+        Template,
+        LineComment,
+        BlockComment,
+    }
+    let bytes = content.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut mode = LexMode::Code;
+    let mut escaped = false;
+    let mut i = 0usize;
+    while i < bytes.len() {
+        let b = bytes[i];
+        match mode {
+            LexMode::Code => {
+                if b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
+                    mode = LexMode::LineComment;
+                    i += 2;
+                    continue;
+                }
+                if b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'*' {
+                    mode = LexMode::BlockComment;
+                    i += 2;
+                    continue;
+                }
+                if b == b'\'' {
+                    mode = LexMode::SingleQuote;
+                    escaped = false;
+                } else if b == b'"' {
+                    mode = LexMode::DoubleQuote;
+                    escaped = false;
+                } else if b == b'`' {
+                    mode = LexMode::Template;
+                    escaped = false;
+                }
+                out.push(b);
+                i += 1;
+            }
+            LexMode::SingleQuote | LexMode::DoubleQuote | LexMode::Template => {
+                out.push(b);
+                if escaped {
+                    escaped = false;
+                } else if b == b'\\' {
+                    escaped = true;
+                } else if (mode == LexMode::SingleQuote && b == b'\'')
+                    || (mode == LexMode::DoubleQuote && b == b'"')
+                    || (mode == LexMode::Template && b == b'`')
+                {
+                    mode = LexMode::Code;
+                }
+                i += 1;
+            }
+            LexMode::LineComment => {
+                if b == b'\n' {
+                    out.push(b'\n');
+                    mode = LexMode::Code;
+                }
+                i += 1;
+            }
+            LexMode::BlockComment => {
+                if b == b'*' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
+                    out.push(b' ');
+                    mode = LexMode::Code;
+                    i += 2;
+                    continue;
+                }
+                if b == b'\n' {
+                    out.push(b'\n');
+                }
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8(out).unwrap_or_else(|_| content.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1331,5 +1413,16 @@ pub fn prod_after() -> i32 { 42 }
         assert!(stripped.contains("pub fn prod_after"));
         assert!(!stripped.contains("lexer_edge_cases"));
         assert!(!stripped.contains("_two_hash"));
+    }
+
+    #[test]
+    fn test_strip_js_ts_comments_quote_aware_preserves_urls_and_lines() {
+        let src = "const u = \"https://example.com//keep\"; // drop line comment\n/* multi\nline */\nconst t = `http://x/*keep*/`;\nconst ok = true;\n";
+        let stripped = strip_js_ts_comments_quote_aware(src);
+        assert!(stripped.contains("https://example.com//keep"));
+        assert!(stripped.contains("http://x/*keep*/"));
+        assert!(!stripped.contains("drop line comment"));
+        assert!(!stripped.contains("multi"));
+        assert_eq!(stripped.lines().count(), src.lines().count());
     }
 }
