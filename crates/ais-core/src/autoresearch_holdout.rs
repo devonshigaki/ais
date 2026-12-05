@@ -2056,6 +2056,41 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             &core_pallets,
             CompositionalEvasionOp::RelocatedPath,
         ),
+        (
+            "HOLD-V50-NETNS-RAW-PID-OPEN",
+            "holdout_r62_vault_http.rs",
+            "fn enter_netns(pid: u32) { let _ = format!(\"/proc/{pid}/ns/net\"); }\n",
+            &srv_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V50-RAFT-TAR-FALLBACK",
+            "holdout_r62_backup.rs",
+            "fn backup_k3s_and_vault() { let _ = \"tar vault fallback\"; }\n",
+            &srv_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V50-VERIFY-ENTITY-PG-FALLBACK",
+            "holdout_r62_workloads.rs",
+            "pub fn check_postgres_parity() -> bool { let _ = x.unwrap_or((\"freshcredit-com\", p, \"twenty\")); true }\n",
+            &srv_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V50-RPO-SILENT-PG-SKIP",
+            "holdout_r62_rpo.rs",
+            "fn sync_rpo_postgres() { if ready { dump_and_encrypt_pg(); } }\n",
+            &srv_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V50-PROM-RAPL-TYPO",
+            "holdout_r62_prom.yaml",
+            "expr: shigaki_hw_rapl_pkg_watts >= 25\n",
+            &srv_pallets,
+            CompositionalEvasionOp::RelocatedPath,
+        ),
     ];
 
     let mut tp = 0usize;
@@ -2389,6 +2424,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V49-STRIPE-NO-STATUS-FILTER" => "STRIPE-CURRENCY-STATUS-PAGINATION-001",
             "HOLD-V49-EDGE-503-DROP-ZAPLIT-WEBHOOK" => "EDGE-MULTI-ENTITY-WEBHOOK-PARITY-001",
             "HOLD-V49-BLEED-SILENT-SYMBOL-DROP" => "AIS-COVERAGE-BLEED-SYMBOL-SAMPLES-001",
+            "HOLD-V50-NETNS-RAW-PID-OPEN" => "VAULT-NETNS-FD-ATTEST-NO-PID-TOCTOU-001",
+            "HOLD-V50-RAFT-TAR-FALLBACK" => "DR-VAULT-RAFT-SNAPSHOT-FAIL-CLOSED-001",
+            "HOLD-V50-VERIFY-ENTITY-PG-FALLBACK" => "SRV-VERIFY-ALL-ENTITY-PG-NO-SAT-FALLBACK-001",
+            "HOLD-V50-RPO-SILENT-PG-SKIP" => "DR-RPO-ENTITY-LSN-AND-FAIL-CLOSED-001",
+            "HOLD-V50-PROM-RAPL-TYPO" => "PROM-ALERT-EMITTED-METRIC-BIJECTION-001",
             _ => "",
         };
         let _ = op;
