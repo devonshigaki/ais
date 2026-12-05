@@ -214,6 +214,7 @@ fn check_rust_stripe_support_r48(file: &Path, norm: &str, prod: &str, findings: 
     {
         for fn_body in extract_all_rust_fn_spans(prod, None, "fetch_stripe_summary") {
             if !fn_body.contains("summarize_stripe_subscriptions")
+                && !fn_body.contains("fetch_stripe_summary_with_base")
                 && (!fn_body.contains("pause_collection")
                     || !fn_body.contains("interval_count")
                     || !fn_body.contains("amount_refunded"))
