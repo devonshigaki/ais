@@ -1986,6 +1986,48 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             &srv_pallets,
             CompositionalEvasionOp::StripTargetFnGuard,
         ),
+        (
+            "HOLD-V48-LEGACY-N8N-OPT-PATH",
+            "holdout_r60_legacy.sh",
+            "#!/bin/bash\nmkdir -p /opt/n8n/backups\n",
+            &core_pallets,
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V48-ROOT-PKG-SPLIT-OVERRIDES",
+            "holdout_r60_root_pkg.json",
+            "{\"workspaces\":[\"zaplit-com\"],\"scripts\":{\"typecheck\":\"pnpm typecheck:com\",\"lint\":\"pnpm lint:com\"},\"pnpm\":{\"overrides\":{}}}\n",
+            &core_pallets,
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V48-RFC8601-NO-VERSION-PARSE",
+            "holdout_r60_mail.rs",
+            "fn parse_auth_results_clauses(h: &str) -> Option<Vec<()>> { let serv = parts.next()?.trim(); Some(vec![]) }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V48-BYFDR-EMPTY-SIMPLEX-DROP",
+            "holdout_r60_stat.rs",
+            "fn compute_martingale_simplex_pvals() { if total_y <= 0.0 || rows.len() < 8 { return; } }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V48-AGREEMENTS-POST-NONCE-WAKE",
+            "holdout_r60_webhook.rs",
+            "async fn webhook_agreements_request() { let _ = verify_agreements_webhook_attested(); let _ = wake_satellite_blocking().await; }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V48-CONTACT-MISSING-NOSTORE",
+            "holdout_r60_contact.ts",
+            "const s = z.object({ website: z.string().max(256).optional() }); export async function POST() { return NextResponse.json({ ok: true }); }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
     ];
 
     let mut tp = 0usize;
@@ -2309,6 +2351,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V47-NETNS-NO-DEADLINE" => "HTTP-NETNS-MONOTONIC-DEADLINE-001",
             "HOLD-V47-UPS-LOWBATT-SINGLE-PG" => "SRV-UPS-LOWBATT-ALL-PG-CHECKPOINT-001",
             "HOLD-V47-VERIFY-NO-ENTITY-WAL" => "SRV-VERIFY-ENTITY-WAL-AND-ROTATE-TIMER-001",
+            "HOLD-V48-LEGACY-N8N-OPT-PATH" => "CLEAN-SEP-NO-LEGACY-N8N-HESTIA-001",
+            "HOLD-V48-ROOT-PKG-SPLIT-OVERRIDES" => "PNPM-WORKSPACE-BUILD-AND-CI-PARITY-001",
+            "HOLD-V48-RFC8601-NO-VERSION-PARSE" => "MAIL-RFC8601-VERSION-AND-NORESULT-001",
+            "HOLD-V48-BYFDR-EMPTY-SIMPLEX-DROP" => "STAT-BY-FDR-PREOUTCOME-FAMILY-INVARIANCE-001",
+            "HOLD-V48-AGREEMENTS-POST-NONCE-WAKE" => "WEBHOOK-PRE-EFFECT-GATE-AND-XFF-CGNAT-001",
+            "HOLD-V48-CONTACT-MISSING-NOSTORE" => "WEB-CONTACT-BOUNDED-SCHEMA-AND-NOSTORE-001",
             _ => "",
         };
         let _ = op;
