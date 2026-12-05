@@ -366,6 +366,8 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("HTTP-WIRE-")
         || rule_code.starts_with("VAULT-UNSEAL-PROM-")
         || rule_code.starts_with("VAULT-LOGROTATE-")
+        || rule_code.starts_with("VAULT-NETNS-")
+        || rule_code.starts_with("HTTP-NETNS-")
         || rule_code.starts_with("SRV-HOST-CONFIG-FULL-")
         || rule_code.starts_with("SRV-INFRA-SHELL-")
         || rule_code.starts_with("HTTP-ALERT-BRIDGE-")
@@ -444,6 +446,7 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("SRV-PROMOTER-")
         || rule_code.starts_with("SRV-SYSTEMD-")
         || rule_code.starts_with("SRV-UPS-")
+        || rule_code.starts_with("SRV-VERIFY-")
         || rule_code.starts_with("SRV-WAL-")
         || rule_code.starts_with("SRV-WEB-")
         || rule_code.starts_with("SRV-ENTITY-")
@@ -989,6 +992,10 @@ mod tests {
             "K8S-DOCKER-CRI-IMAGE-VOLUME-EMPTYDIR-001",
             "VAULT-LOGROTATE-SIGHUP-NONROOT-DAC-001",
             "SRV-PROMOTER-DUMP-AND-PG-HEALTH-001",
+            "VAULT-NETNS-PROC-MOUNTINFO-ATTEST-001",
+            "HTTP-NETNS-MONOTONIC-DEADLINE-001",
+            "SRV-UPS-LOWBATT-ALL-PG-CHECKPOINT-001",
+            "SRV-VERIFY-ENTITY-WAL-AND-ROTATE-TIMER-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

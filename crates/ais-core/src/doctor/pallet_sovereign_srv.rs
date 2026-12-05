@@ -1724,3 +1724,51 @@ pub(super) fn check_dtc_srv_042() -> DiagnosticTroubleCode {
         "One or more Round-58 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_043() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let proc_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/vault_http.rs"),
+        "pub fn find_process_pid_by_comm_and_arg(c: &str, a: &str) -> Option<u32> { let _ = (\"/proc\", \"comm\"); None }\n",
+        &srv_pallets,
+    );
+    let netns_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/vault_http.rs"),
+        "pub fn http_request_in_pod_netns() { let _ = stream.read(&mut buf); }\n",
+        &srv_pallets,
+    );
+    let ups_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/host_ops.rs"),
+        "pub fn run_ups_notify(args: &[String]) -> bool { let _ = (\"lowbatt_halt\", \"deploy/satellite-postgres\", \"sovereign-sd.service\", \"load_shedding\"); true }\n",
+        &srv_pallets,
+    );
+    let ver_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/verify/security.rs"),
+        "fn check_dr_status_and_mirrors(errs: &mut Vec<String>) { let _ = (\"wal-stream-push.service\", \"rpo-hourly-db.service\", \"pg_wal_shipped.list\"); }\n",
+        &srv_pallets,
+    );
+    let pass = proc_bad
+        .iter()
+        .any(|f| f.rule_code == "VAULT-NETNS-PROC-MOUNTINFO-ATTEST-001")
+        && netns_bad
+            .iter()
+            .any(|f| f.rule_code == "HTTP-NETNS-MONOTONIC-DEADLINE-001")
+        && ups_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-UPS-LOWBATT-ALL-PG-CHECKPOINT-001")
+        && ver_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-VERIFY-ENTITY-WAL-AND-ROTATE-TIMER-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-043",
+        "[sovereign-srv] Pod Procfs Mountinfo Attestation, Netns Monotonic Deadline, All-PG Lowbatt Checkpoint & Entity WAL/Rotate Verifier Watchman",
+        "Asserts VAULT-NETNS-PROC-MOUNTINFO-ATTEST-001, HTTP-NETNS-MONOTONIC-DEADLINE-001, SRV-UPS-LOWBATT-ALL-PG-CHECKPOINT-001 & SRV-VERIFY-ENTITY-WAL-AND-ROTATE-TIMER-001",
+        pass,
+        "All Round-59 SovereignSrv procfs-attest/netns-deadline/ups-checkpoint/entity-wal watchmen verified",
+        "One or more Round-59 SovereignSrv watchmen blind",
+    )
+}

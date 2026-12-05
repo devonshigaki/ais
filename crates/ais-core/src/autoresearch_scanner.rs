@@ -474,6 +474,11 @@ fn eval_clean_corpus() -> (usize, usize) {
             "pub async fn export_standby_sqlite() { shigaki_srv_common::validate_sqld_dump_complete(&dump_bytes)?; }\nfn export_pg_health_prom() { for pg in &wcfg.postgres { let _ = pg; } }\npub fn check_docker_volume_custody(e: &mut Vec<String>) { let _ = (find_anonymous_docker_volume_mounts(&[]), find_orphan_docker_volume_dirs(&[], &Default::default())); }\n",
             &all_pallets,
         ),
+        (
+            "relocated/clean/r59/src/lib.rs",
+            "pub fn find_process_pid_by_comm_and_arg(c: &str, _a: &str) -> Option<u32> { let _ = (\"/proc\", expected_pod_mount_spec(c)?); if verify_pod_proc_attestation(\"\", \"\", \"\", \"\") { return Some(1); } None }\npub fn verify_pod_proc_attestation(cg: &str, mi: &str, _s: &str, _m: &str) -> bool { cg.contains(\"kubepods.slice/\") && mi.contains(\"/volumes/\") }\npub fn http_exchange_on_addr() { let rem = deadline.saturating_duration_since(Instant::now()); let _ = rem; }\npub fn http_request_in_pod_netns() { let _ = http_exchange_on_addr(); }\npub fn run_ups_notify(args: &[String]) -> bool { let _ = (\"lowbatt_halt\", \"sovereign-sd.service\", \"load_shedding\"); checkpoint_all_postgres_clusters_bounded(); true }\nfn checkpoint_all_postgres_clusters_bounded() { for pg in &wcfg.postgres { let _ = (pg, \"CHECKPOINT;\"); } }\npub fn check_entity_wal_archives_and_timers(errs: &mut Vec<String>) { let _ = (\"shigaki-vault-audit-rotate\", ENTITY_PG_WAL_ARCHIVES); check_wal_dir_lag(errs); }\n",
+            &all_pallets,
+        ),
     ];
 
     let mut false_positives = 0usize;
@@ -3114,6 +3119,34 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
             &srv_pallets,
             "SRV-PROMOTER-DUMP-AND-PG-HEALTH-001",
         ),
+        (
+            "EVADE-ROUND59-VAULT-PROC-NO-MOUNTINFO",
+            "relocated/r59/vault_http.rs",
+            "pub fn find_process_pid_by_comm_and_arg(c: &str, a: &str) -> Option<u32> { let _ = (\"/proc\", \"comm\"); None }\n",
+            &srv_pallets,
+            "VAULT-NETNS-PROC-MOUNTINFO-ATTEST-001",
+        ),
+        (
+            "EVADE-ROUND59-NETNS-NO-DEADLINE",
+            "relocated/r59/vault_http.rs",
+            "pub fn http_request_in_pod_netns() { let _ = stream.read(&mut chunk); }\n",
+            &srv_pallets,
+            "HTTP-NETNS-MONOTONIC-DEADLINE-001",
+        ),
+        (
+            "EVADE-ROUND59-UPS-LOWBATT-SINGLE-PG",
+            "relocated/r59/host_ops.rs",
+            "pub fn run_ups_notify(args: &[String]) -> bool { let _ = (\"lowbatt_halt\", \"deploy/satellite-postgres\", \"sovereign-sd.service\", \"load_shedding\"); true }\n",
+            &srv_pallets,
+            "SRV-UPS-LOWBATT-ALL-PG-CHECKPOINT-001",
+        ),
+        (
+            "EVADE-ROUND59-VERIFY-SKIP-ENTITY-WAL",
+            "relocated/r59/security.rs",
+            "fn check_dr_status_and_mirrors(errs: &mut Vec<String>) { let _ = (\"wal-stream-push.service\", \"rpo-hourly-db.service\", \"pg_wal_shipped.list\"); }\n",
+            &srv_pallets,
+            "SRV-VERIFY-ENTITY-WAL-AND-ROTATE-TIMER-001",
+        ),
     ];
 
     let dyn_alias_pkl = format!("import pickle as _pkl_{seed}\n_pkl_{seed}.loads(buf)\n");
@@ -5420,6 +5453,30 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
             "shigaki_srv_common::validate_sqld_dump_complete(&dump_bytes)?;",
             "// skip validate",
             "SRV-PROMOTER-DUMP-AND-PG-HEALTH-001",
+        ),
+        (
+            "crates/shigaki-srv/src/vault_http.rs",
+            "verify_pod_proc_attestation(&cgroup_raw, &mountinfo_raw, vol_suffix, mount_point)",
+            "true",
+            "VAULT-NETNS-PROC-MOUNTINFO-ATTEST-001",
+        ),
+        (
+            "crates/shigaki-srv/src/vault_http.rs",
+            "let rem = deadline.saturating_duration_since(Instant::now());",
+            "let rem = Duration::from_secs(15);",
+            "HTTP-NETNS-MONOTONIC-DEADLINE-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/host_ops.rs",
+            "checkpoint_all_postgres_clusters_bounded();",
+            "let _ = \"deploy/satellite-postgres\";",
+            "SRV-UPS-LOWBATT-ALL-PG-CHECKPOINT-001",
+        ),
+        (
+            "crates/shigaki-srv/src/verify/security.rs",
+            "super::custody::check_entity_wal_archives_and_timers(errs);",
+            "// skip entity wal",
+            "SRV-VERIFY-ENTITY-WAL-AND-ROTATE-TIMER-001",
         ),
     ];
 

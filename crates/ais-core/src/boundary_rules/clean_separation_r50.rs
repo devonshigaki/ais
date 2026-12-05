@@ -1,4 +1,7 @@
-use super::{extract_all_rust_fn_spans, make_finding, strip_rust_line_comments_quote_aware};
+use super::{
+    extract_all_rust_fn_spans, make_finding, should_skip_round_rule_path,
+    strip_rust_tests_and_comments,
+};
 use crate::findings::{Finding, Severity};
 use crate::pallets::PalletKind;
 use std::collections::BTreeSet;
@@ -12,12 +15,7 @@ pub(super) fn check_round50_rules(
     findings: &mut Vec<Finding>,
 ) {
     let norm = rel_str.replace('\\', "/");
-    if norm.contains("compliance/rules/")
-        || norm.contains("xtask/src/compliance/")
-        || norm.contains("autoresearch-harness/")
-        || norm.contains("boundary_rules/")
-        || norm.contains("doctor/")
-    {
+    if should_skip_round_rule_path(&norm) {
         return;
     }
 
@@ -28,8 +26,7 @@ pub(super) fn check_round50_rules(
     if !norm.ends_with(".rs") {
         return;
     }
-    let no_cfg_test = crate::ast::strip_cfg_test_blocks(content);
-    let prod = strip_rust_line_comments_quote_aware(&no_cfg_test);
+    let prod = strip_rust_tests_and_comments(content);
     check_rust_r50(file, &norm, &prod, findings);
 }
 

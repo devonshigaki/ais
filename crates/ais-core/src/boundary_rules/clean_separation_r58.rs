@@ -155,13 +155,30 @@ fn check_rust_r58(file: &Path, prod: &str, findings: &mut Vec<Finding>) {
     }
 
     for fn_body in extract_all_rust_fn_spans(prod, None, "check_docker_volume_custody") {
+        let delegates = fn_body.contains("evaluate_docker_volume_custody");
+        if !delegates
+            && (!fn_body.contains("find_anonymous_docker_volume_mounts")
+                || !fn_body.contains("find_orphan_docker_volume_dirs"))
+        {
+            findings.push(make_finding(
+                "K8S-DOCKER-CRI-IMAGE-VOLUME-EMPTYDIR-001",
+                Severity::High,
+                "check_docker_volume_custody must check both anonymous Type=volume mounts and unreferenced volume directories",
+                file.to_path_buf(),
+                1,
+            ));
+            break;
+        }
+    }
+
+    for fn_body in extract_all_rust_fn_spans(prod, None, "evaluate_docker_volume_custody") {
         if !fn_body.contains("find_anonymous_docker_volume_mounts")
             || !fn_body.contains("find_orphan_docker_volume_dirs")
         {
             findings.push(make_finding(
                 "K8S-DOCKER-CRI-IMAGE-VOLUME-EMPTYDIR-001",
                 Severity::High,
-                "check_docker_volume_custody must check both anonymous Type=volume mounts and unreferenced volume directories",
+                "evaluate_docker_volume_custody must check both anonymous Type=volume mounts and unreferenced volume directories",
                 file.to_path_buf(),
                 1,
             ));

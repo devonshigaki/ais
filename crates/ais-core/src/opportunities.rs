@@ -20,6 +20,40 @@ use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
+struct DisjointSet {
+    parent: Vec<usize>,
+}
+
+impl DisjointSet {
+    fn new(n: usize) -> Self {
+        Self {
+            parent: (0..n).collect(),
+        }
+    }
+
+    fn find(&mut self, i: usize) -> usize {
+        if self.parent[i] == i {
+            i
+        } else {
+            let p = self.parent[i];
+            self.parent[i] = self.find(p);
+            self.parent[i]
+        }
+    }
+
+    fn union(&mut self, i: usize, j: usize) {
+        let ri = self.find(i);
+        let rj = self.find(j);
+        if ri != rj {
+            if ri < rj {
+                self.parent[rj] = ri;
+            } else {
+                self.parent[ri] = rj;
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum OpportunityCategory {
     ArchitectureConsolidation,
@@ -782,38 +816,7 @@ pub fn scan_clone_consolidation_opportunities(
         fn_loc_map.insert((fp.file.as_path(), fp.name.as_str(), fp.line), fp.loc);
     }
 
-    struct Dsu {
-        parent: Vec<usize>,
-    }
-    impl Dsu {
-        fn new(n: usize) -> Self {
-            Self {
-                parent: (0..n).collect(),
-            }
-        }
-        fn find(&mut self, i: usize) -> usize {
-            if self.parent[i] == i {
-                i
-            } else {
-                let p = self.parent[i];
-                self.parent[i] = self.find(p);
-                self.parent[i]
-            }
-        }
-        fn union(&mut self, i: usize, j: usize) {
-            let ri = self.find(i);
-            let rj = self.find(j);
-            if ri != rj {
-                if ri < rj {
-                    self.parent[rj] = ri;
-                } else {
-                    self.parent[ri] = rj;
-                }
-            }
-        }
-    }
-
-    let mut dsu = Dsu::new(id_to_fn.len());
+    let mut dsu = DisjointSet::new(id_to_fn.len());
     for dup in &non_trivial_dups {
         let key_a = (dup.file_a.as_path(), dup.function_a.as_str(), dup.line_a);
         let key_b = (dup.file_b.as_path(), dup.function_b.as_str(), dup.line_b);
@@ -1199,38 +1202,7 @@ pub fn scan_handler_clustering_opportunities(
             let _ = (id_a, id_b);
         }
 
-        struct HandlerDsu {
-            parent: Vec<usize>,
-        }
-        impl HandlerDsu {
-            fn new(n: usize) -> Self {
-                Self {
-                    parent: (0..n).collect(),
-                }
-            }
-            fn find(&mut self, i: usize) -> usize {
-                if self.parent[i] == i {
-                    i
-                } else {
-                    let p = self.parent[i];
-                    self.parent[i] = self.find(p);
-                    self.parent[i]
-                }
-            }
-            fn union(&mut self, i: usize, j: usize) {
-                let ri = self.find(i);
-                let rj = self.find(j);
-                if ri != rj {
-                    if ri < rj {
-                        self.parent[rj] = ri;
-                    } else {
-                        self.parent[ri] = rj;
-                    }
-                }
-            }
-        }
-
-        let mut dsu = HandlerDsu::new(id_to_fn.len());
+        let mut dsu = DisjointSet::new(id_to_fn.len());
         for dup in &filtered_dups {
             let key_a = (dup.file_a.as_path(), dup.function_a.as_str(), dup.line_a);
             let key_b = (dup.file_b.as_path(), dup.function_b.as_str(), dup.line_b);

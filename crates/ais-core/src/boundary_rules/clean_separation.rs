@@ -92,6 +92,8 @@ mod clean_separation_r56;
 mod clean_separation_r57;
 #[path = "clean_separation_r58.rs"]
 mod clean_separation_r58;
+#[path = "clean_separation_r59.rs"]
+mod clean_separation_r59;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -198,6 +200,7 @@ pub(super) fn check_all(
     clean_separation_r56::check_round56_rules(file, rel_str, content, pallets, findings);
     clean_separation_r57::check_round57_rules(file, rel_str, content, pallets, findings);
     clean_separation_r58::check_round58_rules(file, rel_str, content, pallets, findings);
+    clean_separation_r59::check_round59_rules(file, rel_str, content, pallets, findings);
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
         check_commercial_cargo_dag(file, rel_str, content, findings);
