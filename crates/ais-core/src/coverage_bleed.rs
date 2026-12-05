@@ -54,52 +54,33 @@ impl SchemaCatalog {
         let mut tables = BTreeMap::new();
         let inv = crate::structure::WorkspaceInventory::discover(root);
         let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
-        let scan_roots = if !inv.source_roots.is_empty() {
-            inv.source_roots
-        } else {
-            vec![root.to_path_buf()]
-        };
-
-        for s_dir in &scan_roots {
-            if !s_dir.exists() {
+        for abs_path in inv.collect_canonical_files(root) {
+            let rel_path = abs_path.strip_prefix(root).unwrap_or(&abs_path);
+            if rel_path.components().any(|c| {
+                crate::structure::is_ignored_directory_name(&c.as_os_str().to_string_lossy())
+            }) || crate::pallets::is_manifest_excluded(
+                root,
+                &abs_path,
+                manifest_excludes.as_ref(),
+            ) {
                 continue;
             }
-            for entry in walkdir::WalkDir::new(s_dir)
-                .into_iter()
-                .filter_entry(|e| {
-                    if e.file_type().is_dir()
-                        && crate::structure::is_ignored_directory_name(
-                            &e.file_name().to_string_lossy(),
-                        )
-                    {
-                        return false;
-                    }
-                    !crate::pallets::is_manifest_excluded(
-                        root,
-                        e.path(),
-                        manifest_excludes.as_ref(),
-                    )
-                })
-                .flatten()
-            {
-                if !entry.file_type().is_file() {
-                    continue;
-                }
-                let path = entry.path();
-                let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-                let rel_path = path.strip_prefix(root).unwrap_or(path);
-                if ext != "sql" && is_bleed_skipped_path(rel_path, &["rs", "ts", "js", "py"], &[]) {
-                    continue;
-                }
-                if matches!(ext, "sql" | "rs" | "ts" | "js" | "py") {
-                    if let Ok(raw_content) = std::fs::read_to_string(path) {
-                        let content = if ext == "rs" {
-                            crate::ast::strip_cfg_test_blocks(&raw_content)
-                        } else {
-                            raw_content
-                        };
-                        Self::extract_tables_from_content(path, &content, &mut tables);
-                    }
+            let path_low = rel_path.to_string_lossy().to_lowercase();
+            if path_low.contains("scanner_canaries") {
+                continue;
+            }
+            let ext = abs_path.extension().and_then(|e| e.to_str()).unwrap_or("");
+            if ext != "sql" && is_bleed_skipped_path(rel_path, &["rs", "ts", "js", "py"], &[]) {
+                continue;
+            }
+            if matches!(ext, "sql" | "rs" | "ts" | "js" | "py") {
+                if let Ok(raw_content) = std::fs::read_to_string(&abs_path) {
+                    let content = if ext == "rs" {
+                        crate::ast::strip_cfg_test_blocks(&raw_content)
+                    } else {
+                        raw_content
+                    };
+                    Self::extract_tables_from_content(&abs_path, &content, &mut tables);
                 }
             }
         }

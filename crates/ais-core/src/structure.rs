@@ -192,6 +192,19 @@ impl WorkspaceInventory {
                 source_roots.push(parent);
             }
         }
+        let manifest = crate::pallets::load_manifest(root);
+        for allow_dir in &manifest.root_allow_dirs {
+            if matches!(
+                allow_dir.as_str(),
+                "public" | "monitoring" | "runbooks" | "examples" | "docs"
+            ) {
+                continue;
+            }
+            let cand = root.join(allow_dir);
+            if cand.is_dir() && !source_roots.contains(&cand) {
+                source_roots.push(cand);
+            }
+        }
         if source_roots.is_empty() {
             source_roots.push(root.to_path_buf());
         }

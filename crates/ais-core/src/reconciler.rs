@@ -147,6 +147,7 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("GOV-THERMAL-CLOSEDLOOP")
         || rule_code.starts_with("SEC-ENTITY-BEARER")
         || rule_code.starts_with("INGRESS-ROUTE-BIJECTION")
+        || rule_code.starts_with("INGRESS-MULTI-ENTITY-")
         || rule_code.starts_with("SQLITE-TXN-IMMEDIATE")
         || rule_code.starts_with("WEB-AGENT-FEED-SAFE")
         || rule_code.starts_with("FORMAL-TLC-BOUND")
@@ -1009,6 +1010,11 @@ mod tests {
             "SRV-VERIFY-ALL-ENTITY-PG-NO-SAT-FALLBACK-001",
             "DR-RPO-ENTITY-LSN-AND-FAIL-CLOSED-001",
             "PROM-ALERT-EMITTED-METRIC-BIJECTION-001",
+            "INGRESS-MULTI-ENTITY-AGENT-BIJECTION-001",
+            "EDGE-REPLAY-PATH-BINDING-AND-WEBHOOK-SEP-001",
+            "STAT-MIXED-FILTRATION-NO-DATA-DROP-001",
+            "DR-DLQ-LEASE-RECOVERY-AND-CB-ATOMIC-001",
+            "AIS-CATALOG-CANONICAL-DISCOVERY-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

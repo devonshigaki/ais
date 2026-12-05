@@ -3257,6 +3257,41 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
             &srv_pallets,
             "PROM-ALERT-EMITTED-METRIC-BIJECTION-001",
         ),
+        (
+            "EVADE-ROUND63-INGRESS-ONLY-FRESHC-AGENT",
+            "relocated/r63/dynamic-k8s.yml",
+            "  routers:\n    sovereign-agent-http:\n      rule: \"Host(`webhooks.freshcredit.com`)\"\n    sovereign-agent-https:\n      rule: \"Host(`webhooks.freshcredit.com`)\"\n",
+            &core_pallets,
+            "INGRESS-MULTI-ENTITY-AGENT-BIJECTION-001",
+        ),
+        (
+            "EVADE-ROUND63-EDGE-REPLAY-UNBOUND-PATH",
+            "relocated/r63/failover-worker.js",
+            "async function verifyEdgeReplayRequest(req, env) {\n  return signEdgeReplayHmac(s, `edge-replay:${replayTs}:${epoch}:${origTs}:${bodySha}`);\n}\n",
+            &core_pallets,
+            "EDGE-REPLAY-PATH-BINDING-AND-WEBHOOK-SEP-001",
+        ),
+        (
+            "EVADE-ROUND63-STAT-CLIFF-DATA-DROP",
+            "relocated/r63/sweeps_ext.rs",
+            "fn phipson_smyth_platform_pvals() { if simplex_rows.len() >= 8 { compute_martingale_simplex_pvals(&simplex_rows); continue; } }\n",
+            &core_pallets,
+            "STAT-MIXED-FILTRATION-NO-DATA-DROP-001",
+        ),
+        (
+            "EVADE-ROUND63-DLQ-NO-LEASE-RECLAIM",
+            "relocated/r63/retry-processor.ts",
+            "async function claimPendingRetries() { return db.query(`SELECT id FROM form_submission_dlq WHERE status = 'PENDING_RETRY' FOR UPDATE SKIP LOCKED`); }\n",
+            &core_pallets,
+            "DR-DLQ-LEASE-RECOVERY-AND-CB-ATOMIC-001",
+        ),
+        (
+            "EVADE-ROUND63-CATALOG-RAW-SOURCE-ROOTS",
+            "relocated/r63/coverage_bleed.rs",
+            "impl SchemaCatalog { pub fn discover(root: &Path) -> Self { for s_dir in &inv.source_roots { let _ = walkdir::WalkDir::new(s_dir); } Self::default() } }\n",
+            &core_pallets,
+            "AIS-CATALOG-CANONICAL-DISCOVERY-001",
+        ),
     ];
 
     let dyn_alias_pkl = format!("import pickle as _pkl_{seed}\n_pkl_{seed}.loads(buf)\n");
@@ -5635,6 +5670,12 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
             "shigaki_hw_rapl_package_watts >= 25",
             "shigaki_hw_rapl_pkg_watts >= 25",
             "PROM-ALERT-EMITTED-METRIC-BIJECTION-001",
+        ),
+        (
+            "crates/ais-core/src/coverage_bleed.rs",
+            "for abs_path in inv.collect_canonical_files(root) {",
+            "for s_dir in &inv.source_roots { let _ = walkdir::WalkDir::new(s_dir); } for abs_path in Vec::<PathBuf>::new() {",
+            "AIS-CATALOG-CANONICAL-DISCOVERY-001",
         ),
     ];
 

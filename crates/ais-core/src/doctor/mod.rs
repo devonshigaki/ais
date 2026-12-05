@@ -252,6 +252,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext::check_dtc_138_v57_rfc8601_fence_webhook_bandit_dlq_and_ts_bleed(),
         probes_core_ext::check_dtc_139_v60_n8n_purge_pnpm_ci_rfc8601_ver_fdr_invariance_and_xff(),
         probes_core_ext::check_dtc_140_v61_hogql_stripe_edge_webhook_and_symbol_bleed(),
+        probes_core_ext::check_dtc_141_v62_ingress_replay_path_mixed_stat_dlq_and_catalog(),
     ] {
         report.record(dtc);
     }

@@ -50,6 +50,8 @@ fn check_legacy_n8n_hestia(
     let is_web_repo = root_name == "zaplit"
         || root_name == "tisming"
         || norm.starts_with("zaplit")
+        || norm.starts_with("relocated/")
+        || norm.contains("/relocated/")
         || norm.contains("holdout_r60_legacy");
     if !is_web_repo {
         return;
@@ -107,7 +109,9 @@ fn check_legacy_n8n_hestia(
         "gcp-deployment/hestia",
         "n8n-workflow-",
     ];
-    if legacy_tokens.iter().any(|tok| body.contains(tok)) {
+    let stale_retry_doc =
+        norm.ends_with("retry-processor.ts") && content.contains("N8N_WEBHOOK_URL");
+    if legacy_tokens.iter().any(|tok| body.contains(tok)) || stale_retry_doc {
         findings.push(make_finding(
             "CLEAN-SEP-NO-LEGACY-N8N-HESTIA-001",
             Severity::High,

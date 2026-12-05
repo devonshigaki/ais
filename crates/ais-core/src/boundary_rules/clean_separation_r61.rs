@@ -102,19 +102,64 @@ fn check_stripe_currency_pagination_r61(file: &Path, prod: &str, findings: &mut 
     }
 }
 
+pub(super) fn extract_js_fn_span<'a>(src: &'a str, fn_name: &str) -> Option<(usize, &'a str)> {
+    let patterns = [
+        format!("function {fn_name}("),
+        format!("function {fn_name} ("),
+        format!("const {fn_name} ="),
+        format!("let {fn_name} ="),
+    ];
+    let idx = patterns.iter().filter_map(|p| src.find(p.as_str())).min()?;
+    let rest = &src[idx..];
+    let open_rel = rest.find('{')?;
+    let mut depth = 0i32;
+    let mut in_single = false;
+    let mut in_double = false;
+    let mut in_tick = false;
+    let mut escaped = false;
+    for (off, ch) in rest[open_rel..].char_indices() {
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        if (in_single || in_double || in_tick) && ch == '\\' {
+            escaped = true;
+            continue;
+        }
+        if !in_double && !in_tick && ch == '\'' {
+            in_single = !in_single;
+            continue;
+        }
+        if !in_single && !in_tick && ch == '"' {
+            in_double = !in_double;
+            continue;
+        }
+        if !in_single && !in_double && ch == '`' {
+            in_tick = !in_tick;
+            continue;
+        }
+        if in_single || in_double || in_tick {
+            continue;
+        }
+        if ch == '{' {
+            depth += 1;
+        } else if ch == '}' {
+            depth -= 1;
+            if depth == 0 {
+                let line_no = src[..idx].lines().count().max(1);
+                return Some((line_no, &rest[..=open_rel + off]));
+            }
+        }
+    }
+    let line_no = src[..idx].lines().count().max(1);
+    Some((line_no, rest))
+}
+
 fn check_edge_worker_r61(file: &Path, prod_js: &str, findings: &mut Vec<Finding>) {
-    if let Some(idx) = prod_js.find("function isValidWebhookTarget") {
-        let rest = &prod_js[idx..];
-        let end = rest[1..]
-            .find("\nfunction ")
-            .or_else(|| rest[1..].find("\nasync function "))
-            .map(|p| p + 1)
-            .unwrap_or(rest.len());
-        let span = &rest[..end];
+    if let Some((line_no, span)) = extract_js_fn_span(prod_js, "isValidWebhookTarget") {
         if span.contains("freshcredit.com")
             && (!span.contains("zaplit.com") || !span.contains("tism.ing"))
         {
-            let line_no = prod_js[..idx].lines().count().max(1);
             findings.push(make_finding(
                 "EDGE-MULTI-ENTITY-WEBHOOK-PARITY-001",
                 Severity::High,
@@ -124,16 +169,8 @@ fn check_edge_worker_r61(file: &Path, prod_js: &str, findings: &mut Vec<Finding>
             ));
         }
     }
-    if let Some(idx) = prod_js.find("function handleIndependentEntityFetch") {
-        let rest = &prod_js[idx..];
-        let end = rest[1..]
-            .find("\nfunction ")
-            .or_else(|| rest[1..].find("\nasync function "))
-            .map(|p| p + 1)
-            .unwrap_or(rest.len());
-        let span = &rest[..end];
+    if let Some((line_no, span)) = extract_js_fn_span(prod_js, "handleIndependentEntityFetch") {
         if !span.contains("isWebhookRoute") || !span.contains("bufferWebhookToDo") {
-            let line_no = prod_js[..idx].lines().count().max(1);
             findings.push(make_finding(
                 "EDGE-MULTI-ENTITY-WEBHOOK-PARITY-001",
                 Severity::High,

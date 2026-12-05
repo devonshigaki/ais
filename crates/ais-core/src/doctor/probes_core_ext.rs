@@ -6351,3 +6351,85 @@ pub(crate) fn check_dtc_140_v61_hogql_stripe_edge_webhook_and_symbol_bleed() -> 
         "One or more AIS v6.1 watchmen or holdout checks failed",
     )
 }
+
+pub(crate) fn check_dtc_141_v62_ingress_replay_path_mixed_stat_dlq_and_catalog(
+) -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use std::collections::BTreeSet;
+    let core_pallets = BTreeSet::from([PalletKind::Core]);
+    let root = Path::new(".");
+
+    let ing_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("infra/k8s/dynamic-k8s.yml"),
+        "  routers:\n    sovereign-agent-http:\n      rule: \"Host(`webhooks.freshcredit.com`)\"\n    sovereign-agent-https:\n      rule: \"Host(`webhooks.freshcredit.com`)\"\n",
+        &core_pallets,
+    );
+    let edge_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("infra/cloudflare/failover-worker.js"),
+        "async function verifyEdgeReplayRequest(req, env) { return signEdgeReplayHmac(s, `edge-replay:${replayTs}:${epoch}:${origTs}:${bodySha}`); }\n",
+        &core_pallets,
+    );
+    let stat_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("crates/agent-service/src/sweeps_ext.rs"),
+        "fn phipson_smyth_platform_pvals() { if simplex_rows.len() >= 8 { compute_martingale_simplex_pvals(); continue; } }\n",
+        &core_pallets,
+    );
+    let dlq_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("scripts-ts/src/dr/retry-processor.ts"),
+        "async function claimPendingRetries() { return db.query(`SELECT id FROM form_submission_dlq WHERE status = 'PENDING_RETRY' FOR UPDATE SKIP LOCKED`); }\n",
+        &core_pallets,
+    );
+    let cat_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("crates/ais-core/src/coverage_bleed.rs"),
+        "impl SchemaCatalog { pub fn discover(root: &Path) -> Self { for s_dir in &inv.source_roots { let _ = walkdir::WalkDir::new(s_dir); } Self::default() } }\n",
+        &core_pallets,
+    );
+
+    let tiers_ok = classify_rule_tier("INGRESS-MULTI-ENTITY-AGENT-BIJECTION-001")
+        == RulePriorityTier::SecurityAndPrivacy
+        && classify_rule_tier("EDGE-REPLAY-PATH-BINDING-AND-WEBHOOK-SEP-001")
+            == RulePriorityTier::SecurityAndPrivacy
+        && classify_rule_tier("STAT-MIXED-FILTRATION-NO-DATA-DROP-001")
+            == RulePriorityTier::DataIntegrityAndDDIA
+        && classify_rule_tier("DR-DLQ-LEASE-RECOVERY-AND-CB-ATOMIC-001")
+            == RulePriorityTier::SecurityAndPrivacy
+        && classify_rule_tier("AIS-CATALOG-CANONICAL-DISCOVERY-001")
+            == RulePriorityTier::SecurityAndPrivacy;
+
+    let (tp, total, _depth, _missed) =
+        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(63);
+
+    let pass = ing_bad
+        .iter()
+        .any(|f| f.rule_code == "INGRESS-MULTI-ENTITY-AGENT-BIJECTION-001")
+        && edge_bad
+            .iter()
+            .any(|f| f.rule_code == "EDGE-REPLAY-PATH-BINDING-AND-WEBHOOK-SEP-001")
+        && stat_bad
+            .iter()
+            .any(|f| f.rule_code == "STAT-MIXED-FILTRATION-NO-DATA-DROP-001")
+        && dlq_bad
+            .iter()
+            .any(|f| f.rule_code == "DR-DLQ-LEASE-RECOVERY-AND-CB-ATOMIC-001")
+        && cat_bad
+            .iter()
+            .any(|f| f.rule_code == "AIS-CATALOG-CANONICAL-DISCOVERY-001")
+        && tiers_ok
+        && tp == total
+        && total >= 150;
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-141",
+        "AIS v6.3 Multi-Entity Ingress Bijection, Edge Replay Path Binding, Mixed-Filtration Stat, DLQ/CB Atomicity & Catalog Discovery Watchman",
+        "Asserts all 5 AIS v6.3 rules, reconciler tier classification, and 100% holdout compositional catch rate",
+        pass,
+        "AIS v6.3 ingress/edge-replay-path/mixed-stat/DLQ-CB/catalog watchmen verified",
+        "One or more AIS v6.3 watchmen or holdout checks failed",
+    )
+}
