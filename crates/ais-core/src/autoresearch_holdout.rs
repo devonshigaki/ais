@@ -1797,6 +1797,104 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             &core_pallets,
             CompositionalEvasionOp::StripTargetFnGuard,
         ),
+        (
+            "HOLD-V42-DOCKER-BUILDER-FLOAT",
+            "holdout_r54_dockerfile",
+            "FROM rust:1-bookworm AS builder\nFROM debian:bookworm-slim@sha256:abc\nUSER 10001:10001\n",
+            &srv_pallets,
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V42-MAIL-PHANTOM-ZAPLIT",
+            "holdout_r54_user_patches.sh",
+            "cat <<'EOF' > /etc/postfix/sender_service_login.cf\nhello@zaplit.com hello@zaplit.com,noreply@zaplit.com\nEOF\n",
+            &srv_pallets,
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V42-VAULT-STAMP-STALE",
+            "holdout_r54_vault_unseal.rs",
+            "pub async fn run_vault_unseal() -> Result<(), Box<dyn std::error::Error>> { Ok(()) }\n",
+            &srv_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V42-EARLYOOM-NO-MEDIA",
+            "holdout_r54_earlyoom",
+            "EARLYOOM_ARGS=\"--avoid ^(sshd|postgres)\"\n",
+            &srv_pallets,
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V42-ENTRYPOINT-FAILOPEN",
+            "holdout_r54_entrypoint.sh",
+            "#!/bin/sh\n/usr/local/bin/hydrate-sqld\nexec /bin/sqld \"$@\"\n",
+            &srv_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V43-ALERT-TRUNCATED-200",
+            "holdout_r55_alerts.rs",
+            "async fn handle_alert_conn() { let _ = parse_firing_critical_alerts(body); }\n",
+            &srv_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V43-MEET-WRONG-DIR-AND-CRM",
+            "holdout_r55_transcriber.service",
+            "[Service]\nEnvironment=MEET_RECORDINGS_DIR=/srv/meet-recordings\nReadWritePaths=/var/lib/docker/volumes/freshcredit_crm_integrations/_data/meet-metadata\n",
+            &srv_pallets,
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V43-COLD-DR-MISSING-SHIGAKI-CFG",
+            "holdout_r55_backup.rs",
+            "fn backup_host_configs() { let _ = \"etc/fstab\"; }\n",
+            &srv_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V43-SUBDIR-DOCKERFILE-NO-IGNORE",
+            "holdout_r55_dockerfile",
+            "FROM rust:1-bookworm@sha256:abc AS builder\nCOPY crates ./crates\n",
+            &srv_pallets,
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V44-FDR-WILDCARD-FORMAT",
+            "holdout_r56_sweeps.rs",
+            "fn phipson_smyth_platform_pvals() { let f = match s { \"Magnet\" => 1, _ => 0usize }; }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V44-LEAD-BYPASS-EXT-URN",
+            "holdout_r56_lead.rs",
+            "async fn execute_approved_outbox_job_with_oracle() { let _ = publish_to_social_platform(k, c, p, &v).await; }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V44-FORMS-UNWRAPPED-ID",
+            "holdout_r56_submission.ts",
+            "async function submitFormDirect() { return { success: true, id: data.id }; }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V44-BLEED-SELECT-BLIND",
+            "holdout_r56_bleed.rs",
+            "pub fn scan_sql_select_bleed() { if !path_low.contains(\"adapters/src/db/\") { continue; } }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V44-AST-MISSING-JS-STRIP",
+            "holdout_r56_ast.rs",
+            "pub fn strip_cfg_test_blocks(c: &str) -> String { c.to_string() }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
     ];
 
     let mut tp = 0usize;
@@ -2089,6 +2187,24 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V41-MW-UNSANITIZED-REQID" => "WEB-MIDDLEWARE-REQID-SANITIZE-AND-FORWARD-001",
             "HOLD-V41-DLQ-UNSAFE-INTERVAL" => "SQL-DLQ-IDENTIFIER-ALLOWLIST-AND-PARAM-INTERVAL-001",
             "HOLD-V41-RECONCILER-X402-UNMAPPED" => "AIS-RECONCILER-SOURCE-TOTALITY-002",
+            "HOLD-V42-DOCKER-BUILDER-FLOAT" => "DOCKER-MULTI-STAGE-ALL-FROM-SHA256-001",
+            "HOLD-V42-MAIL-PHANTOM-ZAPLIT" => "MAIL-POSTFIX-SENDER-LOGIN-ROUTABLE-AND-NO-BAK-001",
+            "HOLD-V42-VAULT-STAMP-STALE" => "VAULT-UNSEAL-PROM-STAMP-COHERENCE-001",
+            "HOLD-V42-EARLYOOM-NO-MEDIA" => "SRV-HOST-CONFIG-FULL-PARITY-AND-LOGROTATE-001",
+            "HOLD-V42-ENTRYPOINT-FAILOPEN" => "SRV-INFRA-SHELL-SCRIPT-CONTRACT-TEST-001",
+            "HOLD-V43-ALERT-TRUNCATED-200" => "HTTP-ALERT-BRIDGE-COMPLETE-BODY-AND-JSON-400-001",
+            "HOLD-V43-MEET-WRONG-DIR-AND-CRM" => "MEET-RECORDINGS-SUBDIR-ACL-AND-NO-LEGACY-VOL-001",
+            "HOLD-V43-COLD-DR-MISSING-SHIGAKI-CFG" => {
+                "DR-COLD-CONFIG-TOTALITY-AND-USB-PROM-FRESH-001"
+            }
+            "HOLD-V43-SUBDIR-DOCKERFILE-NO-IGNORE" => "DOCKER-SUBDIR-DOCKERFILE-ROOT-IGNORE-002",
+            "HOLD-V44-FDR-WILDCARD-FORMAT" => "STAT-BY-FDR-ADAPTIVE-PERM-AND-STRICT-FMT-001",
+            "HOLD-V44-LEAD-BYPASS-EXT-URN" => {
+                "DDIA-OUTBOX-PUBLISHING-ATTEMPTS-AND-CRM-RECONCILE-001"
+            }
+            "HOLD-V44-FORMS-UNWRAPPED-ID" => "WEB-SHARED-FORM-SCHEMA-SSOT-AND-CI-GATE-001",
+            "HOLD-V44-BLEED-SELECT-BLIND" => "AIS-COVERAGE-BLEED-SELECT-AND-CATALOG-HYGIENE-001",
+            "HOLD-V44-AST-MISSING-JS-STRIP" => "AIS-JS-TS-LEX-COMMENT-STRIP-PARITY-001",
             _ => "",
         };
         let _ = op;
