@@ -64,6 +64,9 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("PII-ENTITY-AAD-V2")
         || rule_code.starts_with("VOTE-SERVICE-SECURITY")
         || rule_code.starts_with("EDGE-PROVENANCE")
+        || rule_code.starts_with("X402-")
+        || rule_code.starts_with("SENDGRID-ECDSA-")
+        || rule_code.starts_with("ENTITY-JURISDICTION-")
     {
         RulePriorityTier::ZeroCustodyCryptography
     } else if rule_code.starts_with("AUTO-STAT")
@@ -86,6 +89,11 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("HW-ALIGN")
         || rule_code.starts_with("NET-ALIGN")
         || rule_code.starts_with("SRV-PERF")
+        || rule_code.starts_with("KV-")
+        || rule_code.starts_with("LLM-")
+        || rule_code.starts_with("GPU-")
+        || rule_code.starts_with("GOV-")
+        || rule_code.starts_with("SABLIER-")
     {
         RulePriorityTier::PerformanceLatency
     } else if rule_code.starts_with("SEC")
@@ -263,6 +271,7 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("CARGO-DENY-HAKARI-INTEGRITY")
         || rule_code.starts_with("DP-ALIAS-CONSOLIDATION")
         || rule_code.starts_with("SQL-FIN-NO-FLOAT-CAST")
+        || rule_code.starts_with("SQL-DLQ-")
         || rule_code.starts_with("WEB-SOVEREIGN-URL-ALLOWLIST")
         || rule_code.starts_with("FOUNDATION-LOCKFILE-HEAD-PARITY")
         || rule_code.starts_with("FOUNDATION-BIDIRECTIONAL-PARITY")
@@ -354,10 +363,97 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("TAINT-")
         || rule_code.starts_with("TOCTOU-")
         || rule_code.starts_with("HTTP-BOUND")
+        || rule_code.starts_with("HTTP-WIRE-")
+        || rule_code.starts_with("SSRF-")
+        || rule_code.starts_with("HTTP-NO-UNBOUNDED-")
+        || rule_code.starts_with("OAUTH-")
+        || rule_code.starts_with("WEBHOOK-")
+        || rule_code.starts_with("SMTP-")
+        || rule_code.starts_with("MAIL-")
+        || rule_code.starts_with("EDGE-")
+        || rule_code.starts_with("WEB-")
+        || rule_code.starts_with("JWS-")
+        || rule_code.starts_with("DID-")
+        || rule_code.starts_with("CVSS-")
+        || rule_code.starts_with("OSV-")
+        || rule_code.starts_with("SUBSTRATE-")
+        || rule_code.starts_with("CANARY-")
+        || rule_code.starts_with("AI-CLAIM-")
+        || rule_code.starts_with("CASCADE-")
+        || rule_code.starts_with("ENTITY-CASCADE-")
+        || rule_code.starts_with("NO-LEGACY-")
+        || rule_code.starts_with("DOCKER-")
+        || rule_code.starts_with("UDEV-")
+        || rule_code.starts_with("SECRETARY-")
+        || rule_code.starts_with("CAL-")
+        || rule_code.starts_with("TWENTY-")
+        || rule_code.starts_with("KEYRING-")
+        || rule_code.starts_with("JITSI-")
+        || rule_code.starts_with("AST-SHARED-")
+        || rule_code.starts_with("RUST-WORKSPACE-")
+        || rule_code.starts_with("CARGO-")
+        || rule_code.starts_with("FOUNDATION-")
+        || rule_code.starts_with("SOCIAL-IG-SSRF-")
+        || rule_code.starts_with("SQLITE-")
+        || rule_code.starts_with("DOVECOT-")
+        || rule_code.starts_with("IMAP-")
+        || rule_code.starts_with("HTTP-BEARER-")
+        || rule_code.starts_with("MEET-")
+        || rule_code.starts_with("AGENT-")
+        || rule_code.starts_with("AI-EXTERNAL-")
+        || rule_code.starts_with("AI-LOCAL-")
+        || rule_code.starts_with("AI-GSD-")
+        || rule_code.starts_with("LEGAL-")
+        || rule_code.starts_with("PLAID-")
+        || rule_code.starts_with("FS-RENAME-")
+        || rule_code.starts_with("STEWARD-")
+        || rule_code.starts_with("GIT-HOOK-")
+        || rule_code.starts_with("PRECOMMIT-")
+        || rule_code.starts_with("CI-ENFORCER-")
+        || rule_code.starts_with("HEALTH-")
+        || rule_code.starts_with("BND-BETA-")
+        || rule_code.starts_with("BND-SPLIT-")
+        || rule_code.starts_with("CLEAN-SEP-")
+        || rule_code.starts_with("DR-RAID0-")
+        || rule_code.starts_with("SRV-RPO-")
+        || rule_code.starts_with("SRV-PITR-")
+        || rule_code.starts_with("SRV-STONITH-")
+        || rule_code.starts_with("SRV-HOST-")
+        || rule_code.starts_with("SRV-LEGACY-")
+        || rule_code.starts_with("SRV-PG-")
+        || rule_code.starts_with("SRV-AGENT-")
+        || rule_code.starts_with("SRV-BUILD-")
+        || rule_code.starts_with("SRV-DEPLOY-")
+        || rule_code.starts_with("SRV-DR-")
+        || rule_code.starts_with("SRV-FIXED-")
+        || rule_code.starts_with("SRV-GOV-")
+        || rule_code.starts_with("SRV-K3S-")
+        || rule_code.starts_with("SRV-LLAMA-")
+        || rule_code.starts_with("SRV-MAINT-")
+        || rule_code.starts_with("SRV-ONESHOT-")
+        || rule_code.starts_with("SRV-POLICY-")
+        || rule_code.starts_with("SRV-PROMOTER-")
+        || rule_code.starts_with("SRV-SYSTEMD-")
+        || rule_code.starts_with("SRV-UPS-")
+        || rule_code.starts_with("SRV-WAL-")
+        || rule_code.starts_with("SRV-WEB-")
+        || rule_code.starts_with("SRV-ENTITY-")
     {
         RulePriorityTier::SecurityAndPrivacy
     } else if rule_code.starts_with("DDIA")
         || rule_code.starts_with("MIGRATE")
+        || rule_code.starts_with("APOLLO-")
+        || rule_code.starts_with("STRIPE-")
+        || rule_code.starts_with("CRM-")
+        || rule_code.starts_with("RESEARCH-")
+        || rule_code.starts_with("SOCIAL-")
+        || rule_code.starts_with("LEAD-")
+        || rule_code.starts_with("STAT-AB-")
+        || rule_code.starts_with("STAT-BANDIT-")
+        || rule_code.starts_with("TTL-")
+        || rule_code.starts_with("DOMAIN-CANONICAL-")
+        || rule_code.starts_with("TASK-CLAIM-")
+        || rule_code.starts_with("GPU-SLOT-")
         || rule_code.starts_with("DB")
         || rule_code.starts_with("DR-PREFIX")
         || rule_code.starts_with("DR-HYDRATE")
@@ -389,6 +485,12 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("DB-SQLITE-MIGRATE")
         || rule_code.starts_with("CI-YAML-DUPKEY")
         || rule_code.starts_with("BIO-VCF-NORM")
+        || rule_code.starts_with("STAT-")
+        || rule_code.starts_with("ENTRA-")
+        || rule_code.starts_with("FEE-")
+        || rule_code.starts_with("USPTO-")
+        || rule_code.starts_with("AUTORESEARCH-CONTENT-")
+        || rule_code.starts_with("MEDIA-PROMPT-LOCK-")
     {
         RulePriorityTier::DataIntegrityAndDDIA
     } else if rule_code.starts_with("BEHAV")
@@ -408,6 +510,7 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("RES-HERMETIC")
         || rule_code.starts_with("RES-MANIFEST")
         || rule_code.starts_with("RES-CARGO")
+        || rule_code.starts_with("RES-SEQUESTER")
         || rule_code.starts_with("FC-PORTABLE")
         || rule_code.starts_with("FC-MEDIA")
         || rule_code.starts_with("PROTO-")
@@ -417,7 +520,9 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("ROOT-")
         || rule_code.starts_with("HYGIENE-")
         || rule_code.starts_with("DISC-")
-        || rule_code.starts_with("PKG-HERMETIC")
+        || rule_code.starts_with("PKG-")
+        || rule_code.starts_with("REPO-")
+        || rule_code.starts_with("WS-")
         || rule_code.starts_with("BND-PALLET")
         || rule_code.starts_with("BND-SUBWS-LOCK")
         || rule_code.starts_with("BND-MIGRATE")
@@ -832,6 +937,38 @@ mod tests {
             "SECRETARY-CRM-SOLE-MEDIATOR-001",
             "TWENTY-WEBHOOK-ECHO-GUARD-001",
             "CRM-REPORT-IDEMPOTENT-DEDUP-001",
+            "SSRF-CROSS-REPO-IPV6-COMPAT-AND-FQDN-003",
+            "HTTP-NO-UNBOUNDED-CLIENT-NEW-001",
+            "OAUTH-SESSION-CACHE-REUSE-001",
+            "OAUTH-ROTATION-INVALIDATE-CACHE-001",
+            "WEBHOOK-NO-QUERY-SECRET-TOKEN-001",
+            "SMTP-BOUNDED-LINE-AND-RFC5322-HDRS-001",
+            "STRIPE-SUB-QTY-INTERVAL-AND-PARTIAL-REFUND-001",
+            "CRM-EMAIL-DEDUPE-PERCENT-ENCODE-001",
+            "EDGE-BUFFER-BOUNDED-STREAM-AND-QUERY-STRIP-001",
+            "WEB-CSP-NO-PROD-UNSAFE-EVAL-AND-DEAD-N8N-001",
+            "WEB-CORS-DOMAIN-ISOLATION-AND-VARY-001",
+            "DOCKER-MONOREPO-CONTEXT-PARITY-001",
+            "WEB-VITEST-SCRIPT-AND-ENV-PARITY-001",
+            "AI-CLAIM-MARKDOWN-AND-501C3-URL-TOCTOU-001",
+            "CASCADE-CAMPAIGN-CRM-IDEMPOTENT-001",
+            "AIS-RECONCILER-TIER-TOTALITY-001",
+            "OAUTH-REVOCATION-INVALIDATE-AND-REFRESH-002",
+            "SOCIAL-IG-SSRF-AND-X-TCO-LEN-001",
+            "WEB-HEALTH-NO-HEAP-OR-ENV-LEAK-001",
+            "WEB-ESLINT-NO-EXPLICIT-ANY-AND-VALID-SCRIPTS-001",
+            "AIS-DEDUP-OUTER-LEX-STATE-001",
+            "STAT-BANDIT-SIMPLEX-INVERSE-CDF-001",
+            "DDIA-TASK-ACK-AFTER-EFFECT-001",
+            "SQLITE-HYDRATE-PREUNLINK-WAL-AND-FAILCLOSED-SHA-001",
+            "WEB-RATE-LIMIT-RETRY-AFTER-AND-JSON-400-001",
+            "ARCH-ZAPLIT-WORKSPACE-PARITY-AND-MUTATION-LEX-001",
+            "SECRETARY-REPORT-READ-MUST-STAGE-CRM-001",
+            "STAT-BANDIT-STAGGERED-OVERLAP-AND-SIMPLEX-STORE-001",
+            "DOCKER-CONTEXT-IGNORE-AND-AGENT-ROLLOUT-STATUS-001",
+            "WEB-MIDDLEWARE-REQID-SANITIZE-AND-FORWARD-001",
+            "SQL-DLQ-IDENTIFIER-ALLOWLIST-AND-PARAM-INTERVAL-001",
+            "AIS-RECONCILER-SOURCE-TOTALITY-002",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),
@@ -839,6 +976,38 @@ mod tests {
                 "Rule {rule} must not fall back to ErgonomicConvenience"
             );
         }
+        // Source-tree totality gate: zero production rule literals in ais-core/src may fall through
+        // to ErgonomicConvenience.
+        let rule_re = regex::Regex::new(r#""([A-Z][A-Z0-9]+(?:-[A-Z0-9]+)+-[0-9]{3})""#).unwrap();
+        let mut unmapped = Vec::new();
+        for entry in walkdir::WalkDir::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src"))
+            .into_iter()
+            .flatten()
+        {
+            let p = entry.path();
+            if p.extension().and_then(|e| e.to_str()) != Some("rs") {
+                continue;
+            }
+            let fname = p.file_name().and_then(|s| s.to_str()).unwrap_or("");
+            if fname.contains("autoresearch")
+                || fname == "reconciler.rs"
+                || p.to_string_lossy().contains("doctor")
+            {
+                continue;
+            }
+            if let Ok(txt) = std::fs::read_to_string(p) {
+                for cap in rule_re.captures_iter(&txt) {
+                    let code = &cap[1];
+                    if classify_rule_tier(code) == RulePriorityTier::ErgonomicConvenience {
+                        unmapped.push(format!("{fname}:{code}"));
+                    }
+                }
+            }
+        }
+        assert!(
+            unmapped.is_empty(),
+            "All engine rule codes must map to a non-default RulePriorityTier, unmapped: {unmapped:?}"
+        );
         assert_eq!(
             classify_rule_tier("REPO-SEP-001"),
             RulePriorityTier::SecurityAndPrivacy

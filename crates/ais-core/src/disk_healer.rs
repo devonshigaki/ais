@@ -35,10 +35,10 @@ pub struct DiskHealConfig {
 impl Default for DiskHealConfig {
     fn default() -> Self {
         Self {
-            min_free_bytes: 30 * GIB,
-            critical_free_bytes: 15 * GIB,
+            min_free_bytes: 35 * GIB,
+            critical_free_bytes: 20 * GIB,
             max_target_bytes: 25 * GIB,
-            max_incremental_bytes: 4 * GIB,
+            max_incremental_bytes: GIB,
             stale_days: 7,
             scan_sibling_repos: true,
             prune_package_managers: false,
@@ -341,11 +341,34 @@ fn prune_stale_temp_artifacts(dry_run: bool) -> (usize, u64) {
     (pruned, reclaimed)
 }
 
+fn discover_profile_dirs(target_dir: &Path) -> Vec<PathBuf> {
+    let mut profiles = Vec::new();
+    let Ok(entries) = fs::read_dir(target_dir) else {
+        return profiles;
+    };
+    for entry in entries.flatten().take(MAX_DIR_ENTRIES) {
+        let p = entry.path();
+        if !p.is_dir() || p.is_symlink() {
+            continue;
+        }
+        let name = p.file_name().unwrap_or_default().to_string_lossy();
+        if name == "rust-analyzer" || name.starts_with('.') {
+            continue;
+        }
+        if p.join("deps").is_dir() || p.join("incremental").is_dir() {
+            profiles.push(p);
+        }
+    }
+    profiles
+}
+
 fn clean_single_target(
     target_dir: &Path,
     cfg: &DiskHealConfig,
     current_exe_canonical: Option<&Path>,
     active_build: bool,
+    critical_pressure: bool,
+    emergency_pressure: bool,
 ) -> TargetHealSummary {
     let workspace_name = target_dir
         .parent()
@@ -365,6 +388,7 @@ fn clean_single_target(
         "healer_check",
         "tmp",
         "test-backend-audit",
+        "mutants",
     ];
     for aux in aux_names {
         let aux_dir = target_dir.join(aux);
@@ -379,15 +403,40 @@ fn clean_single_target(
         }
     }
 
-    for profile in ["debug", "release"] {
-        let inc_dir = target_dir.join(profile).join("incremental");
+    let inc_budget = if emergency_pressure {
+        256 * MIB
+    } else if critical_pressure {
+        512 * MIB
+    } else {
+        cfg.max_incremental_bytes
+    };
+
+    for profile_dir in discover_profile_dirs(target_dir) {
+        let profile_name = profile_dir
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
+
+        // Under critical disk pressure, prune stale custom profiles (e.g., release-fast, llvm-cov)
+        if critical_pressure
+            && !active_build
+            && profile_name != "debug"
+            && profile_name != "release"
+            && is_stale_since(&profile_dir, Duration::from_secs(3600))
+        {
+            let sz = dir_size_bounded(&profile_dir, 0);
+            if cfg.dry_run || fs::remove_dir_all(&profile_dir).is_ok() {
+                aux_pruned += 1;
+                reclaimed_bytes = reclaimed_bytes.saturating_add(sz);
+                continue;
+            }
+        }
+
+        let inc_dir = profile_dir.join("incremental");
         if inc_dir.is_dir() {
-            let (cnt, bytes) = prune_incremental_cohorts(
-                &inc_dir,
-                cfg.max_incremental_bytes,
-                cfg.dry_run,
-                active_build,
-            );
+            let (cnt, bytes) =
+                prune_incremental_cohorts(&inc_dir, inc_budget, cfg.dry_run, active_build);
             incremental_pruned += cnt;
             reclaimed_bytes = reclaimed_bytes.saturating_add(bytes);
         }
@@ -396,7 +445,7 @@ fn clean_single_target(
             continue;
         }
 
-        let deps_dir = target_dir.join(profile).join("deps");
+        let deps_dir = profile_dir.join("deps");
         if deps_dir.is_dir() {
             let (rcgu_cnt, rcgu_bytes) =
                 prune_rcgu_objects(&deps_dir, cfg.dry_run, current_exe_canonical);
@@ -408,6 +457,7 @@ fn clean_single_target(
                 cfg.stale_days,
                 cfg.dry_run,
                 current_exe_canonical,
+                critical_pressure,
             );
             deps_pruned += dep_cnt;
             reclaimed_bytes = reclaimed_bytes.saturating_add(dep_bytes);
@@ -537,6 +587,7 @@ fn prune_superseded_deps(
     stale_days: u64,
     dry_run: bool,
     current_exe_canonical: Option<&Path>,
+    critical_pressure: bool,
 ) -> (usize, u64) {
     let Ok(entries) = fs::read_dir(deps_dir) else {
         return (0, 0);
@@ -589,7 +640,17 @@ fn prune_superseded_deps(
 
     for ((_, ext), mut items) in cohorts {
         // Multi-feature Cargo workspaces can legitimately produce 3-4 active hashes per library crate
-        let max_keep = if ext.is_empty() { 2 } else { 4 };
+        let max_keep = if critical_pressure {
+            if ext.is_empty() {
+                1
+            } else {
+                2
+            }
+        } else if ext.is_empty() {
+            2
+        } else {
+            4
+        };
         if items.len() > max_keep {
             items.sort_by(|a, b| b.2.cmp(&a.2));
             for (old_path, sz, mtime) in items.into_iter().skip(max_keep) {
@@ -618,6 +679,9 @@ pub fn heal_disk_space(root: &Path, cfg: &DiskHealConfig) -> DiskHealReport {
         .and_then(|p| p.canonicalize().ok());
 
     let (temp_artifacts_pruned, temp_bytes_reclaimed) = prune_stale_temp_artifacts(cfg.dry_run);
+    let low_pressure = snapshot_before.available_bytes < cfg.min_free_bytes;
+    let critical_pressure = snapshot_before.available_bytes < cfg.critical_free_bytes;
+    let emergency_pressure = snapshot_before.available_bytes < 8 * GIB;
     let targets = discover_cargo_targets(root, cfg.scan_sibling_repos);
     let mut targets_cleaned = Vec::new();
     let mut total_reclaimed_bytes = temp_bytes_reclaimed;
@@ -629,17 +693,62 @@ pub fn heal_disk_space(root: &Path, cfg: &DiskHealConfig) -> DiskHealReport {
             cfg,
             current_exe_canonical.as_deref(),
             active_build,
+            critical_pressure,
+            emergency_pressure,
         );
         total_reclaimed_bytes = total_reclaimed_bytes.saturating_add(summary.reclaimed_bytes);
         targets_cleaned.push(summary);
     }
 
-    if !cfg.dry_run
-        && (cfg.prune_package_managers || snapshot_before.available_bytes < cfg.critical_free_bytes)
-    {
+    if !cfg.dry_run && (cfg.prune_package_managers || low_pressure) {
+        if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
+            if cfg!(target_os = "macos") {
+                for cache_dir in [
+                    home.join("Library/Developer/Xcode/DerivedData"),
+                    home.join("Library/Caches/org.swift.swiftpm"),
+                ] {
+                    if let Ok(entries) = fs::read_dir(&cache_dir) {
+                        for entry in entries.flatten().take(MAX_DIR_ENTRIES) {
+                            let p = entry.path();
+                            if is_stale_since(
+                                &p,
+                                Duration::from_secs(cfg.stale_days.saturating_mul(86_400)),
+                            ) || critical_pressure
+                            {
+                                let is_dir =
+                                    entry.file_type().map(|ft| ft.is_dir()).unwrap_or(false);
+                                let sz = if is_dir {
+                                    dir_size_bounded(&p, 0)
+                                } else {
+                                    entry.metadata().map(|m| m.len()).unwrap_or(0)
+                                };
+                                let ok = if is_dir {
+                                    fs::remove_dir_all(&p).is_ok()
+                                } else {
+                                    fs::remove_file(&p).is_ok()
+                                };
+                                if ok {
+                                    total_reclaimed_bytes =
+                                        total_reclaimed_bytes.saturating_add(sz);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if !cfg.dry_run && (cfg.prune_package_managers || critical_pressure) {
         if cfg!(target_os = "macos") {
             let _ = Command::new("xcrun")
                 .args(["simctl", "delete", "unavailable"])
+                .output();
+            let _ = Command::new("xcrun")
+                .args(["simctl", "runtime", "delete", "--notUsedSinceDays", "30"])
+                .output();
+            let _ = Command::new("tmutil")
+                .args(["thinlocalsnapshots", "/", "21474836480", "4"])
                 .output();
         }
         let _ = Command::new("pnpm").args(["store", "prune"]).output();
@@ -672,7 +781,7 @@ pub fn heal_disk_space(root: &Path, cfg: &DiskHealConfig) -> DiskHealReport {
 
 pub fn daemon_disk_heal_config() -> DiskHealConfig {
     DiskHealConfig {
-        scan_sibling_repos: false,
+        scan_sibling_repos: true,
         ..DiskHealConfig::default()
     }
 }

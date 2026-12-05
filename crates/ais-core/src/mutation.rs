@@ -195,69 +195,23 @@ fn collect_inline_test_corpus(content: &str) -> String {
     let mut in_test = false;
     let mut brace_depth = 0i32;
     let mut saw_brace = false;
+    let mut lex = crate::ast::RustLexState::default();
     for line in content.lines() {
         let t = line.trim();
-        if !in_test && (t.starts_with("#[cfg(test") || t.starts_with("mod tests")) {
+        let was_inside = lex.is_inside_literal_or_comment();
+        if !in_test && !was_inside && (t.starts_with("#[cfg(test") || t.starts_with("mod tests")) {
             in_test = true;
             brace_depth = 0;
             saw_brace = false;
         }
+        let (delta, has_open) = crate::ast::count_rust_syntax_braces(line, &mut lex);
         if in_test {
             out.push_str(line);
             out.push('\n');
-            let bytes = line.as_bytes();
-            let mut i = 0;
-            let mut in_str = false;
-            let mut in_char = false;
-            let mut escaped = false;
-            while i < bytes.len() {
-                let b = bytes[i];
-                if escaped {
-                    escaped = false;
-                    i += 1;
-                    continue;
-                }
-                if in_str {
-                    if b == b'\\' {
-                        escaped = true;
-                    } else if b == b'"' {
-                        in_str = false;
-                    }
-                    i += 1;
-                    continue;
-                }
-                if in_char {
-                    if b == b'\\' {
-                        escaped = true;
-                    } else if b == b'\'' {
-                        in_char = false;
-                    }
-                    i += 1;
-                    continue;
-                }
-                if b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
-                    break;
-                }
-                if b == b'"' {
-                    in_str = true;
-                } else if b == b'\'' {
-                    // Distinguish lifetime `'a` from char literal `'x'` / `'\n'`
-                    if i + 2 < bytes.len()
-                        && (bytes[i + 2] == b'\''
-                            || (bytes[i + 1] == b'\\'
-                                && i + 3 < bytes.len()
-                                && bytes[i + 3] == b'\''))
-                    {
-                        in_char = true;
-                    }
-                } else if b == b'{' {
-                    brace_depth += 1;
-                    saw_brace = true;
-                } else if b == b'}' {
-                    brace_depth -= 1;
-                }
-                i += 1;
+            if has_open {
+                saw_brace = true;
             }
+            brace_depth += delta;
             if saw_brace && brace_depth <= 0 {
                 in_test = false;
             }
@@ -673,6 +627,26 @@ mod tests {
         assert!(
             corpus.contains("beta()"),
             "string literal '}}}}' must not truncate mod tests: {corpus}"
+        );
+
+        let raw_src = r####"
+pub fn gamma() -> bool { true }
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn t_raw() {
+        let fixture = r#"
+            }}}}}
+        "#;
+        assert!(!fixture.is_empty());
+        assert!(gamma());
+    }
+}
+"####;
+        let raw_corpus = collect_inline_test_corpus(raw_src);
+        assert!(
+            raw_corpus.contains("gamma()"),
+            "raw string r#\"}}}}}}\"# must not close mod tests early: {raw_corpus}"
         );
     }
 

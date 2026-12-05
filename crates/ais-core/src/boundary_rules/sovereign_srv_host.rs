@@ -738,3 +738,20 @@ fn check_srv_ratchet_and_cf(
         ));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn srv_host_catches_missing_ebpf_execveat() {
+        let mut findings = Vec::new();
+        check_srv_ebpf_and_host(
+            Path::new("crates/shigaki-srv/src/ebpf_trace.rs"),
+            "crates/shigaki-srv/src/ebpf_trace.rs",
+            "fn init_tracing() {}\n",
+            &mut findings,
+        );
+        assert!(findings.iter().any(|f| f.rule_code == "SRV-EBPF-EXEC-001"));
+    }
+}

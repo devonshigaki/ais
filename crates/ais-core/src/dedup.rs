@@ -444,8 +444,19 @@ pub fn scan_workspace_semantic_duplicates(
             }
             continue;
         }
+        let mut outer_lex = crate::ast::RustLexState::default();
         for (idx, line) in lines.iter().enumerate() {
-            if let Some(cap) = FN_DECL_RE.captures(line) {
+            let masked_line = if ext == "rs" {
+                let was_inside = outer_lex.is_inside_literal_or_comment();
+                let masked = crate::ast::mask_rust_non_code_line(line, &mut outer_lex);
+                if was_inside {
+                    continue;
+                }
+                masked
+            } else {
+                (*line).to_string()
+            };
+            if let Some(cap) = FN_DECL_RE.captures(&masked_line) {
                 if let Some(fn_match) = cap.get(1) {
                     let fn_name = fn_match.as_str().to_string();
                     if fn_name.starts_with("test_") {
@@ -619,6 +630,51 @@ def run_pipeline_clone(vcf_path, recipient_pub, sample_id="s1"):
             1,
             "Expected Python def clone cluster: {:?}",
             clusters
+        );
+    }
+
+    #[test]
+    fn test_minhash_ignores_rust_raw_string_and_block_comment_fn_fixtures() {
+        let tmp = std::env::temp_dir().join(format!("ais_dedup_raw_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(tmp.join("src")).expect("mkdir");
+        let rs_src = r####"
+pub fn real_outer_entry() -> usize {
+    let fixture_a = r#"
+        pub fn fake_inner_clone(items: &[String]) -> usize {
+            let mut total = 0usize;
+            for item in items {
+                if !item.is_empty() {
+                    total += item.len();
+                } else {
+                    total += 1;
+                }
+            }
+            total * 2
+        }
+    "#;
+    let fixture_b = r#"
+        pub fn another_fake_clone(entries: &[String]) -> usize {
+            let mut total = 0usize;
+            for entry in entries {
+                if !entry.is_empty() {
+                    total += entry.len();
+                } else {
+                    total += 1;
+                }
+            }
+            total * 2
+        }
+    "#;
+    fixture_a.len() + fixture_b.len()
+}
+"####;
+        fs::write(tmp.join("src/lib.rs"), rs_src).expect("write lib.rs");
+        let clusters = scan_workspace_semantic_duplicates(&tmp, 85.0);
+        let _ = fs::remove_dir_all(&tmp);
+        assert!(
+            clusters.is_empty(),
+            "Functions inside r#\"...\"# raw string fixtures must NOT be fingerprinted as clones: {clusters:?}"
         );
     }
 }

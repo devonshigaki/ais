@@ -213,3 +213,24 @@ fn check_canary_substrate_research_r43(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn round43_catches_tautological_research_embed() {
+        let pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+        let mut findings = Vec::new();
+        check_round43_rules(
+            Path::new("crates/agent-roles/src/research.rs"),
+            "crates/agent-roles/src/research.rs",
+            "async fn run_entity_research_sweep() { let _ = 1; }\n",
+            &pallets,
+            &mut findings,
+        );
+        assert!(findings
+            .iter()
+            .any(|f| f.rule_code == "RESEARCH-NO-TAUTOLOGICAL-EMBED-001"));
+    }
+}

@@ -47,6 +47,101 @@ pub(crate) struct RustLexState {
     in_string: bool,
 }
 
+impl RustLexState {
+    pub(crate) fn is_inside_literal_or_comment(&self) -> bool {
+        self.raw_string_hashes.is_some() || self.block_comment_depth > 0 || self.in_string
+    }
+}
+
+/// Returns a masked copy of `line` with comments and string/raw-string contents replaced by spaces
+/// while updating `state` across line boundaries.
+pub(crate) fn mask_rust_non_code_line(line: &str, state: &mut RustLexState) -> String {
+    let bytes = line.as_bytes();
+    let mut i = 0usize;
+    let mut out = String::with_capacity(line.len());
+
+    while i < bytes.len() {
+        if state.block_comment_depth > 0 {
+            if bytes[i..].starts_with(b"/*") {
+                state.block_comment_depth += 1;
+                out.push_str("  ");
+                i += 2;
+            } else if bytes[i..].starts_with(b"*/") {
+                state.block_comment_depth -= 1;
+                out.push_str("  ");
+                i += 2;
+            } else {
+                let ch_len = line[i..].chars().next().map_or(1, |c| c.len_utf8());
+                out.push(' ');
+                i += ch_len;
+            }
+            continue;
+        }
+        if let Some(hashes) = state.raw_string_hashes {
+            if bytes[i] == b'"'
+                && i + 1 + hashes <= bytes.len()
+                && bytes[i + 1..i + 1 + hashes].iter().all(|&b| b == b'#')
+            {
+                state.raw_string_hashes = None;
+                out.push_str(&" ".repeat(1 + hashes));
+                i += 1 + hashes;
+            } else {
+                let ch_len = line[i..].chars().next().map_or(1, |c| c.len_utf8());
+                out.push(' ');
+                i += ch_len;
+            }
+            continue;
+        }
+        if state.in_string {
+            if bytes[i] == b'\\' {
+                let step = 2.min(bytes.len() - i);
+                out.push_str(&" ".repeat(step));
+                i += step;
+            } else if bytes[i] == b'"' {
+                state.in_string = false;
+                out.push(' ');
+                i += 1;
+            } else {
+                let ch_len = line[i..].chars().next().map_or(1, |c| c.len_utf8());
+                out.push(' ');
+                i += ch_len;
+            }
+            continue;
+        }
+        if bytes[i..].starts_with(b"//") {
+            break;
+        }
+        if bytes[i..].starts_with(b"/*") {
+            state.block_comment_depth = 1;
+            out.push_str("  ");
+            i += 2;
+            continue;
+        }
+        if let Some((hashes, next_i)) = try_start_raw_string(bytes, i) {
+            state.raw_string_hashes = Some(hashes);
+            out.push_str(&" ".repeat(next_i - i));
+            i = next_i;
+            continue;
+        }
+        if bytes[i] == b'"' {
+            state.in_string = true;
+            out.push(' ');
+            i += 1;
+            continue;
+        }
+        if let Some(next_i) = try_skip_char_literal(line, i) {
+            out.push_str(&" ".repeat(next_i - i));
+            i = next_i;
+            continue;
+        }
+        let ch = line[i..].chars().next().unwrap_or(' ');
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+
+    out
+}
+
 #[inline]
 fn is_rust_ident_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'

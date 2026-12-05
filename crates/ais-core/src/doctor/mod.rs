@@ -240,6 +240,14 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext::check_dtc_126_v42_apollo_analytics_bandit_purity_and_mail_trash(),
         probes_core_ext::check_dtc_127_v43_canary_substrate_legacy_crm_and_research(),
         probes_core_ext::check_dtc_128_v44_nextjs_cvss_journal_enclave_and_shared_lexer(),
+        probes_core_ext::check_dtc_129_v45_db_sql_ssrf_did_jws_stat_and_parity(),
+        probes_core_ext::check_dtc_130_v46_research_cascade_social_bandit_apollo_and_edge(),
+        probes_core_ext::check_dtc_131_v47_hardened_http_ssrf_oauth_bandit_cascade_and_blocks(),
+        probes_core_ext::check_dtc_132_v48_smtp_apollo_keyring_stripe_support_edge_and_csp(),
+        probes_core_ext::check_dtc_133_v49_verifier_cors_docker_vitest_and_reconciler_totality(),
+        probes_core_ext::check_dtc_134_v50_oauth_revocation_social_health_eslint_and_dedup(),
+        probes_core_ext::check_dtc_135_v51_bandit_cdf_ddia_sqlite_wal_retry_after_and_workspace_parity(),
+        probes_core_ext::check_dtc_136_v53_report_drain_bandit_overlap_dockerignore_mw_dlq_and_reconciler_totality(),
     ] {
         report.record(dtc);
     }
@@ -284,6 +292,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_sovereign_srv::check_dtc_srv_036(),
             pallet_sovereign_srv::check_dtc_srv_037(),
             pallet_sovereign_srv::check_dtc_srv_038(),
+            pallet_sovereign_srv::check_dtc_srv_039(),
         ] {
             report.record(dtc);
         }

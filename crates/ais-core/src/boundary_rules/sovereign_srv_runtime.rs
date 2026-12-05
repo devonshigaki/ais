@@ -1041,3 +1041,20 @@ fn check_srv_nonroot_build_udev_and_probes(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn srv_runtime_catches_unpinned_standby_dockerfile() {
+        let mut findings = Vec::new();
+        check_srv_docker_systemd_and_atomic(
+            Path::new("infra/gcp-libsql-standby/Dockerfile"),
+            "infra/gcp-libsql-standby/Dockerfile",
+            "FROM debian:bookworm\nUSER root\n",
+            &mut findings,
+        );
+        assert!(findings.iter().any(|f| f.rule_code == "REPO-SEP-004"));
+    }
+}

@@ -743,3 +743,21 @@ pub(super) fn handle_autoresearch(
         Some(pulse),
     ))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn collect_preflight_allows_env_example_and_filters_secret_env() {
+        let dir = std::env::temp_dir().join(format!("ais_lens_env_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        assert!(fs::create_dir_all(&dir).is_ok());
+        assert!(fs::write(dir.join(".env.example"), "FOO=bar\n").is_ok());
+        assert!(fs::write(dir.join(".env"), "SECRET=1\n").is_ok());
+        let (paths, _) = collect_preflight_raw_paths(&dir, &json!({ "all_files": true }));
+        let _ = fs::remove_dir_all(&dir);
+        assert!(paths.iter().any(|p| p == ".env.example"));
+        assert!(!paths.iter().any(|p| p == ".env"));
+    }
+}

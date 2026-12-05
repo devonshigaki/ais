@@ -64,6 +64,24 @@ mod clean_separation_r42;
 mod clean_separation_r43;
 #[path = "clean_separation_r44.rs"]
 mod clean_separation_r44;
+#[path = "clean_separation_r45.rs"]
+mod clean_separation_r45;
+#[path = "clean_separation_r46.rs"]
+mod clean_separation_r46;
+#[path = "clean_separation_r47.rs"]
+mod clean_separation_r47;
+#[path = "clean_separation_r48.rs"]
+mod clean_separation_r48;
+#[path = "clean_separation_r49.rs"]
+mod clean_separation_r49;
+#[path = "clean_separation_r50.rs"]
+mod clean_separation_r50;
+#[path = "clean_separation_r51.rs"]
+mod clean_separation_r51;
+#[path = "clean_separation_r52.rs"]
+mod clean_separation_r52;
+#[path = "clean_separation_r53.rs"]
+mod clean_separation_r53;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -143,6 +161,15 @@ pub(super) fn check_all(
     clean_separation_r42::check_round42_rules(file, rel_str, content, pallets, findings);
     clean_separation_r43::check_round43_rules(file, rel_str, content, pallets, findings);
     clean_separation_r44::check_round44_rules(file, rel_str, content, pallets, findings);
+    clean_separation_r45::check_round45_rules(file, rel_str, content, pallets, findings);
+    clean_separation_r46::check_round46_rules(file, rel_str, content, pallets, findings);
+    clean_separation_r47::check_round47_rules(file, rel_str, content, pallets, findings);
+    clean_separation_r48::check_round48_rules(file, rel_str, content, pallets, findings);
+    clean_separation_r49::check_round49_rules(file, rel_str, content, pallets, findings);
+    clean_separation_r50::check_round50_rules(file, rel_str, content, pallets, findings);
+    clean_separation_r51::check_round51_rules(file, rel_str, content, pallets, findings);
+    clean_separation_r52::check_round52_rules(file, rel_str, content, pallets, findings);
+    clean_separation_r53::check_round53_rules(root, file, rel_str, content, pallets, findings);
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
         check_commercial_cargo_dag(file, rel_str, content, findings);

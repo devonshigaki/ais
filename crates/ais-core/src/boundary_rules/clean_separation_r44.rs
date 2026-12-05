@@ -337,3 +337,24 @@ fn check_agents_enclave_osv_journal_cvss_r44(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn round44_catches_dedup_nonshared_lexer() {
+        let pallets = BTreeSet::from([PalletKind::Core]);
+        let mut findings = Vec::new();
+        check_round44_rules(
+            Path::new("crates/ais-core/src/dedup.rs"),
+            "crates/ais-core/src/dedup.rs",
+            "fn scan_workspace_semantic_duplicates() { for c in curr_line.chars() {} }\n",
+            &pallets,
+            &mut findings,
+        );
+        assert!(findings
+            .iter()
+            .any(|f| f.rule_code == "AST-SHARED-RUST-LEXER-002"));
+    }
+}

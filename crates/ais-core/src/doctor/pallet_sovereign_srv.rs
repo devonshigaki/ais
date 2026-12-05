@@ -1506,3 +1506,69 @@ pub(super) fn check_dtc_srv_038() -> DiagnosticTroubleCode {
         "One or more Phase-5 NUT-udev/UID-10001/web-deploy-PSI watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_039() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let wire_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/gpu_governor.rs"),
+        "async fn read_framed_http_request(s: &mut TcpStream) { let cl = v.parse::<usize>().unwrap_or(0); }\n",
+        &srv_pallets,
+    );
+    let rpo_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/timers/wal_stream.rs"),
+        "pub(crate) fn dump_sqld_namespace() { let _ = sqlite3(); }\n",
+        &srv_pallets,
+    );
+    let fstab_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/host-configs/fstab"),
+        "/dev/mapper/sd_dr_vault_crypt /mnt/sd_dr_vault ext4 noatime,nofail 0 2\n",
+        &srv_pallets,
+    );
+    let cni_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/systemd/sovereign-gpu-governor-cni-proxy.service"),
+        "[Service]\nDynamicUser=yes\n",
+        &srv_pallets,
+    );
+    let gsd_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ai_gsd.rs"),
+        "fn init_db() -> Result<(), String> { Ok(()) }\nfn run_db_sandbox() {}\n",
+        &srv_pallets,
+    );
+    let b64_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/gcs_vault.rs"),
+        "const TABLE: &[u8; 64] = b\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_\";\n",
+        &srv_pallets,
+    );
+    let pass = wire_bad
+        .iter()
+        .any(|f| f.rule_code == "HTTP-WIRE-RFC9112-COMPLETE-AND-DEADLINE-001")
+        && rpo_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-RPO-STREAM-COMPLETION-SENTINEL-001")
+        && fstab_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-HOST-CONFIG-PARITY-AND-FSTAB-NOAUTO-001")
+        && cni_bad
+            .iter()
+            .any(|f| f.rule_code == "K8S-CONSENSUS-SAFE-RPC-AND-CNI-SANDBOX-001")
+        && gsd_bad
+            .iter()
+            .any(|f| f.rule_code == "AI-GSD-HOST-ONLY-CORPUS-AND-TABLE-PREDICATE-003")
+        && b64_bad
+            .iter()
+            .any(|f| f.rule_code == "CRYPTO-NO-BESPOKE-BASE64-AND-ATOMIC-STATE-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-039",
+        "[sovereign-srv] RFC9112 Wire/RPO Sentinels, fstab noauto, CNI Sandbox, Host-Only GSD & Standard Base64 Watchman",
+        "Asserts HTTP-WIRE-RFC9112-COMPLETE-AND-DEADLINE-001, SRV-RPO-STREAM-COMPLETION-SENTINEL-001, SRV-HOST-CONFIG-PARITY-AND-FSTAB-NOAUTO-001, K8S-CONSENSUS-SAFE-RPC-AND-CNI-SANDBOX-001, AI-GSD-HOST-ONLY-CORPUS-AND-TABLE-PREDICATE-003 & CRYPTO-NO-BESPOKE-BASE64-AND-ATOMIC-STATE-001",
+        pass,
+        "All Round-52 SovereignSrv wire/RPO/boot/sandbox/GSD/crypto watchmen verified",
+        "One or more Round-52 SovereignSrv watchmen blind",
+    )
+}
