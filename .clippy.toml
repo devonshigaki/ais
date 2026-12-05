@@ -63,6 +63,11 @@ allow-panic-in-tests = true
 disallowed-methods = [
     { path = "engine_ports::protocol::chat_ratchet::SovereignChatRatchet::ratchet_encrypt", allow-invalid = true, reason = "Use ratchet_encrypt_with_pn for Signal Double Ratchet PCS rotation (CRYPTO-PCS-001)" },
     { path = "engine_ports::protocol::chat_ratchet::SovereignChatRatchet::ratchet_decrypt", allow-invalid = true, reason = "Use ratchet_decrypt_with_pn for Signal Double Ratchet PCS rotation (CRYPTO-PCS-001)" },
+    { path = "reqwest::Client::new", allow-invalid = true, reason = "Unbounded reqwest::Client::new() omits connect/request timeouts (HTTP-NO-UNBOUNDED-CLIENT-NEW-001)" },
+    { path = "reqwest::Client::default", allow-invalid = true, reason = "Unbounded reqwest::Client::default() omits timeouts (HTTP-NO-UNBOUNDED-CLIENT-NEW-001)" },
+    { path = "reqwest::blocking::Client::new", allow-invalid = true, reason = "Blocking reqwest::blocking::Client::new() omits timeouts and stalls Tokio runtime" },
+    { path = "reqwest::blocking::Client::default", allow-invalid = true, reason = "Blocking reqwest::blocking::Client::default() omits timeouts and stalls Tokio runtime" },
+    { path = "reqwest::blocking::Client::builder", allow-invalid = true, reason = "Blocking reqwest::blocking::Client::builder() stalls Tokio runtime" },
 ]
 
 

@@ -450,6 +450,7 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("X402-")
         || rule_code.starts_with("SENDGRID-ECDSA-")
         || rule_code.starts_with("ENTITY-JURISDICTION-")
+        || rule_code.starts_with("SRV-ETC-")
     {
         RulePriorityTier::ZeroCustodyCryptography
     } else if rule_code.starts_with("AUTO-STAT")
@@ -484,6 +485,11 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("SSRF-")
         || rule_code.starts_with("WEBHOOK-")
         || rule_code.starts_with("AI-CLAIM-")
+        || rule_code.starts_with("SRV-K8S-PROM-")
+        || rule_code.starts_with("SRV-HOST-NO-RETIRED-")
+        || rule_code.starts_with("SRV-PSI-")
+        || rule_code.starts_with("SYSTEMD-ONESHOT-")
+        || rule_code.starts_with("PROM-CRITICAL-")
     {
         RulePriorityTier::SecurityAndPrivacy
     } else if rule_code.starts_with("DDIA")
@@ -1066,6 +1072,12 @@ mod tests {
             "DP-STATELESS-SCORE-HOSTED-GUARD-001",
             "CRM-POLYGLOT-HTTP-JITSI-AND-GRAPHQL-001",
             "WEB-BOUNDED-FORM-AND-FAILCLOSED-SINK-001",
+            "SRV-K8S-PROM-LIFECYCLE-RELOAD-AND-RULE-VERIFY-001",
+            "SYSTEMD-ONESHOT-STARTLIMIT-WINDOW-001",
+            "SRV-HOST-NO-RETIRED-OLLAMA-OR-SH-BIN-001",
+            "SRV-ETC-SECRET-DIR-DAC-ENUM-001",
+            "SRV-PSI-FD-AND-FENCE-FLOCK-FAILCLOSED-001",
+            "PROM-CRITICAL-DR-AND-KMS-ALERT-COVERAGE-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

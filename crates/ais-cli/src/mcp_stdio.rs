@@ -442,7 +442,10 @@ mod tests {
             addr
         });
 
-        let client = reqwest::Client::new();
+        let client = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(5))
+            .build()
+            .unwrap();
         let root = ais_core::structure::find_workspace_root(Path::new("."));
         let mut reg = AgentRegistry::default();
         let notif = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
@@ -482,7 +485,10 @@ mod tests {
             });
             addr
         });
-        let client = reqwest::Client::new();
+        let client = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(5))
+            .build()
+            .unwrap();
         let root = ais_core::structure::find_workspace_root(Path::new("."));
         let mut reg = AgentRegistry::default();
         let bad = json!(123);

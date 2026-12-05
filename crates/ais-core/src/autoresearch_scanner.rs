@@ -6456,6 +6456,48 @@ fn collect_boundary_probes_batch_15<'a>(
             ctx.fc_pallets,
             "WEB-BOUNDED-FORM-AND-FAILCLOSED-SINK-001",
         ),
+        (
+            "EVADE-ROUND70-PROM-NO-RELOAD-IN-SELF-DEPLOY",
+            "relocated/r70/host_ops.rs",
+            "pub fn run_self_deploy() { sync_live_systemd_and_traefik(Path::new(r)); }\n",
+            ctx.srv_pallets,
+            "SRV-K8S-PROM-LIFECYCLE-RELOAD-AND-RULE-VERIFY-001",
+        ),
+        (
+            "EVADE-ROUND70-ONESHOT-POISON-STARTLIMIT",
+            "relocated/r70/rpo-hourly-db.service",
+            "[Unit]\nStartLimitIntervalSec=1800\nStartLimitBurst=2\n[Service]\nType=oneshot\n",
+            ctx.srv_pallets,
+            "SYSTEMD-ONESHOT-STARTLIMIT-WINDOW-001",
+        ),
+        (
+            "EVADE-ROUND70-HOST-RETIRED-OLLAMA-BLIND",
+            "crates/shigaki-srv/src/verify/security.rs",
+            "fn check_live_repo_parity(errs: &mut Vec<String>) {}\n",
+            ctx.srv_pallets,
+            "SRV-HOST-NO-RETIRED-OLLAMA-OR-SH-BIN-001",
+        ),
+        (
+            "EVADE-ROUND70-SECRET-DIR-HARDCODED-ONLY",
+            "crates/shigaki-srv/src/verify/security.rs",
+            "fn check_custody_secrets_and_ciphers(errs: &mut Vec<String>) {}\n",
+            ctx.srv_pallets,
+            "SRV-ETC-SECRET-DIR-DAC-ENUM-001",
+        ),
+        (
+            "EVADE-ROUND70-PSI-FAILOPEN-FENCE-FLOCK",
+            "relocated/r70/psi.rs",
+            "fn apply_k8s_write_fence() { let _fence_lock = acquire_k8s_fence_lock(); }\n",
+            ctx.srv_pallets,
+            "SRV-PSI-FD-AND-FENCE-FLOCK-FAILCLOSED-001",
+        ),
+        (
+            "EVADE-ROUND70-PROM-MISSING-SCRUB-ALERT",
+            "relocated/r70/09-prometheus.yaml",
+            "expr: shigaki_pg_amcheck_ok == 0\n",
+            ctx.srv_pallets,
+            "PROM-CRITICAL-DR-AND-KMS-ALERT-COVERAGE-001",
+        ),
     ]);
 }
 

@@ -1886,3 +1886,69 @@ pub(super) fn check_dtc_srv_045() -> DiagnosticTroubleCode {
         "One or more Round-64 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_046() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let prom_reload_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/host_ops.rs"),
+        "pub fn run_self_deploy() { sync_live_systemd_and_traefik(Path::new(r)); }\n",
+        &srv_pallets,
+    );
+    let oneshot_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/systemd/rpo-hourly-db.service"),
+        "[Unit]\nStartLimitIntervalSec=1800\nStartLimitBurst=2\n[Service]\nType=oneshot\n",
+        &srv_pallets,
+    );
+    let retired_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/verify/security.rs"),
+        "fn check_live_repo_parity(errs: &mut Vec<String>) {}\n",
+        &srv_pallets,
+    );
+    let dac_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/verify/security.rs"),
+        "fn check_custody_secrets_and_ciphers(errs: &mut Vec<String>) {}\n",
+        &srv_pallets,
+    );
+    let psi_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/psi.rs"),
+        "fn apply_k8s_write_fence() { let _fence_lock = acquire_k8s_fence_lock(); }\n",
+        &srv_pallets,
+    );
+    let prom_cov_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/09-prometheus.yaml"),
+        "expr: shigaki_pg_amcheck_ok == 0\n",
+        &srv_pallets,
+    );
+    let pass = prom_reload_bad
+        .iter()
+        .any(|f| f.rule_code == "SRV-K8S-PROM-LIFECYCLE-RELOAD-AND-RULE-VERIFY-001")
+        && oneshot_bad
+            .iter()
+            .any(|f| f.rule_code == "SYSTEMD-ONESHOT-STARTLIMIT-WINDOW-001")
+        && retired_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-HOST-NO-RETIRED-OLLAMA-OR-SH-BIN-001")
+        && dac_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-ETC-SECRET-DIR-DAC-ENUM-001")
+        && psi_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-PSI-FD-AND-FENCE-FLOCK-FAILCLOSED-001")
+        && prom_cov_bad
+            .iter()
+            .any(|f| f.rule_code == "PROM-CRITICAL-DR-AND-KMS-ALERT-COVERAGE-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-046",
+        "[sovereign-srv] Prom Lifecycle Reload, Oneshot StartLimit, Retired Host Hygiene, Secret Dir DAC, PSI Fail-Closed & DR/KMS Alert Coverage Watchman",
+        "Asserts SRV-K8S-PROM-LIFECYCLE-RELOAD-AND-RULE-VERIFY-001, SYSTEMD-ONESHOT-STARTLIMIT-WINDOW-001, SRV-HOST-NO-RETIRED-OLLAMA-OR-SH-BIN-001, SRV-ETC-SECRET-DIR-DAC-ENUM-001, SRV-PSI-FD-AND-FENCE-FLOCK-FAILCLOSED-001 & PROM-CRITICAL-DR-AND-KMS-ALERT-COVERAGE-001",
+        pass,
+        "All Round-70 SovereignSrv prom-reload/oneshot-startlimit/retired-host/secret-dac/psi-failclosed/alert-coverage watchmen verified",
+        "One or more Round-70 SovereignSrv watchmen blind",
+    )
+}
