@@ -1676,3 +1676,51 @@ pub(super) fn check_dtc_srv_041() -> DiagnosticTroubleCode {
         "One or more Round-55 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_042() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let pg_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/03-entity-databases.yaml"),
+        "kind: Deployment\nargs:\n  - \"archive_command=cp -n %p /var/lib/postgresql/data/pg_wal_archive/%f\"\n",
+        &srv_pallets,
+    );
+    let redis_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/03-entity-databases.yaml"),
+        "kind: Deployment\ncontainers:\n  - name: redis\n    image: redis@sha256:abc\n",
+        &srv_pallets,
+    );
+    let lr_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/host-configs/logrotate-vault-audit"),
+        "/var/lib/docker/volumes/shigaki89_vault-data/_data/audit/vault_audit.log {\n    copytruncate\n}\n",
+        &srv_pallets,
+    );
+    let prom_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-gcp-promoter/src/gcp.rs"),
+        "pub async fn export_standby_sqlite() { let b = read_bounded_bytes(); gcs_upload_bytes(b).await; }\n",
+        &srv_pallets,
+    );
+    let pass = pg_bad
+        .iter()
+        .any(|f| f.rule_code == "PG-ARCHIVE-CMD-ATOMIC-FSYNC-NO-CP-N-001")
+        && redis_bad
+            .iter()
+            .any(|f| f.rule_code == "K8S-DOCKER-CRI-IMAGE-VOLUME-EMPTYDIR-001")
+        && lr_bad
+            .iter()
+            .any(|f| f.rule_code == "VAULT-LOGROTATE-SIGHUP-NONROOT-DAC-001")
+        && prom_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-PROMOTER-DUMP-AND-PG-HEALTH-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-042",
+        "[sovereign-srv] Atomic Entity PG PITR, Docker CRI emptyDir Custody, Vault SIGHUP Logrotate & Failback Dump Sentinel Watchman",
+        "Asserts PG-ARCHIVE-CMD-ATOMIC-FSYNC-NO-CP-N-001, K8S-DOCKER-CRI-IMAGE-VOLUME-EMPTYDIR-001, VAULT-LOGROTATE-SIGHUP-NONROOT-DAC-001 & SRV-PROMOTER-DUMP-AND-PG-HEALTH-001",
+        pass,
+        "All Round-58 SovereignSrv PITR/CRI-custody/logrotate/promoter watchmen verified",
+        "One or more Round-58 SovereignSrv watchmen blind",
+    )
+}

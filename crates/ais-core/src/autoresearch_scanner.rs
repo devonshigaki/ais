@@ -459,6 +459,21 @@ fn eval_clean_corpus() -> (usize, usize) {
             "#!/usr/bin/env bash\nset -euo pipefail\nchmod -R g+rwX \"$REC_DIR\"\ntouch \"$REC_DIR/.ready\"\n",
             &all_pallets,
         ),
+        (
+            "relocated/clean/r58/03-entity.yaml",
+            "kind: Deployment\nspec:\n  template:\n    spec:\n      securityContext:\n        seccompProfile:\n          type: RuntimeDefault\n      containers:\n        - name: postgres\n          securityContext:\n            runAsNonRoot: true\n            allowPrivilegeEscalation: false\n            capabilities:\n              drop: [\"ALL\"]\n          image: postgres@sha256:fc41cfa8a90c09e84dd723ee764be4b2f59ba6c98b1e5b3fca540adddf68a5ba\n          args:\n            - \"archive_command=cmp -s %p dst || (dd if=%p of=dst.tmp bs=1M conv=fsync status=none && mv -f dst.tmp dst)\"\n---\nkind: Deployment\nspec:\n  template:\n    spec:\n      securityContext:\n        seccompProfile:\n          type: RuntimeDefault\n      containers:\n        - name: redis\n          securityContext:\n            runAsNonRoot: true\n            allowPrivilegeEscalation: false\n            capabilities:\n              drop: [\"ALL\"]\n          image: redis@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe\n          volumeMounts:\n            - { name: redis-data, mountPath: /data }\n",
+            &all_pallets,
+        ),
+        (
+            "relocated/clean/r58/logrotate-vault",
+            "/var/lib/docker/volumes/shigaki89_vault-data/_data/audit/vault_audit.log {\n    su root root\n    create 0600 dhcpcd shigaki89\n    postrotate\n        /usr/bin/pkill -HUP -x vault >/dev/null 2>&1 || true\n    endscript\n}\n",
+            &all_pallets,
+        ),
+        (
+            "relocated/clean/r58/src/lib.rs",
+            "pub async fn export_standby_sqlite() { shigaki_srv_common::validate_sqld_dump_complete(&dump_bytes)?; }\nfn export_pg_health_prom() { for pg in &wcfg.postgres { let _ = pg; } }\npub fn check_docker_volume_custody(e: &mut Vec<String>) { let _ = (find_anonymous_docker_volume_mounts(&[]), find_orphan_docker_volume_dirs(&[], &Default::default())); }\n",
+            &all_pallets,
+        ),
     ];
 
     let mut false_positives = 0usize;
@@ -3071,6 +3086,34 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
             &core_pallets,
             "DR-DLQ-ATOMIC-CTE-AND-SOVEREIGN-HMAC-001",
         ),
+        (
+            "EVADE-ROUND58-PG-ARCHIVE-CP-N",
+            "relocated/r58/entity-db.yaml",
+            "kind: Deployment\nargs:\n  - \"archive_command=mkdir -p /x && cp -n %p /x/%f\"\n",
+            &srv_pallets,
+            "PG-ARCHIVE-CMD-ATOMIC-FSYNC-NO-CP-N-001",
+        ),
+        (
+            "EVADE-ROUND58-K8S-REDIS-ANON-VOL",
+            "relocated/r58/entity-redis.yaml",
+            "kind: Deployment\ncontainers:\n  - name: redis\n    image: redis@sha256:7f7d30\n",
+            &srv_pallets,
+            "K8S-DOCKER-CRI-IMAGE-VOLUME-EMPTYDIR-001",
+        ),
+        (
+            "EVADE-ROUND58-VAULT-LOGROTATE-COPYTRUNCATE",
+            "relocated/r58/vault-audit-lr",
+            "/var/lib/docker/volumes/v/_data/audit/vault_audit.log {\n    copytruncate\n}\n",
+            &srv_pallets,
+            "VAULT-LOGROTATE-SIGHUP-NONROOT-DAC-001",
+        ),
+        (
+            "EVADE-ROUND58-PROMOTER-EXPORT-NO-COMMIT",
+            "relocated/r58/gcp.rs",
+            "pub async fn export_standby_sqlite() { let b = read_bounded_bytes(); upload(b).await; }\n",
+            &srv_pallets,
+            "SRV-PROMOTER-DUMP-AND-PG-HEALTH-001",
+        ),
     ];
 
     let dyn_alias_pkl = format!("import pickle as _pkl_{seed}\n_pkl_{seed}.loads(buf)\n");
@@ -5353,6 +5396,30 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
             "if ext != \"rs\" && ext != \"ts\" && ext != \"tsx\"",
             "if ext != \"rs\"",
             "AIS-COVERAGE-BLEED-SELECT-AND-CATALOG-HYGIENE-001",
+        ),
+        (
+            "infra/k8s/03-entity-databases.yaml",
+            "cmp -s %p /var/lib/postgresql/data/pg_wal_archive/%f || (dd if=%p of=/var/lib/postgresql/data/pg_wal_archive/%f.tmp bs=1M conv=fsync status=none && mv -f /var/lib/postgresql/data/pg_wal_archive/%f.tmp /var/lib/postgresql/data/pg_wal_archive/%f)",
+            "cp -n %p /var/lib/postgresql/data/pg_wal_archive/%f",
+            "PG-ARCHIVE-CMD-ATOMIC-FSYNC-NO-CP-N-001",
+        ),
+        (
+            "infra/k8s/03-databases.yaml",
+            "mountPath: /vault/logs",
+            "mountPath: /vault/unused_logs",
+            "K8S-DOCKER-CRI-IMAGE-VOLUME-EMPTYDIR-001",
+        ),
+        (
+            "infra/host-configs/logrotate-vault-audit",
+            "create 0600 dhcpcd shigaki89\n    postrotate\n        /usr/bin/pkill -HUP -x vault >/dev/null 2>&1 || true\n    endscript",
+            "copytruncate",
+            "VAULT-LOGROTATE-SIGHUP-NONROOT-DAC-001",
+        ),
+        (
+            "crates/shigaki-gcp-promoter/src/gcp.rs",
+            "shigaki_srv_common::validate_sqld_dump_complete(&dump_bytes)?;",
+            "// skip validate",
+            "SRV-PROMOTER-DUMP-AND-PG-HEALTH-001",
         ),
     ];
 

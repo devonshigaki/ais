@@ -365,6 +365,7 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("HTTP-BOUND")
         || rule_code.starts_with("HTTP-WIRE-")
         || rule_code.starts_with("VAULT-UNSEAL-PROM-")
+        || rule_code.starts_with("VAULT-LOGROTATE-")
         || rule_code.starts_with("SRV-HOST-CONFIG-FULL-")
         || rule_code.starts_with("SRV-INFRA-SHELL-")
         || rule_code.starts_with("HTTP-ALERT-BRIDGE-")
@@ -494,6 +495,7 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("DB-SQLITE-MIGRATE")
         || rule_code.starts_with("CI-YAML-DUPKEY")
         || rule_code.starts_with("BIO-VCF-NORM")
+        || rule_code.starts_with("PG-ARCHIVE-")
         || rule_code.starts_with("STAT-")
         || rule_code.starts_with("ENTRA-")
         || rule_code.starts_with("FEE-")
@@ -983,6 +985,10 @@ mod tests {
             "WEB-SHARED-FORM-SCHEMA-SSOT-AND-CI-GATE-001",
             "AIS-COVERAGE-BLEED-SELECT-AND-CATALOG-HYGIENE-001",
             "AIS-JS-TS-LEX-COMMENT-STRIP-PARITY-001",
+            "PG-ARCHIVE-CMD-ATOMIC-FSYNC-NO-CP-N-001",
+            "K8S-DOCKER-CRI-IMAGE-VOLUME-EMPTYDIR-001",
+            "VAULT-LOGROTATE-SIGHUP-NONROOT-DAC-001",
+            "SRV-PROMOTER-DUMP-AND-PG-HEALTH-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),
