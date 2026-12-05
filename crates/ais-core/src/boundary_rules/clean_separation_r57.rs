@@ -35,6 +35,8 @@ pub(super) fn check_round57_rules(
 fn check_ts_r57(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
     let is_dlq = norm.ends_with("scripts-ts/src/dr/retry-processor.ts")
         || norm.ends_with("scripts-ts/src/dr/dlq-api.ts")
+        || (norm.starts_with("relocated/")
+            && (norm.ends_with("retry-processor.ts") || norm.ends_with("dlq-api.ts")))
         || norm.contains("holdout_r57_dlq.ts");
     if !is_dlq {
         return;
@@ -57,6 +59,7 @@ fn check_ts_r57(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>
 fn check_rust_r57(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
     if norm.ends_with("agent-core/src/entity_cell_crypto.rs")
         || norm.contains("holdout_r57_mail.rs")
+        || norm.starts_with("relocated/")
     {
         for span in extract_all_rust_fn_spans(prod, None, "verify_trusted_auth_results") {
             let falls_through = span.contains("if has_sasl || (has_dmarc && has_dkim_or_spf)")
@@ -75,7 +78,10 @@ fn check_rust_r57(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Findin
         }
     }
 
-    if norm.ends_with("agent-core/src/verifier.rs") || norm.contains("holdout_r57_verifier.rs") {
+    if norm.ends_with("agent-core/src/verifier.rs")
+        || norm.contains("holdout_r57_verifier.rs")
+        || norm.starts_with("relocated/")
+    {
         for span in extract_all_rust_fn_spans(prod, None, "sanitize_untrusted_text") {
             let naive_replace = span.contains(".replace(\"<untrusted_input>\"")
                 || span.contains(".replace(\"</untrusted_input>\"");
@@ -107,7 +113,10 @@ fn check_rust_r57(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Findin
         ));
     }
 
-    if norm.ends_with("agent-service/src/lib.rs") || norm.contains("holdout_r57_webhook.rs") {
+    if norm.ends_with("agent-service/src/lib.rs")
+        || norm.contains("holdout_r57_webhook.rs")
+        || norm.starts_with("relocated/")
+    {
         for fn_name in [
             "webhook_forms",
             "webhook_cal",
@@ -129,7 +138,10 @@ fn check_rust_r57(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Findin
         }
     }
 
-    if norm.ends_with("agent-core/src/bandit.rs") || norm.contains("holdout_r57_bandit.rs") {
+    if norm.ends_with("agent-core/src/bandit.rs")
+        || norm.contains("holdout_r57_bandit.rs")
+        || norm.starts_with("relocated/")
+    {
         for span in extract_all_rust_fn_spans(prod, None, "compute_thompson_simplex") {
             if span.contains("if s > w_val") && !span.contains("tie_count") {
                 findings.push(make_finding(

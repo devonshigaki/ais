@@ -6194,3 +6194,89 @@ pub(crate) fn check_dtc_138_v57_rfc8601_fence_webhook_bandit_dlq_and_ts_bleed(
         "One or more AIS v5.7 watchmen or HOLD-V45 holdouts failed",
     )
 }
+
+pub(crate) fn check_dtc_139_v60_n8n_purge_pnpm_ci_rfc8601_ver_fdr_invariance_and_xff(
+) -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use std::collections::BTreeSet;
+    let core_pallets = BTreeSet::from([PalletKind::Core]);
+    let root = Path::new(".");
+
+    let n8n_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("zaplit/scripts-ts/src/dr/legacy.ts"),
+        "const u = process.env.N8N_WEBHOOK_URL;\n",
+        &core_pallets,
+    );
+    let pnpm_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("pnpm-workspace.yaml"),
+        "allowBuilds:\n  esbuild: set this to true or false\n",
+        &core_pallets,
+    );
+    let rfc_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("crates/agent-core/src/entity_cell_crypto.rs"),
+        "pub fn verify_trusted_auth_results() -> bool { props.iter().find(|(k,_)| k==\"smtp.mailfrom\").is_none_or(|_| true) }\n",
+        &core_pallets,
+    );
+    let fdr_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("crates/agent-service/src/sweeps_ext.rs"),
+        "fn phipson_smyth_platform_pvals() { if total_y <= 0.0 { continue; } }\n",
+        &core_pallets,
+    );
+    let xff_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("app/api/contact/route.ts"),
+        "function isTrustedProxyIp(ip: string): boolean { return ip.startsWith(\"10.\"); }\nconst s = z.object({ website: z.string().optional() });\nexport async function POST() { return NextResponse.json({ ok: true }); }\n",
+        &core_pallets,
+    );
+    let tiers_ok = classify_rule_tier("CLEAN-SEP-NO-LEGACY-N8N-HESTIA-001")
+        == RulePriorityTier::SecurityAndPrivacy
+        && classify_rule_tier("PNPM-WORKSPACE-BUILD-AND-CI-PARITY-001")
+            == RulePriorityTier::SecurityAndPrivacy
+        && classify_rule_tier("MAIL-RFC8601-VERSION-AND-NORESULT-001")
+            == RulePriorityTier::SecurityAndPrivacy
+        && classify_rule_tier("STAT-BY-FDR-PREOUTCOME-FAMILY-INVARIANCE-001")
+            == RulePriorityTier::DataIntegrityAndDDIA
+        && classify_rule_tier("WEBHOOK-PRE-EFFECT-GATE-AND-XFF-CGNAT-001")
+            == RulePriorityTier::SecurityAndPrivacy
+        && classify_rule_tier("WEB-CONTACT-BOUNDED-SCHEMA-AND-NOSTORE-001")
+            == RulePriorityTier::SecurityAndPrivacy;
+
+    let (tp, total, _depth, _missed) =
+        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(60);
+
+    let pass = n8n_bad
+        .iter()
+        .any(|f| f.rule_code == "CLEAN-SEP-NO-LEGACY-N8N-HESTIA-001")
+        && pnpm_bad
+            .iter()
+            .any(|f| f.rule_code == "PNPM-WORKSPACE-BUILD-AND-CI-PARITY-001")
+        && rfc_bad
+            .iter()
+            .any(|f| f.rule_code == "MAIL-RFC8601-VERSION-AND-NORESULT-001")
+        && fdr_bad
+            .iter()
+            .any(|f| f.rule_code == "STAT-BY-FDR-PREOUTCOME-FAMILY-INVARIANCE-001")
+        && xff_bad
+            .iter()
+            .any(|f| f.rule_code == "WEBHOOK-PRE-EFFECT-GATE-AND-XFF-CGNAT-001")
+        && xff_bad
+            .iter()
+            .any(|f| f.rule_code == "WEB-CONTACT-BOUNDED-SCHEMA-AND-NOSTORE-001")
+        && tiers_ok
+        && tp == total
+        && total >= 150;
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-139",
+        "AIS v6.0 Legacy n8n/Hestia Purge, pnpm/CI Parity, RFC 8601 Version/SPF, BY-FDR Pre-Outcome Invariance & XFF CGNAT/Contact Watchman",
+        "Asserts all 6 AIS v6.0 rules, reconciler tier classification, and 100% HOLD-V48 compositional holdout catch rate",
+        pass,
+        "AIS v6.0 n8n-purge/pnpm-CI/RFC8601/BY-FDR-invariance/XFF/contact watchmen and HOLD-V48 holdouts verified",
+        "One or more AIS v6.0 watchmen or HOLD-V48 holdouts failed",
+    )
+}

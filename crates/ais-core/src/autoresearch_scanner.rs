@@ -3147,6 +3147,48 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
             &srv_pallets,
             "SRV-VERIFY-ENTITY-WAL-AND-ROTATE-TIMER-001",
         ),
+        (
+            "EVADE-ROUND60-LEGACY-N8N-RESIDUE",
+            "zaplit/scripts-ts/src/dr/legacy.ts",
+            "const url = process.env.N8N_WEBHOOK_CONSULTATION;\n",
+            &core_pallets,
+            "CLEAN-SEP-NO-LEGACY-N8N-HESTIA-001",
+        ),
+        (
+            "EVADE-ROUND60-PNPM-PLACEHOLDER-ALLOWBUILDS",
+            "relocated/r60/pnpm-workspace.yaml",
+            "allowBuilds:\n  esbuild: set this to true or false\n",
+            &core_pallets,
+            "PNPM-WORKSPACE-BUILD-AND-CI-PARITY-001",
+        ),
+        (
+            "EVADE-ROUND60-RFC8601-SPF-NONE-OR",
+            "relocated/r60/entity_cell_crypto.rs",
+            "pub fn verify_trusted_auth_results() -> bool { let ok = props.iter().find(|(k,_)| k==\"smtp.mailfrom\").is_none_or(|a| true); return ok; }\n",
+            &core_pallets,
+            "MAIL-RFC8601-VERSION-AND-NORESULT-001",
+        ),
+        (
+            "EVADE-ROUND60-BYFDR-ZERO-Y-SHRINK",
+            "relocated/r60/sweeps_ext.rs",
+            "fn phipson_smyth_platform_pvals() { if total_y <= 0.0 { continue; } }\n",
+            &core_pallets,
+            "STAT-BY-FDR-PREOUTCOME-FAMILY-INVARIANCE-001",
+        ),
+        (
+            "EVADE-ROUND60-XFF-NO-CGNAT",
+            "relocated/r60/route.ts",
+            "function isTrustedProxyIp(ip: string): boolean { return ip.startsWith(\"10.\"); }\n",
+            &core_pallets,
+            "WEBHOOK-PRE-EFFECT-GATE-AND-XFF-CGNAT-001",
+        ),
+        (
+            "EVADE-ROUND60-CONTACT-UNBOUNDED-WEBSITE",
+            "relocated/r60/app/api/contact/route.ts",
+            "const s = z.object({ website: z.string().optional() }); export async function POST() { return NextResponse.json({ ok: true }); }\n",
+            &core_pallets,
+            "WEB-CONTACT-BOUNDED-SCHEMA-AND-NOSTORE-001",
+        ),
     ];
 
     let dyn_alias_pkl = format!("import pickle as _pkl_{seed}\n_pkl_{seed}.loads(buf)\n");
@@ -5477,6 +5519,18 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
             "super::custody::check_entity_wal_archives_and_timers(errs);",
             "// skip entity wal",
             "SRV-VERIFY-ENTITY-WAL-AND-ROTATE-TIMER-001",
+        ),
+        (
+            "crates/agent-core/src/entity_cell_crypto.rs",
+            "extract_domain_from_auth_prop(v)",
+            "extract_bare_email(v)",
+            "MAIL-RFC8601-VERSION-AND-NORESULT-001",
+        ),
+        (
+            "crates/agent-service/src/sweeps_ext.rs",
+            "pvals.extend(std::iter::repeat_n(1.0, k));\n            continue;",
+            "continue;",
+            "STAT-BY-FDR-PREOUTCOME-FAMILY-INVARIANCE-001",
         ),
     ];
 

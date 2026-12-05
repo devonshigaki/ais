@@ -1958,6 +1958,34 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             &srv_pallets,
             CompositionalEvasionOp::StripTargetFnGuard,
         ),
+        (
+            "HOLD-V47-PROC-NETNS-SPOOF",
+            "holdout_r59_vault_http.rs",
+            "pub fn find_process_pid_by_comm_and_arg(c: &str, a: &str) -> Option<u32> { let _ = (\"/proc\", \"comm\"); Some(1) }\n",
+            &srv_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V47-NETNS-NO-DEADLINE",
+            "holdout_r59_http.rs",
+            "pub fn http_exchange_on_addr() { let _ = stream.read(&mut chunk); }\n",
+            &srv_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V47-UPS-LOWBATT-SINGLE-PG",
+            "holdout_r59_host_ops.rs",
+            "pub fn run_ups_notify(args: &[String]) -> bool { let _ = (\"lowbatt_halt\", \"deploy/satellite-postgres\", \"sovereign-sd.service\", \"load_shedding\"); true }\n",
+            &srv_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V47-VERIFY-NO-ENTITY-WAL",
+            "holdout_r59_security.rs",
+            "fn check_dr_status_and_mirrors(errs: &mut Vec<String>) { let _ = (\"wal-stream-push.service\", \"rpo-hourly-db.service\", \"pg_wal_shipped.list\"); }\n",
+            &srv_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
     ];
 
     let mut tp = 0usize;
@@ -2277,6 +2305,10 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V46-K8S-REDIS-NO-DATA-MOUNT" => "K8S-DOCKER-CRI-IMAGE-VOLUME-EMPTYDIR-001",
             "HOLD-V46-VAULT-LOGROTATE-COPYTRUNCATE" => "VAULT-LOGROTATE-SIGHUP-NONROOT-DAC-001",
             "HOLD-V46-PROMOTER-DUMP-NO-SENTINEL" => "SRV-PROMOTER-DUMP-AND-PG-HEALTH-001",
+            "HOLD-V47-PROC-NETNS-SPOOF" => "VAULT-NETNS-PROC-MOUNTINFO-ATTEST-001",
+            "HOLD-V47-NETNS-NO-DEADLINE" => "HTTP-NETNS-MONOTONIC-DEADLINE-001",
+            "HOLD-V47-UPS-LOWBATT-SINGLE-PG" => "SRV-UPS-LOWBATT-ALL-PG-CHECKPOINT-001",
+            "HOLD-V47-VERIFY-NO-ENTITY-WAL" => "SRV-VERIFY-ENTITY-WAL-AND-ROTATE-TIMER-001",
             _ => "",
         };
         let _ = op;

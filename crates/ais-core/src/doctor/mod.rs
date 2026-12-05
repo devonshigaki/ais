@@ -250,6 +250,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext::check_dtc_136_v53_report_drain_bandit_overlap_dockerignore_mw_dlq_and_reconciler_totality(),
         probes_core_ext::check_dtc_137_v55_two_stage_fdr_outbox_attempts_ssot_bleed_and_js_lex(),
         probes_core_ext::check_dtc_138_v57_rfc8601_fence_webhook_bandit_dlq_and_ts_bleed(),
+        probes_core_ext::check_dtc_139_v60_n8n_purge_pnpm_ci_rfc8601_ver_fdr_invariance_and_xff(),
     ] {
         report.record(dtc);
     }

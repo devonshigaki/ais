@@ -69,8 +69,14 @@ fn check_brand_cross_bleed(
     }
     let lower = content.to_ascii_lowercase();
     let comm_domain = ["freshcredit", ".com"].concat();
+    let org_domain = ["freshcredit", ".org"].concat();
+    let xyz_domain = ["freshcredit", ".xyz"].concat();
     if (is_tisming && (lower.contains("zaplit") || lower.contains(&comm_domain)))
-        || (is_zaplit && (lower.contains("tisming") || lower.contains(&comm_domain)))
+        || (is_zaplit
+            && (lower.contains("tisming")
+                || lower.contains(&comm_domain)
+                || lower.contains(&org_domain)
+                || lower.contains(&xyz_domain)))
     {
         findings.push(make_finding(
             "BRAND-CROSS-BLEED-001",

@@ -426,6 +426,7 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("DR-RAID0-")
         || rule_code.starts_with("DR-DLQ-")
         || rule_code.starts_with("AI-PROMPT-FENCE-")
+        || rule_code.starts_with("PNPM-")
         || rule_code.starts_with("SRV-RPO-")
         || rule_code.starts_with("SRV-PITR-")
         || rule_code.starts_with("SRV-STONITH-")
