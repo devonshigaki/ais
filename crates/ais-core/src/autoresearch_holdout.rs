@@ -2126,6 +2126,41 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             &core_pallets,
             CompositionalEvasionOp::RelocatedPath,
         ),
+        (
+            "HOLD-V52-SYSTEMD-AI-DOCKER-SOCK",
+            "holdout_r64_systemd_pure.service",
+            "[Service]\nUser=shigaki89\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX\n",
+            &srv_pallets,
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V52-SPSC-UNSYNCED-CELL",
+            "holdout_r64_spsc.rs",
+            "pub struct CacheAlignedSpscRing<T, const N: usize> { head: usize }\nunsafe impl<T: Send, const N: usize> Sync for CacheAlignedSpscRing<T, N> {}\nimpl<T, const N: usize> CacheAlignedSpscRing<T, N> { pub fn try_push(&self, _x: T) -> bool { true } }\n",
+            &srv_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V52-HEARTBEAT-EPOCH-NONE",
+            "holdout_r64_psi.rs",
+            "async fn epoch_heartbeat_tick(client: &Client, coord_secret: &str) { let _ = http_post_json_async(client, &u, Some(&coord_secret), None, body).await; }\n",
+            &srv_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V52-PROMOTER-UNBOUNDED-WRITE",
+            "holdout_r64_http.rs",
+            "async fn write_json_response_with_epoch(s: &mut TcpStream) { let _ = s.write_all(b\"ok\").await; }\n",
+            &srv_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V52-UFW-DEAD-8096",
+            "holdout_r64_host_ops.rs",
+            "fn apply_ufw() { for port in [\"8090\", \"8096\"] { allow(port); } }\n",
+            &srv_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
     ];
 
     let mut tp = 0usize;
@@ -2471,6 +2506,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V51-STAT-MIXED-DROP-LEGACY" => "STAT-MIXED-FILTRATION-NO-DATA-DROP-001",
             "HOLD-V51-DLQ-MANUAL-RETRY-RACE" => "DR-DLQ-LEASE-RECOVERY-AND-CB-ATOMIC-001",
             "HOLD-V51-CATALOG-RAW-SOURCE-ROOTS" => "AIS-CATALOG-CANONICAL-DISCOVERY-001",
+            "HOLD-V52-SYSTEMD-AI-DOCKER-SOCK" => "SYSTEMD-AI-NO-DOCKER-OR-LXD-SOCK-001",
+            "HOLD-V52-SPSC-UNSYNCED-CELL" => "RUST-SPSC-SYNC-EXCLUSIVITY-001",
+            "HOLD-V52-HEARTBEAT-EPOCH-NONE" => "SRV-HEARTBEAT-EPOCH-HEADER-PROP-001",
+            "HOLD-V52-PROMOTER-UNBOUNDED-WRITE" => "HTTP-PROMOTER-WRITE-DEADLINE-001",
+            "HOLD-V52-UFW-DEAD-8096" => "SRV-UFW-SD-SERVER-GATE-001",
             _ => "",
         };
         let _ = op;
