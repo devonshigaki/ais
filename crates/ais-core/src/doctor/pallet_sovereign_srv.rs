@@ -1650,7 +1650,7 @@ pub(super) fn check_dtc_srv_041() -> DiagnosticTroubleCode {
         &srv_pallets,
     );
     let docker_bad = crate::boundary_rules::scan_file_boundaries(
-        Path::new("."),
+        Path::new("__ais_synthetic_probe_root__"),
         Path::new("infra/gcp-promoter/Dockerfile"),
         "FROM rust:1-bookworm@sha256:abc AS builder\nCOPY crates ./crates\n",
         &srv_pallets,
