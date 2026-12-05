@@ -1895,6 +1895,41 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             &core_pallets,
             CompositionalEvasionOp::StripTargetFnGuard,
         ),
+        (
+            "HOLD-V45-AUTH-RESULTS-FALLTHROUGH",
+            "holdout_r57_mail.rs",
+            "pub fn verify_trusted_auth_results() -> bool { if has_sasl || (has_dmarc && has_dkim_or_spf) { return true; } false }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V45-NAIVE-FENCE-STRIP",
+            "holdout_r57_verifier.rs",
+            "pub fn sanitize_untrusted_text(raw: &str, max_chars: usize) -> String { out.replace(\"<untrusted_input>\", \"\") }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V45-WEBHOOK-PRE-NONCE-BLIND",
+            "holdout_r57_webhook.rs",
+            "async fn webhook_cal() { st.spawn_tracked_bg(async {}); }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V45-BANDIT-STRICT-TIE",
+            "holdout_r57_bandit.rs",
+            "pub fn compute_thompson_simplex() { if s > w_val { w_val = s; w_idx = idx; } }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V45-DLQ-BARE-SKIP-LOCKED",
+            "holdout_r57_dlq.ts",
+            "async function claim() { return db.query('SELECT id FROM form_submission_dlq FOR UPDATE SKIP LOCKED'); }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
     ];
 
     let mut tp = 0usize;
@@ -2205,6 +2240,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V44-FORMS-UNWRAPPED-ID" => "WEB-SHARED-FORM-SCHEMA-SSOT-AND-CI-GATE-001",
             "HOLD-V44-BLEED-SELECT-BLIND" => "AIS-COVERAGE-BLEED-SELECT-AND-CATALOG-HYGIENE-001",
             "HOLD-V44-AST-MISSING-JS-STRIP" => "AIS-JS-TS-LEX-COMMENT-STRIP-PARITY-001",
+            "HOLD-V45-AUTH-RESULTS-FALLTHROUGH" => "MAIL-RFC8601-AUTH-TOPMOST-AND-MAILFROM-001",
+            "HOLD-V45-NAIVE-FENCE-STRIP" => "AI-PROMPT-FENCE-FIXPOINT-STRIP-001",
+            "HOLD-V45-WEBHOOK-PRE-NONCE-BLIND" => "WEBHOOK-PRE-NONCE-PERMIT-AND-REPLAY-CAP-001",
+            "HOLD-V45-BANDIT-STRICT-TIE" => "BANDIT-RESERVOIR-TIE-BREAK-SYMMETRY-001",
+            "HOLD-V45-DLQ-BARE-SKIP-LOCKED" => "DR-DLQ-ATOMIC-CTE-AND-SOVEREIGN-HMAC-001",
             _ => "",
         };
         let _ = op;
