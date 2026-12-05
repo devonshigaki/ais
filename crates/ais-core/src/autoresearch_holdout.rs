@@ -549,6 +549,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
                 "CLOUDRUN-PNPM11-AND-ENV-PRESERVE-001"
             }
             "HOLD-V54-BLEED-RUST-ONLY" => "AIS-SQL-BIJECTION-POLYGLOT-TS-JS-001",
+            "HOLD-V55-PROM-NO-RELOAD" => "SRV-K8S-PROM-LIFECYCLE-RELOAD-AND-RULE-VERIFY-001",
+            "HOLD-V55-ONESHOT-STARTLIMIT" => "SYSTEMD-ONESHOT-STARTLIMIT-WINDOW-001",
+            "HOLD-V55-RETIRED-OLLAMA" => "SRV-HOST-NO-RETIRED-OLLAMA-OR-SH-BIN-001",
+            "HOLD-V55-SECRET-DIR-DAC" => "SRV-ETC-SECRET-DIR-DAC-ENUM-001",
+            "HOLD-V55-PSI-FAILOPEN-LOCK" => "SRV-PSI-FD-AND-FENCE-FLOCK-FAILCLOSED-001",
+            "HOLD-V55-PROM-MISSING-SCRUB" => "PROM-CRITICAL-DR-AND-KMS-ALERT-COVERAGE-001",
             _ => "",
         };
         let _ = op;
@@ -3282,6 +3288,48 @@ fn holdout_cases_batch_18(
             "pub fn scan_schema_query_column_bijection() { if is_bleed_skipped_path(rel, &[\"rs\"], &[]) {} }\n",
             core_pallets.clone(),
             CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V55-PROM-NO-RELOAD",
+            "holdout_r70_host_ops.rs",
+            "pub fn run_self_deploy() { sync_live_systemd_and_traefik(Path::new(r)); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V55-ONESHOT-STARTLIMIT",
+            "holdout_r70_systemd.service",
+            "[Unit]\nStartLimitIntervalSec=1800\nStartLimitBurst=2\n[Service]\nType=oneshot\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V55-RETIRED-OLLAMA",
+            "holdout_r70_parity.rs",
+            "pub fn check_retired_host_artifacts(errs: &mut Vec<String>) {}\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V55-SECRET-DIR-DAC",
+            "holdout_r70_security.rs",
+            "fn check_custody_secrets_and_ciphers(errs: &mut Vec<String>) {}\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V55-PSI-FAILOPEN-LOCK",
+            "holdout_r70_psi.rs",
+            "fn apply_k8s_write_fence() { let _fence_lock = acquire_k8s_fence_lock(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V55-PROM-MISSING-SCRUB",
+            "holdout_r70_prom.yaml",
+            "expr: shigaki_pg_amcheck_ok == 0\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
         ),
     ]
 }
