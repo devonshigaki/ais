@@ -997,6 +997,10 @@ mod tests {
             "HTTP-NETNS-MONOTONIC-DEADLINE-001",
             "SRV-UPS-LOWBATT-ALL-PG-CHECKPOINT-001",
             "SRV-VERIFY-ENTITY-WAL-AND-ROTATE-TIMER-001",
+            "MCP-HOGQL-TABLE-FN-AND-LEX-001",
+            "STRIPE-CURRENCY-STATUS-PAGINATION-001",
+            "EDGE-MULTI-ENTITY-WEBHOOK-PARITY-001",
+            "AIS-COVERAGE-BLEED-SYMBOL-SAMPLES-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

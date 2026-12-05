@@ -1411,6 +1411,20 @@ fn run_coverage_bleed(root: &Path, json: bool) -> ExitCode {
         "Overall Construct Coverage (L5): {:.1}%",
         report.construct_coverage_pct
     );
+    if !report.untested_symbol_samples.is_empty() {
+        println!(
+            "Untested Public Symbol Samples ({} shown):",
+            report.untested_symbol_samples.len()
+        );
+        for s in &report.untested_symbol_samples {
+            println!(
+                "  - {}:{} {}",
+                s.file_path.display(),
+                s.line_number,
+                s.description
+            );
+        }
+    }
 
     if report.findings.is_empty() {
         println!("\n✅ ZERO HAZARD SITES: All multi-tenant schema mutations and AST constructs deterministically guarded.");

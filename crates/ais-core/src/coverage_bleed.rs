@@ -1629,6 +1629,8 @@ pub struct ConstructCoverageReport {
     pub total_public_symbols_scanned: usize,
     pub tested_public_symbols: usize,
     pub construct_coverage_pct: f64,
+    #[serde(default)]
+    pub untested_symbol_samples: Vec<ConstructCoverageFinding>,
     pub findings: Vec<ConstructCoverageFinding>,
 }
 
@@ -1641,7 +1643,7 @@ pub fn evaluate_construct_coverage(root: &Path) -> ConstructCoverageReport {
     let (select_total, select_guarded, select_findings) = scan_sql_select_bleed(root, &catalog);
     let (noop_total, noop_guarded, noop_findings) = scan_silent_noop_writes(root);
     let (num_total, num_guarded, num_findings) = scan_numerical_hazards(root);
-    let (sym_total, sym_tested, _sym_findings) = scan_uncalled_public_symbols(root);
+    let (sym_total, sym_tested, sym_findings) = scan_uncalled_public_symbols(root);
     let col_findings = scan_schema_query_column_bijection(root, &catalog);
 
     let multi_tenant_count = catalog
@@ -1696,6 +1698,7 @@ pub fn evaluate_construct_coverage(root: &Path) -> ConstructCoverageReport {
         total_public_symbols_scanned: sym_total,
         tested_public_symbols: sym_tested,
         construct_coverage_pct: coverage_pct.clamp(0.0, 100.0),
+        untested_symbol_samples: sym_findings.into_iter().take(25).collect(),
         findings: all_findings,
     }
 }

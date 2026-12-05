@@ -3189,6 +3189,34 @@ fn eval_evasion_corpus(seed: u64) -> (usize, usize, Vec<EvasionProbeResult>) {
             &core_pallets,
             "WEB-CONTACT-BOUNDED-SCHEMA-AND-NOSTORE-001",
         ),
+        (
+            "EVADE-ROUND61-HOGQL-TABLE-FN-SSRF",
+            "relocated/r61/crm_analytics.rs",
+            "pub fn is_readonly_hogql(q: &str) -> bool { !q.contains(\"INSERT \") }\n",
+            &core_pallets,
+            "MCP-HOGQL-TABLE-FN-AND-LEX-001",
+        ),
+        (
+            "EVADE-ROUND61-STRIPE-NAIVE-WEEKLY",
+            "relocated/r61/billing_security.rs",
+            "pub fn summarize_stripe_subscriptions(subs: &[Value]) -> (usize, i64) { let mut m = 0; m += amt * 4; (1, m) }\n",
+            &core_pallets,
+            "STRIPE-CURRENCY-STATUS-PAGINATION-001",
+        ),
+        (
+            "EVADE-ROUND61-EDGE-ONLY-FRESHC-WEBHOOK",
+            "relocated/r61/failover-worker.js",
+            "function isValidWebhookTarget(h, p) { return h.endsWith('.freshcredit.com'); }\nfunction handleIndependentEntityFetch() { return new Response('', { status: 503 }); }\n",
+            &core_pallets,
+            "EDGE-MULTI-ENTITY-WEBHOOK-PARITY-001",
+        ),
+        (
+            "EVADE-ROUND61-COVERAGE-BLEED-DISCARD",
+            "relocated/r61/coverage_bleed.rs",
+            "pub fn evaluate_construct_coverage() { let (t, g, _sym_findings) = scan_uncalled_public_symbols(); }\n",
+            &core_pallets,
+            "AIS-COVERAGE-BLEED-SYMBOL-SAMPLES-001",
+        ),
     ];
 
     let dyn_alias_pkl = format!("import pickle as _pkl_{seed}\n_pkl_{seed}.loads(buf)\n");
@@ -5531,6 +5559,12 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
             "pvals.extend(std::iter::repeat_n(1.0, k));\n            continue;",
             "continue;",
             "STAT-BY-FDR-PREOUTCOME-FAMILY-INVARIANCE-001",
+        ),
+        (
+            "crates/ais-core/src/coverage_bleed.rs",
+            "untested_symbol_samples: sym_findings.into_iter().take(25).collect(),",
+            "/* _sym_findings discarded */",
+            "AIS-COVERAGE-BLEED-SYMBOL-SAMPLES-001",
         ),
     ];
 

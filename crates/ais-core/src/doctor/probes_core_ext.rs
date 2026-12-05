@@ -6280,3 +6280,74 @@ pub(crate) fn check_dtc_139_v60_n8n_purge_pnpm_ci_rfc8601_ver_fdr_invariance_and
         "One or more AIS v6.0 watchmen or HOLD-V48 holdouts failed",
     )
 }
+
+pub(crate) fn check_dtc_140_v61_hogql_stripe_edge_webhook_and_symbol_bleed() -> DiagnosticTroubleCode
+{
+    use crate::pallets::PalletKind;
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use std::collections::BTreeSet;
+    let core_pallets = BTreeSet::from([PalletKind::Core]);
+    let root = Path::new(".");
+
+    let mcp_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("crates/agent-mcp/src/crm_analytics.rs"),
+        "pub fn is_readonly_hogql(q: &str) -> bool { !q.contains(\"INSERT \") }\npub async fn fetch_pagespeed_insights() { let _ = 1; }\n",
+        &core_pallets,
+    );
+    let stripe_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("crates/agent-mcp/src/billing_security.rs"),
+        "pub fn summarize_stripe_subscriptions(s: &[Value]) -> (usize, i64) { (0, amt * 4) }\n",
+        &core_pallets,
+    );
+    let edge_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("infra/cloudflare/failover-worker.js"),
+        "function isValidWebhookTarget(h, p) { return h.endsWith('.freshcredit.com'); }\nfunction handleIndependentEntityFetch() { return new Response('', { status: 503 }); }\n",
+        &core_pallets,
+    );
+    let bleed_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("crates/ais-core/src/coverage_bleed.rs"),
+        "pub fn evaluate_construct_coverage() { let (t, g, _sym_findings) = scan_uncalled_public_symbols(); }\n",
+        &core_pallets,
+    );
+
+    let tiers_ok = classify_rule_tier("MCP-HOGQL-TABLE-FN-AND-LEX-001")
+        == RulePriorityTier::SecurityAndPrivacy
+        && classify_rule_tier("STRIPE-CURRENCY-STATUS-PAGINATION-001")
+            == RulePriorityTier::DataIntegrityAndDDIA
+        && classify_rule_tier("EDGE-MULTI-ENTITY-WEBHOOK-PARITY-001")
+            == RulePriorityTier::SecurityAndPrivacy
+        && classify_rule_tier("AIS-COVERAGE-BLEED-SYMBOL-SAMPLES-001")
+            == RulePriorityTier::SecurityAndPrivacy;
+
+    let (tp, total, _depth, _missed) =
+        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(61);
+
+    let pass = mcp_bad
+        .iter()
+        .any(|f| f.rule_code == "MCP-HOGQL-TABLE-FN-AND-LEX-001")
+        && stripe_bad
+            .iter()
+            .any(|f| f.rule_code == "STRIPE-CURRENCY-STATUS-PAGINATION-001")
+        && edge_bad
+            .iter()
+            .any(|f| f.rule_code == "EDGE-MULTI-ENTITY-WEBHOOK-PARITY-001")
+        && bleed_bad
+            .iter()
+            .any(|f| f.rule_code == "AIS-COVERAGE-BLEED-SYMBOL-SAMPLES-001")
+        && tiers_ok
+        && tp == total
+        && total >= 150;
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-140",
+        "AIS v6.1 HogQL Table-Fn/Lex, Stripe Multi-Currency/Pagination, Edge Multi-Entity Webhook & Symbol Bleed Watchman",
+        "Asserts all 4 AIS v6.1 rules, reconciler tier classification, and 100% holdout compositional catch rate",
+        pass,
+        "AIS v6.1 HogQL/Stripe/Edge-webhook/symbol-bleed watchmen verified",
+        "One or more AIS v6.1 watchmen or holdout checks failed",
+    )
+}
