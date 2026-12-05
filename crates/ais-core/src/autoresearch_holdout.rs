@@ -2028,6 +2028,34 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             &core_pallets,
             CompositionalEvasionOp::StripTargetFnGuard,
         ),
+        (
+            "HOLD-V49-HOGQL-URL-COMMENT-BYPASS",
+            "holdout_r61_hogql.rs",
+            "pub fn is_readonly_hogql(q: &str) -> bool { !q.contains(\"DROP \") }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V49-STRIPE-NO-STATUS-FILTER",
+            "holdout_r61_stripe.rs",
+            "pub fn summarize_stripe_subscriptions(subs: &[Value]) -> (usize, i64) { let mut n = 0; for s in subs { n += 1; } (n, 0) }\n",
+            &core_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V49-EDGE-503-DROP-ZAPLIT-WEBHOOK",
+            "holdout_r61_worker.js",
+            "function handleIndependentEntityFetch(req, url, host) { return new Response('', { status: 503 }); }\n",
+            &core_pallets,
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V49-BLEED-SILENT-SYMBOL-DROP",
+            "holdout_r61_bleed.rs",
+            "pub fn evaluate_construct_coverage() { let (t, g, _sym_findings) = scan_uncalled_public_symbols(); }\n",
+            &core_pallets,
+            CompositionalEvasionOp::RelocatedPath,
+        ),
     ];
 
     let mut tp = 0usize;
@@ -2357,6 +2385,10 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V48-BYFDR-EMPTY-SIMPLEX-DROP" => "STAT-BY-FDR-PREOUTCOME-FAMILY-INVARIANCE-001",
             "HOLD-V48-AGREEMENTS-POST-NONCE-WAKE" => "WEBHOOK-PRE-EFFECT-GATE-AND-XFF-CGNAT-001",
             "HOLD-V48-CONTACT-MISSING-NOSTORE" => "WEB-CONTACT-BOUNDED-SCHEMA-AND-NOSTORE-001",
+            "HOLD-V49-HOGQL-URL-COMMENT-BYPASS" => "MCP-HOGQL-TABLE-FN-AND-LEX-001",
+            "HOLD-V49-STRIPE-NO-STATUS-FILTER" => "STRIPE-CURRENCY-STATUS-PAGINATION-001",
+            "HOLD-V49-EDGE-503-DROP-ZAPLIT-WEBHOOK" => "EDGE-MULTI-ENTITY-WEBHOOK-PARITY-001",
+            "HOLD-V49-BLEED-SILENT-SYMBOL-DROP" => "AIS-COVERAGE-BLEED-SYMBOL-SAMPLES-001",
             _ => "",
         };
         let _ = op;
