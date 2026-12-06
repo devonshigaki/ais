@@ -224,3 +224,67 @@ pub(crate) fn check_dtc_149_v73_api_pool_fl_strict_gql_ast_web_stream_and_polygl
         "One or more AIS v7.3 watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_150_v76_wave2_support_mail_billing_webhook_cvss4_and_social_gov(
+) -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let pass = probe_catches(
+        "crates/agent-roles/src/support.rs",
+        "pub async fn enrich_eod_audit_with_ai_and_crm() { let _ = client.post(\"/rest/notes\"); }\n",
+        &ag_pallets,
+        "SUPPORT-NO-ORPHAN-EOD-NOTES-001",
+    ) && probe_catches(
+        "crates/agent-roles/src/mail_audit.rs",
+        "pub fn classify_entity_mailboxes() -> EntityEodMailAudit { todo!() }\n",
+        &ag_pallets,
+        "MAIL-RFC5322-FAKE-REPLY-AND-SEC-TRASH-001",
+    ) && probe_catches(
+        "crates/agent-roles/src/secretary_imap.rs",
+        "fn should_trash_secretary_garbage(msg: &ImapMsg) -> bool { false }\n",
+        &ag_pallets,
+        "MAIL-RFC5322-FAKE-REPLY-AND-SEC-TRASH-001",
+    ) && probe_catches(
+        "crates/agent-roles/src/billing.rs",
+        "pub async fn run_entity_billing_sweep() { let _ = fetch_pending_documenso_docs().await; }\n",
+        &ag_pallets,
+        "BILLING-NO-DUPLICATE-DOCUMENSO-WAKE-001",
+    ) && probe_catches(
+        "crates/agent-roles/src/crm_hygiene.rs",
+        "pub async fn ensure_twenty_webhook_registered() { let has_task_op = ops.iter().any(|o| o.as_str() == Some(\"*.*\")); if !has_task_op {} }\n",
+        &ag_pallets,
+        "TWENTY-WEBHOOK-NO-WILDCARD-ECHO-001",
+    ) && probe_catches(
+        "crates/agent-roles/src/security.rs",
+        "fn classify_cvss_vector(vector: &str) { if vector.starts_with(\"CVSS:4.\") { let _ = 1; } }\n",
+        &ag_pallets,
+        "CVSS-V4-OFFICIAL-MACROVECTOR-AND-SBOM-BIJECTION-001",
+    ) && probe_catches(
+        "crates/socialmedia-agent/src/lib.rs",
+        "impl SocialRateGovernor { pub fn try_acquire_slot(&self) -> Result<bool, String> { Ok(true) } }\n",
+        &ag_pallets,
+        "SOCIAL-GOV-COMMIT-AND-STALE-RESERVE-001",
+    ) && probe_catches(
+        "crates/agent-service/src/scheduler.rs",
+        "pub async fn process_due_outbox_jobs_full() { let _ = cell.social_governor.try_acquire_slot(); }\n",
+        &ag_pallets,
+        "SOCIAL-GOV-COMMIT-AND-STALE-RESERVE-001",
+    ) && [
+        "SUPPORT-NO-ORPHAN-EOD-NOTES-001",
+        "MAIL-RFC5322-FAKE-REPLY-AND-SEC-TRASH-001",
+        "BILLING-NO-DUPLICATE-DOCUMENSO-WAKE-001",
+        "TWENTY-WEBHOOK-NO-WILDCARD-ECHO-001",
+        "CVSS-V4-OFFICIAL-MACROVECTOR-AND-SBOM-BIJECTION-001",
+        "SOCIAL-GOV-COMMIT-AND-STALE-RESERVE-001",
+    ]
+    .into_iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-150",
+        "AIS v7.6 Wave-2 Support EOD Note Purge, RFC5322 Fake-Reply & Sec Trash, Billing Single-Poll, Narrow Twenty Webhook, Exact CVSS v4.0 & Social Slot Commit Watchman",
+        "Asserts all 6 Round-76 rules and reconciler tier classifications",
+        pass,
+        "AIS v7.6 Wave-2 support/mail/billing/webhook/CVSSv4/social-governor watchmen verified",
+        "One or more AIS v7.6 watchmen failed",
+    )
+}

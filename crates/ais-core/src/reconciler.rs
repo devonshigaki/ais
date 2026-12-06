@@ -531,6 +531,8 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("EOD-ROLLUP-")
         || rule_code.starts_with("RESEARCH-")
         || rule_code.starts_with("SOCIAL-")
+        || rule_code.starts_with("SUPPORT-")
+        || rule_code.starts_with("BILLING-")
         || rule_code.starts_with("LEAD-")
         || rule_code.starts_with("STAT-AB-")
         || rule_code.starts_with("AB-UNIFIED-")
@@ -1144,6 +1146,12 @@ mod tests {
             "KEYRING-SLOT-CALLER-BIJECTION-001",
             "RESEARCH-SIGNAL-AND-WEB-VITALS-SINK-PARITY-001",
             "COLD-SATELLITE-SINGLE-SWEEP-001",
+            "SUPPORT-NO-ORPHAN-EOD-NOTES-001",
+            "MAIL-RFC5322-FAKE-REPLY-AND-SEC-TRASH-001",
+            "BILLING-NO-DUPLICATE-DOCUMENSO-WAKE-001",
+            "TWENTY-WEBHOOK-NO-WILDCARD-ECHO-001",
+            "CVSS-V4-OFFICIAL-MACROVECTOR-AND-SBOM-BIJECTION-001",
+            "SOCIAL-GOV-COMMIT-AND-STALE-RESERVE-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

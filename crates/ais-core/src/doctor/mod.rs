@@ -263,6 +263,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext_v6::check_dtc_147_v71_sim_gina_twenty_layout_dashboards_and_cold_satellites(),
         probes_core_ext_v6::check_dtc_148_v74_twenty_webhook_probe_bijection_mail_phish_eod_keyring_and_vitals(),
         probes_core_ext_v6::check_dtc_149_v73_api_pool_fl_strict_gql_ast_web_stream_and_polyglot_tsc(),
+        probes_core_ext_v6::check_dtc_150_v76_wave2_support_mail_billing_webhook_cvss4_and_social_gov(),
     ] {
         report.record(dtc);
     }

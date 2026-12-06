@@ -220,15 +220,17 @@ fn check_sbom_lockfile_parity(
     let mut cur_name: Option<String> = None;
     let mut cur_ver: Option<String> = None;
     let mut is_crates_io = false;
+    let mut lock_crates = std::collections::HashSet::new();
     let mut missing_count = 0usize;
     for line in lock_txt.lines() {
         let t = line.trim();
         if t == "[[package]]" {
             if is_crates_io {
                 if let (Some(n), Some(v)) = (cur_name.take(), cur_ver.take()) {
-                    if !sbom_crates.contains(&(n, v)) {
+                    if !sbom_crates.contains(&(n.clone(), v.clone())) {
                         missing_count += 1;
                     }
+                    lock_crates.insert((n, v));
                 }
             }
             cur_name = None;
@@ -246,16 +248,18 @@ fn check_sbom_lockfile_parity(
     }
     if is_crates_io {
         if let (Some(n), Some(v)) = (cur_name, cur_ver) {
-            if !sbom_crates.contains(&(n, v)) {
+            if !sbom_crates.contains(&(n.clone(), v.clone())) {
                 missing_count += 1;
             }
+            lock_crates.insert((n, v));
         }
     }
-    if missing_count > 0 {
+    let stale_count = sbom_crates.difference(&lock_crates).count();
+    if missing_count > 0 || stale_count > 0 {
         findings.push(make_finding(
             "SBOM-CARGO-LOCK-PARITY-001",
             Severity::High,
-            format!("agents/data/dependency_sbom.json is missing {missing_count} crates.io entries present in Cargo.lock"),
+            format!("agents/data/dependency_sbom.json parity drift: missing={missing_count}, stale={stale_count} vs Cargo.lock"),
             file.to_path_buf(),
             1,
         ));

@@ -1506,6 +1506,36 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
             "ignoreLeadSinkDelivered",
             "WEB-BOUNDED-FORM-AND-FAILCLOSED-SINK-001",
         ),
+        (
+            "crates/agent-roles/src/mail_audit.rs",
+            "|| is_unthreaded_fake_reply_to_role(msg, own_domain)",
+            "|| false",
+            "MAIL-RFC5322-FAKE-REPLY-AND-SEC-TRASH-001",
+        ),
+        (
+            "crates/agent-roles/src/secretary_imap.rs",
+            "|| is_credential_phishing_or_solicitation(&msg.from_hdr, &msg.subject, own_domain)",
+            "|| false",
+            "MAIL-RFC5322-FAKE-REPLY-AND-SEC-TRASH-001",
+        ),
+        (
+            "crates/agent-roles/src/crm_hygiene.rs",
+            "if !exact_ops {",
+            "let has_task_op = false; if !has_task_op {",
+            "TWENTY-WEBHOOK-NO-WILDCARD-ECHO-001",
+        ),
+        (
+            "crates/agent-roles/src/security.rs",
+            "let score = compute_cvss_v4_base_score(vector)?;",
+            "let score = 8.0_f64;",
+            "CVSS-V4-OFFICIAL-MACROVECTOR-AND-SBOM-BIJECTION-001",
+        ),
+        (
+            "crates/agent-service/src/scheduler.rs",
+            "cell.social_governor.commit_reserved_slot(",
+            "let _ = (\"commit_omitted\",",
+            "SOCIAL-GOV-COMMIT-AND-STALE-RESERVE-001",
+        ),
     ];
 
     let mut tp = 0usize;
