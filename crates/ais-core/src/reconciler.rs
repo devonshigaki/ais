@@ -470,6 +470,8 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("SRV-SECRET-DIR-")
         || rule_code.starts_with("CRYPTO-SUBPROC-")
         || rule_code.starts_with("SUBPROC-SECRET-")
+        || rule_code.starts_with("DEK-AND-VAULT-ACL-")
+        || rule_code.starts_with("DR-CHAOS-SANDBOX-")
     {
         RulePriorityTier::ZeroCustodyCryptography
     } else if rule_code.starts_with("AUTO-STAT")
@@ -500,6 +502,7 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("CGROUP-MEMORY-HIGH-")
         || rule_code.starts_with("ASYNC-DAEMON-")
         || rule_code.starts_with("TOKIO-ASYNC-")
+        || rule_code.starts_with("TOKIO-HEALER-")
         || rule_code.starts_with("EBPF-RUST2018-")
     {
         RulePriorityTier::PerformanceLatency
@@ -513,8 +516,11 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("SRV-PSI-")
         || rule_code.starts_with("SRV-EBPF-PROBE-")
         || rule_code.starts_with("SRV-SELF-DEPLOY-")
+        || rule_code.starts_with("SRV-NO-SHELL-")
         || rule_code.starts_with("SYSTEMD-ONESHOT-")
         || rule_code.starts_with("SYSTEMD-ROOT-")
+        || rule_code.starts_with("SYSTEMD-TIMER-")
+        || rule_code.starts_with("K8S-OCI-IMAGE-VOLUME-")
         || rule_code.starts_with("PROM-CRITICAL-")
         || rule_code.starts_with("DOCKER-MEET-")
         || rule_code.starts_with("DOCKER-COMPOSE-")
@@ -1152,6 +1158,12 @@ mod tests {
             "TWENTY-WEBHOOK-NO-WILDCARD-ECHO-001",
             "CVSS-V4-OFFICIAL-MACROVECTOR-AND-SBOM-BIJECTION-001",
             "SOCIAL-GOV-COMMIT-AND-STALE-RESERVE-001",
+            "SRV-NO-SHELL-INTERP-PRIVILEGED-OPS-001",
+            "DEK-AND-VAULT-ACL-STDIN-CHECKED-001",
+            "DR-CHAOS-SANDBOX-RAM-MOUNT-AND-RAII-001",
+            "K8S-OCI-IMAGE-VOLUME-MOUNT-TOTALITY-001",
+            "SYSTEMD-TIMER-AND-PERIPHERAL-SANDBOX-001",
+            "TOKIO-HEALER-AND-SHEDDER-SPAWN-BLOCKING-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

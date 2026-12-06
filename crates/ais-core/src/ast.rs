@@ -1172,6 +1172,26 @@ pub fn scan_tree_sitter_structural_violations(content: &str) -> Vec<AstPatternVi
 /// Strip JS/TS/JSX/TSX `//` and `/* ... */` comments while preserving `'...'`, `"..."`,
 /// template literals `` `...` `` (including URLs like `"https://..."`), and `\n` line counts.
 pub fn strip_js_ts_comments_quote_aware(content: &str) -> String {
+    thread_local! {
+        static JS_STRIP_MEMO: std::cell::RefCell<Option<(String, String)>> =
+            const { std::cell::RefCell::new(None) };
+    }
+    let cached = JS_STRIP_MEMO.with(|cell| {
+        cell.borrow()
+            .as_ref()
+            .and_then(|(prev_in, prev_out)| (prev_in == content).then(|| prev_out.clone()))
+    });
+    if let Some(hit) = cached {
+        return hit;
+    }
+    let stripped = strip_js_ts_comments_quote_aware_uncached(content);
+    JS_STRIP_MEMO.with(|cell| {
+        *cell.borrow_mut() = Some((content.to_string(), stripped.clone()));
+    });
+    stripped
+}
+
+fn strip_js_ts_comments_quote_aware_uncached(content: &str) -> String {
     #[derive(Clone, Copy, PartialEq, Eq)]
     enum LexMode {
         Code,

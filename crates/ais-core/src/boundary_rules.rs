@@ -151,29 +151,48 @@ pub fn scan_file_boundaries(
     findings
 }
 
-fn evaluate_declarative_boundary_matrix(
-    root: &Path,
-    file: &Path,
-    rel_str: &str,
-    content: &str,
-    findings: &mut Vec<Finding>,
-) {
-    let manifest = load_manifest(root);
-    if manifest.boundary_matrix.is_empty() {
-        return;
+struct CompiledMatrixRule {
+    id: String,
+    path_re: Regex,
+    severity: Severity,
+    forbidden: Vec<String>,
+    required: Vec<String>,
+    message: Option<String>,
+}
+
+fn load_compiled_boundary_matrix(root: &Path) -> std::sync::Arc<Vec<CompiledMatrixRule>> {
+    use std::sync::{Arc, Mutex};
+    struct MatrixCacheEntry {
+        yaml_path: PathBuf,
+        raw_bytes: Vec<u8>,
+        rules: Arc<Vec<CompiledMatrixRule>>,
     }
-    for rule in &manifest.boundary_matrix {
+    static MATRIX_CACHE: LazyLock<Mutex<Vec<MatrixCacheEntry>>> =
+        LazyLock::new(|| Mutex::new(Vec::new()));
+
+    let yaml_path = root.join("ais.yaml");
+    let Ok(raw_bytes) = fs::read(&yaml_path) else {
+        return Arc::new(Vec::new());
+    };
+    if let Ok(guard) = MATRIX_CACHE.lock() {
+        if let Some(hit) = guard
+            .iter()
+            .find(|e| e.yaml_path == yaml_path && e.raw_bytes == raw_bytes)
+        {
+            return Arc::clone(&hit.rules);
+        }
+    }
+    let manifest = load_manifest(root);
+    let mut compiled = Vec::with_capacity(manifest.boundary_matrix.len());
+    for rule in manifest.boundary_matrix {
         if rule.id.trim().is_empty() || rule.path_glob.trim().is_empty() {
             continue;
         }
         let pat = crate::pallets::glob_to_regex_pattern(&rule.path_glob);
-        let Ok(re) = regex::Regex::new(&pat) else {
+        let Ok(path_re) = Regex::new(&pat) else {
             continue;
         };
-        if !re.is_match(rel_str) {
-            continue;
-        }
-        let sev = match rule
+        let severity = match rule
             .severity
             .as_deref()
             .unwrap_or("HIGH")
@@ -185,11 +204,47 @@ fn evaluate_declarative_boundary_matrix(
             "LOW" => Severity::Low,
             _ => Severity::High,
         };
-        for bad in &rule.forbidden_substrings {
+        compiled.push(CompiledMatrixRule {
+            id: rule.id,
+            path_re,
+            severity,
+            forbidden: rule.forbidden_substrings,
+            required: rule.required_substrings,
+            message: rule.message,
+        });
+    }
+    let arc = Arc::new(compiled);
+    if let Ok(mut guard) = MATRIX_CACHE.lock() {
+        guard.retain(|e| e.yaml_path != yaml_path);
+        if guard.len() >= 16 {
+            guard.remove(0);
+        }
+        guard.push(MatrixCacheEntry {
+            yaml_path,
+            raw_bytes,
+            rules: Arc::clone(&arc),
+        });
+    }
+    arc
+}
+
+fn evaluate_declarative_boundary_matrix(
+    root: &Path,
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    let rules = load_compiled_boundary_matrix(root);
+    for rule in rules.iter() {
+        if !rule.path_re.is_match(rel_str) {
+            continue;
+        }
+        for bad in &rule.forbidden {
             if !bad.is_empty() && content.contains(bad.as_str()) {
                 findings.push(make_finding(
                     &rule.id,
-                    sev,
+                    rule.severity,
                     rule.message
                         .clone()
                         .unwrap_or_else(|| format!("{rel_str} matched forbidden pattern '{bad}'")),
@@ -198,11 +253,11 @@ fn evaluate_declarative_boundary_matrix(
                 ));
             }
         }
-        for req in &rule.required_substrings {
+        for req in &rule.required {
             if !req.is_empty() && !content.contains(req.as_str()) {
                 findings.push(make_finding(
                     &rule.id,
-                    sev,
+                    rule.severity,
                     rule.message
                         .clone()
                         .unwrap_or_else(|| format!("{rel_str} missing required pattern '{req}'")),

@@ -2084,3 +2084,69 @@ pub(super) fn check_dtc_srv_048() -> DiagnosticTroubleCode {
         "One or more Round-73 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_049() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let sh_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/host_ops.rs"),
+        "pub fn run_self_deploy(args: &[String]) -> bool { let _ = sh_out(&format!(\"git -C {r}\")); true }\n",
+        &srv_pallets,
+    );
+    let dek_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/timers/wal_stream.rs"),
+        "pub(crate) fn wrap_dek_rsa_oaep_pem() { if let Some(mut stdin) = child.stdin.take() { stdin.write_all(raw_dek); } }\n",
+        &srv_pallets,
+    );
+    let dr_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/dr/verify.rs"),
+        "fn verify_logical_cluster_restore() { run_cmd_checked(\"docker\", &[\"run\", \"-d\"], \"x\"); }\n",
+        &srv_pallets,
+    );
+    let k8s_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/04-entity-satellites.yaml"),
+        "spec:\n  initContainers:\n    - name: pg-wait\n      image: postgres@sha256:abc\n",
+        &srv_pallets,
+    );
+    let sys_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/systemd/flipper-sentinel.service"),
+        "[Service]\nExecStart=/usr/local/bin/shigaki-srv flipper-sentinel\n",
+        &srv_pallets,
+    );
+    let async_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/disk_healer.rs"),
+        "pub async fn run_disk_healer() { loop { run_disk_healer_tick(); } }\n",
+        &srv_pallets,
+    );
+    let pass = sh_bad
+        .iter()
+        .any(|f| f.rule_code == "SRV-NO-SHELL-INTERP-PRIVILEGED-OPS-001")
+        && dek_bad
+            .iter()
+            .any(|f| f.rule_code == "DEK-AND-VAULT-ACL-STDIN-CHECKED-001")
+        && dr_bad
+            .iter()
+            .any(|f| f.rule_code == "DR-CHAOS-SANDBOX-RAM-MOUNT-AND-RAII-001")
+        && k8s_bad
+            .iter()
+            .any(|f| f.rule_code == "K8S-OCI-IMAGE-VOLUME-MOUNT-TOTALITY-001")
+        && sys_bad
+            .iter()
+            .any(|f| f.rule_code == "SYSTEMD-TIMER-AND-PERIPHERAL-SANDBOX-001")
+        && async_bad
+            .iter()
+            .any(|f| f.rule_code == "TOKIO-HEALER-AND-SHEDDER-SPAWN-BLOCKING-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-049",
+        "[sovereign-srv] Zero Shell-Interp, DEK/Vault Stdin Checked, RAM DR Sandbox, Static OCI Volume Mounts, Timer/Flipper Sandbox & Async Spawn-Blocking Watchman",
+        "Asserts SRV-NO-SHELL-INTERP-PRIVILEGED-OPS-001, DEK-AND-VAULT-ACL-STDIN-CHECKED-001, DR-CHAOS-SANDBOX-RAM-MOUNT-AND-RAII-001, K8S-OCI-IMAGE-VOLUME-MOUNT-TOTALITY-001, SYSTEMD-TIMER-AND-PERIPHERAL-SANDBOX-001 & TOKIO-HEALER-AND-SHEDDER-SPAWN-BLOCKING-001",
+        pass,
+        "All Round-77 SovereignSrv shell/stdin/DR-RAM/OCI-vol/timer-sandbox/spawn-blocking watchmen verified",
+        "One or more Round-77 SovereignSrv watchmen blind",
+    )
+}

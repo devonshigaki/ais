@@ -128,6 +128,8 @@ mod clean_separation_r74;
 mod clean_separation_r75;
 #[path = "clean_separation_r76.rs"]
 mod clean_separation_r76;
+#[path = "clean_separation_r77.rs"]
+mod clean_separation_r77;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -157,8 +159,21 @@ pub(super) fn should_skip_round_rule_path(norm: &str) -> bool {
 }
 
 pub(super) fn strip_rust_tests_and_comments(content: &str) -> String {
-    let no_cfg_test = crate::ast::strip_cfg_test_blocks(content);
-    strip_rust_line_comments_quote_aware(&no_cfg_test)
+    thread_local! {
+        static RUST_STRIP_MEMO: std::cell::RefCell<Option<(String, String)>> =
+            const { std::cell::RefCell::new(None) };
+    }
+    RUST_STRIP_MEMO.with(|cell| {
+        if let Some((ref prev_in, ref prev_out)) = *cell.borrow() {
+            if prev_in == content {
+                return prev_out.clone();
+            }
+        }
+        let no_cfg_test = crate::ast::strip_cfg_test_blocks(content);
+        let stripped = strip_rust_line_comments_quote_aware(&no_cfg_test);
+        *cell.borrow_mut() = Some((content.to_string(), stripped.clone()));
+        stripped
+    })
 }
 
 pub(super) struct RoundScanCtx<'a> {
@@ -317,6 +332,7 @@ pub(super) fn check_all(
         clean_separation_r74::check_round74_rules(&ctx, findings);
         clean_separation_r75::check_round75_rules(&ctx, findings);
         clean_separation_r76::check_round76_rules(&ctx, findings);
+        clean_separation_r77::check_round77_rules(&ctx, findings);
     }
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {

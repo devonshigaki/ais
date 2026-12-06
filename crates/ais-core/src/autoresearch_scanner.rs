@@ -216,7 +216,7 @@ fn eval_clean_corpus() -> (usize, usize) {
         ),
         (
             "infra/systemd/archive-scrub.service",
-            "[Service]\nMemorySwapMax=0\nExecStart=/usr/local/bin/shigaki-srv archive-scrub\n",
+            "[Service]\nMemorySwapMax=0\nNoNewPrivileges=yes\nPrivateNetwork=yes\nLockPersonality=yes\nRestrictSUIDSGID=yes\nSystemCallArchitectures=native\nExecStart=/usr/local/bin/shigaki-srv archive-scrub\n",
             &all_pallets,
         ),
         (
@@ -6716,6 +6716,48 @@ fn collect_boundary_probes_batch_15<'a>(
             "fn spawn_cold_role_sweeps_loop() { let _ = run_lead_cursor_and_outbound_sweep(); }\n",
             ctx.core_pallets,
             "COLD-SATELLITE-SINGLE-SWEEP-001",
+        ),
+        (
+            "EVADE-ROUND77-PRIVILEGED-SHELL-INTERP",
+            "relocated/r77/host_ops.rs",
+            "pub fn run_self_deploy(args: &[String]) -> bool { let _ = sh_out(&format!(\"git -C {r}\")); true }\n",
+            ctx.srv_pallets,
+            "SRV-NO-SHELL-INTERP-PRIVILEGED-OPS-001",
+        ),
+        (
+            "EVADE-ROUND77-DEK-STDIN-UNCHECKED",
+            "relocated/r77/wal_stream.rs",
+            "pub(crate) fn wrap_dek_rsa_oaep_pem() { if let Some(mut stdin) = child.stdin.take() { stdin.write_all(raw_dek); } }\n",
+            ctx.srv_pallets,
+            "DEK-AND-VAULT-ACL-STDIN-CHECKED-001",
+        ),
+        (
+            "EVADE-ROUND77-DR-CHAOS-NO-RAM-MOUNT",
+            "relocated/r77/dr_verify.rs",
+            "fn verify_logical_cluster_restore() { run_cmd_checked(\"docker\", &[\"run\", \"-d\"], \"x\"); }\n",
+            ctx.srv_pallets,
+            "DR-CHAOS-SANDBOX-RAM-MOUNT-AND-RAII-001",
+        ),
+        (
+            "EVADE-ROUND77-K8S-OCI-VOL-UNMOUNTED",
+            "relocated/r77/k8s_sat.yaml",
+            "spec:\n  initContainers:\n    - name: pg-wait\n      image: postgres@sha256:abc\n",
+            ctx.srv_pallets,
+            "K8S-OCI-IMAGE-VOLUME-MOUNT-TOTALITY-001",
+        ),
+        (
+            "EVADE-ROUND77-SYSTEMD-FLIPPER-NET-OPEN",
+            "relocated/r77/flipper-sentinel.service",
+            "[Service]\nExecStart=/usr/local/bin/shigaki-srv flipper-sentinel\n",
+            ctx.srv_pallets,
+            "SYSTEMD-TIMER-AND-PERIPHERAL-SANDBOX-001",
+        ),
+        (
+            "EVADE-ROUND77-DISK-HEALER-BLOCKING-TOKIO",
+            "relocated/r77/disk_healer.rs",
+            "pub async fn run_disk_healer() { loop { run_disk_healer_tick(); } }\n",
+            ctx.srv_pallets,
+            "TOKIO-HEALER-AND-SHEDDER-SPAWN-BLOCKING-001",
         ),
     ]);
 }
