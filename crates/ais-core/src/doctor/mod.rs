@@ -259,6 +259,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext_v5::check_dtc_144_v67_workspace_connect_wal_delta_crm_and_web_lead(),
         probes_core_ext_v5::check_dtc_145_v68_fl_wal_hosted_dp_crm_polyglot_and_web_leads(),
         probes_core_ext_v5::check_dtc_146_v69_crm_queue_meet_iso_psl_cloudrun_and_polyglot_sql(),
+        probes_core_ext_v5::check_dtc_147_v71_sim_gina_twenty_layout_dashboards_and_cold_satellites(),
     ] {
         report.record(dtc);
     }

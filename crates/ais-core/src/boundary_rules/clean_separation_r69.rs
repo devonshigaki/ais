@@ -140,8 +140,9 @@ fn check_rust_r69(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Findin
             }
         }
         for fn_body in extract_all_rust_fn_spans(prod, None, "handle_cal_booking_meet_event") {
-            if !fn_body.contains("keyring.secret(\"JITSI_BASE_URL\")")
-                || !fn_body.contains("keyring.secret(\"JITSI_APP_ID\")")
+            let compact: String = fn_body.chars().filter(|c| !c.is_whitespace()).collect();
+            if !compact.contains("keyring.secret(\"JITSI_BASE_URL\")")
+                || !compact.contains("keyring.secret(\"JITSI_APP_ID\")")
             {
                 findings.push(make_finding(
                     "MEET-ENTITY-ISOLATION-AND-ROOM-GUARD-001",

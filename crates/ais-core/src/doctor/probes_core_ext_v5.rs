@@ -1804,3 +1804,79 @@ pub(crate) fn check_dtc_146_v69_crm_queue_meet_iso_psl_cloudrun_and_polyglot_sql
         "One or more AIS v6.9 watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_147_v71_sim_gina_twenty_layout_dashboards_and_cold_satellites(
+) -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use std::collections::BTreeSet;
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let root = Path::new(".");
+
+    let gina_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("crates/agent-core/src/verifier.rs"),
+        "fn verify_nonprofit_cta_firewall(d: &DraftVerificationInput) { let _ = d.entity; }\n",
+        &ag_pallets,
+    );
+    let enum_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("crates/agent-roles/src/twenty_layout.rs"),
+        "async fn ensure_record_page_rich_text_editor() { let _ = 1; }\n",
+        &ag_pallets,
+    );
+    let dash_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("crates/agent-roles/src/twenty_dashboards.rs"),
+        "pub async fn reconcile_agent_dashboards() { let _ = \"createPageLayout(\"; }\n",
+        &ag_pallets,
+    );
+    let rep_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("crates/agent-roles/src/secretary_crm.rs"),
+        "pub fn stage_report_envelope_for_crm() { let dedup_raw = format!(\"{}\", env.evidence_hash); let report_key = dedup_raw; }\n",
+        &ag_pallets,
+    );
+    let cold_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("crates/agent-service/src/scheduler.rs"),
+        "async fn heal_twenty_crm_cell() { let _ = 1; }\n",
+        &ag_pallets,
+    );
+    let tiers_ok = classify_rule_tier("SIM-CATALOG-NO-STUBS-AND-GINA-SCOPE-001")
+        == RulePriorityTier::DataIntegrityAndDDIA
+        && classify_rule_tier("TWENTY-ENUM-AND-RECORD-EDITOR-BIJECTION-001")
+            == RulePriorityTier::SecurityAndPrivacy
+        && classify_rule_tier("TWENTY-SIDEBAR-AND-DASHBOARD-HOOK-PARITY-001")
+            == RulePriorityTier::SecurityAndPrivacy
+        && classify_rule_tier("CRM-REPORT-DAILY-UPSERT-NO-SPAM-001")
+            == RulePriorityTier::DataIntegrityAndDDIA
+        && classify_rule_tier("COLD-SATELLITE-HYGIENE-PARITY-001")
+            == RulePriorityTier::DataIntegrityAndDDIA;
+
+    let pass = gina_bad
+        .iter()
+        .any(|f| f.rule_code == "SIM-CATALOG-NO-STUBS-AND-GINA-SCOPE-001")
+        && enum_bad
+            .iter()
+            .any(|f| f.rule_code == "TWENTY-ENUM-AND-RECORD-EDITOR-BIJECTION-001")
+        && dash_bad
+            .iter()
+            .any(|f| f.rule_code == "TWENTY-SIDEBAR-AND-DASHBOARD-HOOK-PARITY-001")
+        && rep_bad
+            .iter()
+            .any(|f| f.rule_code == "CRM-REPORT-DAILY-UPSERT-NO-SPAM-001")
+        && cold_bad
+            .iter()
+            .any(|f| f.rule_code == "COLD-SATELLITE-HYGIENE-PARITY-001")
+        && tiers_ok;
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-147",
+        "AIS v7.1 Simulation Catalog, GINA Scope, Twenty Layout/Dashboards, Daily Report Upsert & Cold Satellite Hygiene Watchman",
+        "Asserts all 5 Round-71 rules and reconciler tier classifications",
+        pass,
+        "AIS v7.1 Simulation catalog, GINA firewall, Twenty layout/dashboards, report upsert & cold-satellite hygiene verified",
+        "One or more AIS v7.1 watchmen failed",
+    )
+}

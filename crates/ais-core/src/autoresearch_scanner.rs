@@ -7274,4 +7274,89 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn test_live_cross_workspace_subtractive_autoresearch_power_r71() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let agents_root = dev_root.join("agents");
+        if !agents_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+        let live_cases = [
+            (
+                "crates/agent-core/src/verifier.rs",
+                "FC-GINA-001",
+                "ALLOW_BIOLOGICAL",
+                "SIM-CATALOG-NO-STUBS-AND-GINA-SCOPE-001",
+            ),
+            (
+                "crates/agent-roles/src/research_cascade.rs",
+                "hydrate_simulation_from_github",
+                "skip_hydration",
+                "SIM-CATALOG-NO-STUBS-AND-GINA-SCOPE-001",
+            ),
+            (
+                "crates/agent-roles/src/crm_hygiene.rs",
+                "updateOneField",
+                "noopField",
+                "TWENTY-ENUM-AND-RECORD-EDITOR-BIJECTION-001",
+            ),
+            (
+                "crates/agent-roles/src/twenty_layout.rs",
+                "upsertFieldsWidget",
+                "noopFieldsWidget",
+                "TWENTY-ENUM-AND-RECORD-EDITOR-BIJECTION-001",
+            ),
+            (
+                "crates/agent-roles/src/twenty_layout.rs",
+                "deleteNavigationMenuItem",
+                "keepNavigationMenuItem",
+                "TWENTY-SIDEBAR-AND-DASHBOARD-HOOK-PARITY-001",
+            ),
+            (
+                "crates/agent-roles/src/twenty_dashboards.rs",
+                "detect_widget_uses_grid_position",
+                "assume_modern_pos",
+                "TWENTY-SIDEBAR-AND-DASHBOARD-HOOK-PARITY-001",
+            ),
+            (
+                "crates/agent-service/src/scheduler.rs",
+                "reconcile_twenty_navigation_and_views",
+                "skip_twenty_navigation",
+                "COLD-SATELLITE-HYGIENE-PARITY-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src = std::fs::read_to_string(agents_root.join(rel)).expect("read live file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &agents_root,
+                Path::new(rel),
+                &live_src,
+                &ag_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &agents_root,
+                Path::new(rel),
+                &sabotaged,
+                &ag_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live cross-workspace subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
 }

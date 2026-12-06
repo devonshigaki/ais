@@ -497,6 +497,9 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("APOLLO-")
         || rule_code.starts_with("STRIPE-")
         || rule_code.starts_with("CRM-")
+        || rule_code.starts_with("SIM-CATALOG-")
+        || rule_code.starts_with("TWENTY-")
+        || rule_code.starts_with("COLD-SATELLITE-")
         || rule_code.starts_with("RESEARCH-")
         || rule_code.starts_with("SOCIAL-")
         || rule_code.starts_with("LEAD-")
@@ -1078,6 +1081,11 @@ mod tests {
             "SRV-ETC-SECRET-DIR-DAC-ENUM-001",
             "SRV-PSI-FD-AND-FENCE-FLOCK-FAILCLOSED-001",
             "PROM-CRITICAL-DR-AND-KMS-ALERT-COVERAGE-001",
+            "SIM-CATALOG-NO-STUBS-AND-GINA-SCOPE-001",
+            "TWENTY-ENUM-AND-RECORD-EDITOR-BIJECTION-001",
+            "TWENTY-SIDEBAR-AND-DASHBOARD-HOOK-PARITY-001",
+            "CRM-REPORT-DAILY-UPSERT-NO-SPAM-001",
+            "COLD-SATELLITE-HYGIENE-PARITY-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),
