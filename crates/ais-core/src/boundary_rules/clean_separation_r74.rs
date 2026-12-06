@@ -47,12 +47,12 @@ fn check_twenty_and_report_bijection_r74(
     {
         for fn_body in extract_all_rust_fn_spans(prod, None, "finish_lead_outbound_sweep") {
             if fn_body.contains("lead:pagespeed_6h")
-                && fn_body.contains("unwrap_or_else(|| \"perf=n/a\".into())")
+                && (!fn_body.contains("is_finite()") || fn_body.contains("cursor_val: fetched"))
             {
                 findings.push(make_finding(
                     "RESEARCH-SIGNAL-AND-WEB-VITALS-SINK-PARITY-001",
                     Severity::High,
-                    "finish_lead_outbound_sweep must never cache `perf=n/a` as OK in lead:pagespeed_6h",
+                    "finish_lead_outbound_sweep must gate lead:pagespeed_6h writes on finite performance_score and never cache `perf=n/a` as OK",
                     ctx.file.to_path_buf(),
                     1,
                 ));
