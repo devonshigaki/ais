@@ -166,6 +166,18 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &res_pallets,
         &fc_pallets,
     ));
+    cases.extend(holdout_cases_batch_21(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_22(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -583,6 +595,19 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V57-OPENSSL-UNCHECKED-PIPE-WRITE" => "CRYPTO-SUBPROC-STDIN-WRITE-CHECKED-001",
             "HOLD-V57-SERVER-SYNC-AMBIENT-NO-NNP" => "SYSTEMD-ROOT-DAEMON-NO-AMBIENT-AND-NNP-001",
             "HOLD-V57-MEET-JVB-MISSING-NNP" => "DOCKER-MEET-NO-NEW-PRIVILEGES-TOTALITY-001",
+            "HOLD-V58-COMPOSE-SHARED-PROJ-NAME" => "DOCKER-COMPOSE-EXPLICIT-PROJECT-NAME-001",
+            "HOLD-V58-SECRET-DIR-DEFAULT-ALLOW" => "SRV-SECRET-DIR-DEFAULT-DENY-DAC-001",
+            "HOLD-V58-SELF-DEPLOY-SKIPS-COMPOSE" => "SRV-SELF-DEPLOY-COMPOSE-PARITY-SYNC-001",
+            "HOLD-V58-KUBECTL-UNCHECKED-STDIN" => "SUBPROC-SECRET-STDIN-CHECKED-TOTALITY-001",
+            "HOLD-V58-ASYNC-SYNC-RT-BUSY-CHECK" => "TOKIO-ASYNC-NO-BLOCKING-SUBPROC-OR-SYNC-RT-001",
+            "HOLD-V58-EBPF-ELIDED-PANIC-LIFETIME" => "EBPF-RUST2018-IDIOMS-AND-PANIC-LIFETIME-001",
+            "HOLD-V59-TWENTY-WEBHOOK-RELAY-EDGES" => "TWENTY-WEBHOOK-METADATA-FLAT-QUERY-001",
+            "HOLD-V59-CRM-TASK-EVIDENCE-SPAM" => "CRM-REPORT-AND-TASK-PROBE-BIJECTION-001",
+            "HOLD-V59-MAIL-PHISHING-BYPASS" => "MAIL-PHISHING-SIEVE-NO-P1-AMPLIFY-001",
+            "HOLD-V59-EOD-GLOBAL-ATOMIC" => "EOD-ROLLUP-PER-ENTITY-WATERMARK-001",
+            "HOLD-V59-KEYRING-STRIPE-DRIFT" => "KEYRING-SLOT-CALLER-BIJECTION-001",
+            "HOLD-V59-PSI-NO-LCP-NO-FALLBACK" => "RESEARCH-SIGNAL-AND-WEB-VITALS-SINK-PARITY-001",
+            "HOLD-V59-COLD-LEAD-DUPLICATE-WAKE" => "COLD-SATELLITE-SINGLE-SWEEP-001",
             _ => "",
         };
         let _ = op;
@@ -3498,6 +3523,132 @@ fn holdout_cases_batch_20(
             "services:\n  jvb:\n    image: jitsi/jvb\n",
             srv_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_21(
+    core_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    let _ = (core_pallets, res_pallets, fc_pallets);
+    vec![
+        (
+            "HOLD-V58-COMPOSE-SHARED-PROJ-NAME",
+            "holdout_r75_compose.yml",
+            "services:\n  unbound:\n    image: x\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V58-SECRET-DIR-DEFAULT-ALLOW",
+            "holdout_r75_parity.rs",
+            "pub fn validate_secret_dir_entry_mode() -> Result<(), String> { let is_secret_file = false; Ok(()) }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V58-SELF-DEPLOY-SKIPS-COMPOSE",
+            "holdout_r75_beta.rs",
+            "pub fn sync_live_systemd_and_traefik(repo_dir: &Path) { sync_live_systemd_units(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V58-KUBECTL-UNCHECKED-STDIN",
+            "holdout_r75_subproc.rs",
+            "fn apply_traefik_acme_secret() { if let Some(mut stdin) = child.stdin.take() { let _ = stdin.write_all(b\"x\"); } }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V58-ASYNC-SYNC-RT-BUSY-CHECK",
+            "holdout_r75_tokio.rs",
+            "pub(crate) fn is_host_governor_or_slots_busy() -> bool { std::thread::scope(|s| true); true }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V58-EBPF-ELIDED-PANIC-LIFETIME",
+            "holdout_r75_ebpf.rs",
+            "#![cfg_attr(target_arch = \"bpf\", no_std)]\nfn panic(_info: &core::panic::PanicInfo) -> ! { loop {} }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_22(
+    core_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    let _ = (core_pallets, srv_pallets, res_pallets, fc_pallets);
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    vec![
+        (
+            "HOLD-V59-TWENTY-WEBHOOK-RELAY-EDGES",
+            "holdout_r74_webhook.rs",
+            "pub async fn ensure_twenty_webhook_registered() { let q = \"{ webhooks(paging: { first: 50 }) { edges { node { id } } } }\"; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V59-CRM-TASK-EVIDENCE-SPAM",
+            "holdout_r74_sec_crm.rs",
+            "pub fn stage_report_envelope_for_crm() { let dedup_raw = \"x\"; let task_raw = format!(\"{}\", env.evidence_hash); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V59-MAIL-PHISHING-BYPASS",
+            "holdout_r74_mail.rs",
+            "pub fn classify_entity_mailboxes() -> EntityEodMailAudit { todo!() }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V59-EOD-GLOBAL-ATOMIC",
+            "holdout_r74_scheduler.rs",
+            "fn emit_eod_rollups() { static LAST: AtomicU64 = AtomicU64::new(0); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V59-KEYRING-STRIPE-DRIFT",
+            "holdout_r74_keyring.rs",
+            "async fn build_entity_dashboard_snapshot() { let _ = cell.keyring.secret(\"STRIPE_SECRET_KEY\"); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V59-PSI-NO-LCP-NO-FALLBACK",
+            "holdout_r74_vitals.rs",
+            "pub async fn fetch_pagespeed_insights() { let _ = v[\"lighthouseResult\"][\"categories\"]; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V59-COLD-LEAD-DUPLICATE-WAKE",
+            "holdout_r74_cold_dup.rs",
+            "fn spawn_cold_role_sweeps_loop() { let _ = run_lead_cursor_and_outbound_sweep(); }\n",
+            ag_pallets,
+            CompositionalEvasionOp::StripTargetFnGuard,
         ),
     ]
 }
