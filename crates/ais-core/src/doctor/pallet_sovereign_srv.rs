@@ -1952,3 +1952,69 @@ pub(super) fn check_dtc_srv_046() -> DiagnosticTroubleCode {
         "One or more Round-70 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_047() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let cg_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/cgroups.rs"),
+        "pub fn compute_memory_high_bytes(max_bytes: u64) -> u64 { (max_bytes * 83) / 100 }\n",
+        &srv_pallets,
+    );
+    let ebpf_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/verify/parity.rs"),
+        "pub fn verify_manifest_digest_pair(m: &Value) { let _ = m[\"binary_sha256\"].as_str(); }\n",
+        &srv_pallets,
+    );
+    let daemon_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/daemon.rs"),
+        "pub async fn run_server_sync() { let _ = crate::ops::http_sync_request(); }\n",
+        &srv_pallets,
+    );
+    let crypto_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/gcs_vault.rs"),
+        "fn sign_wif_jwt() { let _ = Command::new(\"openssl\"); if let Some(mut stdin) = child.stdin.take() { let _ = stdin.write_all(b\"x\"); } }\n",
+        &srv_pallets,
+    );
+    let sys_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/systemd/server-sync.service"),
+        "[Service]\nAmbientCapabilities=CAP_SYS_ADMIN\nNoNewPrivileges=no\n",
+        &srv_pallets,
+    );
+    let meet_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/meet/docker-compose.meet.yml"),
+        "services:\n  jvb:\n    image: jitsi/jvb\n",
+        &srv_pallets,
+    );
+    let pass = cg_bad
+        .iter()
+        .any(|f| f.rule_code == "CGROUP-MEMORY-HIGH-PAGE-ALIGNED-001")
+        && ebpf_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-EBPF-PROBE-MANIFEST-ATTEST-001")
+        && daemon_bad
+            .iter()
+            .any(|f| f.rule_code == "ASYNC-DAEMON-NO-SYNC-RUNTIME-PER-TICK-001")
+        && crypto_bad
+            .iter()
+            .any(|f| f.rule_code == "CRYPTO-SUBPROC-STDIN-WRITE-CHECKED-001")
+        && sys_bad
+            .iter()
+            .any(|f| f.rule_code == "SYSTEMD-ROOT-DAEMON-NO-AMBIENT-AND-NNP-001")
+        && meet_bad
+            .iter()
+            .any(|f| f.rule_code == "DOCKER-MEET-NO-NEW-PRIVILEGES-TOTALITY-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-047",
+        "[sovereign-srv] Cgroup Page-Align, eBPF Manifest Attest, Async Daemon, OpenSSL Pipe Checked, Systemd Root NNP & Meet Compose NNP Watchman",
+        "Asserts CGROUP-MEMORY-HIGH-PAGE-ALIGNED-001, SRV-EBPF-PROBE-MANIFEST-ATTEST-001, ASYNC-DAEMON-NO-SYNC-RUNTIME-PER-TICK-001, CRYPTO-SUBPROC-STDIN-WRITE-CHECKED-001, SYSTEMD-ROOT-DAEMON-NO-AMBIENT-AND-NNP-001 & DOCKER-MEET-NO-NEW-PRIVILEGES-TOTALITY-001",
+        pass,
+        "All Round-72 SovereignSrv cgroup/ebpf-attest/async-daemon/openssl-stdin/systemd-nnp/meet-nnp watchmen verified",
+        "One or more Round-72 SovereignSrv watchmen blind",
+    )
+}

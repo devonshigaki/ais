@@ -118,6 +118,8 @@ mod clean_separation_r69;
 mod clean_separation_r70;
 #[path = "clean_separation_r71.rs"]
 mod clean_separation_r71;
+#[path = "clean_separation_r72.rs"]
+mod clean_separation_r72;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -149,6 +151,45 @@ pub(super) fn should_skip_round_rule_path(norm: &str) -> bool {
 pub(super) fn strip_rust_tests_and_comments(content: &str) -> String {
     let no_cfg_test = crate::ast::strip_cfg_test_blocks(content);
     strip_rust_line_comments_quote_aware(&no_cfg_test)
+}
+
+pub(super) struct RoundScanCtx<'a> {
+    pub file: &'a Path,
+    pub norm: String,
+    pub raw: &'a str,
+    pub rust_prod: Option<String>,
+    pub js_prod: Option<String>,
+    pub pallets: &'a BTreeSet<PalletKind>,
+}
+
+impl<'a> RoundScanCtx<'a> {
+    pub(super) fn new(
+        file: &'a Path,
+        rel_str: &str,
+        raw: &'a str,
+        pallets: &'a BTreeSet<PalletKind>,
+    ) -> Option<Self> {
+        let norm = rel_str.replace('\\', "/");
+        if should_skip_round_rule_path(&norm) {
+            return None;
+        }
+        let rust_prod = norm
+            .ends_with(".rs")
+            .then(|| strip_rust_tests_and_comments(raw));
+        let js_prod = (norm.ends_with(".js")
+            || norm.ends_with(".mjs")
+            || norm.ends_with(".ts")
+            || norm.ends_with(".tsx"))
+        .then(|| crate::ast::strip_js_ts_comments_quote_aware(raw));
+        Some(Self {
+            file,
+            norm,
+            raw,
+            rust_prod,
+            js_prod,
+            pallets,
+        })
+    }
 }
 
 pub(super) fn matches_round_target(norm: &str, suffixes: &[&str], holdout_tag: &str) -> bool {
@@ -255,13 +296,16 @@ pub(super) fn check_all(
     clean_separation_r62::check_round62_rules(file, rel_str, content, pallets, findings);
     clean_separation_r63::check_round63_rules(root, file, rel_str, content, pallets, findings);
     clean_separation_r64::check_round64_rules(file, rel_str, content, pallets, findings);
-    clean_separation_r65::check_round65_rules(file, rel_str, content, pallets, findings);
-    clean_separation_r66::check_round66_rules(file, rel_str, content, pallets, findings);
-    clean_separation_r67::check_round67_rules(file, rel_str, content, pallets, findings);
-    clean_separation_r68::check_round68_rules(file, rel_str, content, pallets, findings);
-    clean_separation_r69::check_round69_rules(file, rel_str, content, pallets, findings);
-    clean_separation_r70::check_round70_rules(file, rel_str, content, pallets, findings);
-    clean_separation_r71::check_round71_rules(file, rel_str, content, pallets, findings);
+    if let Some(ctx) = RoundScanCtx::new(file, rel_str, content, pallets) {
+        clean_separation_r65::check_round65_rules(&ctx, findings);
+        clean_separation_r66::check_round66_rules(&ctx, findings);
+        clean_separation_r67::check_round67_rules(&ctx, findings);
+        clean_separation_r68::check_round68_rules(&ctx, findings);
+        clean_separation_r69::check_round69_rules(file, rel_str, content, pallets, findings);
+        clean_separation_r70::check_round70_rules(file, rel_str, content, pallets, findings);
+        clean_separation_r71::check_round71_rules(file, rel_str, content, pallets, findings);
+        clean_separation_r72::check_round72_rules(&ctx, findings);
+    }
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
         check_commercial_cargo_dag(file, rel_str, content, findings);

@@ -6498,6 +6498,48 @@ fn collect_boundary_probes_batch_15<'a>(
             ctx.srv_pallets,
             "PROM-CRITICAL-DR-AND-KMS-ALERT-COVERAGE-001",
         ),
+        (
+            "EVADE-ROUND72-CGROUP-UNALIGNED-MEMORY-HIGH",
+            "relocated/r72/cgroups.rs",
+            "pub fn compute_memory_high_bytes(max_bytes: u64) -> u64 { (max_bytes * 83) / 100 }\n",
+            ctx.srv_pallets,
+            "CGROUP-MEMORY-HIGH-PAGE-ALIGNED-001",
+        ),
+        (
+            "EVADE-ROUND72-EBPF-PROBE-UNATTESTED",
+            "relocated/r72/parity.rs",
+            "pub fn verify_manifest_digest_pair(m: &Value) { let _ = m[\"binary_sha256\"].as_str(); }\n",
+            ctx.srv_pallets,
+            "SRV-EBPF-PROBE-MANIFEST-ATTEST-001",
+        ),
+        (
+            "EVADE-ROUND72-DAEMON-SYNC-CLIENT-PER-TICK",
+            "relocated/r72/daemon.rs",
+            "pub async fn run_server_sync() { let _ = crate::ops::http_sync_request(); }\n",
+            ctx.srv_pallets,
+            "ASYNC-DAEMON-NO-SYNC-RUNTIME-PER-TICK-001",
+        ),
+        (
+            "EVADE-ROUND72-OPENSSL-UNCHECKED-PIPE-WRITE",
+            "relocated/r72/gcs_vault.rs",
+            "fn sign_wif_jwt() { let _ = Command::new(\"openssl\"); if let Some(mut stdin) = child.stdin.take() { let _ = stdin.write_all(b\"x\"); } }\n",
+            ctx.srv_pallets,
+            "CRYPTO-SUBPROC-STDIN-WRITE-CHECKED-001",
+        ),
+        (
+            "EVADE-ROUND72-SERVER-SYNC-AMBIENT-NO-NNP",
+            "relocated/r72/server-sync.service",
+            "[Service]\nAmbientCapabilities=CAP_SYS_ADMIN\nNoNewPrivileges=no\n",
+            ctx.srv_pallets,
+            "SYSTEMD-ROOT-DAEMON-NO-AMBIENT-AND-NNP-001",
+        ),
+        (
+            "EVADE-ROUND72-MEET-JVB-MISSING-NNP",
+            "relocated/r72/docker-compose.meet.yml",
+            "services:\n  jvb:\n    image: jitsi/jvb\n",
+            ctx.srv_pallets,
+            "DOCKER-MEET-NO-NEW-PRIVILEGES-TOTALITY-001",
+        ),
     ]);
 }
 

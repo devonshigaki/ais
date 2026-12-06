@@ -1,33 +1,14 @@
-use super::{
-    contains_raw_fetch_call_js, extract_all_rust_fn_spans, make_finding,
-    should_skip_round_rule_path, strip_rust_tests_and_comments,
-};
+use super::{contains_raw_fetch_call_js, extract_all_rust_fn_spans, make_finding, RoundScanCtx};
 use crate::findings::{Finding, Severity};
-use crate::pallets::PalletKind;
-use std::collections::BTreeSet;
 use std::path::Path;
 
-pub(super) fn check_round68_rules(
-    file: &Path,
-    rel_str: &str,
-    content: &str,
-    _pallets: &BTreeSet<PalletKind>,
-    findings: &mut Vec<Finding>,
-) {
-    let norm = rel_str.replace('\\', "/");
-    if should_skip_round_rule_path(&norm) {
-        return;
+pub(super) fn check_round68_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
+    let norm = ctx.norm.as_str();
+    if let Some(js_clean) = ctx.js_prod.as_deref() {
+        check_crm_and_web_r68(ctx.file, norm, js_clean, findings);
+    } else if let Some(prod) = ctx.rust_prod.as_deref() {
+        check_fl_and_dp_r68(ctx.file, norm, prod, findings);
     }
-    if norm.ends_with(".js") || norm.ends_with(".ts") || norm.ends_with(".tsx") {
-        let ts_clean = crate::ast::strip_js_ts_comments_quote_aware(content);
-        check_crm_and_web_r68(file, &norm, &ts_clean, findings);
-        return;
-    }
-    if !norm.ends_with(".rs") {
-        return;
-    }
-    let prod = strip_rust_tests_and_comments(content);
-    check_fl_and_dp_r68(file, &norm, &prod, findings);
 }
 
 fn check_fl_and_dp_r68(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {

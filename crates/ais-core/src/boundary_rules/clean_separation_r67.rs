@@ -1,38 +1,22 @@
-use super::{
-    extract_all_rust_fn_spans, make_finding, should_skip_round_rule_path,
-    strip_rust_tests_and_comments,
-};
+use super::{extract_all_rust_fn_spans, make_finding, RoundScanCtx};
 use crate::findings::{Finding, Severity};
-use crate::pallets::PalletKind;
-use std::collections::BTreeSet;
 use std::path::Path;
 
-pub(super) fn check_round67_rules(
-    file: &Path,
-    rel_str: &str,
-    content: &str,
-    _pallets: &BTreeSet<PalletKind>,
-    findings: &mut Vec<Finding>,
-) {
-    let norm = rel_str.replace('\\', "/");
-    if should_skip_round_rule_path(&norm) {
-        return;
+pub(super) fn check_round67_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
+    let norm = ctx.norm.as_str();
+    match norm.rsplit('.').next() {
+        Some("ts" | "tsx") => check_crm_and_website_ts_r60(ctx.file, norm, ctx.raw, findings),
+        Some("rs") => {
+            if let Some(prod) = ctx.rust_prod.as_deref() {
+                check_workspace_zero_raw_connect_r60(ctx.file, norm, prod, findings);
+                check_wal_checkpoint_parity_r60(ctx.file, norm, prod, findings);
+                check_dp_delta_and_hosted_ledger_r60(ctx.file, norm, prod, findings);
+                check_monorepo_no_bespoke_base64_r60(ctx.file, norm, prod, findings);
+                check_workflow_score_parity_r60(ctx.file, norm, prod, findings);
+            }
+        }
+        _ => {}
     }
-
-    if norm.ends_with(".ts") || norm.ends_with(".tsx") {
-        check_crm_and_website_ts_r60(file, &norm, content, findings);
-        return;
-    }
-
-    if !norm.ends_with(".rs") {
-        return;
-    }
-    let prod = strip_rust_tests_and_comments(content);
-    check_workspace_zero_raw_connect_r60(file, &norm, &prod, findings);
-    check_wal_checkpoint_parity_r60(file, &norm, &prod, findings);
-    check_dp_delta_and_hosted_ledger_r60(file, &norm, &prod, findings);
-    check_monorepo_no_bespoke_base64_r60(file, &norm, &prod, findings);
-    check_workflow_score_parity_r60(file, &norm, &prod, findings);
 }
 
 fn is_rust_test_file(norm: &str) -> bool {

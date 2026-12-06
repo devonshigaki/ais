@@ -451,6 +451,7 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("SENDGRID-ECDSA-")
         || rule_code.starts_with("ENTITY-JURISDICTION-")
         || rule_code.starts_with("SRV-ETC-")
+        || rule_code.starts_with("CRYPTO-SUBPROC-")
     {
         RulePriorityTier::ZeroCustodyCryptography
     } else if rule_code.starts_with("AUTO-STAT")
@@ -478,6 +479,8 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("GPU-")
         || rule_code.starts_with("GOV-")
         || rule_code.starts_with("SABLIER-")
+        || rule_code.starts_with("CGROUP-MEMORY-HIGH-")
+        || rule_code.starts_with("ASYNC-DAEMON-")
     {
         RulePriorityTier::PerformanceLatency
     } else if is_security_rule_a(rule_code)
@@ -488,8 +491,11 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("SRV-K8S-PROM-")
         || rule_code.starts_with("SRV-HOST-NO-RETIRED-")
         || rule_code.starts_with("SRV-PSI-")
+        || rule_code.starts_with("SRV-EBPF-PROBE-")
         || rule_code.starts_with("SYSTEMD-ONESHOT-")
+        || rule_code.starts_with("SYSTEMD-ROOT-")
         || rule_code.starts_with("PROM-CRITICAL-")
+        || rule_code.starts_with("DOCKER-MEET-")
     {
         RulePriorityTier::SecurityAndPrivacy
     } else if rule_code.starts_with("DDIA")
@@ -1086,6 +1092,12 @@ mod tests {
             "TWENTY-SIDEBAR-AND-DASHBOARD-HOOK-PARITY-001",
             "CRM-REPORT-DAILY-UPSERT-NO-SPAM-001",
             "COLD-SATELLITE-HYGIENE-PARITY-001",
+            "CGROUP-MEMORY-HIGH-PAGE-ALIGNED-001",
+            "SRV-EBPF-PROBE-MANIFEST-ATTEST-001",
+            "ASYNC-DAEMON-NO-SYNC-RUNTIME-PER-TICK-001",
+            "CRYPTO-SUBPROC-STDIN-WRITE-CHECKED-001",
+            "SYSTEMD-ROOT-DAEMON-NO-AMBIENT-AND-NNP-001",
+            "DOCKER-MEET-NO-NEW-PRIVILEGES-TOTALITY-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),
