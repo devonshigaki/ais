@@ -204,6 +204,17 @@ fn check_twenty_schema_layout_and_dash_r71(
                 1,
             ));
         }
+        if prod.contains("bar_count_cfg")
+            && (!prod.contains("\"GRAPH\"") || !prod.contains("\"VERTICAL\""))
+        {
+            findings.push(make_finding(
+                "TWENTY-SIDEBAR-AND-DASHBOARD-HOOK-PARITY-001",
+                Severity::High,
+                "twenty_dashboards.rs chart widgets must use WidgetType::GRAPH with required BarChart layout orientation",
+                file.to_path_buf(),
+                1,
+            ));
+        }
         for fn_body in extract_all_rust_fn_spans(prod, None, "reconcile_agent_dashboards") {
             if !fn_body.contains("detect_widget_uses_grid_position")
                 || !fn_body.contains("archive_untouched_sample_dashboards")
