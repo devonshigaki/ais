@@ -1,21 +1,20 @@
-use super::{extract_all_rust_fn_spans, make_finding, RoundScanCtx};
+use super::{contains_raw_fetch_call_js, extract_all_rust_fn_spans, make_finding, RoundScanCtx};
 use crate::findings::{Finding, Severity};
 use std::path::Path;
 
 pub(super) fn check_round67_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
     let norm = ctx.norm.as_str();
-    match norm.rsplit('.').next() {
-        Some("ts" | "tsx") => check_crm_and_website_ts_r60(ctx.file, norm, ctx.raw, findings),
-        Some("rs") => {
-            if let Some(prod) = ctx.rust_prod.as_deref() {
-                check_workspace_zero_raw_connect_r60(ctx.file, norm, prod, findings);
-                check_wal_checkpoint_parity_r60(ctx.file, norm, prod, findings);
-                check_dp_delta_and_hosted_ledger_r60(ctx.file, norm, prod, findings);
-                check_monorepo_no_bespoke_base64_r60(ctx.file, norm, prod, findings);
-                check_workflow_score_parity_r60(ctx.file, norm, prod, findings);
-            }
+    if let Some(ts_clean) = ctx.js_prod.as_deref() {
+        if norm.ends_with(".ts") || norm.ends_with(".tsx") {
+            check_crm_ts_r60(ctx.file, norm, ts_clean, findings);
+            check_website_ts_r60(ctx.file, norm, ts_clean, findings);
         }
-        _ => {}
+    } else if let Some(prod) = ctx.rust_prod.as_deref() {
+        check_workspace_zero_raw_connect_r60(ctx.file, norm, prod, findings);
+        check_wal_checkpoint_parity_r60(ctx.file, norm, prod, findings);
+        check_dp_delta_and_hosted_ledger_r60(ctx.file, norm, prod, findings);
+        check_monorepo_no_bespoke_base64_r60(ctx.file, norm, prod, findings);
+        check_workflow_score_parity_r60(ctx.file, norm, prod, findings);
     }
 }
 
@@ -290,34 +289,6 @@ fn check_workflow_score_parity_r60(
     }
 }
 
-fn contains_raw_fetch_call(ts_clean: &str) -> bool {
-    let bytes = ts_clean.as_bytes();
-    let needle = b"fetch(";
-    let mut i = 0;
-    while let Some(pos) = ts_clean[i..].find("fetch(") {
-        let abs = i + pos;
-        let prev = abs.checked_sub(1).map(|idx| bytes[idx]);
-        let is_ident_boundary =
-            prev.is_none_or(|b| !b.is_ascii_alphanumeric() && b != b'_' && b != b'.');
-        if is_ident_boundary {
-            return true;
-        }
-        i = abs + needle.len();
-    }
-    false
-}
-
-fn check_crm_and_website_ts_r60(
-    file: &Path,
-    norm: &str,
-    content: &str,
-    findings: &mut Vec<Finding>,
-) {
-    let ts_clean = crate::ast::strip_js_ts_comments_quote_aware(content);
-    check_crm_ts_r60(file, norm, &ts_clean, findings);
-    check_website_ts_r60(file, norm, &ts_clean, findings);
-}
-
 fn check_crm_ts_r60(file: &Path, norm: &str, ts_clean: &str, findings: &mut Vec<Finding>) {
     let in_crm = norm.contains("crm/src/logic-functions/src/")
         || norm.contains("holdout_r60_crm_")
@@ -326,7 +297,7 @@ fn check_crm_ts_r60(file: &Path, norm: &str, ts_clean: &str, findings: &mut Vec<
         return;
     }
     let is_allowed_fetch_file = norm.ends_with("/fetch-retry.ts") || norm.ends_with("/gcp-auth.ts");
-    if !is_allowed_fetch_file && contains_raw_fetch_call(ts_clean) {
+    if !is_allowed_fetch_file && contains_raw_fetch_call_js(ts_clean) {
         findings.push(make_finding(
             "CRM-DEFAULT-DENY-RAW-FETCH-001",
             Severity::Critical,
