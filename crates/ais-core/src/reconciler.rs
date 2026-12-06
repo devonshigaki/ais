@@ -451,7 +451,9 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("SENDGRID-ECDSA-")
         || rule_code.starts_with("ENTITY-JURISDICTION-")
         || rule_code.starts_with("SRV-ETC-")
+        || rule_code.starts_with("SRV-SECRET-DIR-")
         || rule_code.starts_with("CRYPTO-SUBPROC-")
+        || rule_code.starts_with("SUBPROC-SECRET-")
     {
         RulePriorityTier::ZeroCustodyCryptography
     } else if rule_code.starts_with("AUTO-STAT")
@@ -481,6 +483,8 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("SABLIER-")
         || rule_code.starts_with("CGROUP-MEMORY-HIGH-")
         || rule_code.starts_with("ASYNC-DAEMON-")
+        || rule_code.starts_with("TOKIO-ASYNC-")
+        || rule_code.starts_with("EBPF-RUST2018-")
     {
         RulePriorityTier::PerformanceLatency
     } else if is_security_rule_a(rule_code)
@@ -492,10 +496,12 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("SRV-HOST-NO-RETIRED-")
         || rule_code.starts_with("SRV-PSI-")
         || rule_code.starts_with("SRV-EBPF-PROBE-")
+        || rule_code.starts_with("SRV-SELF-DEPLOY-")
         || rule_code.starts_with("SYSTEMD-ONESHOT-")
         || rule_code.starts_with("SYSTEMD-ROOT-")
         || rule_code.starts_with("PROM-CRITICAL-")
         || rule_code.starts_with("DOCKER-MEET-")
+        || rule_code.starts_with("DOCKER-COMPOSE-")
     {
         RulePriorityTier::SecurityAndPrivacy
     } else if rule_code.starts_with("DDIA")
@@ -506,6 +512,7 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("SIM-CATALOG-")
         || rule_code.starts_with("TWENTY-")
         || rule_code.starts_with("COLD-SATELLITE-")
+        || rule_code.starts_with("EOD-ROLLUP-")
         || rule_code.starts_with("RESEARCH-")
         || rule_code.starts_with("SOCIAL-")
         || rule_code.starts_with("LEAD-")
@@ -1098,6 +1105,19 @@ mod tests {
             "CRYPTO-SUBPROC-STDIN-WRITE-CHECKED-001",
             "SYSTEMD-ROOT-DAEMON-NO-AMBIENT-AND-NNP-001",
             "DOCKER-MEET-NO-NEW-PRIVILEGES-TOTALITY-001",
+            "DOCKER-COMPOSE-EXPLICIT-PROJECT-NAME-001",
+            "SRV-SECRET-DIR-DEFAULT-DENY-DAC-001",
+            "SRV-SELF-DEPLOY-COMPOSE-PARITY-SYNC-001",
+            "SUBPROC-SECRET-STDIN-CHECKED-TOTALITY-001",
+            "TOKIO-ASYNC-NO-BLOCKING-SUBPROC-OR-SYNC-RT-001",
+            "EBPF-RUST2018-IDIOMS-AND-PANIC-LIFETIME-001",
+            "TWENTY-WEBHOOK-METADATA-FLAT-QUERY-001",
+            "CRM-REPORT-AND-TASK-PROBE-BIJECTION-001",
+            "MAIL-PHISHING-SIEVE-NO-P1-AMPLIFY-001",
+            "EOD-ROLLUP-PER-ENTITY-WATERMARK-001",
+            "KEYRING-SLOT-CALLER-BIJECTION-001",
+            "RESEARCH-SIGNAL-AND-WEB-VITALS-SINK-PARITY-001",
+            "COLD-SATELLITE-SINGLE-SWEEP-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

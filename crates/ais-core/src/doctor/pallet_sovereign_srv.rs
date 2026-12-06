@@ -2018,3 +2018,69 @@ pub(super) fn check_dtc_srv_047() -> DiagnosticTroubleCode {
         "One or more Round-72 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_048() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let compose_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/mail/docker-compose.mail.yml"),
+        "services:\n  unbound:\n    image: x\n",
+        &srv_pallets,
+    );
+    let dac_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/verify/parity.rs"),
+        "pub fn validate_secret_dir_entry_mode() -> Result<(), String> { let is_secret_file = false; Ok(()) }\n",
+        &srv_pallets,
+    );
+    let sync_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/beta_deploy.rs"),
+        "pub fn sync_live_systemd_and_traefik(repo_dir: &Path) { sync_live_systemd_units(); }\n",
+        &srv_pallets,
+    );
+    let pipe_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/cf.rs"),
+        "fn apply_traefik_acme_secret() { if let Some(mut stdin) = child.stdin.take() { let _ = stdin.write_all(b\"x\"); } }\n",
+        &srv_pallets,
+    );
+    let async_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/gpu_governor.rs"),
+        "pub(crate) fn is_host_governor_or_slots_busy() -> bool { std::thread::scope(|s| true); true }\n",
+        &srv_pallets,
+    );
+    let ebpf_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv-ebpf/src/main.rs"),
+        "#![cfg_attr(target_arch = \"bpf\", no_std)]\nfn panic(_info: &core::panic::PanicInfo) -> ! { loop {} }\n",
+        &srv_pallets,
+    );
+    let pass = compose_bad
+        .iter()
+        .any(|f| f.rule_code == "DOCKER-COMPOSE-EXPLICIT-PROJECT-NAME-001")
+        && dac_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-SECRET-DIR-DEFAULT-DENY-DAC-001")
+        && sync_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-SELF-DEPLOY-COMPOSE-PARITY-SYNC-001")
+        && pipe_bad
+            .iter()
+            .any(|f| f.rule_code == "SUBPROC-SECRET-STDIN-CHECKED-TOTALITY-001")
+        && async_bad
+            .iter()
+            .any(|f| f.rule_code == "TOKIO-ASYNC-NO-BLOCKING-SUBPROC-OR-SYNC-RT-001")
+        && ebpf_bad
+            .iter()
+            .any(|f| f.rule_code == "EBPF-RUST2018-IDIOMS-AND-PANIC-LIFETIME-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-048",
+        "[sovereign-srv] Compose Project Isolation, Default-Deny DAC, Compose Parity Sync, Checked Secret Pipes, Async Spawn-Blocking & eBPF Idioms Watchman",
+        "Asserts DOCKER-COMPOSE-EXPLICIT-PROJECT-NAME-001, SRV-SECRET-DIR-DEFAULT-DENY-DAC-001, SRV-SELF-DEPLOY-COMPOSE-PARITY-SYNC-001, SUBPROC-SECRET-STDIN-CHECKED-TOTALITY-001, TOKIO-ASYNC-NO-BLOCKING-SUBPROC-OR-SYNC-RT-001 & EBPF-RUST2018-IDIOMS-AND-PANIC-LIFETIME-001",
+        pass,
+        "All Round-73 SovereignSrv compose-name/default-deny-dac/compose-sync/checked-stdin/async-tokio/ebpf-idioms watchmen verified",
+        "One or more Round-73 SovereignSrv watchmen blind",
+    )
+}

@@ -1880,3 +1880,98 @@ pub(crate) fn check_dtc_147_v71_sim_gina_twenty_layout_dashboards_and_cold_satel
         "One or more AIS v7.1 watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_148_v73_twenty_webhook_probe_bijection_mail_phish_eod_keyring_and_vitals(
+) -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use std::collections::BTreeSet;
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let root = Path::new(".");
+
+    let wh_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("crates/agent-roles/src/crm_hygiene.rs"),
+        "pub async fn ensure_twenty_webhook_registered() { let q = \"{ webhooks(paging: { first: 50 }) { edges { node { id } } } }\"; }\n",
+        &ag_pallets,
+    );
+    let rep_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("crates/agent-roles/src/secretary_crm.rs"),
+        "pub fn stage_report_envelope_for_crm() { let dedup_raw = \"x\"; let task_raw = format!(\"{}\", env.evidence_hash); }\n",
+        &ag_pallets,
+    );
+    let mail_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("crates/agent-roles/src/mail_audit.rs"),
+        "pub fn classify_entity_mailboxes() -> EntityEodMailAudit { todo!() }\n",
+        &ag_pallets,
+    );
+    let eod_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("crates/agent-service/src/scheduler.rs"),
+        "fn emit_eod_rollups() { static LAST: AtomicU64 = AtomicU64::new(0); }\n",
+        &ag_pallets,
+    );
+    let key_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("crates/agent-service/src/scheduler.rs"),
+        "async fn build_entity_dashboard_snapshot() { let _ = cell.keyring.secret(\"STRIPE_SECRET_KEY\"); }\n",
+        &ag_pallets,
+    );
+    let vit_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("crates/agent-mcp/src/crm_analytics.rs"),
+        "pub async fn fetch_pagespeed_insights() { let _ = v[\"lighthouseResult\"][\"categories\"]; }\n",
+        &ag_pallets,
+    );
+    let cold_bad = crate::boundary_rules::scan_file_boundaries(
+        root,
+        Path::new("crates/agent-service/src/entity_cell.rs"),
+        "fn spawn_cold_role_sweeps_loop() { let _ = run_lead_cursor_and_outbound_sweep(); }\n",
+        &ag_pallets,
+    );
+    let tiers_ok = [
+        "TWENTY-WEBHOOK-METADATA-FLAT-QUERY-001",
+        "CRM-REPORT-AND-TASK-PROBE-BIJECTION-001",
+        "MAIL-PHISHING-SIEVE-NO-P1-AMPLIFY-001",
+        "EOD-ROLLUP-PER-ENTITY-WATERMARK-001",
+        "KEYRING-SLOT-CALLER-BIJECTION-001",
+        "RESEARCH-SIGNAL-AND-WEB-VITALS-SINK-PARITY-001",
+        "COLD-SATELLITE-SINGLE-SWEEP-001",
+    ]
+    .iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+
+    let pass = wh_bad
+        .iter()
+        .any(|f| f.rule_code == "TWENTY-WEBHOOK-METADATA-FLAT-QUERY-001")
+        && rep_bad
+            .iter()
+            .any(|f| f.rule_code == "CRM-REPORT-AND-TASK-PROBE-BIJECTION-001")
+        && mail_bad
+            .iter()
+            .any(|f| f.rule_code == "MAIL-PHISHING-SIEVE-NO-P1-AMPLIFY-001")
+        && eod_bad
+            .iter()
+            .any(|f| f.rule_code == "EOD-ROLLUP-PER-ENTITY-WATERMARK-001")
+        && key_bad
+            .iter()
+            .any(|f| f.rule_code == "KEYRING-SLOT-CALLER-BIJECTION-001")
+        && vit_bad
+            .iter()
+            .any(|f| f.rule_code == "RESEARCH-SIGNAL-AND-WEB-VITALS-SINK-PARITY-001")
+        && cold_bad
+            .iter()
+            .any(|f| f.rule_code == "COLD-SATELLITE-SINGLE-SWEEP-001")
+        && tiers_ok;
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-148",
+        "AIS v7.4 Flat Twenty Webhooks, Probe-Slug Task Bijection, Mail Phish Sieve, Per-Entity EOD Watermark, Keyring Bijection & WebVitals/Signals Sink Watchman",
+        "Asserts all 7 Round-74 rules and reconciler tier classifications",
+        pass,
+        "AIS v7.4 Twenty webhook/probe bijection, mail phishing sieve, per-entity EOD, keyring bijection & vitals/signals sinks verified",
+        "One or more AIS v7.4 watchmen failed",
+    )
+}

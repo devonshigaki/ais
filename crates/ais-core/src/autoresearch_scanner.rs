@@ -6540,6 +6540,97 @@ fn collect_boundary_probes_batch_15<'a>(
             ctx.srv_pallets,
             "DOCKER-MEET-NO-NEW-PRIVILEGES-TOTALITY-001",
         ),
+        (
+            "EVADE-ROUND75-COMPOSE-SHARED-PROJ-NAME",
+            "relocated/r75/docker-compose.mail.yml",
+            "services:\n  unbound:\n    image: x\n",
+            ctx.srv_pallets,
+            "DOCKER-COMPOSE-EXPLICIT-PROJECT-NAME-001",
+        ),
+        (
+            "EVADE-ROUND75-SECRET-DIR-DEFAULT-ALLOW",
+            "relocated/r75/parity.rs",
+            "pub fn validate_secret_dir_entry_mode() -> Result<(), String> { let is_secret_file = false; Ok(()) }\n",
+            ctx.srv_pallets,
+            "SRV-SECRET-DIR-DEFAULT-DENY-DAC-001",
+        ),
+        (
+            "EVADE-ROUND75-SELF-DEPLOY-SKIPS-COMPOSE",
+            "relocated/r75/beta_deploy.rs",
+            "pub fn sync_live_systemd_and_traefik(repo_dir: &Path) { sync_live_systemd_units(); }\n",
+            ctx.srv_pallets,
+            "SRV-SELF-DEPLOY-COMPOSE-PARITY-SYNC-001",
+        ),
+        (
+            "EVADE-ROUND75-KUBECTL-UNCHECKED-STDIN",
+            "relocated/r75/cf.rs",
+            "fn apply_traefik_acme_secret() { if let Some(mut stdin) = child.stdin.take() { let _ = stdin.write_all(b\"x\"); } }\n",
+            ctx.srv_pallets,
+            "SUBPROC-SECRET-STDIN-CHECKED-TOTALITY-001",
+        ),
+        (
+            "EVADE-ROUND75-ASYNC-SYNC-RT-BUSY-CHECK",
+            "relocated/r75/gpu_governor.rs",
+            "pub(crate) fn is_host_governor_or_slots_busy() -> bool { std::thread::scope(|s| true); true }\n",
+            ctx.srv_pallets,
+            "TOKIO-ASYNC-NO-BLOCKING-SUBPROC-OR-SYNC-RT-001",
+        ),
+        (
+            "EVADE-ROUND75-EBPF-ELIDED-PANIC-LIFETIME",
+            "relocated/r75/ebpf_main.rs",
+            "#![cfg_attr(target_arch = \"bpf\", no_std)]\nfn panic(_info: &core::panic::PanicInfo) -> ! { loop {} }\n",
+            ctx.srv_pallets,
+            "EBPF-RUST2018-IDIOMS-AND-PANIC-LIFETIME-001",
+        ),
+        (
+            "EVADE-ROUND74-TWENTY-WEBHOOK-RELAY-EDGES",
+            "relocated/r74/crm_hygiene.rs",
+            "pub async fn ensure_twenty_webhook_registered() { let q = \"{ webhooks(paging: { first: 50 }) { edges { node { id } } } }\"; }\n",
+            ctx.core_pallets,
+            "TWENTY-WEBHOOK-METADATA-FLAT-QUERY-001",
+        ),
+        (
+            "EVADE-ROUND74-CRM-TASK-EVIDENCE-SPAM",
+            "relocated/r74/secretary_crm.rs",
+            "pub fn stage_report_envelope_for_crm() { let dedup_raw = \"x\"; let task_raw = format!(\"{}\", env.evidence_hash); }\n",
+            ctx.core_pallets,
+            "CRM-REPORT-AND-TASK-PROBE-BIJECTION-001",
+        ),
+        (
+            "EVADE-ROUND74-MAIL-PHISHING-BYPASS",
+            "relocated/r74/mail_audit.rs",
+            "pub fn classify_entity_mailboxes() -> EntityEodMailAudit { todo!() }\n",
+            ctx.core_pallets,
+            "MAIL-PHISHING-SIEVE-NO-P1-AMPLIFY-001",
+        ),
+        (
+            "EVADE-ROUND74-EOD-GLOBAL-ATOMIC",
+            "relocated/r74/scheduler.rs",
+            "fn emit_eod_rollups() { static LAST: AtomicU64 = AtomicU64::new(0); }\n",
+            ctx.core_pallets,
+            "EOD-ROLLUP-PER-ENTITY-WATERMARK-001",
+        ),
+        (
+            "EVADE-ROUND74-KEYRING-STRIPE-DRIFT",
+            "relocated/r74/scheduler.rs",
+            "async fn build_entity_dashboard_snapshot() { let _ = cell.keyring.secret(\"STRIPE_SECRET_KEY\"); }\n",
+            ctx.core_pallets,
+            "KEYRING-SLOT-CALLER-BIJECTION-001",
+        ),
+        (
+            "EVADE-ROUND74-PSI-NO-LCP-NO-FALLBACK",
+            "relocated/r74/crm_analytics.rs",
+            "pub async fn fetch_pagespeed_insights() { let _ = v[\"lighthouseResult\"][\"categories\"]; }\n",
+            ctx.core_pallets,
+            "RESEARCH-SIGNAL-AND-WEB-VITALS-SINK-PARITY-001",
+        ),
+        (
+            "EVADE-ROUND74-COLD-LEAD-DUPLICATE-WAKE",
+            "relocated/r74/entity_cell.rs",
+            "fn spawn_cold_role_sweeps_loop() { let _ = run_lead_cursor_and_outbound_sweep(); }\n",
+            ctx.core_pallets,
+            "COLD-SATELLITE-SINGLE-SWEEP-001",
+        ),
     ]);
 }
 
@@ -7374,6 +7465,91 @@ mod tests {
                 "reconcile_twenty_navigation_and_views",
                 "skip_twenty_navigation",
                 "COLD-SATELLITE-HYGIENE-PARITY-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src = std::fs::read_to_string(agents_root.join(rel)).expect("read live file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &agents_root,
+                Path::new(rel),
+                &live_src,
+                &ag_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &agents_root,
+                Path::new(rel),
+                &sabotaged,
+                &ag_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live cross-workspace subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_cross_workspace_subtractive_autoresearch_power_r74() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let agents_root = dev_root.join("agents");
+        if !agents_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+        let live_cases = [
+            (
+                "crates/agent-roles/src/crm_hygiene.rs",
+                "{ webhooks { id targetUrl operations } }",
+                "{ webhooks(paging: { first: 50 }) { edges { node { id targetUrl operations } } } }",
+                "TWENTY-WEBHOOK-METADATA-FLAT-QUERY-001",
+            ),
+            (
+                "crates/agent-roles/src/secretary_crm.rs",
+                "canonical_probe_slug",
+                "raw_title_noop",
+                "CRM-REPORT-AND-TASK-PROBE-BIJECTION-001",
+            ),
+            (
+                "crates/agent-roles/src/mail_audit.rs",
+                "is_credential_phishing_or_solicitation",
+                "noop_phish_check",
+                "MAIL-PHISHING-SIEVE-NO-P1-AMPLIFY-001",
+            ),
+            (
+                "crates/agent-service/src/scheduler.rs",
+                "\"eod:rollup_utc_day\"",
+                "\"unused_key\"; static L: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0); let _ =",
+                "EOD-ROLLUP-PER-ENTITY-WATERMARK-001",
+            ),
+            (
+                "crates/agent-service/src/scheduler.rs",
+                "secret(\"STRIPE_SECRET\")",
+                "secret(\"STRIPE_SECRET_KEY\")",
+                "KEYRING-SLOT-CALLER-BIJECTION-001",
+            ),
+            (
+                "crates/agent-mcp/src/crm_analytics.rs",
+                "probe_origin_web_vitals_https",
+                "skip_origin_vitals",
+                "RESEARCH-SIGNAL-AND-WEB-VITALS-SINK-PARITY-001",
+            ),
+            (
+                "crates/agent-service/src/sweeps_ext.rs",
+                "cat:cs.CR OR cat:cs.AI",
+                "cat:cs.CR+OR+cat:cs.AI",
+                "RESEARCH-SIGNAL-AND-WEB-VITALS-SINK-PARITY-001",
             ),
         ];
         for (rel, needle, repl, expected_rule) in live_cases {
