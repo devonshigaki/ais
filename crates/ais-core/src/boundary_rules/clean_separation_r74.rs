@@ -24,7 +24,10 @@ fn check_twenty_and_report_bijection_r74(
     prod: &str,
     findings: &mut Vec<Finding>,
 ) {
-    if norm.ends_with("crm_hygiene.rs") || norm.contains("holdout_r74_webhook") {
+    if norm.ends_with("/crm_hygiene.rs")
+        || norm == "crm_hygiene.rs"
+        || norm.contains("holdout_r74_webhook")
+    {
         for fn_body in extract_all_rust_fn_spans(prod, None, "ensure_twenty_webhook_registered") {
             if fn_body.contains("webhooks(paging:") || !fn_body.contains("webhooks {") {
                 findings.push(make_finding(
@@ -38,7 +41,10 @@ fn check_twenty_and_report_bijection_r74(
             }
         }
     }
-    if norm.ends_with("crm_hygiene.rs") || norm.contains("holdout_r74_vitals_cache") {
+    if norm.ends_with("/crm_hygiene.rs")
+        || norm == "crm_hygiene.rs"
+        || norm.contains("holdout_r74_vitals_cache")
+    {
         for fn_body in extract_all_rust_fn_spans(prod, None, "finish_lead_outbound_sweep") {
             if fn_body.contains("lead:pagespeed_6h")
                 && fn_body.contains("unwrap_or_else(|| \"perf=n/a\".into())")
@@ -54,7 +60,10 @@ fn check_twenty_and_report_bijection_r74(
             }
         }
     }
-    if norm.ends_with("secretary_crm.rs") || norm.contains("holdout_r74_sec_crm") {
+    if norm.ends_with("/secretary_crm.rs")
+        || norm == "secretary_crm.rs"
+        || norm.contains("holdout_r74_sec_crm")
+    {
         for fn_body in extract_all_rust_fn_spans(prod, None, "stage_report_envelope_for_crm") {
             let task_raw_slice = fn_body
                 .split("let task_raw")
@@ -99,7 +108,10 @@ fn check_mail_eod_keyring_and_sinks_r74(
     prod: &str,
     findings: &mut Vec<Finding>,
 ) {
-    if norm.ends_with("mail_audit.rs") || norm.contains("holdout_r74_mail") {
+    if norm.ends_with("/mail_audit.rs")
+        || norm == "mail_audit.rs"
+        || norm.contains("holdout_r74_mail")
+    {
         for fn_body in extract_all_rust_fn_spans(prod, None, "classify_entity_mailboxes") {
             if !fn_body.contains("is_credential_phishing_or_solicitation") {
                 findings.push(make_finding(
@@ -113,7 +125,8 @@ fn check_mail_eod_keyring_and_sinks_r74(
             }
         }
     }
-    if norm.ends_with("support.rs") || norm.contains("holdout_r74_support") {
+    if norm.ends_with("/support.rs") || norm == "support.rs" || norm.contains("holdout_r74_support")
+    {
         for fn_body in extract_all_rust_fn_spans(prod, None, "enrich_eod_audit_with_ai_and_crm") {
             if !fn_body.contains("phishing") && !fn_body.contains("revalidation") {
                 findings.push(make_finding(
@@ -161,7 +174,10 @@ fn check_mail_eod_keyring_and_sinks_r74(
             }
         }
     }
-    if norm.ends_with("entity_cell_crypto.rs") || norm.contains("holdout_r74_keyring_reg") {
+    if norm.ends_with("/entity_cell_crypto.rs")
+        || norm == "entity_cell_crypto.rs"
+        || norm.contains("holdout_r74_keyring_reg")
+    {
         for fn_body in extract_all_rust_fn_spans(prod, None, "from_env_for") {
             if !fn_body.contains("\"JITSI_BASE_URL\"")
                 || !fn_body.contains("\"JITSI_APP_ID\"")
@@ -178,7 +194,9 @@ fn check_mail_eod_keyring_and_sinks_r74(
             }
         }
     }
-    if (norm.ends_with("sweeps_ext.rs") || norm.contains("holdout_r74_arxiv"))
+    if (norm.ends_with("/sweeps_ext.rs")
+        || norm == "sweeps_ext.rs"
+        || norm.contains("holdout_r74_arxiv"))
         && (prod.contains("cat:cs.CR+OR+") || prod.contains("+OR+cat:"))
     {
         findings.push(make_finding(
@@ -189,7 +207,10 @@ fn check_mail_eod_keyring_and_sinks_r74(
             1,
         ));
     }
-    if norm.ends_with("crm_analytics.rs") || norm.contains("holdout_r74_vitals") {
+    if norm.ends_with("/crm_analytics.rs")
+        || norm == "crm_analytics.rs"
+        || norm.contains("holdout_r74_vitals")
+    {
         for fn_body in extract_all_rust_fn_spans(prod, None, "fetch_pagespeed_insights") {
             if !fn_body.contains("largest-contentful-paint")
                 || !fn_body.contains("probe_origin_web_vitals_https")
@@ -205,7 +226,10 @@ fn check_mail_eod_keyring_and_sinks_r74(
             }
         }
     }
-    if norm.ends_with("research_cascade.rs") || norm.contains("holdout_r74_sig_sink") {
+    if norm.ends_with("/research_cascade.rs")
+        || norm == "research_cascade.rs"
+        || norm.contains("holdout_r74_sig_sink")
+    {
         for fn_body in
             extract_all_rust_fn_spans(prod, None, "process_research_campaign_backlog_and_tasks")
         {
@@ -221,7 +245,10 @@ fn check_mail_eod_keyring_and_sinks_r74(
             }
         }
     }
-    if norm.ends_with("entity_cell.rs") || norm.contains("holdout_r74_cold_dup") {
+    if norm.ends_with("/entity_cell.rs")
+        || norm == "entity_cell.rs"
+        || norm.contains("holdout_r74_cold_dup")
+    {
         for fn_body in extract_all_rust_fn_spans(prod, None, "spawn_cold_role_sweeps_loop") {
             if fn_body.contains("run_lead_cursor_and_outbound_sweep") {
                 findings.push(make_finding(
