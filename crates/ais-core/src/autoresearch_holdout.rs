@@ -185,6 +185,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &res_pallets,
         &fc_pallets,
     ));
+    cases.extend(holdout_cases_batch_24(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -628,6 +634,18 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             }
             "HOLD-V60-CLIPPY-MISSING-REQWEST" | "HOLD-V60-WS-VAL-NO-TSC" => {
                 "BUILD-POLYGLOT-TSC-AND-REQWEST-GATE-001"
+            }
+            "HOLD-V61-SUPPORT-ORPHAN-EOD-NOTES" => "SUPPORT-NO-ORPHAN-EOD-NOTES-001",
+            "HOLD-V61-MAIL-FAKE-REPLY" | "HOLD-V61-SEC-IMAP-NO-PHISH" => {
+                "MAIL-RFC5322-FAKE-REPLY-AND-SEC-TRASH-001"
+            }
+            "HOLD-V61-BILLING-DUP-DOCUMENSO" => "BILLING-NO-DUPLICATE-DOCUMENSO-WAKE-001",
+            "HOLD-V61-TWENTY-WILDCARD-ECHO" => "TWENTY-WEBHOOK-NO-WILDCARD-ECHO-001",
+            "HOLD-V61-CVSS4-BOOLEAN-HEURISTIC" => {
+                "CVSS-V4-OFFICIAL-MACROVECTOR-AND-SBOM-BIJECTION-001"
+            }
+            "HOLD-V61-SOCIAL-GOV-NO-COMMIT" | "HOLD-V61-SCHED-SOCIAL-UNCOMMITTED" => {
+                "SOCIAL-GOV-COMMIT-AND-STALE-RESERVE-001"
             }
             _ => "",
         };
@@ -3780,6 +3798,80 @@ fn holdout_cases_batch_23(
             "pub fn run_workspace_validator(root: &Path, _ci: bool) -> ExitCode { ExitCode::SUCCESS }\n",
             fc_pallets.clone(),
             CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_24(
+    core_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    let _ = (core_pallets, srv_pallets, res_pallets, fc_pallets);
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    vec![
+        (
+            "HOLD-V61-SUPPORT-ORPHAN-EOD-NOTES",
+            "holdout_r76_support.rs",
+            "pub async fn enrich_eod_audit_with_ai_and_crm() { let _ = client.post(format!(\"{crm_url}/rest/notes\")); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V61-MAIL-FAKE-REPLY",
+            "holdout_r76_mail.rs",
+            "pub fn classify_entity_mailboxes() -> EntityEodMailAudit { EntityEodMailAudit::default() }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V61-SEC-IMAP-NO-PHISH",
+            "holdout_r76_sec_imap.rs",
+            "fn should_trash_secretary_garbage(msg: &ImapMsg) -> bool { is_automated_sender_or_header(&msg.from) }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V61-BILLING-DUP-DOCUMENSO",
+            "holdout_r76_billing.rs",
+            "pub async fn run_entity_billing_sweep() { let _ = fetch_pending_documenso_docs(mcp.keyring()).await; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V61-TWENTY-WILDCARD-ECHO",
+            "holdout_r76_webhook.rs",
+            "pub async fn ensure_twenty_webhook_registered() { let has_task_op = existing[\"operations\"].as_array().is_some_and(|ops| ops.iter().any(|o| o.as_str() == Some(\"*.*\"))); if !has_task_op {} }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V61-CVSS4-BOOLEAN-HEURISTIC",
+            "holdout_r76_cvss.rs",
+            "fn classify_cvss_vector(vector: &str) -> Option<()> { if vector.starts_with(\"CVSS:4.\") { return Some(()); } None }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V61-SOCIAL-GOV-NO-COMMIT",
+            "holdout_r76_social_gov.rs",
+            "impl SocialRateGovernor { pub fn try_acquire_slot(&self) -> Result<bool, String> { Ok(true) } }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V61-SCHED-SOCIAL-UNCOMMITTED",
+            "holdout_r76_sched_social.rs",
+            "pub async fn process_due_outbox_jobs_full() { let _ = cell.social_governor.try_acquire_slot(job.entity); }\n",
+            ag_pallets,
+            CompositionalEvasionOp::RelocatedPath,
         ),
     ]
 }
