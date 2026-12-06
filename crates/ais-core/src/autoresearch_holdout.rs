@@ -160,6 +160,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &res_pallets,
         &fc_pallets,
     ));
+    cases.extend(holdout_cases_batch_20(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -571,6 +577,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V56-TWENTY-ORPHAN-DASH-LAYOUT" => "TWENTY-SIDEBAR-AND-DASHBOARD-HOOK-PARITY-001",
             "HOLD-V56-CRM-REPORT-HASH-SPAM" => "CRM-REPORT-DAILY-UPSERT-NO-SPAM-001",
             "HOLD-V56-COLD-SATELLITE-BLIND-SPOT" => "COLD-SATELLITE-HYGIENE-PARITY-001",
+            "HOLD-V57-CGROUP-UNALIGNED-MEMORY-HIGH" => "CGROUP-MEMORY-HIGH-PAGE-ALIGNED-001",
+            "HOLD-V57-EBPF-PROBE-UNATTESTED" => "SRV-EBPF-PROBE-MANIFEST-ATTEST-001",
+            "HOLD-V57-DAEMON-SYNC-CLIENT-PER-TICK" => "ASYNC-DAEMON-NO-SYNC-RUNTIME-PER-TICK-001",
+            "HOLD-V57-OPENSSL-UNCHECKED-PIPE-WRITE" => "CRYPTO-SUBPROC-STDIN-WRITE-CHECKED-001",
+            "HOLD-V57-SERVER-SYNC-AMBIENT-NO-NNP" => "SYSTEMD-ROOT-DAEMON-NO-AMBIENT-AND-NNP-001",
+            "HOLD-V57-MEET-JVB-MISSING-NNP" => "DOCKER-MEET-NO-NEW-PRIVILEGES-TOTALITY-001",
             _ => "",
         };
         let _ = op;
@@ -3365,68 +3377,127 @@ fn holdout_cases_batch_19(
     let _ = (core_pallets, srv_pallets, res_pallets, fc_pallets);
     let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
     vec![
-            (
-                "HOLD-V56-SIM-CATALOG-STUB-AND-GINA-LEAK",
-                "holdout_r71_cat.json",
-                "{\"simulations\":[{\"sim_id\":\"formal/lakefile\",\"cascade_scope\":\"tri_entity\"},{\"sim_id\":\"empirical/simCG1/run\",\"cascade_scope\":\"tri_entity\"}]}\n",
-                ag_pallets.clone(),
-                CompositionalEvasionOp::RelocatedPath,
-            ),
-            (
-                "HOLD-V56-VERIFIER-GINA-BYPASS",
-                "holdout_r71_verifier.rs",
-                "fn verify_nonprofit_cta_firewall(draft: &DraftVerificationInput) { let _ = draft.entity; }\n",
-                ag_pallets.clone(),
-                CompositionalEvasionOp::StripTargetFnGuard,
-            ),
-            (
-                "HOLD-V56-LEAD-NONOPT-COMMERCIAL-BLOG",
-                "holdout_r71_lead.rs",
-                "pub struct TriEntityCampaignPlan { pub xyz_lab_blog: DraftVerificationInput, pub com_commercial_blog: DraftVerificationInput }\n",
-                ag_pallets.clone(),
-                CompositionalEvasionOp::CrossEntityTokenCollapse,
-            ),
-            (
-                "HOLD-V56-CASCADE-STUB-WIPE-NO-HYDRATE",
-                "holdout_r71_cascade.rs",
-                "pub async fn build_grounded_tri_entity_campaign_with_notes() { let _ = 1; }\npub async fn process_research_campaign_backlog_and_tasks() { let _ = 1; }\n",
-                ag_pallets.clone(),
-                CompositionalEvasionOp::StripTargetFnGuard,
-            ),
-            (
-                "HOLD-V56-TWENTY-MISSING-REDDIT-OPT",
-                "holdout_r71_hygiene.rs",
-                "fn content_object_specs() { let _ = \"socialPost\"; }\n",
-                ag_pallets.clone(),
-                CompositionalEvasionOp::StripTargetFnGuard,
-            ),
-            (
-                "HOLD-V56-TWENTY-MISSING-RICH-EDITOR",
-                "holdout_r71_layout.rs",
-                "async fn ensure_record_page_rich_text_editor() { let _ = 1; }\n",
-                ag_pallets.clone(),
-                CompositionalEvasionOp::StripTargetFnGuard,
-            ),
-            (
-                "HOLD-V56-TWENTY-ORPHAN-DASH-LAYOUT",
-                "holdout_r71_dashboards.rs",
-                "pub async fn reconcile_agent_dashboards() { let _ = \"createPageLayout(\"; }\n",
-                ag_pallets.clone(),
-                CompositionalEvasionOp::StripTargetFnGuard,
-            ),
-            (
-                "HOLD-V56-CRM-REPORT-HASH-SPAM",
-                "holdout_r71_sec_crm.rs",
-                "pub fn stage_report_envelope_for_crm() { let dedup_raw = format!(\"{}\", env.evidence_hash); let report_key = dedup_raw; }\n",
-                ag_pallets.clone(),
-                CompositionalEvasionOp::StripTargetFnGuard,
-            ),
-            (
-                "HOLD-V56-COLD-SATELLITE-BLIND-SPOT",
-                "holdout_r71_scheduler.rs",
-                "async fn heal_twenty_crm_cell() { let _ = 1; }\npub fn spawn_background_workers() { let _ = (COLD_SATELLITE_ENTITIES, COLD_SATELLITE_ENTITIES, false, now); }\n",
-                ag_pallets,
-                CompositionalEvasionOp::StripTargetFnGuard,
-            ),
-        ]
+                (
+                    "HOLD-V56-SIM-CATALOG-STUB-AND-GINA-LEAK",
+                    "holdout_r71_cat.json",
+                    "{\"simulations\":[{\"sim_id\":\"formal/lakefile\",\"cascade_scope\":\"tri_entity\"},{\"sim_id\":\"empirical/simCG1/run\",\"cascade_scope\":\"tri_entity\"}]}\n",
+                    ag_pallets.clone(),
+                    CompositionalEvasionOp::RelocatedPath,
+                ),
+                (
+                    "HOLD-V56-VERIFIER-GINA-BYPASS",
+                    "holdout_r71_verifier.rs",
+                    "fn verify_nonprofit_cta_firewall(draft: &DraftVerificationInput) { let _ = draft.entity; }\n",
+                    ag_pallets.clone(),
+                    CompositionalEvasionOp::StripTargetFnGuard,
+                ),
+                (
+                    "HOLD-V56-LEAD-NONOPT-COMMERCIAL-BLOG",
+                    "holdout_r71_lead.rs",
+                    "pub struct TriEntityCampaignPlan { pub xyz_lab_blog: DraftVerificationInput, pub com_commercial_blog: DraftVerificationInput }\n",
+                    ag_pallets.clone(),
+                    CompositionalEvasionOp::CrossEntityTokenCollapse,
+                ),
+                (
+                    "HOLD-V56-CASCADE-STUB-WIPE-NO-HYDRATE",
+                    "holdout_r71_cascade.rs",
+                    "pub async fn build_grounded_tri_entity_campaign_with_notes() { let _ = 1; }\npub async fn process_research_campaign_backlog_and_tasks() { let _ = 1; }\n",
+                    ag_pallets.clone(),
+                    CompositionalEvasionOp::StripTargetFnGuard,
+                ),
+                (
+                    "HOLD-V56-TWENTY-MISSING-REDDIT-OPT",
+                    "holdout_r71_hygiene.rs",
+                    "fn content_object_specs() { let _ = \"socialPost\"; }\n",
+                    ag_pallets.clone(),
+                    CompositionalEvasionOp::StripTargetFnGuard,
+                ),
+                (
+                    "HOLD-V56-TWENTY-MISSING-RICH-EDITOR",
+                    "holdout_r71_layout.rs",
+                    "async fn ensure_record_page_rich_text_editor() { let _ = 1; }\n",
+                    ag_pallets.clone(),
+                    CompositionalEvasionOp::StripTargetFnGuard,
+                ),
+                (
+                    "HOLD-V56-TWENTY-ORPHAN-DASH-LAYOUT",
+                    "holdout_r71_dashboards.rs",
+                    "pub async fn reconcile_agent_dashboards() { let _ = \"createPageLayout(\"; }\n",
+                    ag_pallets.clone(),
+                    CompositionalEvasionOp::StripTargetFnGuard,
+                ),
+                (
+                    "HOLD-V56-CRM-REPORT-HASH-SPAM",
+                    "holdout_r71_sec_crm.rs",
+                    "pub fn stage_report_envelope_for_crm() { let dedup_raw = format!(\"{}\", env.evidence_hash); let report_key = dedup_raw; }\n",
+                    ag_pallets.clone(),
+                    CompositionalEvasionOp::StripTargetFnGuard,
+                ),
+                (
+                    "HOLD-V56-COLD-SATELLITE-BLIND-SPOT",
+                    "holdout_r71_scheduler.rs",
+                    "async fn heal_twenty_crm_cell() { let _ = 1; }\npub fn spawn_background_workers() { let _ = (COLD_SATELLITE_ENTITIES, COLD_SATELLITE_ENTITIES, false, now); }\n",
+                    ag_pallets,
+                    CompositionalEvasionOp::StripTargetFnGuard,
+                ),
+            ]
+}
+
+fn holdout_cases_batch_20(
+    core_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    let _ = (core_pallets, res_pallets, fc_pallets);
+    vec![
+        (
+            "HOLD-V57-CGROUP-UNALIGNED-MEMORY-HIGH",
+            "holdout_r72_cgroups.rs",
+            "pub fn compute_memory_high_bytes(max_bytes: u64) -> u64 { (max_bytes * 83) / 100 }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V57-EBPF-PROBE-UNATTESTED",
+            "holdout_r72_parity.rs",
+            "pub fn verify_manifest_digest_pair(m: &Value) { let _ = m[\"binary_sha256\"].as_str(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V57-DAEMON-SYNC-CLIENT-PER-TICK",
+            "holdout_r72_daemon.rs",
+            "pub async fn run_server_sync() { let _ = crate::ops::http_sync_request(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V57-OPENSSL-UNCHECKED-PIPE-WRITE",
+            "holdout_r72_crypto.rs",
+            "fn sign_wif_jwt() { let _ = Command::new(\"openssl\"); if let Some(mut stdin) = child.stdin.take() { let _ = stdin.write_all(b\"x\"); } }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V57-SERVER-SYNC-AMBIENT-NO-NNP",
+            "holdout_r72_systemd_sync.service",
+            "[Service]\nAmbientCapabilities=CAP_SYS_ADMIN\nNoNewPrivileges=no\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V57-MEET-JVB-MISSING-NNP",
+            "holdout_r72_meet.yml",
+            "services:\n  jvb:\n    image: jitsi/jvb\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
 }
