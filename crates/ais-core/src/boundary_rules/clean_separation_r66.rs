@@ -19,6 +19,11 @@ fn check_shared_pool_and_connect_r59(
     prod: &str,
     findings: &mut Vec<Finding>,
 ) {
+    check_pool_and_exec_r59(file, norm, prod, findings);
+    check_hardened_and_app_connect_r59(file, norm, prod, findings);
+}
+
+fn check_pool_and_exec_r59(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
     if norm.ends_with("db/pool/impls.rs") || norm.contains("holdout_r59_pool_return.rs") {
         for fn_body in extract_all_rust_fn_spans(prod, None, "return_connection") {
             if !fn_body.contains("is_autocommit") || !fn_body.contains("ROLLBACK") {
@@ -48,7 +53,14 @@ fn check_shared_pool_and_connect_r59(
             }
         }
     }
+}
 
+fn check_hardened_and_app_connect_r59(
+    file: &Path,
+    norm: &str,
+    prod: &str,
+    findings: &mut Vec<Finding>,
+) {
     if norm.ends_with("crates/shared-wiring/src/lib.rs") || norm.contains("holdout_r59_wal.rs") {
         for fn_body in extract_all_rust_fn_spans(prod, None, "connect_hardened") {
             if !fn_body.contains("wal_autocheckpoint") {

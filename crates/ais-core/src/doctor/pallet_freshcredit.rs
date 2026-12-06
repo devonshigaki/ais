@@ -650,3 +650,48 @@ pub(super) fn check_dtc_fc_017(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-68 FreshCredit DB/DP/CRM/Web invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_018(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let fl_schema_rel = ["crates/", "fl/store/src/schema.rs"].concat();
+    if !ws.join(&fl_schema_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-018",
+            "[freshcredit] API Route Pool Closure, FlStore PRAGMA/STRICT, GraphQL AST, Web Proxy Stream & Polyglot TSC Gate Watchman",
+            "Verifies zero unpooled API route shared_db connects, FlStore PRAGMA/STRICT, GraphQL AST allowlist, logo-proxy streaming, and xtask WS-006",
+            true,
+            "Round-73 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "Round-73 FreshCredit invariant missing",
+        );
+    }
+    let fl_lib_rel = ["crates/", "fl/store/src/lib.rs"].concat();
+    let gql_rel = [
+        "apps/",
+        "service/crm/src/logic-functions/src/logic-functions/twenty-graphql.logic-function.ts",
+    ]
+    .concat();
+    let logo_rel = ["apps/", "product/website/shared/lib/logo-proxy.ts"].concat();
+    let ws_val_rel = ["xtask/", "src/workspace_validator.rs"].concat();
+
+    let fl_ok = std::fs::read_to_string(ws.join(&fl_schema_rel))
+        .is_ok_and(|s| s.contains("STRICT") && s.contains("delta <= 1e-5"))
+        && std::fs::read_to_string(ws.join(&fl_lib_rel))
+            .is_ok_and(|s| s.contains("wal_autocheckpoint = 0") && s.contains("foreign_keys = ON"));
+    let gql_ok = std::fs::read_to_string(ws.join(&gql_rel))
+        .is_ok_and(|s| s.contains("ALLOWED_ROOT_QUERY_FIELDS") && s.contains("maxTokens"));
+    let web_ok = std::fs::read_to_string(ws.join(&logo_rel))
+        .is_ok_and(|s| s.contains("readBoundedBytes") && s.contains("getReader()"));
+    let build_ok = std::fs::read_to_string(ws.join(".clippy.toml"))
+        .is_ok_and(|s| s.contains("reqwest::Client::new"))
+        && std::fs::read_to_string(ws.join(&ws_val_rel))
+            .is_ok_and(|s| s.contains("check_polyglot_typescript"));
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-018",
+        "[freshcredit] API Route Pool Closure, FlStore PRAGMA/STRICT, GraphQL AST, Web Proxy Stream & Polyglot TSC Gate Watchman",
+        "Verifies zero unpooled API route shared_db connects, FlStore PRAGMA/STRICT, GraphQL AST allowlist, logo-proxy streaming, and xtask WS-006",
+        fl_ok && gql_ok && web_ok && build_ok,
+        "FlStore PRAGMA/STRICT, GraphQL AST allowlist, logo-proxy streaming, clippy reqwest::Client::new & WS-006 tsc gates verified",
+        "One or more Round-73 FreshCredit invariants missing",
+    )
+}

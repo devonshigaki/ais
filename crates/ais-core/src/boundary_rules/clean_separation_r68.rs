@@ -12,6 +12,11 @@ pub(super) fn check_round68_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fin
 }
 
 fn check_fl_and_dp_r68(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
+    check_fl_store_r68(file, norm, prod, findings);
+    check_hosted_scores_r68(file, norm, prod, findings);
+}
+
+fn check_fl_store_r68(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
     if norm.ends_with("crates/fl/store/src/lib.rs") || norm.contains("holdout_r68_fl_store") {
         for fn_body in extract_all_rust_fn_spans(prod, None, "commit_round_ready_for_dim") {
             if !fn_body.contains("maybe_checkpoint_wal_passive") {
@@ -58,7 +63,9 @@ fn check_fl_and_dp_r68(file: &Path, norm: &str, prod: &str, findings: &mut Vec<F
             }
         }
     }
+}
 
+fn check_hosted_scores_r68(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
     if norm.ends_with("engine/src/usecases/scores.rs") || norm.contains("holdout_r68_scores_hosted")
     {
         for fn_body in extract_all_rust_fn_spans(prod, None, "compute") {

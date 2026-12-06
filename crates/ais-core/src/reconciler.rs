@@ -34,387 +34,403 @@ pub struct ReconciliationReport {
     pub resolutions: Vec<ReconciledConflict>,
 }
 
+const SECURITY_RULE_PREFIXES_A: &[&str] = &[
+    "SEC",
+    "AUTH",
+    "PII",
+    "HTMX-002",
+    "SEC-ALIGN",
+    "BND-ENT",
+    "BND-AIS-BLEED",
+    "BND-REPO",
+    "BND-PORTABLE-MCP",
+    "HOST-ISO",
+    "HEX-PORTS-PURITY",
+    "FOUNDATION-DAG",
+    "FOUNDATION-SYNC",
+    "AIS-CORE-ZERO",
+    "AIS-CORE-TOTAL",
+    "AIS-EMPIRICAL",
+    "SIM-GINA-PURGE",
+    "SRV-CRI-CGROUP",
+    "SRV-SELF-DEPLOY",
+    "SRV-KUBELET-RESERVE",
+    "SRV-PV-DOCKER",
+    "SRV-SWAP-BOOT",
+    "SRV-CRON",
+    "HW-CGROUP-007",
+    "K8S-VAP-AUTH",
+    "SRV-CONSENSUS-005",
+    "HW-SLA-WEIBULL",
+    "SRV-PG-AMCHECK",
+    "SYSTEMD-DYNAMIC-USER",
+    "SRV-PAM-NO-SUDO",
+    "TEST-ENV-MUTATION",
+    "RECOURSE-ROUNDING",
+    "DP-BUDGET-CANONICAL",
+    "AUTORESEARCH-GRADIENT",
+    "AUTO-CAPACITY-BUDGET",
+    "SERVICE-AUTH-REPLAY",
+    "SDK-HTTP-BOUND",
+    "OAUTH-HTTP-BOUND",
+    "HTTP-JSON-BOUND",
+    "STRIPE-CONNECT-WEBHOOK",
+    "OUTBOX-",
+    "PAYMENT-INTENT-TERMINAL",
+    "SIM-VENDOR-CSP",
+    "AB-ACTIVE-HOLM",
+    "AIS-ZERO-SELF-BLEED",
+    "AIS-ROUND-PARITY",
+    "AIS-SPLIT-BRAIN-LOCK",
+    "CLEAN-SEP-9REPO",
+    "GOV-THERMAL-CLOSEDLOOP",
+    "SEC-ENTITY-BEARER",
+    "INGRESS-ROUTE-BIJECTION",
+    "SQLITE-TXN-IMMEDIATE",
+    "WEB-AGENT-FEED-SAFE",
+    "FORMAL-TLC-BOUND",
+    "STAT-CAL-SPLIT",
+    "REPO-BETA-ZERO-CLONE",
+    "CLEAN-SEP-SIM-IN-RESEARCH",
+    "INGRESS-CLOUDFLARED-BIJECTION",
+    "AGENT-PUBLISH-FIREWALL",
+    "BANDIT-PROPENSITY-BASELINE",
+    "CAL-API-V1-V2",
+    "SRV-GOV-TOKEN-MANDATORY",
+    "CLEAN-SEP-SIM-NESTED",
+    "PROTO-SYNC-STATUS",
+    "PROTO-IPFS-HTTP-BOUND",
+    "SQL-DDL-SINGLE-SOURCE",
+    "PUBLISH-COVER-AND-CLAIM",
+    "BANDIT-PLATFORM-SIMPLEX",
+    "SRV-BETA-RAII-SWAP",
+    "EDGE-WEBHOOK-HEADER-PARITY",
+    "PROTO-NTP-RFC5905",
+    "HTTP-LIMITED-COLLECT",
+    "AGENT-FS-BOUNDED-READ",
+    "DP-CROSS-SURFACE-SYBIL",
+    "DP-EXPLICIT-COHORT",
+    "PLAID-WEBHOOK-VERIFIER",
+    "WEB-FORM-SHARED-FORWARDER",
+    "WEB-DOCUMENSO-ENTITY-SLUG",
+    "TWENTY-OBJECT-SCHEMA-PARITY",
+    "K8S-ENTITY-NAMESPACE-ISOLATION",
+    "WEB-ENTITY-FORM-PARITY",
+    "K8S-SABLIER-ZERO-REPLICA",
+    "SRV-BETA-CANARY-SHA",
+    "CAL-V2-ENVELOPE",
+    "AI-SSRF-USERINFO",
+    "MCP-2025-",
+    "ENTITY-CELL-",
+    "MAIL-TLS-IP-SNI",
+    "BANDIT-",
+    "AUTO-KEPLER-",
+    "GRACEFUL-SHUTDOWN-WAL",
+    "FORM-CHANNEL-PRESERVE",
+    "DOCKER-PROVENANCE-SHA",
+    "SBOM-NPM-LOCK",
+    "AIS-MANIFEST-PARSE",
+    "K8S-GRACE-PERIOD",
+    "TISMING-DOMAIN-CONTRACT",
+    "SQLITE-RETENTION-PRUNE",
+    "REQWEST-ERR-NO-URL-LEAK",
+    "MCP-OUTBOUND-URL-GUARD",
+    "TOKIO-SPAWN-BLOCKING",
+    "AGENT-LOOP-UNIFIED",
+    "MUTATION-PARTIAL-OUTCOMES",
+    "MAIL-RFC5321-DOTSTUFF",
+    "MAIL-IMAP-NO-CRED-ECHO",
+    "KEYRING-ENTITY-PRECEDENCE",
+    "MEET-JITSI-HOST-AND-MODE",
+    "DOCUMENSO-ENTITY-DOMAIN",
+    "SECRETARY-DRAFT-COMPLETION-SCOPE",
+    "WEBHOOK-BG-SHUTDOWN-DRAIN",
+    "STAT-EXACT-BINOMIAL",
+    "AIS-WALKDIR-SUBTREE-PRUNE",
+    "AGENT-BOOT-JITTER-AND-CADENCE",
+    "AGENT-GITHUB-REMOTE-GROUNDED",
+    "SABLIER-SLIDING-SESSION",
+    "MAIL-BULK-SPAM-DEMOTE",
+    "CRM-METADATA-SELF-HEAL",
+    "CAL-SIGNED-WEBHOOK",
+    "SRV-WEBSITE-DEPLOY-CGROUP",
+    "FOUNDATION-GIT-REV-FRESHNESS",
+    "FOUNDATION-LOCKFILE-PARITY",
+    "AIS-MCP-ROOT-PARITY",
+    "HTTP-IDEMPOTENCY-SPEC",
+    "OUTBOX-RATE-DEFER",
+    "BANDIT-CAUSAL-CONSERVATION",
+    "STAT-STRATIFIED-BY",
+    "WEB-STREAM-AND-REDIS",
+    "SEC-GDPR-HMAC-SALT",
+    "EDGE-REPLAY-ATTESTATION-PARITY",
+    "CONSISTENCY-FENCED-RELEASE",
+    "KEPLER-PER-DIE-SLEW-FENCEPOST",
+    "AUTORESEARCH-MULTISEED-HOLDOUT",
+    "TWENTY-METADATA-GQL-STRICT",
+    "MAIL-RSPAMD-RFC3834-DEMOTE",
+    "CAL-JITSI-JWT-AND-MEET-META",
+    "TRAEFIK-PRIORITY-AND-WEBHOOK-SCOPE",
+    "EDGE-FAILOVER-AGENT-WEBHOOK-BUFFER",
+    "TELEMETRY-SIGNAL-NOISE-CALIBRATION",
+    "BRAND-CROSS-BLEED",
+    "PROTO-VENDOR-AGNOSTIC",
+    "HTTP-AUTH-RFC9110-BEARER",
+    "AI-PROMPT-REDACT-AND-IMDS",
+    "WEB-SSR-BOUNDED-FETCH",
+    "CRYPTO-MERKLE-RFC9162",
+    "PROTO-MASTER-LAW-DOMAIN-AND-HLC",
+    "STAT-DELONG-AND-MURPHY",
+    "FOUNDATION-ISOLATION-TOTALITY",
+    "SESSION-EXPIRY-AND-FK-CASCADE",
+    "MIGRATION-UNCOMPILED-ORPHAN",
+    "RATE-LIMIT-EXT-IPV6-AND-METHOD",
+    "NOMT-SIDECAR-FAILCLOSED-AND-TIMEOUT",
+    "WEB-STANDALONE-FORM-RELAY",
+    "AIS-MUTATION-QUOTE-AWARE",
+    "PROTO-MASTER-LAW-TOTAL-PARITY",
+    "SIM-GENOME-LOCUS-BIJECTION",
+    "SIM-DOCAS-GERSHGORIN",
+    "CUSTODY-FIREWALL-ENUM-PARITY",
+    "FC-GINA-CELLGEMMA",
+    "SRV-VRAM-BUDGET",
+    "BIO-PERTURB-RESIDUAL",
+    "STAT-MULTI-GENE-FDR",
+    "BIO-PDE-BOUNDARY-HONESTY",
+    "BIO-CELLGEMMA-DECODER-CONTRACT",
+    "SIM-HOSTED-AUTH-FAILCLOSED",
+    "CLEAN-SEP-SIM-ZERO-COMMERCIAL-ORIGIN",
+    "SEC-AUTH-JWT-ERR-ORACLE",
+    "MCP-2025-SPEC-AUTH",
+    "CARGO-CONFIG-PROFILE-SHADOW",
+    "RUST-WORKSPACE-LINTS-PARITY",
+    "CARGO-DENY-HAKARI-INTEGRITY",
+    "DP-ALIAS-CONSOLIDATION",
+    "SQL-FIN-NO-FLOAT-CAST",
+    "CRM-ACTIVITY-QUEUE-NON-STARVATION",
+    "MAIL-RFC7489-PUBLIC-SUFFIX-ALIGN",
+    "CLOUDRUN-PNPM11-AND-ENV-PRESERVE",
+];
+
 fn is_security_rule_a(rule_code: &str) -> bool {
-    rule_code.starts_with("SEC")
-        || rule_code.starts_with("AUTH")
-        || rule_code.starts_with("PII")
-        || rule_code.starts_with("HTMX-002")
-        || rule_code.starts_with("SEC-ALIGN")
-        || rule_code.starts_with("BND-ENT")
-        || rule_code.starts_with("BND-AIS-BLEED")
-        || rule_code.starts_with("BND-REPO")
-        || rule_code.starts_with("BND-PORTABLE-MCP")
-        || rule_code.starts_with("HOST-ISO")
-        || rule_code.starts_with("HEX-PORTS-PURITY")
-        || rule_code.starts_with("FOUNDATION-DAG")
-        || rule_code.starts_with("FOUNDATION-SYNC")
-        || rule_code.starts_with("AIS-CORE-ZERO")
-        || rule_code.starts_with("AIS-CORE-TOTAL")
-        || rule_code.starts_with("AIS-EMPIRICAL")
-        || rule_code.starts_with("SIM-GINA-PURGE")
-        || rule_code.starts_with("SRV-CRI-CGROUP")
-        || rule_code.starts_with("SRV-SELF-DEPLOY")
-        || rule_code.starts_with("SRV-KUBELET-RESERVE")
-        || rule_code.starts_with("SRV-PV-DOCKER")
-        || rule_code.starts_with("SRV-SWAP-BOOT")
-        || rule_code.starts_with("SRV-CRON")
-        || rule_code.starts_with("HW-CGROUP-007")
-        || rule_code.starts_with("K8S-VAP-AUTH")
-        || rule_code.starts_with("SRV-CONSENSUS-005")
-        || rule_code.starts_with("HW-SLA-WEIBULL")
-        || rule_code.starts_with("SRV-PG-AMCHECK")
-        || rule_code.starts_with("SYSTEMD-DYNAMIC-USER")
-        || rule_code.starts_with("SRV-PAM-NO-SUDO")
-        || rule_code.starts_with("TEST-ENV-MUTATION")
-        || rule_code.starts_with("RECOURSE-ROUNDING")
-        || rule_code.starts_with("DP-BUDGET-CANONICAL")
-        || rule_code.starts_with("AUTORESEARCH-GRADIENT")
-        || rule_code.starts_with("AUTO-CAPACITY-BUDGET")
-        || rule_code.starts_with("SERVICE-AUTH-REPLAY")
-        || rule_code.starts_with("SDK-HTTP-BOUND")
-        || rule_code.starts_with("OAUTH-HTTP-BOUND")
-        || rule_code.starts_with("HTTP-JSON-BOUND")
-        || rule_code.starts_with("STRIPE-CONNECT-WEBHOOK")
-        || rule_code.starts_with("OUTBOX-")
-        || rule_code.starts_with("PAYMENT-INTENT-TERMINAL")
-        || rule_code.starts_with("SIM-VENDOR-CSP")
-        || rule_code.starts_with("AB-ACTIVE-HOLM")
-        || rule_code.starts_with("AIS-ZERO-SELF-BLEED")
-        || rule_code.starts_with("AIS-ROUND-PARITY")
-        || rule_code.starts_with("AIS-SPLIT-BRAIN-LOCK")
-        || rule_code.starts_with("CLEAN-SEP-9REPO")
-        || rule_code.starts_with("GOV-THERMAL-CLOSEDLOOP")
-        || rule_code.starts_with("SEC-ENTITY-BEARER")
-        || rule_code.starts_with("INGRESS-ROUTE-BIJECTION")
-        || rule_code.starts_with("SQLITE-TXN-IMMEDIATE")
-        || rule_code.starts_with("WEB-AGENT-FEED-SAFE")
-        || rule_code.starts_with("FORMAL-TLC-BOUND")
-        || rule_code.starts_with("STAT-CAL-SPLIT")
-        || rule_code.starts_with("REPO-BETA-ZERO-CLONE")
-        || rule_code.starts_with("CLEAN-SEP-SIM-IN-RESEARCH")
-        || rule_code.starts_with("INGRESS-CLOUDFLARED-BIJECTION")
-        || rule_code.starts_with("AGENT-PUBLISH-FIREWALL")
-        || rule_code.starts_with("BANDIT-PROPENSITY-BASELINE")
-        || rule_code.starts_with("CAL-API-V1-V2")
-        || rule_code.starts_with("SRV-GOV-TOKEN-MANDATORY")
-        || rule_code.starts_with("CLEAN-SEP-SIM-NESTED")
-        || rule_code.starts_with("PROTO-SYNC-STATUS")
-        || rule_code.starts_with("PROTO-IPFS-HTTP-BOUND")
-        || rule_code.starts_with("SQL-DDL-SINGLE-SOURCE")
-        || rule_code.starts_with("PUBLISH-COVER-AND-CLAIM")
-        || rule_code.starts_with("BANDIT-PLATFORM-SIMPLEX")
-        || rule_code.starts_with("SRV-BETA-RAII-SWAP")
-        || rule_code.starts_with("EDGE-WEBHOOK-HEADER-PARITY")
-        || rule_code.starts_with("PROTO-NTP-RFC5905")
-        || rule_code.starts_with("HTTP-LIMITED-COLLECT")
-        || rule_code.starts_with("AGENT-FS-BOUNDED-READ")
-        || rule_code.starts_with("DP-CROSS-SURFACE-SYBIL")
-        || rule_code.starts_with("DP-EXPLICIT-COHORT")
-        || rule_code.starts_with("PLAID-WEBHOOK-VERIFIER")
-        || rule_code.starts_with("WEB-FORM-SHARED-FORWARDER")
-        || rule_code.starts_with("WEB-DOCUMENSO-ENTITY-SLUG")
-        || rule_code.starts_with("TWENTY-OBJECT-SCHEMA-PARITY")
-        || rule_code.starts_with("K8S-ENTITY-NAMESPACE-ISOLATION")
-        || rule_code.starts_with("WEB-ENTITY-FORM-PARITY")
-        || rule_code.starts_with("WEB-AGENT-FEED-SAFE")
-        || rule_code.starts_with("K8S-SABLIER-ZERO-REPLICA")
-        || rule_code.starts_with("SRV-BETA-CANARY-SHA")
-        || rule_code.starts_with("CAL-V2-ENVELOPE")
-        || rule_code.starts_with("AI-SSRF-USERINFO")
-        || rule_code.starts_with("MCP-2025-")
-        || rule_code.starts_with("ENTITY-CELL-")
-        || rule_code.starts_with("MAIL-TLS-IP-SNI")
-        || rule_code.starts_with("BANDIT-")
-        || rule_code.starts_with("AUTO-KEPLER-")
-        || rule_code.starts_with("GRACEFUL-SHUTDOWN-WAL")
-        || rule_code.starts_with("FORM-CHANNEL-PRESERVE")
-        || rule_code.starts_with("DOCKER-PROVENANCE-SHA")
-        || rule_code.starts_with("SBOM-NPM-LOCK")
-        || rule_code.starts_with("AIS-MANIFEST-PARSE")
-        || rule_code.starts_with("K8S-GRACE-PERIOD")
-        || rule_code.starts_with("TISMING-DOMAIN-CONTRACT")
-        || rule_code.starts_with("SQLITE-RETENTION-PRUNE")
-        || rule_code.starts_with("MCP-2025-")
-        || rule_code.starts_with("REQWEST-ERR-NO-URL-LEAK")
-        || rule_code.starts_with("MCP-OUTBOUND-URL-GUARD")
-        || rule_code.starts_with("TOKIO-SPAWN-BLOCKING")
-        || rule_code.starts_with("AGENT-LOOP-UNIFIED")
-        || rule_code.starts_with("MUTATION-PARTIAL-OUTCOMES")
-        || rule_code.starts_with("MAIL-RFC5321-DOTSTUFF")
-        || rule_code.starts_with("MAIL-IMAP-NO-CRED-ECHO")
-        || rule_code.starts_with("KEYRING-ENTITY-PRECEDENCE")
-        || rule_code.starts_with("MEET-JITSI-HOST-AND-MODE")
-        || rule_code.starts_with("DOCUMENSO-ENTITY-DOMAIN")
-        || rule_code.starts_with("SECRETARY-DRAFT-COMPLETION-SCOPE")
-        || rule_code.starts_with("WEBHOOK-BG-SHUTDOWN-DRAIN")
-        || rule_code.starts_with("STAT-EXACT-BINOMIAL")
-        || rule_code.starts_with("AIS-WALKDIR-SUBTREE-PRUNE")
-        || rule_code.starts_with("AGENT-BOOT-JITTER-AND-CADENCE")
-        || rule_code.starts_with("AGENT-GITHUB-REMOTE-GROUNDED")
-        || rule_code.starts_with("SABLIER-SLIDING-SESSION")
-        || rule_code.starts_with("MAIL-BULK-SPAM-DEMOTE")
-        || rule_code.starts_with("CRM-METADATA-SELF-HEAL")
-        || rule_code.starts_with("CAL-SIGNED-WEBHOOK")
-        || rule_code.starts_with("SRV-WEBSITE-DEPLOY-CGROUP")
-        || rule_code.starts_with("FOUNDATION-GIT-REV-FRESHNESS")
-        || rule_code.starts_with("FOUNDATION-LOCKFILE-PARITY")
-        || rule_code.starts_with("AIS-MCP-ROOT-PARITY")
-        || rule_code.starts_with("HTTP-IDEMPOTENCY-SPEC")
-        || rule_code.starts_with("OUTBOX-RATE-DEFER")
-        || rule_code.starts_with("BANDIT-CAUSAL-CONSERVATION")
-        || rule_code.starts_with("STAT-STRATIFIED-BY")
-        || rule_code.starts_with("WEB-STREAM-AND-REDIS")
-        || rule_code.starts_with("SEC-GDPR-HMAC-SALT")
-        || rule_code.starts_with("EDGE-REPLAY-ATTESTATION-PARITY")
-        || rule_code.starts_with("CONSISTENCY-FENCED-RELEASE")
-        || rule_code.starts_with("KEPLER-PER-DIE-SLEW-FENCEPOST")
-        || rule_code.starts_with("AUTORESEARCH-MULTISEED-HOLDOUT")
-        || rule_code.starts_with("TWENTY-METADATA-GQL-STRICT")
-        || rule_code.starts_with("MAIL-RSPAMD-RFC3834-DEMOTE")
-        || rule_code.starts_with("CAL-JITSI-JWT-AND-MEET-META")
-        || rule_code.starts_with("TRAEFIK-PRIORITY-AND-WEBHOOK-SCOPE")
-        || rule_code.starts_with("EDGE-FAILOVER-AGENT-WEBHOOK-BUFFER")
-        || rule_code.starts_with("TELEMETRY-SIGNAL-NOISE-CALIBRATION")
-        || rule_code.starts_with("BRAND-CROSS-BLEED")
-        || rule_code.starts_with("PROTO-VENDOR-AGNOSTIC")
-        || rule_code.starts_with("HTTP-AUTH-RFC9110-BEARER")
-        || rule_code.starts_with("AI-PROMPT-REDACT-AND-IMDS")
-        || rule_code.starts_with("WEB-SSR-BOUNDED-FETCH")
-        || rule_code.starts_with("CRYPTO-MERKLE-RFC9162")
-        || rule_code.starts_with("PROTO-MASTER-LAW-DOMAIN-AND-HLC")
-        || rule_code.starts_with("STAT-DELONG-AND-MURPHY")
-        || rule_code.starts_with("FOUNDATION-ISOLATION-TOTALITY")
-        || rule_code.starts_with("SESSION-EXPIRY-AND-FK-CASCADE")
-        || rule_code.starts_with("MIGRATION-UNCOMPILED-ORPHAN")
-        || rule_code.starts_with("RATE-LIMIT-EXT-IPV6-AND-METHOD")
-        || rule_code.starts_with("NOMT-SIDECAR-FAILCLOSED-AND-TIMEOUT")
-        || rule_code.starts_with("WEB-STANDALONE-FORM-RELAY")
-        || rule_code.starts_with("AIS-MUTATION-QUOTE-AWARE")
-        || rule_code.starts_with("PROTO-MASTER-LAW-TOTAL-PARITY")
-        || rule_code.starts_with("SIM-GENOME-LOCUS-BIJECTION")
-        || rule_code.starts_with("SIM-DOCAS-GERSHGORIN")
-        || rule_code.starts_with("CUSTODY-FIREWALL-ENUM-PARITY")
-        || rule_code.starts_with("FC-GINA-CELLGEMMA")
-        || rule_code.starts_with("SRV-VRAM-BUDGET")
-        || rule_code.starts_with("BIO-PERTURB-RESIDUAL")
-        || rule_code.starts_with("STAT-MULTI-GENE-FDR")
-        || rule_code.starts_with("BIO-PDE-BOUNDARY-HONESTY")
-        || rule_code.starts_with("BIO-CELLGEMMA-DECODER-CONTRACT")
-        || rule_code.starts_with("SIM-HOSTED-AUTH-FAILCLOSED")
-        || rule_code.starts_with("CLEAN-SEP-SIM-ZERO-COMMERCIAL-ORIGIN")
-        || rule_code.starts_with("SEC-AUTH-JWT-ERR-ORACLE")
-        || rule_code.starts_with("AI-SSRF-USERINFO")
-        || rule_code.starts_with("MCP-2025-SPEC-AUTH")
-        || rule_code.starts_with("CARGO-CONFIG-PROFILE-SHADOW")
-        || rule_code.starts_with("RUST-WORKSPACE-LINTS-PARITY")
-        || rule_code.starts_with("CARGO-DENY-HAKARI-INTEGRITY")
-        || rule_code.starts_with("DP-ALIAS-CONSOLIDATION")
-        || rule_code.starts_with("SQL-FIN-NO-FLOAT-CAST")
+    SECURITY_RULE_PREFIXES_A
+        .iter()
+        .any(|p| rule_code.starts_with(p))
 }
 
+const SECURITY_RULE_PREFIXES_B: &[&str] = &[
+    "SQL-DLQ-",
+    "WEB-SOVEREIGN-URL-ALLOWLIST",
+    "FOUNDATION-LOCKFILE-HEAD-PARITY",
+    "FOUNDATION-BIDIRECTIONAL-PARITY",
+    "FOUNDATION-AIS-PARITY",
+    "DB-WORKSPACE-",
+    "DB-WAL-CHECKPOINT-",
+    "DP-DELTA-CEILING-",
+    "DP-STATELESS-SCORE-",
+    "FL-STORE-WAL-",
+    "CRM-DEFAULT-DENY-",
+    "CRM-POLYGLOT-",
+    "WEB-BOUNDED-FORM-",
+    "WEB-API-STREAM-",
+    "API-ROUTES-SHARED-DB-",
+    "FL-STORE-PRAGMA-",
+    "CRM-GRAPHQL-AST-",
+    "BUILD-POLYGLOT-TSC-",
+    "WORKFLOW-TRIGGER-RUNNER-",
+    "AIS-SQL-BIJECTION-",
+    "MEET-",
+    "TWENTY-",
+    "HTTP-PROMOTER-",
+    "RUST-SPSC-",
+    "SYSTEMD-AI-",
+    "VAULT-LOGROTATE-",
+    "VAULT-NETNS-",
+    "HTTP-NETNS-",
+    "PROM-ALERT-",
+    "DR-VAULT-",
+    "DR-RPO-",
+    "PNPM-",
+    "SRV-VERIFY-",
+    "SRV-HEARTBEAT-",
+    "SRV-UFW-",
+    "DB-PRAGMA-FK-RESTORE",
+    "SCHEMA-QUERY-COLUMN-BIJECTION",
+    "IMAP-LITERAL-FRAMING",
+    "BANDIT-INTERVENTIONAL-PROPENSITY",
+    "SQLITE-CELL-COMPLETE-LIFECYCLE",
+    "SOCIAL-NO-HARDCODED-TIMESTAMP",
+    "MCP-ORIGIN-URL-PARSE-AND-JSONRPC",
+    "JITSI-JWT-SUB-XMPP-DOMAIN",
+    "CAL-WEBHOOK-STRICT-TRIGGER",
+    "SECRETARY-ARCHIVE-0600-ATOMIC",
+    "AIS-SCAN-JSON-COMPLETE-FINDINGS",
+    "KEYRING-STRICT-ENTITY-ISOLATION",
+    "MCP-TRANSPORT-PARITY",
+    "SSRF-CGNAT-AND-RPC-ALLOWLIST",
+    "STAT-MARTINGALE-SIMPLEX-CONSERVATION",
+    "SQLITE-SINGLE-HANDLE-AND-TASK-KIND",
+    "SBOM-CARGO-LOCK-PARITY",
+    "TWENTY-SCHEMA-PAYLOAD-BIJECTION",
+    "SECRETARY-CRM-SOLE-MEDIATOR",
+    "TWENTY-WEBHOOK-ECHO-GUARD",
+    "CRM-REPORT-IDEMPOTENT-DEDUP",
+    "DID-W3C-CASE-AND-SINGLE-SOURCE",
+    "JWS-RFC8725-ALG-AND-SECRET-ISOLATION",
+    "DB-CONNECT-HARDENED-FAIL-CLOSED",
+    "WEB-CLIENT-SERVER-DAL-SEPARATION",
+    "TTL-LIVE-SCHEMA-AND-NULLIFIER-IMMUTABILITY",
+    "STAT-AB-CTRL-FLOOR-AND-AGG",
+    "DOCKER-CHEF-TARGET-CACHE-PARITY",
+    "AIS-MCP-AND-SCAN-PARITY",
+    "ENTITY-CELL-SPLITBRAIN",
+    "MAIL-TLS-IP-SNI",
+    "BANDIT-PHIPSON-SMYTH",
+    "SH-HEREDOC-BARE-CONF",
+    "SRV-DEPLOY-CGROUP-CRI",
+    "SRV-GOV-BOUNDED",
+    "SRV-GOV-WIRE-HEADER",
+    "MIGRATION-ZERO-DEAD-RESIDUE",
+    "OUTBOX-DOCUMENSO-BYPASS-DAG",
+    "TRAEFIK-MEDIA-HASH-REGEX",
+    "BANDIT-SNIPS-CONSERVATION",
+    "STAT-NESTED-INNER-SCALE",
+    "LANG-RUST-SHELL-ALLOWLIST",
+    "PROTO-IMAP-BOUNDED-HONEST",
+    "STAT-BANDIT-FINITE",
+    "BND-PROD-BETA-NETPOL",
+    "SEC-UNIVERSAL-SCRIPT-SAFE",
+    "COMMERCIAL-CARGO-DAG",
+    "FOUNDATION-SYNC",
+    "COOKIE-RFC6265",
+    "SEC-HTTP-RANGE",
+    "AUTO-",
+    "AIS-",
+    "K8S-",
+    "RAW-HTTP",
+    "RUST-UNSAFE",
+    "FS-ATOMIC",
+    "DOCKER-SEC",
+    "SRV-EBPF",
+    "CF-TOKEN",
+    "REPO-SEP",
+    "DOCKER-DIGEST",
+    "SRV-CNI",
+    "SRV-CONSENSUS",
+    "SRV-DO-GATE",
+    "SRV-CGROUP",
+    "SRV-AUTH-ENV",
+    "SRV-EBPF-EXEC",
+    "SRV-EBPF-DROP",
+    "DR-SANDBOX",
+    "SRV-SQL-CLI",
+    "SRV-SQLITE-LOCK",
+    "SEC-MEM",
+    "SEC-ARGV",
+    "SYSTEMD-SWAP",
+    "PROM-ATOMIC",
+    "AST-SECRET",
+    "AST-CRYPTO",
+    "CRYPTO-",
+    "AST-SSRF",
+    "AST-NET-ACCEPT",
+    "JWT-",
+    "PATH-TRAV",
+    "AGENT-SQL",
+    "MCP-",
+    "TAINT-",
+    "TOCTOU-",
+    "HTTP-BOUND",
+    "HTTP-WIRE-",
+    "VAULT-UNSEAL-PROM-",
+    "SRV-HOST-CONFIG-FULL-",
+    "SRV-INFRA-SHELL-",
+    "HTTP-ALERT-BRIDGE-",
+    "MEET-RECORDINGS-SUBDIR-",
+    "DR-COLD-CONFIG-",
+    "SSRF-",
+    "HTTP-NO-UNBOUNDED-",
+    "OAUTH-",
+    "WEBHOOK-",
+    "SMTP-",
+    "MAIL-",
+    "EDGE-",
+    "WEB-",
+    "INGRESS-MULTI-ENTITY-",
+    "JWS-",
+    "DID-",
+    "CVSS-",
+    "OSV-",
+    "SUBSTRATE-",
+    "CANARY-",
+    "AI-CLAIM-",
+    "CASCADE-",
+    "ENTITY-CASCADE-",
+    "NO-LEGACY-",
+    "DOCKER-",
+    "UDEV-",
+    "SECRETARY-",
+    "CAL-",
+    "TWENTY-",
+    "KEYRING-",
+    "JITSI-",
+    "AST-SHARED-",
+    "RUST-WORKSPACE-",
+    "CARGO-",
+    "FOUNDATION-",
+    "SOCIAL-IG-SSRF-",
+    "SQLITE-",
+    "DOVECOT-",
+    "IMAP-",
+    "HTTP-BEARER-",
+    "MEET-",
+    "AGENT-",
+    "AI-EXTERNAL-",
+    "AI-LOCAL-",
+    "AI-GSD-",
+    "LEGAL-",
+    "PLAID-",
+    "FS-RENAME-",
+    "STEWARD-",
+    "GIT-HOOK-",
+    "PRECOMMIT-",
+    "CI-ENFORCER-",
+    "HEALTH-",
+    "BND-BETA-",
+    "BND-SPLIT-",
+    "CLEAN-SEP-",
+    "DR-RAID0-",
+    "DR-DLQ-",
+    "AI-PROMPT-FENCE-",
+    "SRV-RPO-",
+    "SRV-PITR-",
+    "SRV-STONITH-",
+    "SRV-HOST-",
+    "SRV-LEGACY-",
+    "SRV-PG-",
+    "SRV-AGENT-",
+    "SRV-BUILD-",
+    "SRV-DEPLOY-",
+    "SRV-DR-",
+    "SRV-FIXED-",
+    "SRV-GOV-",
+    "SRV-K3S-",
+    "SRV-LLAMA-",
+    "SRV-MAINT-",
+    "SRV-ONESHOT-",
+    "SRV-POLICY-",
+    "SRV-PROMOTER-",
+    "SRV-SYSTEMD-",
+    "SRV-UPS-",
+    "SRV-WAL-",
+    "SRV-WEB-",
+    "SRV-ENTITY-",
+];
+
 fn is_security_rule_b(rule_code: &str) -> bool {
-    rule_code.starts_with("SQL-DLQ-")
-        || rule_code.starts_with("WEB-SOVEREIGN-URL-ALLOWLIST")
-        || rule_code.starts_with("FOUNDATION-LOCKFILE-HEAD-PARITY")
-        || rule_code.starts_with("FOUNDATION-BIDIRECTIONAL-PARITY")
-        || rule_code.starts_with("FOUNDATION-AIS-PARITY")
-        || rule_code.starts_with("DB-WORKSPACE-")
-        || rule_code.starts_with("DB-WAL-CHECKPOINT-")
-        || rule_code.starts_with("DP-DELTA-CEILING-")
-        || rule_code.starts_with("DP-STATELESS-SCORE-")
-        || rule_code.starts_with("FL-STORE-WAL-")
-        || rule_code.starts_with("CRM-DEFAULT-DENY-")
-        || rule_code.starts_with("CRM-POLYGLOT-")
-        || rule_code.starts_with("WEB-BOUNDED-FORM-")
-        || rule_code.starts_with("WORKFLOW-TRIGGER-RUNNER-")
-        || rule_code.starts_with("HTTP-PROMOTER-")
-        || rule_code.starts_with("RUST-SPSC-")
-        || rule_code.starts_with("SYSTEMD-AI-")
-        || rule_code.starts_with("VAULT-LOGROTATE-")
-        || rule_code.starts_with("VAULT-NETNS-")
-        || rule_code.starts_with("HTTP-NETNS-")
-        || rule_code.starts_with("PROM-ALERT-")
-        || rule_code.starts_with("DR-VAULT-")
-        || rule_code.starts_with("DR-RPO-")
-        || rule_code.starts_with("PNPM-")
-        || rule_code.starts_with("SRV-VERIFY-")
-        || rule_code.starts_with("SRV-HEARTBEAT-")
-        || rule_code.starts_with("SRV-UFW-")
-        || rule_code.starts_with("DB-PRAGMA-FK-RESTORE")
-        || rule_code.starts_with("SCHEMA-QUERY-COLUMN-BIJECTION")
-        || rule_code.starts_with("IMAP-LITERAL-FRAMING")
-        || rule_code.starts_with("BANDIT-INTERVENTIONAL-PROPENSITY")
-        || rule_code.starts_with("SQLITE-CELL-COMPLETE-LIFECYCLE")
-        || rule_code.starts_with("SOCIAL-NO-HARDCODED-TIMESTAMP")
-        || rule_code.starts_with("MCP-ORIGIN-URL-PARSE-AND-JSONRPC")
-        || rule_code.starts_with("JITSI-JWT-SUB-XMPP-DOMAIN")
-        || rule_code.starts_with("CAL-WEBHOOK-STRICT-TRIGGER")
-        || rule_code.starts_with("SECRETARY-ARCHIVE-0600-ATOMIC")
-        || rule_code.starts_with("AIS-SCAN-JSON-COMPLETE-FINDINGS")
-        || rule_code.starts_with("KEYRING-STRICT-ENTITY-ISOLATION")
-        || rule_code.starts_with("MCP-TRANSPORT-PARITY")
-        || rule_code.starts_with("SSRF-CGNAT-AND-RPC-ALLOWLIST")
-        || rule_code.starts_with("STAT-MARTINGALE-SIMPLEX-CONSERVATION")
-        || rule_code.starts_with("SQLITE-SINGLE-HANDLE-AND-TASK-KIND")
-        || rule_code.starts_with("SBOM-CARGO-LOCK-PARITY")
-        || rule_code.starts_with("TWENTY-SCHEMA-PAYLOAD-BIJECTION")
-        || rule_code.starts_with("SECRETARY-CRM-SOLE-MEDIATOR")
-        || rule_code.starts_with("TWENTY-WEBHOOK-ECHO-GUARD")
-        || rule_code.starts_with("CRM-REPORT-IDEMPOTENT-DEDUP")
-        || rule_code.starts_with("CRM-ACTIVITY-QUEUE-NON-STARVATION")
-        || rule_code.starts_with("MEET-ENTITY-ISOLATION-AND-ROOM-GUARD")
-        || rule_code.starts_with("MAIL-RFC7489-PUBLIC-SUFFIX-ALIGN")
-        || rule_code.starts_with("CLOUDRUN-PNPM11-AND-ENV-PRESERVE")
-        || rule_code.starts_with("DID-W3C-CASE-AND-SINGLE-SOURCE")
-        || rule_code.starts_with("JWS-RFC8725-ALG-AND-SECRET-ISOLATION")
-        || rule_code.starts_with("DB-CONNECT-HARDENED-FAIL-CLOSED")
-        || rule_code.starts_with("WEB-CLIENT-SERVER-DAL-SEPARATION")
-        || rule_code.starts_with("TTL-LIVE-SCHEMA-AND-NULLIFIER-IMMUTABILITY")
-        || rule_code.starts_with("STAT-AB-CTRL-FLOOR-AND-AGG")
-        || rule_code.starts_with("DOCKER-CHEF-TARGET-CACHE-PARITY")
-        || rule_code.starts_with("AIS-MCP-AND-SCAN-PARITY")
-        || rule_code.starts_with("ENTITY-CELL-SPLITBRAIN")
-        || rule_code.starts_with("MAIL-TLS-IP-SNI")
-        || rule_code.starts_with("BANDIT-PHIPSON-SMYTH")
-        || rule_code.starts_with("SH-HEREDOC-BARE-CONF")
-        || rule_code.starts_with("SRV-DEPLOY-CGROUP-CRI")
-        || rule_code.starts_with("SRV-GOV-BOUNDED")
-        || rule_code.starts_with("SRV-GOV-WIRE-HEADER")
-        || rule_code.starts_with("MIGRATION-ZERO-DEAD-RESIDUE")
-        || rule_code.starts_with("OUTBOX-DOCUMENSO-BYPASS-DAG")
-        || rule_code.starts_with("TRAEFIK-MEDIA-HASH-REGEX")
-        || rule_code.starts_with("BANDIT-SNIPS-CONSERVATION")
-        || rule_code.starts_with("STAT-NESTED-INNER-SCALE")
-        || rule_code.starts_with("LANG-RUST-SHELL-ALLOWLIST")
-        || rule_code.starts_with("PROTO-IMAP-BOUNDED-HONEST")
-        || rule_code.starts_with("STAT-BANDIT-FINITE")
-        || rule_code.starts_with("BND-PROD-BETA-NETPOL")
-        || rule_code.starts_with("SEC-UNIVERSAL-SCRIPT-SAFE")
-        || rule_code.starts_with("COMMERCIAL-CARGO-DAG")
-        || rule_code.starts_with("FOUNDATION-SYNC")
-        || rule_code.starts_with("COOKIE-RFC6265")
-        || rule_code.starts_with("SEC-HTTP-RANGE")
-        || rule_code.starts_with("AUTO-")
-        || rule_code.starts_with("AIS-")
-        || rule_code.starts_with("K8S-")
-        || rule_code.starts_with("RAW-HTTP")
-        || rule_code.starts_with("RUST-UNSAFE")
-        || rule_code.starts_with("FS-ATOMIC")
-        || rule_code.starts_with("DOCKER-SEC")
-        || rule_code.starts_with("SRV-EBPF")
-        || rule_code.starts_with("CF-TOKEN")
-        || rule_code.starts_with("REPO-SEP")
-        || rule_code.starts_with("DOCKER-DIGEST")
-        || rule_code.starts_with("SRV-CNI")
-        || rule_code.starts_with("SRV-CONSENSUS")
-        || rule_code.starts_with("SRV-DO-GATE")
-        || rule_code.starts_with("SRV-CGROUP")
-        || rule_code.starts_with("SRV-AUTH-ENV")
-        || rule_code.starts_with("SRV-EBPF-EXEC")
-        || rule_code.starts_with("SRV-EBPF-DROP")
-        || rule_code.starts_with("DR-SANDBOX")
-        || rule_code.starts_with("SRV-SQL-CLI")
-        || rule_code.starts_with("SRV-SQLITE-LOCK")
-        || rule_code.starts_with("SEC-MEM")
-        || rule_code.starts_with("SEC-ARGV")
-        || rule_code.starts_with("SYSTEMD-SWAP")
-        || rule_code.starts_with("PROM-ATOMIC")
-        || rule_code.starts_with("AST-SECRET")
-        || rule_code.starts_with("AST-CRYPTO")
-        || rule_code.starts_with("CRYPTO-")
-        || rule_code.starts_with("AST-SSRF")
-        || rule_code.starts_with("AST-NET-ACCEPT")
-        || rule_code.starts_with("JWT-")
-        || rule_code.starts_with("PATH-TRAV")
-        || rule_code.starts_with("AGENT-SQL")
-        || rule_code.starts_with("MCP-")
-        || rule_code.starts_with("TAINT-")
-        || rule_code.starts_with("TOCTOU-")
-        || rule_code.starts_with("HTTP-BOUND")
-        || rule_code.starts_with("HTTP-WIRE-")
-        || rule_code.starts_with("VAULT-UNSEAL-PROM-")
-        || rule_code.starts_with("SRV-HOST-CONFIG-FULL-")
-        || rule_code.starts_with("SRV-INFRA-SHELL-")
-        || rule_code.starts_with("HTTP-ALERT-BRIDGE-")
-        || rule_code.starts_with("MEET-RECORDINGS-SUBDIR-")
-        || rule_code.starts_with("DR-COLD-CONFIG-")
-        || rule_code.starts_with("SSRF-")
-        || rule_code.starts_with("HTTP-NO-UNBOUNDED-")
-        || rule_code.starts_with("OAUTH-")
-        || rule_code.starts_with("WEBHOOK-")
-        || rule_code.starts_with("SMTP-")
-        || rule_code.starts_with("MAIL-")
-        || rule_code.starts_with("EDGE-")
-        || rule_code.starts_with("WEB-")
-        || rule_code.starts_with("INGRESS-MULTI-ENTITY-")
-        || rule_code.starts_with("JWS-")
-        || rule_code.starts_with("DID-")
-        || rule_code.starts_with("CVSS-")
-        || rule_code.starts_with("OSV-")
-        || rule_code.starts_with("SUBSTRATE-")
-        || rule_code.starts_with("CANARY-")
-        || rule_code.starts_with("AI-CLAIM-")
-        || rule_code.starts_with("CASCADE-")
-        || rule_code.starts_with("ENTITY-CASCADE-")
-        || rule_code.starts_with("NO-LEGACY-")
-        || rule_code.starts_with("DOCKER-")
-        || rule_code.starts_with("UDEV-")
-        || rule_code.starts_with("SECRETARY-")
-        || rule_code.starts_with("CAL-")
-        || rule_code.starts_with("TWENTY-")
-        || rule_code.starts_with("KEYRING-")
-        || rule_code.starts_with("JITSI-")
-        || rule_code.starts_with("AST-SHARED-")
-        || rule_code.starts_with("RUST-WORKSPACE-")
-        || rule_code.starts_with("CARGO-")
-        || rule_code.starts_with("FOUNDATION-")
-        || rule_code.starts_with("SOCIAL-IG-SSRF-")
-        || rule_code.starts_with("SQLITE-")
-        || rule_code.starts_with("DOVECOT-")
-        || rule_code.starts_with("IMAP-")
-        || rule_code.starts_with("HTTP-BEARER-")
-        || rule_code.starts_with("MEET-")
-        || rule_code.starts_with("AGENT-")
-        || rule_code.starts_with("AI-EXTERNAL-")
-        || rule_code.starts_with("AI-LOCAL-")
-        || rule_code.starts_with("AI-GSD-")
-        || rule_code.starts_with("LEGAL-")
-        || rule_code.starts_with("PLAID-")
-        || rule_code.starts_with("FS-RENAME-")
-        || rule_code.starts_with("STEWARD-")
-        || rule_code.starts_with("GIT-HOOK-")
-        || rule_code.starts_with("PRECOMMIT-")
-        || rule_code.starts_with("CI-ENFORCER-")
-        || rule_code.starts_with("HEALTH-")
-        || rule_code.starts_with("BND-BETA-")
-        || rule_code.starts_with("BND-SPLIT-")
-        || rule_code.starts_with("CLEAN-SEP-")
-        || rule_code.starts_with("DR-RAID0-")
-        || rule_code.starts_with("DR-DLQ-")
-        || rule_code.starts_with("AI-PROMPT-FENCE-")
-        || rule_code.starts_with("SRV-RPO-")
-        || rule_code.starts_with("SRV-PITR-")
-        || rule_code.starts_with("SRV-STONITH-")
-        || rule_code.starts_with("SRV-HOST-")
-        || rule_code.starts_with("SRV-LEGACY-")
-        || rule_code.starts_with("SRV-PG-")
-        || rule_code.starts_with("SRV-AGENT-")
-        || rule_code.starts_with("SRV-BUILD-")
-        || rule_code.starts_with("SRV-DEPLOY-")
-        || rule_code.starts_with("SRV-DR-")
-        || rule_code.starts_with("SRV-FIXED-")
-        || rule_code.starts_with("SRV-GOV-")
-        || rule_code.starts_with("SRV-K3S-")
-        || rule_code.starts_with("SRV-LLAMA-")
-        || rule_code.starts_with("SRV-MAINT-")
-        || rule_code.starts_with("SRV-ONESHOT-")
-        || rule_code.starts_with("SRV-POLICY-")
-        || rule_code.starts_with("SRV-PROMOTER-")
-        || rule_code.starts_with("SRV-SYSTEMD-")
-        || rule_code.starts_with("SRV-UPS-")
-        || rule_code.starts_with("SRV-WAL-")
-        || rule_code.starts_with("SRV-WEB-")
-        || rule_code.starts_with("SRV-ENTITY-")
+    SECURITY_RULE_PREFIXES_B
+        .iter()
+        .any(|p| rule_code.starts_with(p))
 }
 
 pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
@@ -1088,6 +1104,11 @@ mod tests {
             "DP-STATELESS-SCORE-HOSTED-GUARD-001",
             "CRM-POLYGLOT-HTTP-JITSI-AND-GRAPHQL-001",
             "WEB-BOUNDED-FORM-AND-FAILCLOSED-SINK-001",
+            "CRM-ACTIVITY-QUEUE-NON-STARVATION-001",
+            "MEET-ENTITY-ISOLATION-AND-ROOM-GUARD-001",
+            "MAIL-RFC7489-PUBLIC-SUFFIX-ALIGN-001",
+            "CLOUDRUN-PNPM11-AND-ENV-PRESERVE-001",
+            "AIS-SQL-BIJECTION-POLYGLOT-TS-JS-001",
             "SRV-K8S-PROM-LIFECYCLE-RELOAD-AND-RULE-VERIFY-001",
             "SYSTEMD-ONESHOT-STARTLIMIT-WINDOW-001",
             "SRV-HOST-NO-RETIRED-OLLAMA-OR-SH-BIN-001",
@@ -1105,6 +1126,11 @@ mod tests {
             "CRYPTO-SUBPROC-STDIN-WRITE-CHECKED-001",
             "SYSTEMD-ROOT-DAEMON-NO-AMBIENT-AND-NNP-001",
             "DOCKER-MEET-NO-NEW-PRIVILEGES-TOTALITY-001",
+            "API-ROUTES-SHARED-DB-POOL-ONLY-001",
+            "FL-STORE-PRAGMA-STRICT-AND-WAL-GUARD-001",
+            "CRM-GRAPHQL-AST-ALLOWLIST-AND-DEPTH-001",
+            "WEB-API-STREAM-BOUND-AND-UPSTREAM-REDIRECT-001",
+            "BUILD-POLYGLOT-TSC-AND-REQWEST-GATE-001",
             "DOCKER-COMPOSE-EXPLICIT-PROJECT-NAME-001",
             "SRV-SECRET-DIR-DEFAULT-DENY-DAC-001",
             "SRV-SELF-DEPLOY-COMPOSE-PARITY-SYNC-001",

@@ -6,8 +6,9 @@ pub(super) fn check_round65_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fin
     let norm = ctx.norm.as_str();
     if norm.ends_with("clippy.toml") || norm.contains("holdout_r58_clippy_") {
         check_clippy_cfg_r58(ctx.file, norm, ctx.raw, findings);
-    } else if norm.ends_with(".ts") || norm.ends_with(".tsx") {
-        check_crm_and_web_ts_r58(ctx.file, norm, ctx.raw, findings);
+    } else if let Some(ts_clean) = ctx.js_prod.as_deref() {
+        check_web_n8n_r58(ctx.file, norm, ts_clean, findings);
+        check_crm_ts_r58(ctx.file, norm, ts_clean, findings);
     } else if let Some(prod) = ctx.rust_prod.as_deref() {
         check_webhook_ssrf_r58(ctx.file, norm, prod, findings);
         check_db_executor_pool_r58(ctx.file, norm, prod, findings);
@@ -165,8 +166,7 @@ fn check_dp_fail_closed_r58(file: &Path, norm: &str, prod: &str, findings: &mut 
     }
 }
 
-fn check_crm_and_web_ts_r58(file: &Path, norm: &str, content: &str, findings: &mut Vec<Finding>) {
-    let ts_clean = crate::ast::strip_js_ts_comments_quote_aware(content);
+fn check_web_n8n_r58(file: &Path, norm: &str, ts_clean: &str, findings: &mut Vec<Finding>) {
     if norm.ends_with("shared/utils/secure-contact-form.ts")
         || norm.contains("holdout_r58_n8n.ts")
         || ((norm.contains("relocated/web/") || norm.contains("/web/"))
@@ -180,7 +180,9 @@ fn check_crm_and_web_ts_r58(file: &Path, norm: &str, content: &str, findings: &m
             1,
         ));
     }
+}
 
+fn check_crm_ts_r58(file: &Path, norm: &str, ts_clean: &str, findings: &mut Vec<Finding>) {
     let in_crm = norm.contains("crm/src/logic-functions/src/logic-functions/")
         || norm.contains("holdout_r58_crm_")
         || norm.contains("relocated/crm/")

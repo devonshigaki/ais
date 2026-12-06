@@ -10,6 +10,7 @@ mod pallet_sovereign_srv;
 mod probes_core;
 mod probes_core_ext;
 mod probes_core_ext_v5;
+mod probes_core_ext_v6;
 mod probes_sql_num;
 
 use crate::pallets::PalletKind;
@@ -258,9 +259,10 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext_v5::check_dtc_143_v66_shared_pool_autocommit_dp_sync_base64_and_crm_fetch(),
         probes_core_ext_v5::check_dtc_144_v67_workspace_connect_wal_delta_crm_and_web_lead(),
         probes_core_ext_v5::check_dtc_145_v68_fl_wal_hosted_dp_crm_polyglot_and_web_leads(),
-        probes_core_ext_v5::check_dtc_146_v69_crm_queue_meet_iso_psl_cloudrun_and_polyglot_sql(),
-        probes_core_ext_v5::check_dtc_147_v71_sim_gina_twenty_layout_dashboards_and_cold_satellites(),
-        probes_core_ext_v5::check_dtc_148_v73_twenty_webhook_probe_bijection_mail_phish_eod_keyring_and_vitals(),
+        probes_core_ext_v6::check_dtc_146_v69_crm_queue_meet_iso_psl_cloudrun_and_polyglot_sql(),
+        probes_core_ext_v6::check_dtc_147_v71_sim_gina_twenty_layout_dashboards_and_cold_satellites(),
+        probes_core_ext_v6::check_dtc_148_v74_twenty_webhook_probe_bijection_mail_phish_eod_keyring_and_vitals(),
+        probes_core_ext_v6::check_dtc_149_v73_api_pool_fl_strict_gql_ast_web_stream_and_polyglot_tsc(),
     ] {
         report.record(dtc);
     }
@@ -339,6 +341,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_freshcredit::check_dtc_fc_015(root),
             pallet_freshcredit::check_dtc_fc_016(root),
             pallet_freshcredit::check_dtc_fc_017(root),
+            pallet_freshcredit::check_dtc_fc_018(root),
         ] {
             report.record(dtc);
         }

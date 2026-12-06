@@ -88,15 +88,12 @@ fn check_rust_r75(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Findin
         }
     }
 
-    check_rust_r75_subproc_and_async(file, norm, prod, findings);
+    check_rust_r75_subproc(file, norm, prod, findings);
+    check_rust_r75_async(file, norm, prod, findings);
+    check_rust_r75_ebpf(file, norm, prod, findings);
 }
 
-fn check_rust_r75_subproc_and_async(
-    file: &Path,
-    norm: &str,
-    prod: &str,
-    findings: &mut Vec<Finding>,
-) {
+fn check_rust_r75_subproc(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
     if norm.ends_with("/cf.rs")
         || norm == "cf.rs"
         || norm.ends_with("/brevo.rs")
@@ -136,7 +133,9 @@ fn check_rust_r75_subproc_and_async(
             }
         }
     }
+}
 
+fn check_rust_r75_async(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
     if norm.ends_with("/gpu_governor.rs")
         || norm == "gpu_governor.rs"
         || norm.ends_with("/daemon.rs")
@@ -195,7 +194,9 @@ fn check_rust_r75_subproc_and_async(
             }
         }
     }
+}
 
+fn check_rust_r75_ebpf(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
     if (norm.ends_with("crates/shigaki-srv-ebpf/src/main.rs")
         || norm.ends_with("ebpf_main.rs")
         || norm.contains("holdout_r75_ebpf"))

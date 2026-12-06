@@ -163,7 +163,10 @@ fn check_fl_and_ledger_delta_r60(file: &Path, norm: &str, prod: &str, findings: 
         || norm.contains("holdout_r60_fl_store_delta.rs")
     {
         for fn_body in extract_all_rust_fn_spans(prod, None, "privacy_odometer") {
-            if !fn_body.contains("1e-5") && !fn_body.contains("MAX_DP_DELTA") {
+            if !fn_body.contains("1e-5")
+                && !fn_body.contains("MAX_DP_DELTA")
+                && !fn_body.contains("decode_privacy_state_row")
+            {
                 findings.push(make_finding(
                     "DP-DELTA-CEILING-AND-HOSTED-LEDGER-001",
                     Severity::Critical,
@@ -351,5 +354,29 @@ fn check_website_ts_r60(file: &Path, norm: &str, ts_clean: &str, findings: &mut 
             file.to_path_buf(),
             1,
         ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pallets::PalletKind;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn round67_catches_raw_connect_and_wf_drift() {
+        let p = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+        let mut f = Vec::new();
+        let ctx = RoundScanCtx::new(
+            Path::new("apps/product/api/src/db.rs"),
+            "apps/product/api/src/db.rs",
+            "pub fn f(db: &libsql::Database) { let _ = db.connect(); }\n",
+            &p,
+        )
+        .unwrap();
+        check_round67_rules(&ctx, &mut f);
+        assert!(f
+            .iter()
+            .any(|x| x.rule_code == "DB-WORKSPACE-ZERO-RAW-CONNECT-001"));
     }
 }

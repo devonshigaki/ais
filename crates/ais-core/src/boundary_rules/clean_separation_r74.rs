@@ -14,11 +14,15 @@ pub(super) fn check_round74_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fin
     let Some(prod) = ctx.rust_prod.as_deref() else {
         return;
     };
-    check_twenty_and_report_bijection_r74(ctx, norm, prod, findings);
-    check_mail_eod_keyring_and_sinks_r74(ctx, norm, prod, findings);
+    check_twenty_webhook_r74(ctx, norm, prod, findings);
+    check_report_probe_r74(ctx, norm, prod, findings);
+    check_mail_phish_r74(ctx, norm, prod, findings);
+    check_eod_keyring_r74(ctx, norm, prod, findings);
+    check_sinks_r74(ctx, norm, prod, findings);
+    check_cold_r74(ctx, norm, prod, findings);
 }
 
-fn check_twenty_and_report_bijection_r74(
+fn check_twenty_webhook_r74(
     ctx: &RoundScanCtx<'_>,
     norm: &str,
     prod: &str,
@@ -60,6 +64,14 @@ fn check_twenty_and_report_bijection_r74(
             }
         }
     }
+}
+
+fn check_report_probe_r74(
+    ctx: &RoundScanCtx<'_>,
+    norm: &str,
+    prod: &str,
+    findings: &mut Vec<Finding>,
+) {
     if norm.ends_with("/secretary_crm.rs")
         || norm == "secretary_crm.rs"
         || norm.contains("holdout_r74_sec_crm")
@@ -102,7 +114,7 @@ fn check_twenty_and_report_bijection_r74(
     }
 }
 
-fn check_mail_eod_keyring_and_sinks_r74(
+fn check_mail_phish_r74(
     ctx: &RoundScanCtx<'_>,
     norm: &str,
     prod: &str,
@@ -140,6 +152,14 @@ fn check_mail_eod_keyring_and_sinks_r74(
             }
         }
     }
+}
+
+fn check_eod_keyring_r74(
+    ctx: &RoundScanCtx<'_>,
+    norm: &str,
+    prod: &str,
+    findings: &mut Vec<Finding>,
+) {
     if norm.ends_with("/scheduler.rs")
         || norm == "scheduler.rs"
         || norm.contains("holdout_r74_scheduler")
@@ -194,6 +214,9 @@ fn check_mail_eod_keyring_and_sinks_r74(
             }
         }
     }
+}
+
+fn check_sinks_r74(ctx: &RoundScanCtx<'_>, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
     if (norm.ends_with("/sweeps_ext.rs")
         || norm == "sweeps_ext.rs"
         || norm.contains("holdout_r74_arxiv"))
@@ -245,6 +268,9 @@ fn check_mail_eod_keyring_and_sinks_r74(
             }
         }
     }
+}
+
+fn check_cold_r74(ctx: &RoundScanCtx<'_>, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
     if norm.ends_with("/entity_cell.rs")
         || norm == "entity_cell.rs"
         || norm.contains("holdout_r74_cold_dup")

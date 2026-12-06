@@ -81,6 +81,12 @@ fn check_prometheus_alerts_r70(file: &Path, content: &str, findings: &mut Vec<Fi
 }
 
 fn check_rust_r70(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
+    check_rust_r70_prom(file, norm, prod, findings);
+    check_rust_r70_security(file, norm, prod, findings);
+    check_rust_r70_psi(file, norm, prod, findings);
+}
+
+fn check_rust_r70_prom(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
     if norm.ends_with("host_ops.rs") || norm.contains("holdout_r70_host_ops") {
         for fn_body in extract_all_rust_fn_spans(prod, None, "run_self_deploy") {
             if fn_body.contains("sync_live_systemd_and_traefik")
@@ -124,7 +130,9 @@ fn check_rust_r70(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Findin
             }
         }
     }
+}
 
+fn check_rust_r70_security(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
     if norm.ends_with("verify/security.rs") || norm.contains("holdout_r70_security") {
         for fn_body in extract_all_rust_fn_spans(prod, None, "check_live_repo_parity") {
             if !fn_body.contains("check_retired_host_artifacts") {
@@ -168,7 +176,9 @@ fn check_rust_r70(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Findin
             }
         }
     }
+}
 
+fn check_rust_r70_psi(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
     if norm.ends_with("psi.rs") || norm.contains("holdout_r70_psi") {
         for fn_body in extract_all_rust_fn_spans(prod, None, "run_psi_shedder") {
             if fn_body.contains("PSI_MEM_PATH") && fn_body.contains("into_raw_fd()") {

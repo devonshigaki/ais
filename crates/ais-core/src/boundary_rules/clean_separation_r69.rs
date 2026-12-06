@@ -19,23 +19,9 @@ pub(super) fn check_round69_rules(
         return;
     }
 
-    if norm.ends_with("/Dockerfile")
-        || norm == "Dockerfile"
-        || norm.contains("holdout_r69_dockerfile")
-    {
-        if content.contains("pnpm@10.") || content.contains("--config.strict-dep-builds=false") {
-            findings.push(make_finding(
-                "CLOUDRUN-PNPM11-AND-ENV-PRESERVE-001",
-                Severity::High,
-                "Dockerfile must pin pnpm@11.x and remove deprecated pnpm v10 flags",
-                file.to_path_buf(),
-                1,
-            ));
-        }
-        return;
-    }
-
-    if norm.ends_with("/cloudbuild.yaml")
+    if is_dockerfile(&norm) {
+        check_dockerfile_r69(file, content, findings);
+    } else if norm.ends_with("/cloudbuild.yaml")
         || norm == "cloudbuild.yaml"
         || norm.contains("holdout_r69_cloudbuild")
     {
@@ -48,13 +34,7 @@ pub(super) fn check_round69_rules(
                 1,
             ));
         }
-        return;
-    }
-
-    if (norm.contains(".github/workflows/deploy-zaplit-")
-        && (norm.ends_with(".yml") || norm.ends_with(".yaml")))
-        || norm.contains("holdout_r69_deploy_wf")
-    {
+    } else if is_deploy_wf(&norm) {
         if content.contains("--set-env-vars") || !content.contains("SOVEREIGN_AGENT_FORM_URL") {
             findings.push(make_finding(
                 "CLOUDRUN-PNPM11-AND-ENV-PRESERVE-001",
@@ -64,10 +44,7 @@ pub(super) fn check_round69_rules(
                 1,
             ));
         }
-        return;
-    }
-
-    if (norm == "package.json" && content.contains("\"name\": \"tisming\""))
+    } else if (norm == "package.json" && content.contains("\"name\": \"tisming\""))
         || norm.contains("holdout_r69_tism_pkg")
     {
         if content.contains("\"pnpm\"") && content.contains("\"overrides\"") {
@@ -79,17 +56,36 @@ pub(super) fn check_round69_rules(
                 1,
             ));
         }
-        return;
+    } else if norm.ends_with(".rs") {
+        let prod = strip_rust_tests_and_comments(content);
+        check_rust_r69_crm_meet(file, &norm, &prod, findings);
+        check_rust_r69_mail_bleed(file, &norm, &prod, findings);
     }
-
-    if !norm.ends_with(".rs") {
-        return;
-    }
-    let prod = strip_rust_tests_and_comments(content);
-    check_rust_r69(file, &norm, &prod, findings);
 }
 
-fn check_rust_r69(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
+fn is_dockerfile(norm: &str) -> bool {
+    norm.ends_with("/Dockerfile") || norm == "Dockerfile" || norm.contains("holdout_r69_dockerfile")
+}
+
+fn is_deploy_wf(norm: &str) -> bool {
+    (norm.contains(".github/workflows/deploy-zaplit-")
+        && (norm.ends_with(".yml") || norm.ends_with(".yaml")))
+        || norm.contains("holdout_r69_deploy_wf")
+}
+
+fn check_dockerfile_r69(file: &Path, content: &str, findings: &mut Vec<Finding>) {
+    if content.contains("pnpm@10.") || content.contains("--config.strict-dep-builds=false") {
+        findings.push(make_finding(
+            "CLOUDRUN-PNPM11-AND-ENV-PRESERVE-001",
+            Severity::High,
+            "Dockerfile must pin pnpm@11.x and remove deprecated pnpm v10 flags",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+}
+
+fn check_rust_r69_crm_meet(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
     if norm.ends_with("crates/agent-roles/src/secretary_crm.rs")
         || norm.contains("holdout_r69_sec_crm")
     {
@@ -155,7 +151,9 @@ fn check_rust_r69(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Findin
             }
         }
     }
+}
 
+fn check_rust_r69_mail_bleed(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
     if norm.ends_with("crates/agent-roles/src/mail_audit.rs")
         || norm.contains("holdout_r69_mail_psl")
     {

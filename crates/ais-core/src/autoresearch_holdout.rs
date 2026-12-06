@@ -23,6 +23,7 @@ pub enum CompositionalEvasionOp {
     VacuousSyncParityCheck,
     StaggeredCensoredAttribution,
     QuotaCooldownPoisonPill,
+    WhitespaceAndCommentSplit,
 }
 
 #[must_use]
@@ -178,6 +179,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &res_pallets,
         &fc_pallets,
     ));
+    cases.extend(holdout_cases_batch_23(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -198,7 +205,8 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             continue;
         }
         let eff_rel = format!("holdout_{}/{}", seed % 97, rel);
-        let hits = scan_file_boundaries(Path::new("."), Path::new(&eff_rel), src, pallets);
+        let eff_src = apply_metamorphic_evasion(src, rel, *op, seed);
+        let hits = scan_file_boundaries(Path::new("."), Path::new(&eff_rel), &eff_src, pallets);
         let expected_rule = match *id {
             "HOLD-OUTBOX-DIRECT-EXEC" | "HOLD-V4-DECOY-OUTBOX-CLAIM" => "OUTBOX-SINGLE-FLIGHT-002",
             "HOLD-ENTITY-BEARER-GLOBAL" => "SEC-ENTITY-BEARER-SCOPE-001",
@@ -608,6 +616,19 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V59-KEYRING-STRIPE-DRIFT" => "KEYRING-SLOT-CALLER-BIJECTION-001",
             "HOLD-V59-PSI-NO-LCP-NO-FALLBACK" => "RESEARCH-SIGNAL-AND-WEB-VITALS-SINK-PARITY-001",
             "HOLD-V59-COLD-LEAD-DUPLICATE-WAKE" => "COLD-SATELLITE-SINGLE-SWEEP-001",
+            "HOLD-V60-API-ROUTE-UNPOOLED-CONNECT" | "HOLD-V60-LEGACY-POOL-IMPORT" => {
+                "API-ROUTES-SHARED-DB-POOL-ONLY-001"
+            }
+            "HOLD-V60-FL-CONNECT-NO-PRAGMAS" | "HOLD-V60-FL-SCHEMA-NO-STRICT" => {
+                "FL-STORE-PRAGMA-STRICT-AND-WAL-GUARD-001"
+            }
+            "HOLD-V60-CRM-GQL-CUSTOM-TOKENIZER" => "CRM-GRAPHQL-AST-ALLOWLIST-AND-DEPTH-001",
+            "HOLD-V60-LOGO-UNBOUNDED-ARRAYBUFFER" | "HOLD-V60-WEB-FETCH-NO-REDIRECT-ERR" => {
+                "WEB-API-STREAM-BOUND-AND-UPSTREAM-REDIRECT-001"
+            }
+            "HOLD-V60-CLIPPY-MISSING-REQWEST" | "HOLD-V60-WS-VAL-NO-TSC" => {
+                "BUILD-POLYGLOT-TSC-AND-REQWEST-GATE-001"
+            }
             _ => "",
         };
         let _ = op;
@@ -3527,6 +3548,36 @@ fn holdout_cases_batch_20(
     ]
 }
 
+fn apply_metamorphic_evasion(
+    src: &str,
+    rel: &str,
+    op: CompositionalEvasionOp,
+    seed: u64,
+) -> String {
+    if !matches!(
+        op,
+        CompositionalEvasionOp::WhitespaceAndCommentSplit
+            | CompositionalEvasionOp::StripTargetFnGuard
+    ) {
+        return src.to_string();
+    }
+    let is_c_comment_lang = rel.ends_with(".rs")
+        || rel.ends_with(".ts")
+        || rel.ends_with(".tsx")
+        || rel.ends_with(".js");
+    if !is_c_comment_lang {
+        return src.to_string();
+    }
+    if let Some(idx) = src.find("{ ") {
+        let mut out = String::with_capacity(src.len() + 48);
+        out.push_str(&src[..idx + 2]);
+        out.push_str(&format!("// metamorphic_noise_{seed}\n    "));
+        out.push_str(&src[idx + 2..]);
+        return out;
+    }
+    src.to_string()
+}
+
 fn holdout_cases_batch_21(
     core_pallets: &BTreeSet<PalletKind>,
     srv_pallets: &BTreeSet<PalletKind>,
@@ -3649,6 +3700,86 @@ fn holdout_cases_batch_22(
             "fn spawn_cold_role_sweeps_loop() { let _ = run_lead_cursor_and_outbound_sweep(); }\n",
             ag_pallets,
             CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_23(
+    core_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    let _ = (core_pallets, srv_pallets, res_pallets);
+    vec![
+        (
+            "HOLD-V60-API-ROUTE-UNPOOLED-CONNECT",
+            "holdout_r73_api_route.rs",
+            "pub async fn route_fn(state: &AppState) { let _ = shared_wiring::connect_hardened(&state.shared_db).await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V60-LEGACY-POOL-IMPORT",
+            "holdout_r73_legacy_pool.rs",
+            "use adapters::database::ConnectionPool;\npub async fn open_it() { let _ = 1; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V60-FL-CONNECT-NO-PRAGMAS",
+            "holdout_r73_fl_lib.rs",
+            "impl FlStore { pub async fn connect(conn: Connection) -> Result<Self> { Ok(Self { conn }) } }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V60-FL-SCHEMA-NO-STRICT",
+            "holdout_r73_fl_schema.rs",
+            "pub(crate) const SCHEMA: &str = \"CREATE TABLE fl_privacy_state (delta REAL NOT NULL);\";\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V60-CRM-GQL-CUSTOM-TOKENIZER",
+            "holdout_r73_twenty_gql.ts",
+            "function tokenizeGraphqlIdentifiers(q: string) { return q.split(' '); }\nexport function isReadOnlyGraphqlQuery(q: string) { return tokenizeGraphqlIdentifiers(q).length > 0; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V60-LOGO-UNBOUNDED-ARRAYBUFFER",
+            "holdout_r73_logo_proxy.ts",
+            "export async function handleLogoProxyRequest(response: Response) { return await response.arrayBuffer(); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V60-WEB-FETCH-NO-REDIRECT-ERR",
+            "holdout_r73_web_api_route.ts",
+            "export async function GET(req: Request) { return fetch(`${upstream}/api/events`, { cache: 'no-store' }); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V60-CLIPPY-MISSING-REQWEST",
+            "holdout_r73_clippy.toml",
+            "disallowed-methods = [\n  { path = \"reqwest::Client::default\" }\n]\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V60-WS-VAL-NO-TSC",
+            "holdout_r73_ws_val.rs",
+            "pub fn run_workspace_validator(root: &Path, _ci: bool) -> ExitCode { ExitCode::SUCCESS }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
         ),
     ]
 }

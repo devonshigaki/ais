@@ -61,9 +61,7 @@ fn check_meet_compose_nnp_r72(file: &Path, content: &str, findings: &mut Vec<Fin
             continue;
         }
         if !line.starts_with(' ') {
-            if cur_svc.take().is_some() && !has_nnp {
-                missing = true;
-            }
+            missing |= cur_svc.take().is_some() && !has_nnp;
             in_services = t == "services:";
             continue;
         }
@@ -72,19 +70,14 @@ fn check_meet_compose_nnp_r72(file: &Path, content: &str, findings: &mut Vec<Fin
         }
         let indent = line.len() - line.trim_start_matches(' ').len();
         if indent == 2 && t.ends_with(':') {
-            if cur_svc.take().is_some() && !has_nnp {
-                missing = true;
-            }
+            missing |= cur_svc.take().is_some() && !has_nnp;
             cur_svc = Some(t.trim_end_matches(':'));
             has_nnp = false;
         } else if t.contains("no-new-privileges:true") {
             has_nnp = true;
         }
     }
-    if cur_svc.is_some() && !has_nnp {
-        missing = true;
-    }
-    if missing {
+    if missing || (cur_svc.is_some() && !has_nnp) {
         findings.push(make_finding(
             "DOCKER-MEET-NO-NEW-PRIVILEGES-TOTALITY-001",
             Severity::High,
@@ -96,6 +89,11 @@ fn check_meet_compose_nnp_r72(file: &Path, content: &str, findings: &mut Vec<Fin
 }
 
 fn check_rust_r72(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
+    check_rust_r72_cgroups_ebpf(file, norm, prod, findings);
+    check_rust_r72_daemon_crypto(file, norm, prod, findings);
+}
+
+fn check_rust_r72_cgroups_ebpf(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
     if norm.ends_with("cgroups.rs") || norm.contains("holdout_r72_cgroups") {
         for fn_body in extract_all_rust_fn_spans(prod, None, "compute_memory_high_bytes") {
             if !fn_body.contains("4095") && !fn_body.contains("4096") {
@@ -148,7 +146,9 @@ fn check_rust_r72(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Findin
             }
         }
     }
+}
 
+fn check_rust_r72_daemon_crypto(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
     if norm.ends_with("daemon.rs") || norm.contains("holdout_r72_daemon") {
         for fn_name in [
             "run_server_sync",

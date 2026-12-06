@@ -33,9 +33,12 @@ pub(super) fn check_round71_rules(
         return;
     }
     let prod = strip_rust_tests_and_comments(content);
-    check_sim_gina_and_cascade_r71(file, &norm, &prod, findings);
-    check_twenty_schema_layout_and_dash_r71(file, &norm, &prod, findings);
-    check_report_upsert_and_cold_sat_r71(file, &norm, &prod, findings);
+    check_sim_gina_r71(file, &norm, &prod, findings);
+    check_sim_cascade_r71(file, &norm, &prod, findings);
+    check_twenty_layout_r71(file, &norm, &prod, findings);
+    check_twenty_dashboards_r71(file, &norm, &prod, findings);
+    check_report_upsert_r71(file, &norm, &prod, findings);
+    check_cold_sat_r71(file, &norm, &prod, findings);
 }
 
 fn check_sim_catalog_r71(file: &Path, content: &str, findings: &mut Vec<Finding>) {
@@ -68,12 +71,7 @@ fn check_sim_catalog_r71(file: &Path, content: &str, findings: &mut Vec<Finding>
     }
 }
 
-fn check_sim_gina_and_cascade_r71(
-    file: &Path,
-    norm: &str,
-    prod: &str,
-    findings: &mut Vec<Finding>,
-) {
+fn check_sim_gina_r71(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
     if norm.ends_with("crates/agent-core/src/verifier.rs") || norm.contains("holdout_r71_verifier")
     {
         for fn_body in extract_all_rust_fn_spans(prod, None, "verify_nonprofit_cta_firewall") {
@@ -101,6 +99,9 @@ fn check_sim_gina_and_cascade_r71(
             1,
         ));
     }
+}
+
+fn check_sim_cascade_r71(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
     if norm.ends_with("crates/agent-roles/src/research_cascade.rs")
         || norm.contains("holdout_r71_cascade")
     {
@@ -137,12 +138,7 @@ fn check_sim_gina_and_cascade_r71(
     }
 }
 
-fn check_twenty_schema_layout_and_dash_r71(
-    file: &Path,
-    norm: &str,
-    prod: &str,
-    findings: &mut Vec<Finding>,
-) {
+fn check_twenty_layout_r71(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
     if (norm.ends_with("crates/agent-roles/src/crm_hygiene.rs")
         || norm.contains("holdout_r71_hygiene"))
         && (!prod.contains("REDDIT")
@@ -192,6 +188,9 @@ fn check_twenty_schema_layout_and_dash_r71(
             }
         }
     }
+}
+
+fn check_twenty_dashboards_r71(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
     if norm.ends_with("crates/agent-roles/src/twenty_dashboards.rs")
         || norm.contains("holdout_r71_dashboards")
     {
@@ -233,12 +232,7 @@ fn check_twenty_schema_layout_and_dash_r71(
     }
 }
 
-fn check_report_upsert_and_cold_sat_r71(
-    file: &Path,
-    norm: &str,
-    prod: &str,
-    findings: &mut Vec<Finding>,
-) {
+fn check_report_upsert_r71(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
     if norm.ends_with("crates/agent-roles/src/secretary_crm.rs")
         || norm.contains("holdout_r71_sec_crm")
     {
@@ -256,6 +250,9 @@ fn check_report_upsert_and_cold_sat_r71(
             }
         }
     }
+}
+
+fn check_cold_sat_r71(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
     if norm.ends_with("crates/agent-service/src/scheduler.rs")
         || norm.contains("holdout_r71_scheduler")
     {

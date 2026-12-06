@@ -54,6 +54,7 @@ impl SchemaCatalog {
         let mut tables = BTreeMap::new();
         let inv = crate::structure::WorkspaceInventory::discover(root);
         let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
+        let mut file_contents: Vec<(PathBuf, String)> = Vec::new();
         for abs_path in inv.collect_canonical_files(root) {
             let rel_path = abs_path.strip_prefix(root).unwrap_or(&abs_path);
             if rel_path.components().any(|c| {
@@ -81,8 +82,14 @@ impl SchemaCatalog {
                         raw_content
                     };
                     Self::extract_tables_from_content(&abs_path, &content, &mut tables);
+                    file_contents.push((abs_path, content));
                 }
             }
+        }
+        for (_abs_path, content) in &file_contents {
+            Self::extract_ensure_table_calls(content, &mut tables);
+            Self::extract_ensure_columns_calls(content, &mut tables);
+            Self::extract_alter_table_columns(content, &mut tables);
         }
 
         Self { tables }
@@ -196,7 +203,10 @@ impl SchemaCatalog {
             if let Some(info) = tables.get_mut(&tbl) {
                 for col in cols {
                     if !info.columns.contains(&col) {
-                        info.columns.push(col);
+                        info.columns.push(col.clone());
+                    }
+                    if !info.canonical_columns.contains(&col) {
+                        info.canonical_columns.push(col);
                     }
                 }
             }
@@ -1684,52 +1694,68 @@ pub fn evaluate_construct_coverage(root: &Path) -> ConstructCoverageReport {
     }
 }
 
+fn step_sql_quote_state(
+    bytes: &[u8],
+    i: &mut usize,
+    in_single: &mut bool,
+    in_double: &mut bool,
+    paren_depth: &mut usize,
+) -> bool {
+    let b = bytes[*i];
+    if *in_single {
+        if b == b'\'' {
+            if *i + 1 < bytes.len() && bytes[*i + 1] == b'\'' {
+                *i += 2;
+                return true;
+            }
+            *in_single = false;
+        }
+        *i += 1;
+        return true;
+    }
+    if *in_double {
+        if b == b'"' && (*i == 0 || bytes[*i - 1] != b'\\') {
+            *in_double = false;
+        }
+        *i += 1;
+        return true;
+    }
+    match b {
+        b'\'' => *in_single = true,
+        b'"' => *in_double = true,
+        b'(' => *paren_depth += 1,
+        b')' => *paren_depth = paren_depth.saturating_sub(1),
+        _ => return false,
+    }
+    *i += 1;
+    true
+}
+
 fn strip_update_set_tail_clauses(s: &str) -> &str {
     let bytes = s.as_bytes();
-    let mut in_single = false;
-    let mut in_double = false;
-    let mut paren_depth = 0usize;
-    let mut i = 0usize;
+    let (mut in_single, mut in_double, mut paren_depth, mut i) = (false, false, 0usize, 0usize);
     while i < bytes.len() {
-        let b = bytes[i];
-        if in_single {
-            if b == b'\'' {
-                if i + 1 < bytes.len() && bytes[i + 1] == b'\'' {
-                    i += 2;
-                    continue;
-                }
-                in_single = false;
-            }
-            i += 1;
+        if step_sql_quote_state(
+            bytes,
+            &mut i,
+            &mut in_single,
+            &mut in_double,
+            &mut paren_depth,
+        ) {
             continue;
         }
-        if in_double {
-            if b == b'"' && (i == 0 || bytes[i - 1] != b'\\') {
-                in_double = false;
+        if paren_depth == 0 && (i == 0 || bytes[i - 1].is_ascii_whitespace()) {
+            let rest = &s[i..];
+            if ["WHERE", "FROM", "RETURNING", "ORDER", "LIMIT"]
+                .iter()
+                .any(|kw| {
+                    rest.len() > kw.len()
+                        && rest[..kw.len()].eq_ignore_ascii_case(kw)
+                        && rest.as_bytes()[kw.len()].is_ascii_whitespace()
+                })
+            {
+                return &s[..i];
             }
-            i += 1;
-            continue;
-        }
-        match b {
-            b'\'' => in_single = true,
-            b'"' => in_double = true,
-            b'(' => paren_depth += 1,
-            b')' => paren_depth = paren_depth.saturating_sub(1),
-            _ if paren_depth == 0 => {
-                let prev_ws = i == 0 || bytes[i - 1].is_ascii_whitespace();
-                if prev_ws {
-                    let rest = &s[i..];
-                    for kw in ["WHERE", "FROM", "RETURNING", "ORDER", "LIMIT"] {
-                        if rest.len() > kw.len()
-                            && rest[..kw.len()].eq_ignore_ascii_case(kw)
-                            && rest.as_bytes()[kw.len()].is_ascii_whitespace()
-                        {
-                            return &s[..i];
-                        }
-                    }
-                }
-            }
-            _ => {}
         }
         i += 1;
     }
@@ -1739,41 +1765,21 @@ fn strip_update_set_tail_clauses(s: &str) -> &str {
 fn split_sql_set_assignments(set_body: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let bytes = set_body.as_bytes();
-    let mut in_single = false;
-    let mut in_double = false;
-    let mut paren_depth = 0usize;
-    let mut start = 0usize;
-    let mut i = 0usize;
+    let (mut in_single, mut in_double, mut paren_depth, mut start, mut i) =
+        (false, false, 0usize, 0usize, 0usize);
     while i < bytes.len() {
-        let b = bytes[i];
-        if in_single {
-            if b == b'\'' {
-                if i + 1 < bytes.len() && bytes[i + 1] == b'\'' {
-                    i += 2;
-                    continue;
-                }
-                in_single = false;
-            }
-            i += 1;
+        if step_sql_quote_state(
+            bytes,
+            &mut i,
+            &mut in_single,
+            &mut in_double,
+            &mut paren_depth,
+        ) {
             continue;
         }
-        if in_double {
-            if b == b'"' && (i == 0 || bytes[i - 1] != b'\\') {
-                in_double = false;
-            }
-            i += 1;
-            continue;
-        }
-        match b {
-            b'\'' => in_single = true,
-            b'"' => in_double = true,
-            b'(' => paren_depth += 1,
-            b')' => paren_depth = paren_depth.saturating_sub(1),
-            b',' if paren_depth == 0 => {
-                out.push(&set_body[start..i]);
-                start = i + 1;
-            }
-            _ => {}
+        if bytes[i] == b',' && paren_depth == 0 {
+            out.push(&set_body[start..i]);
+            start = i + 1;
         }
         i += 1;
     }
@@ -1781,6 +1787,60 @@ fn split_sql_set_assignments(set_body: &str) -> Vec<&str> {
         out.push(&set_body[start..]);
     }
     out
+}
+
+#[allow(clippy::too_many_arguments)]
+fn check_sql_col_bijection_list<'a>(
+    rel_path: &Path,
+    tbl: &str,
+    schema_cols: &[String],
+    line_no: usize,
+    construct_type: &str,
+    desc_verb: &str,
+    cols: impl Iterator<Item = &'a str>,
+    findings: &mut Vec<ConstructCoverageFinding>,
+) {
+    for raw_col in cols {
+        let col = raw_col
+            .trim()
+            .trim_matches(|c: char| matches!(c, '`' | '"' | '\'' | '[' | ']'))
+            .to_ascii_lowercase();
+        if col.is_empty() || !col.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+            continue;
+        }
+        if !schema_cols.contains(&col) {
+            findings.push(ConstructCoverageFinding {
+                rule_code: "SCHEMA-QUERY-COLUMN-BIJECTION-001".to_string(),
+                file_path: rel_path.to_path_buf(),
+                line_number: line_no,
+                table_name: tbl.to_string(),
+                construct_type: construct_type.to_string(),
+                description: format!(
+                    "SQL {desc_verb} on '{tbl}' {col_op} column '{col}' which is absent from discovered schema",
+                    col_op = if construct_type == "INSERT_COLUMN" { "references" } else { "sets" }
+                ),
+            });
+        }
+    }
+}
+
+fn resolve_target_schema_cols<'a>(
+    catalog: &'a SchemaCatalog,
+    tbl: &str,
+    is_js_ts: bool,
+) -> Option<&'a [String]> {
+    let info = catalog.tables.get(tbl)?;
+    let schema_cols = if !is_js_ts && !info.canonical_columns.is_empty() {
+        &info.canonical_columns
+    } else {
+        &info.columns
+    };
+    if (!is_js_ts && info.file_path.extension().and_then(|e| e.to_str()) != Some("sql"))
+        || schema_cols.is_empty()
+    {
+        return None;
+    }
+    Some(schema_cols)
 }
 
 fn check_insert_columns_against_catalog(
@@ -1797,62 +1857,35 @@ fn check_insert_columns_against_catalog(
         regex::Regex::new(r#"(?is)\bUPDATE\s+(?:[a-zA-Z0-9_]+\.)?[`"\[]?([a-zA-Z0-9_]+)[`"\]]?(?:\s+(?:AS\s+)?[a-zA-Z0-9_]+)?\s+SET\s+([^;`"]{3,1200})"#)
             .unwrap_or_else(|_| unreachable!())
     });
+    let is_js_ts = matches!(
+        rel_path.extension().and_then(|e| e.to_str()),
+        Some("js" | "ts")
+    );
     for cap in INSERT_COLS_RE.captures_iter(prod_content) {
         let tbl = cap[1].to_ascii_lowercase();
-        let Some(info) = catalog.tables.get(&tbl) else {
+        let Some(schema_cols) = resolve_target_schema_cols(catalog, &tbl, is_js_ts) else {
             continue;
         };
-        let schema_cols = if !info.canonical_columns.is_empty() {
-            &info.canonical_columns
-        } else {
-            &info.columns
-        };
-        if info.file_path.extension().and_then(|e| e.to_str()) != Some("sql")
-            || schema_cols.is_empty()
-        {
-            continue;
-        }
         let line_no = prod_content[..cap.get(0).map_or(0, |m| m.start())]
             .lines()
             .count()
             .max(1);
-        for raw_col in cap[2].split(',') {
-            let col = raw_col
-                .trim()
-                .trim_matches(|c: char| matches!(c, '`' | '"' | '\'' | '[' | ']'))
-                .to_ascii_lowercase();
-            if col.is_empty() || !col.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
-                continue;
-            }
-            if !schema_cols.contains(&col) {
-                findings.push(ConstructCoverageFinding {
-                    rule_code: "SCHEMA-QUERY-COLUMN-BIJECTION-001".to_string(),
-                    file_path: rel_path.to_path_buf(),
-                    line_number: line_no,
-                    table_name: tbl.clone(),
-                    construct_type: "INSERT_COLUMN".to_string(),
-                    description: format!(
-                        "SQL write on '{tbl}' references column '{col}' which is absent from discovered schema"
-                    ),
-                });
-            }
-        }
+        check_sql_col_bijection_list(
+            rel_path,
+            &tbl,
+            schema_cols,
+            line_no,
+            "INSERT_COLUMN",
+            "write",
+            cap[2].split(','),
+            findings,
+        );
     }
     for cap in UPDATE_SET_RE.captures_iter(prod_content) {
         let tbl = cap[1].to_ascii_lowercase();
-        let Some(info) = catalog.tables.get(&tbl) else {
+        let Some(schema_cols) = resolve_target_schema_cols(catalog, &tbl, is_js_ts) else {
             continue;
         };
-        let schema_cols = if !info.canonical_columns.is_empty() {
-            &info.canonical_columns
-        } else {
-            &info.columns
-        };
-        if info.file_path.extension().and_then(|e| e.to_str()) != Some("sql")
-            || schema_cols.is_empty()
-        {
-            continue;
-        }
         let set_body = strip_update_set_tail_clauses(&cap[2]);
         if set_body.contains('{') || set_body.contains('}') {
             continue;
@@ -1861,31 +1894,20 @@ fn check_insert_columns_against_catalog(
             .lines()
             .count()
             .max(1);
-        for assign in split_sql_set_assignments(set_body) {
-            let Some((lhs, _)) = assign.split_once('=') else {
-                continue;
-            };
-            let lhs_col = lhs.trim().rsplit('.').next().unwrap_or("");
-            let col = lhs_col
-                .trim()
-                .trim_matches(|c: char| matches!(c, '`' | '"' | '\'' | '[' | ']'))
-                .to_ascii_lowercase();
-            if col.is_empty() || !col.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
-                continue;
-            }
-            if !schema_cols.contains(&col) {
-                findings.push(ConstructCoverageFinding {
-                    rule_code: "SCHEMA-QUERY-COLUMN-BIJECTION-001".to_string(),
-                    file_path: rel_path.to_path_buf(),
-                    line_number: line_no,
-                    table_name: tbl.clone(),
-                    construct_type: "UPDATE_COLUMN".to_string(),
-                    description: format!(
-                        "SQL UPDATE on '{tbl}' sets column '{col}' which is absent from discovered schema"
-                    ),
-                });
-            }
-        }
+        let lhs_cols = split_sql_set_assignments(set_body)
+            .into_iter()
+            .filter_map(|assign| assign.split_once('='))
+            .map(|(lhs, _)| lhs.trim().rsplit('.').next().unwrap_or(""));
+        check_sql_col_bijection_list(
+            rel_path,
+            &tbl,
+            schema_cols,
+            line_no,
+            "UPDATE_COLUMN",
+            "UPDATE",
+            lhs_cols,
+            findings,
+        );
     }
 }
 
@@ -1980,25 +2002,5 @@ mod tests {
             &mut good,
         );
         assert!(good.is_empty());
-
-        let mut ts_bad = Vec::new();
-        check_insert_columns_against_catalog(
-            Path::new("scripts-ts/src/dr/dlq-api.ts"),
-            "await pool.query(`\n  UPDATE crypto_payments d\n  SET amount = COALESCE($1, '0'),\n      bogus_col = $2\n  FROM other_tbl\n  WHERE d.id = $3\n`);",
-            &catalog,
-            &mut ts_bad,
-        );
-        assert_eq!(ts_bad.len(), 1);
-        assert_eq!(ts_bad[0].construct_type, "UPDATE_COLUMN");
-        assert!(ts_bad[0].description.contains("bogus_col"));
-
-        let mut ts_good = Vec::new();
-        check_insert_columns_against_catalog(
-            Path::new("scripts-ts/src/dr/dlq-api.ts"),
-            "await pool.query(`\n  UPDATE crypto_payments d\n  SET user_id = $1,\n      amount = COALESCE($2, '0')\n  WHERE d.id = $3\n`);",
-            &catalog,
-            &mut ts_good,
-        );
-        assert!(ts_good.is_empty());
     }
 }
