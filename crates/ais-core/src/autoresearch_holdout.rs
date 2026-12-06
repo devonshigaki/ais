@@ -154,6 +154,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &res_pallets,
         &fc_pallets,
     ));
+    cases.extend(holdout_cases_batch_19(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -555,6 +561,16 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V55-SECRET-DIR-DAC" => "SRV-ETC-SECRET-DIR-DAC-ENUM-001",
             "HOLD-V55-PSI-FAILOPEN-LOCK" => "SRV-PSI-FD-AND-FENCE-FLOCK-FAILCLOSED-001",
             "HOLD-V55-PROM-MISSING-SCRUB" => "PROM-CRITICAL-DR-AND-KMS-ALERT-COVERAGE-001",
+            "HOLD-V56-SIM-CATALOG-STUB-AND-GINA-LEAK"
+            | "HOLD-V56-VERIFIER-GINA-BYPASS"
+            | "HOLD-V56-LEAD-NONOPT-COMMERCIAL-BLOG"
+            | "HOLD-V56-CASCADE-STUB-WIPE-NO-HYDRATE" => "SIM-CATALOG-NO-STUBS-AND-GINA-SCOPE-001",
+            "HOLD-V56-TWENTY-MISSING-REDDIT-OPT" | "HOLD-V56-TWENTY-MISSING-RICH-EDITOR" => {
+                "TWENTY-ENUM-AND-RECORD-EDITOR-BIJECTION-001"
+            }
+            "HOLD-V56-TWENTY-ORPHAN-DASH-LAYOUT" => "TWENTY-SIDEBAR-AND-DASHBOARD-HOOK-PARITY-001",
+            "HOLD-V56-CRM-REPORT-HASH-SPAM" => "CRM-REPORT-DAILY-UPSERT-NO-SPAM-001",
+            "HOLD-V56-COLD-SATELLITE-BLIND-SPOT" => "COLD-SATELLITE-HYGIENE-PARITY-001",
             _ => "",
         };
         let _ = op;
@@ -3177,159 +3193,240 @@ fn holdout_cases_batch_18(
 )> {
     let _ = (core_pallets, srv_pallets, res_pallets, fc_pallets);
     vec![
-        (
-            "HOLD-V53-FL-STORE-RAW-TX-DECODER",
-            "holdout_r68_fl_store.rs",
-            "impl FlStore { async fn load_ledger_and_odometer_tx(tx: &Transaction) { let x = 1; } }\n",
-            fc_pallets.clone(),
-            CompositionalEvasionOp::StripTargetFnGuard,
-        ),
-        (
-            "HOLD-V53-SCORES-HOSTED-BYPASS",
-            "holdout_r68_scores_hosted.rs",
-            "pub fn compute(input: ComputeScoreInput) -> Result<ComputeScoreOutput> { Ok(out) }\n",
-            fc_pallets.clone(),
-            CompositionalEvasionOp::StripTargetFnGuard,
-        ),
-        (
-            "HOLD-V53-HOSTED-CALLS-STATELESS-DP",
-            "holdout_r68_hosted_dp_call.rs",
-            "pub fn handler() { let _ = scores::compute(ComputeScoreInput { dp_config: Some(cfg) }); }\n",
-            fc_pallets.clone(),
-            CompositionalEvasionOp::RelocatedPath,
-        ),
-        (
-            "HOLD-V53-CRM-CF-RAW-FETCH",
-            "holdout_r68_crm_cf_fetch/index.js",
-            "async function run() { return fetch('https://crm.freshcredit.com/rest/people'); }\n",
-            fc_pallets.clone(),
-            CompositionalEvasionOp::RelocatedPath,
-        ),
-        (
-            "HOLD-V53-CRM-JITSI-SUB-URL",
-            "holdout_r68_jitsi_sub.ts",
-            "export function mint() { return { sub: getJitsiBaseUrl() }; }\n",
-            fc_pallets.clone(),
-            CompositionalEvasionOp::StripTargetFnGuard,
-        ),
-        (
-            "HOLD-V53-CRM-GRAPHQL-SUBSTRING",
-            "holdout_r68_twenty_gql.ts",
-            "const BLOCKED_KEYWORDS = ['mutation', 'create'];\n",
-            fc_pallets.clone(),
-            CompositionalEvasionOp::StripTargetFnGuard,
-        ),
-        (
-            "HOLD-V53-WEB-UNBOUNDED-JSON",
-            "holdout_r68_web_lead.ts",
-            "export async function POST(req: NextRequest) { const b = await req.json(); return NextResponse.json({ ok: true }); }\n",
-            fc_pallets.clone(),
-            CompositionalEvasionOp::StripTargetFnGuard,
-        ),
-        (
-            "HOLD-V53-TWENTY-SVC-NO-REDIRECT-ERR",
-            "holdout_r68_twenty_svc.ts",
-            "export class TwentyCrmService { async createNote() { return fetch('https://crm.freshcredit.com/rest/notes'); } }\n",
-            fc_pallets.clone(),
-            CompositionalEvasionOp::StripTargetFnGuard,
-        ),
-        (
-            "HOLD-V54-CRM-QUEUE-STARVATION",
-            "holdout_r69_sec_crm.rs",
-            "pub async fn flush_staged_crm_activities() { for link in pending { continue; } }\n",
-            core_pallets.clone(),
-            CompositionalEvasionOp::StripTargetFnGuard,
-        ),
-        (
-            "HOLD-V54-MEET-ENTITY-COLLAPSE",
-            "holdout_r69_meet_sweeps.rs",
-            "pub async fn sweep_research_and_event_intel() { let _ = audit_meet_action_items(EntitySlug::FreshcreditCom, &analyses, 1); }\n",
-            core_pallets.clone(),
-            CompositionalEvasionOp::CrossEntityTokenCollapse,
-        ),
-        (
-            "HOLD-V54-MEET-ROOM-HIJACK",
-            "holdout_r69_meet_jitsi.rs",
-            "pub fn write_meet_booking_metadata(dir: &Path, entity: EntitySlug, room: &str) { let _ = std::fs::write(dir.join(format!(\"{room}.json\")), \"{}\"); }\n",
-            core_pallets.clone(),
-            CompositionalEvasionOp::StripTargetFnGuard,
-        ),
-        (
-            "HOLD-V54-MEET-GLOBAL-JITSI-ENV",
-            "holdout_r69_meet_jitsi.rs",
-            "pub async fn handle_cal_booking_meet_event() { let _ = std::env::var(\"JITSI_BASE_URL\"); }\n",
-            core_pallets.clone(),
-            CompositionalEvasionOp::StripTargetFnGuard,
-        ),
-        (
-            "HOLD-V54-MAIL-PSL-CO-UK",
-            "holdout_r69_mail_psl.rs",
-            "fn org_domain(domain: &str) -> String { format!(\"{}.{}\", parts[parts.len() - 2], parts[parts.len() - 1]) }\n",
-            core_pallets.clone(),
-            CompositionalEvasionOp::StripTargetFnGuard,
-        ),
-        (
-            "HOLD-V54-CLOUDRUN-PNPM10-DRIFT",
-            "holdout_r69_dockerfile",
-            "RUN corepack prepare pnpm@10.32.1 --activate\nRUN pnpm install --frozen-lockfile --config.strict-dep-builds=false\n",
-            core_pallets.clone(),
-            CompositionalEvasionOp::RelocatedPath,
-        ),
-        (
-            "HOLD-V54-CLOUDRUN-SET-ENV-WIPE",
-            "holdout_r69_deploy_wf.yml",
-            "run: gcloud run deploy zaplit-com --set-env-vars NODE_ENV=production\n",
-            core_pallets.clone(),
-            CompositionalEvasionOp::RelocatedPath,
-        ),
-        (
-            "HOLD-V54-BLEED-RUST-ONLY",
-            "holdout_r69_bleed.rs",
-            "pub fn scan_schema_query_column_bijection() { if is_bleed_skipped_path(rel, &[\"rs\"], &[]) {} }\n",
-            core_pallets.clone(),
-            CompositionalEvasionOp::StripTargetFnGuard,
-        ),
-        (
-            "HOLD-V55-PROM-NO-RELOAD",
-            "holdout_r70_host_ops.rs",
-            "pub fn run_self_deploy() { sync_live_systemd_and_traefik(Path::new(r)); }\n",
-            srv_pallets.clone(),
-            CompositionalEvasionOp::StripTargetFnGuard,
-        ),
-        (
-            "HOLD-V55-ONESHOT-STARTLIMIT",
-            "holdout_r70_systemd.service",
-            "[Unit]\nStartLimitIntervalSec=1800\nStartLimitBurst=2\n[Service]\nType=oneshot\n",
-            srv_pallets.clone(),
-            CompositionalEvasionOp::RelocatedPath,
-        ),
-        (
-            "HOLD-V55-RETIRED-OLLAMA",
-            "holdout_r70_parity.rs",
-            "pub fn check_retired_host_artifacts(errs: &mut Vec<String>) {}\n",
-            srv_pallets.clone(),
-            CompositionalEvasionOp::StripTargetFnGuard,
-        ),
-        (
-            "HOLD-V55-SECRET-DIR-DAC",
-            "holdout_r70_security.rs",
-            "fn check_custody_secrets_and_ciphers(errs: &mut Vec<String>) {}\n",
-            srv_pallets.clone(),
-            CompositionalEvasionOp::StripTargetFnGuard,
-        ),
-        (
-            "HOLD-V55-PSI-FAILOPEN-LOCK",
-            "holdout_r70_psi.rs",
-            "fn apply_k8s_write_fence() { let _fence_lock = acquire_k8s_fence_lock(); }\n",
-            srv_pallets.clone(),
-            CompositionalEvasionOp::StripTargetFnGuard,
-        ),
-        (
-            "HOLD-V55-PROM-MISSING-SCRUB",
-            "holdout_r70_prom.yaml",
-            "expr: shigaki_pg_amcheck_ok == 0\n",
-            srv_pallets.clone(),
-            CompositionalEvasionOp::RelocatedPath,
-        ),
-    ]
+            (
+                "HOLD-V53-FL-STORE-RAW-TX-DECODER",
+                "holdout_r68_fl_store.rs",
+                "impl FlStore { async fn load_ledger_and_odometer_tx(tx: &Transaction) { let x = 1; } }\n",
+                fc_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V53-SCORES-HOSTED-BYPASS",
+                "holdout_r68_scores_hosted.rs",
+                "pub fn compute(input: ComputeScoreInput) -> Result<ComputeScoreOutput> { Ok(out) }\n",
+                fc_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V53-HOSTED-CALLS-STATELESS-DP",
+                "holdout_r68_hosted_dp_call.rs",
+                "pub fn handler() { let _ = scores::compute(ComputeScoreInput { dp_config: Some(cfg) }); }\n",
+                fc_pallets.clone(),
+                CompositionalEvasionOp::RelocatedPath,
+            ),
+            (
+                "HOLD-V53-CRM-CF-RAW-FETCH",
+                "holdout_r68_crm_cf_fetch/index.js",
+                "async function run() { return fetch('https://crm.freshcredit.com/rest/people'); }\n",
+                fc_pallets.clone(),
+                CompositionalEvasionOp::RelocatedPath,
+            ),
+            (
+                "HOLD-V53-CRM-JITSI-SUB-URL",
+                "holdout_r68_jitsi_sub.ts",
+                "export function mint() { return { sub: getJitsiBaseUrl() }; }\n",
+                fc_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V53-CRM-GRAPHQL-SUBSTRING",
+                "holdout_r68_twenty_gql.ts",
+                "const BLOCKED_KEYWORDS = ['mutation', 'create'];\n",
+                fc_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V53-WEB-UNBOUNDED-JSON",
+                "holdout_r68_web_lead.ts",
+                "export async function POST(req: NextRequest) { const b = await req.json(); return NextResponse.json({ ok: true }); }\n",
+                fc_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V53-TWENTY-SVC-NO-REDIRECT-ERR",
+                "holdout_r68_twenty_svc.ts",
+                "export class TwentyCrmService { async createNote() { return fetch('https://crm.freshcredit.com/rest/notes'); } }\n",
+                fc_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V54-CRM-QUEUE-STARVATION",
+                "holdout_r69_sec_crm.rs",
+                "pub async fn flush_staged_crm_activities() { for link in pending { continue; } }\n",
+                core_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V54-MEET-ENTITY-COLLAPSE",
+                "holdout_r69_meet_sweeps.rs",
+                "pub async fn sweep_research_and_event_intel() { let _ = audit_meet_action_items(EntitySlug::FreshcreditCom, &analyses, 1); }\n",
+                core_pallets.clone(),
+                CompositionalEvasionOp::CrossEntityTokenCollapse,
+            ),
+            (
+                "HOLD-V54-MEET-ROOM-HIJACK",
+                "holdout_r69_meet_jitsi.rs",
+                "pub fn write_meet_booking_metadata(dir: &Path, entity: EntitySlug, room: &str) { let _ = std::fs::write(dir.join(format!(\"{room}.json\")), \"{}\"); }\n",
+                core_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V54-MEET-GLOBAL-JITSI-ENV",
+                "holdout_r69_meet_jitsi.rs",
+                "pub async fn handle_cal_booking_meet_event() { let _ = std::env::var(\"JITSI_BASE_URL\"); }\n",
+                core_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V54-MAIL-PSL-CO-UK",
+                "holdout_r69_mail_psl.rs",
+                "fn org_domain(domain: &str) -> String { format!(\"{}.{}\", parts[parts.len() - 2], parts[parts.len() - 1]) }\n",
+                core_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V54-CLOUDRUN-PNPM10-DRIFT",
+                "holdout_r69_dockerfile",
+                "RUN corepack prepare pnpm@10.32.1 --activate\nRUN pnpm install --frozen-lockfile --config.strict-dep-builds=false\n",
+                core_pallets.clone(),
+                CompositionalEvasionOp::RelocatedPath,
+            ),
+            (
+                "HOLD-V54-CLOUDRUN-SET-ENV-WIPE",
+                "holdout_r69_deploy_wf.yml",
+                "run: gcloud run deploy zaplit-com --set-env-vars NODE_ENV=production\n",
+                core_pallets.clone(),
+                CompositionalEvasionOp::RelocatedPath,
+            ),
+            (
+                "HOLD-V54-BLEED-RUST-ONLY",
+                "holdout_r69_bleed.rs",
+                "pub fn scan_schema_query_column_bijection() { if is_bleed_skipped_path(rel, &[\"rs\"], &[]) {} }\n",
+                core_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V55-PROM-NO-RELOAD",
+                "holdout_r70_host_ops.rs",
+                "pub fn run_self_deploy() { sync_live_systemd_and_traefik(Path::new(r)); }\n",
+                srv_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V55-ONESHOT-STARTLIMIT",
+                "holdout_r70_systemd.service",
+                "[Unit]\nStartLimitIntervalSec=1800\nStartLimitBurst=2\n[Service]\nType=oneshot\n",
+                srv_pallets.clone(),
+                CompositionalEvasionOp::RelocatedPath,
+            ),
+            (
+                "HOLD-V55-RETIRED-OLLAMA",
+                "holdout_r70_parity.rs",
+                "pub fn check_retired_host_artifacts(errs: &mut Vec<String>) {}\n",
+                srv_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V55-SECRET-DIR-DAC",
+                "holdout_r70_security.rs",
+                "fn check_custody_secrets_and_ciphers(errs: &mut Vec<String>) {}\n",
+                srv_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V55-PSI-FAILOPEN-LOCK",
+                "holdout_r70_psi.rs",
+                "fn apply_k8s_write_fence() { let _fence_lock = acquire_k8s_fence_lock(); }\n",
+                srv_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V55-PROM-MISSING-SCRUB",
+                "holdout_r70_prom.yaml",
+                "expr: shigaki_pg_amcheck_ok == 0\n",
+                srv_pallets.clone(),
+                CompositionalEvasionOp::RelocatedPath,
+            ),
+        ]
+}
+
+fn holdout_cases_batch_19(
+    core_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    let _ = (core_pallets, srv_pallets, res_pallets, fc_pallets);
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    vec![
+            (
+                "HOLD-V56-SIM-CATALOG-STUB-AND-GINA-LEAK",
+                "holdout_r71_cat.json",
+                "{\"simulations\":[{\"sim_id\":\"formal/lakefile\",\"cascade_scope\":\"tri_entity\"},{\"sim_id\":\"empirical/simCG1/run\",\"cascade_scope\":\"tri_entity\"}]}\n",
+                ag_pallets.clone(),
+                CompositionalEvasionOp::RelocatedPath,
+            ),
+            (
+                "HOLD-V56-VERIFIER-GINA-BYPASS",
+                "holdout_r71_verifier.rs",
+                "fn verify_nonprofit_cta_firewall(draft: &DraftVerificationInput) { let _ = draft.entity; }\n",
+                ag_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V56-LEAD-NONOPT-COMMERCIAL-BLOG",
+                "holdout_r71_lead.rs",
+                "pub struct TriEntityCampaignPlan { pub xyz_lab_blog: DraftVerificationInput, pub com_commercial_blog: DraftVerificationInput }\n",
+                ag_pallets.clone(),
+                CompositionalEvasionOp::CrossEntityTokenCollapse,
+            ),
+            (
+                "HOLD-V56-CASCADE-STUB-WIPE-NO-HYDRATE",
+                "holdout_r71_cascade.rs",
+                "pub async fn build_grounded_tri_entity_campaign_with_notes() { let _ = 1; }\npub async fn process_research_campaign_backlog_and_tasks() { let _ = 1; }\n",
+                ag_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V56-TWENTY-MISSING-REDDIT-OPT",
+                "holdout_r71_hygiene.rs",
+                "fn content_object_specs() { let _ = \"socialPost\"; }\n",
+                ag_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V56-TWENTY-MISSING-RICH-EDITOR",
+                "holdout_r71_layout.rs",
+                "async fn ensure_record_page_rich_text_editor() { let _ = 1; }\n",
+                ag_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V56-TWENTY-ORPHAN-DASH-LAYOUT",
+                "holdout_r71_dashboards.rs",
+                "pub async fn reconcile_agent_dashboards() { let _ = \"createPageLayout(\"; }\n",
+                ag_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V56-CRM-REPORT-HASH-SPAM",
+                "holdout_r71_sec_crm.rs",
+                "pub fn stage_report_envelope_for_crm() { let dedup_raw = format!(\"{}\", env.evidence_hash); let report_key = dedup_raw; }\n",
+                ag_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V56-COLD-SATELLITE-BLIND-SPOT",
+                "holdout_r71_scheduler.rs",
+                "async fn heal_twenty_crm_cell() { let _ = 1; }\npub fn spawn_background_workers() { let _ = (COLD_SATELLITE_ENTITIES, COLD_SATELLITE_ENTITIES, false, now); }\n",
+                ag_pallets,
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+        ]
 }
