@@ -102,10 +102,18 @@ fn check_rust_r79(file: &Path, prod: &str, findings: &mut Vec<Finding>) {
         ));
     }
 
-    let fail_open_stdin = (compact.contains("write_child_stdin_checked(")
-        && compact.contains(").is_ok(){"))
-        || (prod.contains("\"curl\"") && prod.contains("\"-K\"") && prod.contains("\"-\""));
-    if fail_open_stdin {
+    let has_fail_open_stdin = compact
+        .split("write_child_stdin_checked(")
+        .skip(1)
+        .any(|tail| {
+            let stmt = tail.split(';').next().unwrap_or("");
+            stmt.contains(").is_ok(){")
+        });
+    let has_curl_k_stdin = compact.split("Command::new(\"curl\")").skip(1).any(|tail| {
+        let stmt = tail.split(';').next().unwrap_or("");
+        stmt.contains("\"-K\"") && stmt.contains("\"-\"")
+    });
+    if has_fail_open_stdin || has_curl_k_stdin {
         findings.push(make_finding(
             "VERIFY-STDIN-CHECKED-FAIL-CLOSED-001",
             Severity::Critical,
