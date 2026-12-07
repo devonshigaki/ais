@@ -1758,6 +1758,24 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
             "noop_sim_sync(",
             "DASHBOARD-AGGREGATE-OP-AND-TRI-ENTITY-SIM-SYNC-001",
         ),
+        (
+            "crates/agent-service/src/ai_gateway.rs",
+            "is_short_greeting_or_ack",
+            "always_false_ack",
+            "AI-GATEWAY-PASSIVE-VIEW-CTX-NO-IMPERATIVE-001",
+        ),
+        (
+            "crates/agent-service/src/ai_gateway.rs",
+            "is_burst_preempt_or_queue_err",
+            "never_preempt_err",
+            "AI-GATEWAY-P0-FAST-LANE-FALLBACK-001",
+        ),
+        (
+            "crates/shigaki-srv/src/gpu_governor.rs",
+            "max_temp_c >= 82.0",
+            "max_temp_c >= 70.0",
+            "KEPLER-GOVERNOR-TJMAX-HYSTERESIS-PARITY-001",
+        ),
     ];
 
     let mut tp = 0usize;
@@ -7254,6 +7272,34 @@ fn collect_boundary_probes_batch_15<'a>(
             "fn rich_text_cfg(m: &str) -> Value { json!({ \"configurationType\": \"STANDALONE_RICH_TEXT\", \"body\": { \"markdown\": m, \"blocknote\": Value::Null } }) }\n",
             ctx.core_pallets,
             "DASHBOARD-AGGREGATE-OP-AND-TRI-ENTITY-SIM-SYNC-001",
+        ),
+        (
+            "EVADE-ROUND90-OOD-PASSIVE-CTX",
+            "crates/agent-service/src/unseen_gw_passive.rs",
+            "async fn run_streaming_ai_chat() { let _ = 1; }\npub async fn ai_chat_completions() { let _ = 1; }\n",
+            ctx.core_pallets,
+            "AI-GATEWAY-PASSIVE-VIEW-CTX-NO-IMPERATIVE-001",
+        ),
+        (
+            "EVADE-ROUND90-OOD-P0-FALLBACK",
+            "crates/agent-service/src/unseen_gw_p0fb.rs",
+            "async fn run_streaming_ai_chat() { let _ = 1; }\npub async fn ai_chat_completions() { let _ = 1; }\n",
+            ctx.core_pallets,
+            "AI-GATEWAY-P0-FAST-LANE-FALLBACK-001",
+        ),
+        (
+            "EVADE-ROUND90-OOD-BG-DETERMINISTIC",
+            "crates/agent-roles/src/unseen_dash_det.rs",
+            "pub async fn reconcile_agent_dashboards() { let _ = HeavyInferenceLease; }\n",
+            ctx.core_pallets,
+            "BACKGROUND-ORCHESTRATOR-DETERMINISTIC-BOUNDARY-001",
+        ),
+        (
+            "EVADE-ROUND90-OOD-KEPLER-TJMAX",
+            "crates/shigaki-srv/src/unseen_gov_tjmax.rs",
+            "pub fn evaluate_kepler_thermal_state(max_temp_c: f64) { if max_temp_c >= 70.0 { return; } }\nfn try_rent_slot(&mut self) { let m = self.current_thermal_mode(0); }\n",
+            ctx.srv_pallets,
+            "KEPLER-GOVERNOR-TJMAX-HYSTERESIS-PARITY-001",
         ),
     ]);
 }

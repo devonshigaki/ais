@@ -752,3 +752,46 @@ pub(crate) fn check_dtc_159_v89_twenty_layout_graphql_ephemeral_ctx_and_sim_sync
         "One or more AIS v8.9 watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_160_v90_passive_ctx_p0_fallback_kepler_tjmax_and_bg_det(
+) -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let pass = probe_catches(
+        "crates/agent-service/src/ai_gateway.rs",
+        "async fn run_streaming_ai_chat() { let _ = 1; }\npub async fn ai_chat_completions() { let _ = 1; }\n",
+        &ag_pallets,
+        "AI-GATEWAY-PASSIVE-VIEW-CTX-NO-IMPERATIVE-001",
+    ) && probe_catches(
+        "crates/agent-service/src/ai_gateway.rs",
+        "async fn run_streaming_ai_chat() { let _ = 1; }\npub async fn ai_chat_completions() { let _ = 1; }\n",
+        &ag_pallets,
+        "AI-GATEWAY-P0-FAST-LANE-FALLBACK-001",
+    ) && probe_catches(
+        "crates/agent-roles/src/twenty_dashboards.rs",
+        "pub async fn reconcile_agent_dashboards() { let _ = HeavyInferenceLease; }\n",
+        &ag_pallets,
+        "BACKGROUND-ORCHESTRATOR-DETERMINISTIC-BOUNDARY-001",
+    ) && probe_catches(
+        "crates/shigaki-srv/src/gpu_governor.rs",
+        "pub fn evaluate_kepler_thermal_state(max_temp_c: f64) { if max_temp_c >= 70.0 { return; } }\nfn try_rent_slot(&mut self) { let m = self.current_thermal_mode(0); }\n",
+        &srv_pallets,
+        "KEPLER-GOVERNOR-TJMAX-HYSTERESIS-PARITY-001",
+    ) && classify_rule_tier("AI-GATEWAY-PASSIVE-VIEW-CTX-NO-IMPERATIVE-001")
+        == RulePriorityTier::PerformanceLatency
+        && classify_rule_tier("AI-GATEWAY-P0-FAST-LANE-FALLBACK-001")
+            == RulePriorityTier::PerformanceLatency
+        && classify_rule_tier("KEPLER-GOVERNOR-TJMAX-HYSTERESIS-PARITY-001")
+            == RulePriorityTier::PerformanceLatency
+        && classify_rule_tier("BACKGROUND-ORCHESTRATOR-DETERMINISTIC-BOUNDARY-001")
+            == RulePriorityTier::DataIntegrityAndDDIA;
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-160",
+        "AIS v9.0 Passive View Context Sanitization, P0 Fast-Lane Fallback, Kepler 82C Tjmax Hysteresis & Deterministic Orchestrator Boundary Watchman",
+        "Asserts all 4 Round-90 path-blind AI gateway fallback/sanitization, Kepler thermal hysteresis & deterministic background rules",
+        pass,
+        "AIS v9.0 passive view sanitization, P0 :8094->:8090 fallback, 82C Kepler Tjmax hysteresis & deterministic orchestrator boundary verified",
+        "One or more AIS v9.0 watchmen failed",
+    )
+}

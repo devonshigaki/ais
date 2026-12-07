@@ -519,6 +519,9 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("EDGE-WORKER-SSE-")
         || rule_code.starts_with("KV-CACHE-")
         || rule_code.starts_with("AI-GATEWAY-EPHEMERAL-")
+        || rule_code.starts_with("AI-GATEWAY-PASSIVE-")
+        || rule_code.starts_with("AI-GATEWAY-P0-")
+        || rule_code.starts_with("KEPLER-GOVERNOR-")
         || rule_code == "AI-GATEWAY-LIVE-SSE-TOKEN-STREAM-001"
     {
         RulePriorityTier::PerformanceLatency
@@ -577,6 +580,7 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("PROM-CADVISOR-")
         || rule_code.starts_with("TWENTY-GRAPHQL-")
         || rule_code.starts_with("DASHBOARD-")
+        || rule_code.starts_with("BACKGROUND-ORCHESTRATOR-")
         || rule_code.starts_with("SOCIAL-")
         || rule_code.starts_with("SUPPORT-")
         || rule_code.starts_with("BILLING-")
@@ -1246,6 +1250,10 @@ mod tests {
             "TWENTY-GRAPHQL-LAYOUT-SCHEMA-PARITY-001",
             "AI-GATEWAY-EPHEMERAL-BROWSING-CONTEXT-TAIL-001",
             "DASHBOARD-AGGREGATE-OP-AND-TRI-ENTITY-SIM-SYNC-001",
+            "AI-GATEWAY-PASSIVE-VIEW-CTX-NO-IMPERATIVE-001",
+            "AI-GATEWAY-P0-FAST-LANE-FALLBACK-001",
+            "KEPLER-GOVERNOR-TJMAX-HYSTERESIS-PARITY-001",
+            "BACKGROUND-ORCHESTRATOR-DETERMINISTIC-BOUNDARY-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),
