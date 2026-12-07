@@ -526,7 +526,7 @@ fn eval_clean_corpus() -> (usize, usize) {
         ),
         (
             "apps/service/crm/src/logic-functions/src/logic-functions/twenty-graphql.logic-function.ts",
-            "const ALLOWED_ROOT_QUERY_FIELDS = new Set(['people']); const BLOCKED_GRAPHQL_SEGMENTS = new Set(['mutation', '__schema']); const MAX_GRAPHQL_DEPTH = 6; export function isReadOnlyGraphqlQuery(q: string) { const ast = parse(q, { noLocation: true, maxTokens: 500 }); return !!ast && !BLOCKED_GRAPHQL_SEGMENTS.has(q); }\n",
+            "const ALLOWED_ROOT_QUERY_FIELDS = new Set(['people']); const BLOCKED_GRAPHQL_SEGMENTS = new Set(['mutation', '__schema']); const ALLOWED_GRAPHQL_DIRECTIVES = new Set(['include', 'skip']); const MAX_GRAPHQL_DEPTH = 6; export function isReadOnlyGraphqlQuery(q: string) { const ast = parse(q, { noLocation: true, maxTokens: 500 }); const visiting = new Set(); return !!ast && Kind.FRAGMENT_SPREAD !== '' && !BLOCKED_GRAPHQL_SEGMENTS.has(q) && ALLOWED_GRAPHQL_DIRECTIVES.has('include'); }\n",
             &all_pallets,
         ),
         (
@@ -1289,6 +1289,42 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
             "|| rule_code.starts_with(\"X402-\")",
             "// x402 unmapped",
             "AIS-RECONCILER-SOURCE-TOTALITY-002",
+        ),
+        (
+            "crates/fl/store/src/lib.rs",
+            "PRAGMA wal_autocheckpoint = 0;",
+            "// no autocheckpoint pragma",
+            "FL-STORE-PRAGMA-STRICT-AND-WAL-GUARD-001",
+        ),
+        (
+            "crates/fl/store/src/schema.rs",
+            "delta <= 1e-5",
+            "delta <= 1.0",
+            "FL-STORE-PRAGMA-STRICT-AND-WAL-GUARD-001",
+        ),
+        (
+            "apps/product/engine/src/repositories/data_plane.rs",
+            "chunks(200)",
+            "chunks_removed(200); let _ = vec![\"(?, ?, ?)\"; 2].join(\", \")",
+            "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
+        ),
+        (
+            "apps/service/crm/src/logic-functions/src/logic-functions/twenty-graphql.logic-function.ts",
+            "FRAGMENT_SPREAD",
+            "INLINE_ONLY_NO_SPREAD",
+            "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
+        ),
+        (
+            "apps/product/app/static/js/dashboard-notifications.js",
+            "WHERE user_id = ?",
+            "",
+            "JS-SQL-MULTI-TENANT-UPDATE-WHERE-001",
+        ),
+        (
+            "xtask/src/workspace_validator.rs",
+            "vitest",
+            "noop_runner",
+            "POLYGLOT-TEST-GATE-PARITY-001",
         ),
         (
             "infra/gcp-promoter/Dockerfile",
@@ -6759,6 +6795,77 @@ fn collect_boundary_probes_batch_15<'a>(
             ctx.srv_pallets,
             "TOKIO-HEALER-AND-SHEDDER-SPAWN-BLOCKING-001",
         ),
+        (
+            "EVADE-ROUND79-USER-ROOT-CAP-SETUID-DROP",
+            "relocated/r79/wal-stream-push.service",
+            "[Service]\nUser=root\nNoNewPrivileges=yes\nLockPersonality=yes\n",
+            ctx.srv_pallets,
+            "SYSTEMD-NO-EXPLICIT-USER-ROOT-WITH-SECCOMP-001",
+        ),
+        (
+            "EVADE-ROUND79-PROM-ONESHOT-ALIASING",
+            "relocated/r79/09-prometheus.yaml",
+            "- alert: SystemdUnitFailed\n  expr: node_systemd_unit_state{state=\"failed\"} == 1\n",
+            ctx.srv_pallets,
+            "PROM-ONESHOT-FAILED-NYQUIST-WINDOW-001",
+        ),
+        (
+            "EVADE-ROUND79-TLS-SHELL-NO-HOSTNAME",
+            "relocated/r79/verify/security.rs",
+            "fn chk() { let _ = Command::new(\"sh\").args([\"-c\", \"openssl s_client -connect x:443\"]); }\n",
+            ctx.srv_pallets,
+            "TLS-VERIFY-HOSTNAME-AND-NO-SHELL-PIPE-001",
+        ),
+        (
+            "EVADE-ROUND79-STDIN-FAIL-OPEN",
+            "relocated/r79/verify/security.rs",
+            "fn chk() { if write_child_stdin_checked(&mut c, b\"x\", \"y\").is_ok() {} }\n",
+            ctx.srv_pallets,
+            "VERIFY-STDIN-CHECKED-FAIL-CLOSED-001",
+        ),
+        (
+            "EVADE-ROUND79-SH-OUT-WRAPPER",
+            "relocated/r79/ops_mod.rs",
+            "pub(crate) fn sh_out(cmd: &str) -> String { String::new() }\n",
+            ctx.srv_pallets,
+            "SRV-ZERO-SH-OUT-WRAPPER-001",
+        ),
+        // Round-78 path-blind OOD evasion probes (realistic unseen domain paths, zero holdout_ tags)
+        (
+            "EVADE-ROUND78-OOD-SQL-UNBOUNDED-VALUES",
+            "apps/product/engine/src/repositories/unseen_cohort.rs",
+            "pub async fn write_many(ids: &[String]) { let q = vec![\"(?, ?, ?)\"; ids.len()].join(\", \"); let _ = q; }\n",
+            ctx.fc_pallets,
+            "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
+        ),
+        (
+            "EVADE-ROUND78-OOD-DP-STRICT-NO-FINITE-CHECK",
+            "apps/product/engine/src/repositories/unseen_dp_schema.rs",
+            "pub async fn ensure_tbl(c: &libsql::Connection) { let _ = c.execute(\"CREATE TABLE IF NOT EXISTS data_plane_tenant_privacy_budget (tenant_did TEXT PRIMARY KEY, spent_epsilon REAL NOT NULL) STRICT\", ()).await; }\n",
+            ctx.fc_pallets,
+            "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
+        ),
+        (
+            "EVADE-ROUND78-OOD-GRAPHQL-FRAGMENT-BOMB",
+            "apps/service/crm/src/logic-functions/src/logic-functions/unseen-gql.ts",
+            "export function isReadOnlyGraphqlQuery(q: string) { const ast = parse(q, { noLocation: true, maxTokens: 500 }); return !!ast; }\n",
+            ctx.fc_pallets,
+            "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
+        ),
+        (
+            "EVADE-ROUND78-OOD-JS-UNSCOPED-PREFS-UPDATE",
+            "apps/product/app/static/js/unseen-prefs.js",
+            "async function savePref() { await window.FreshCreditDB.execute('UPDATE user_preferences SET plaid_connection_skipped = 1'); }\n",
+            ctx.fc_pallets,
+            "JS-SQL-MULTI-TENANT-UPDATE-WHERE-001",
+        ),
+        (
+            "EVADE-ROUND78-OOD-PNPM10-ONLYBUILTDEPS",
+            "apps/product/website/pnpm-workspace.yaml",
+            "onlyBuiltDependencies:\n  - esbuild\n",
+            ctx.fc_pallets,
+            "POLYGLOT-TEST-GATE-PARITY-001",
+        ),
     ]);
 }
 
@@ -7698,6 +7805,190 @@ mod tests {
                 Path::new(rel),
                 &sabotaged,
                 &ag_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live cross-workspace subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_freshcredit_subtractive_autoresearch_power_r78() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let fc_root = dev_root.join("freshcredit");
+        if !fc_root.join("migrations/unified_schema.sql").is_file() {
+            return;
+        }
+        let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+        let live_cases = [
+            (
+                "apps/product/engine/src/repositories/data_plane.rs",
+                "chunks(200)",
+                "chunks_removed(200); let _ = vec![\"(?, ?, ?)\"; 2].join(\", \")",
+                "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
+            ),
+            (
+                "migrations/unified_schema.sql",
+                "BEFORE INSERT ON data_plane_tenant_privacy_budget",
+                "BEFORE NOOP ON data_plane_tenant_privacy_budget",
+                "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
+            ),
+            (
+                "apps/service/crm/src/logic-functions/src/logic-functions/twenty-graphql.logic-function.ts",
+                "FRAGMENT_SPREAD",
+                "INLINE_ONLY_NO_SPREAD",
+                "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
+            ),
+            (
+                "apps/product/app/static/js/dashboard-notifications.js",
+                "WHERE user_id = ?",
+                "",
+                "JS-SQL-MULTI-TENANT-UPDATE-WHERE-001",
+            ),
+            (
+                "apps/product/app/static/js/user-profile-service.js",
+                "WHERE user_id = ?",
+                "",
+                "JS-SQL-MULTI-TENANT-UPDATE-WHERE-001",
+            ),
+            (
+                "apps/product/website/pnpm-workspace.yaml",
+                "allowBuilds:",
+                "onlyBuiltDependencies:",
+                "POLYGLOT-TEST-GATE-PARITY-001",
+            ),
+            (
+                "xtask/src/workspace_validator.rs",
+                "vitest",
+                "noop_runner",
+                "POLYGLOT-TEST-GATE-PARITY-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(fc_root.join(rel)).expect("read live freshcredit file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &fc_root,
+                Path::new(rel),
+                &live_src,
+                &fc_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &fc_root,
+                Path::new(rel),
+                &sabotaged,
+                &fc_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live freshcredit subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_cross_workspace_subtractive_autoresearch_power_r75_r79() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        if !srv_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let live_cases = [
+            (
+                "infra/mail/docker-compose.mail.yml",
+                "name: sovereign-mail",
+                "# name removed",
+                "DOCKER-COMPOSE-EXPLICIT-PROJECT-NAME-001",
+            ),
+            (
+                "infra/k8s/04-entity-satellites.yaml",
+                "mountPath: /var/lib/postgresql/data",
+                "mountPath: /tmp/unused",
+                "K8S-OCI-IMAGE-VOLUME-MOUNT-TOTALITY-001",
+            ),
+            (
+                "crates/shigaki-srv/src/dr/verify.rs",
+                "\"--security-opt=no-new-privileges:true\"",
+                "\"--network=none\"",
+                "DR-CHAOS-SANDBOX-RAM-MOUNT-AND-RAII-001",
+            ),
+            (
+                "crates/shigaki-srv/src/disk_healer.rs",
+                "tokio::task::spawn_blocking",
+                "std::convert::identity",
+                "TOKIO-HEALER-AND-SHEDDER-SPAWN-BLOCKING-001",
+            ),
+            (
+                "infra/systemd/wal-stream-push.service",
+                "Type=oneshot",
+                "Type=oneshot\nUser=root",
+                "SYSTEMD-NO-EXPLICIT-USER-ROOT-WITH-SECCOMP-001",
+            ),
+            (
+                "infra/systemd/unified-dr.service",
+                "LockPersonality=yes",
+                "# removed",
+                "SYSTEMD-TIMER-AND-PERIPHERAL-SANDBOX-001",
+            ),
+            (
+                "infra/k8s/09-prometheus.yaml",
+                "avg_over_time(node_systemd_unit_state{state=\"failed\"}[1m]) >= 0.5",
+                "node_systemd_unit_state{state=\"failed\"} == 1",
+                "PROM-ONESHOT-FAILED-NYQUIST-WINDOW-001",
+            ),
+            (
+                "crates/shigaki-srv/src/verify/mod.rs",
+                "\"-verify_return_error\"",
+                "\"-quiet\"",
+                "TLS-VERIFY-HOSTNAME-AND-NO-SHELL-PIPE-001",
+            ),
+            (
+                "crates/shigaki-srv/src/verify/security.rs",
+                "match crate::ops::write_child_stdin_checked(\n                    &mut child,\n                    tok_line.as_bytes(),\n                    \"vault token lookup\",\n                )",
+                "if write_child_stdin_checked(&mut child, tok_line.as_bytes(), \"vault token lookup\").is_ok() {",
+                "VERIFY-STDIN-CHECKED-FAIL-CLOSED-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(srv_root.join(rel)).expect("read live shigaki-srv file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &live_src,
+                &srv_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &sabotaged,
+                &srv_pallets,
             );
             assert!(
                 hits.iter().any(|f| f.rule_code == expected_rule),

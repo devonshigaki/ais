@@ -1,24 +1,11 @@
-use super::{
-    extract_all_rust_fn_spans, make_finding, should_skip_round_rule_path,
-    strip_rust_tests_and_comments,
-};
+use super::{extract_all_rust_fn_spans, make_finding, RoundScanCtx};
 use crate::findings::{Finding, Severity};
 use crate::pallets::PalletKind;
-use std::collections::BTreeSet;
 use std::path::Path;
 
-pub(super) fn check_round71_rules(
-    file: &Path,
-    rel_str: &str,
-    content: &str,
-    pallets: &BTreeSet<PalletKind>,
-    findings: &mut Vec<Finding>,
-) {
-    let norm = rel_str.replace('\\', "/");
-    if should_skip_round_rule_path(&norm) {
-        return;
-    }
-    let is_agents = pallets.contains(&PalletKind::Agents)
+pub(super) fn check_round71_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
+    let norm = ctx.norm.as_str();
+    let is_agents = ctx.pallets.contains(&PalletKind::Agents)
         || norm.starts_with("relocated/")
         || norm.starts_with("holdout_");
     if !is_agents && !norm.ends_with("research_simulations_catalog.json") {
@@ -26,19 +13,18 @@ pub(super) fn check_round71_rules(
     }
     if norm.ends_with("data/research_simulations_catalog.json") || norm.contains("holdout_r71_cat")
     {
-        check_sim_catalog_r71(file, content, findings);
+        check_sim_catalog_r71(ctx.file, ctx.raw, findings);
         return;
     }
-    if !norm.ends_with(".rs") {
+    let Some(prod) = ctx.rust_prod.as_deref() else {
         return;
-    }
-    let prod = strip_rust_tests_and_comments(content);
-    check_sim_gina_r71(file, &norm, &prod, findings);
-    check_sim_cascade_r71(file, &norm, &prod, findings);
-    check_twenty_layout_r71(file, &norm, &prod, findings);
-    check_twenty_dashboards_r71(file, &norm, &prod, findings);
-    check_report_upsert_r71(file, &norm, &prod, findings);
-    check_cold_sat_r71(file, &norm, &prod, findings);
+    };
+    check_sim_gina_r71(ctx.file, norm, prod, findings);
+    check_sim_cascade_r71(ctx.file, norm, prod, findings);
+    check_twenty_layout_r71(ctx.file, norm, prod, findings);
+    check_twenty_dashboards_r71(ctx.file, norm, prod, findings);
+    check_report_upsert_r71(ctx.file, norm, prod, findings);
+    check_cold_sat_r71(ctx.file, norm, prod, findings);
 }
 
 fn check_sim_catalog_r71(file: &Path, content: &str, findings: &mut Vec<Finding>) {

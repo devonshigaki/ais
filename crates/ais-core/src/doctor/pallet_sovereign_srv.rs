@@ -2150,3 +2150,60 @@ pub(super) fn check_dtc_srv_049() -> DiagnosticTroubleCode {
         "One or more Round-77 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_050() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let root_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/systemd/wal-stream-push.service"),
+        "[Service]\nUser=root\nNoNewPrivileges=yes\nLockPersonality=yes\n",
+        &srv_pallets,
+    );
+    let prom_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/09-prometheus.yaml"),
+        "- alert: SystemdUnitFailed\n  expr: node_systemd_unit_state{state=\"failed\"} == 1\n",
+        &srv_pallets,
+    );
+    let tls_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/verify/security.rs"),
+        "fn chk() { let _ = Command::new(\"sh\").args([\"-c\", \"openssl s_client -connect x:443\"]); }\n",
+        &srv_pallets,
+    );
+    let stdin_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/verify/security.rs"),
+        "fn chk() { if write_child_stdin_checked(&mut c, b\"x\", \"y\").is_ok() {} }\n",
+        &srv_pallets,
+    );
+    let sh_out_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/mod.rs"),
+        "pub(crate) fn sh_out(cmd: &str) -> String { String::new() }\n",
+        &srv_pallets,
+    );
+    let pass = root_bad
+        .iter()
+        .any(|f| f.rule_code == "SYSTEMD-NO-EXPLICIT-USER-ROOT-WITH-SECCOMP-001")
+        && prom_bad
+            .iter()
+            .any(|f| f.rule_code == "PROM-ONESHOT-FAILED-NYQUIST-WINDOW-001")
+        && tls_bad
+            .iter()
+            .any(|f| f.rule_code == "TLS-VERIFY-HOSTNAME-AND-NO-SHELL-PIPE-001")
+        && stdin_bad
+            .iter()
+            .any(|f| f.rule_code == "VERIFY-STDIN-CHECKED-FAIL-CLOSED-001")
+        && sh_out_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-ZERO-SH-OUT-WRAPPER-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-050",
+        "[sovereign-srv] Systemd CAP_SETUID Preservation, PromQL Nyquist Alerting, Fail-Closed TLS/Stdin & Zero sh_out Watchman",
+        "Asserts SYSTEMD-NO-EXPLICIT-USER-ROOT-WITH-SECCOMP-001, PROM-ONESHOT-FAILED-NYQUIST-WINDOW-001, TLS-VERIFY-HOSTNAME-AND-NO-SHELL-PIPE-001, VERIFY-STDIN-CHECKED-FAIL-CLOSED-001 & SRV-ZERO-SH-OUT-WRAPPER-001",
+        pass,
+        "All Round-79 SovereignSrv CAP_SETUID/PromQL-Nyquist/fail-closed-TLS-stdin/zero-sh_out watchmen verified",
+        "One or more Round-79 SovereignSrv watchmen blind",
+    )
+}

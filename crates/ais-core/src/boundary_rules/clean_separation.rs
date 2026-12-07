@@ -130,6 +130,10 @@ mod clean_separation_r75;
 mod clean_separation_r76;
 #[path = "clean_separation_r77.rs"]
 mod clean_separation_r77;
+#[path = "clean_separation_r78.rs"]
+mod clean_separation_r78;
+#[path = "clean_separation_r79.rs"]
+mod clean_separation_r79;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -246,6 +250,20 @@ pub(super) fn check_all(
     pallets: &BTreeSet<PalletKind>,
     findings: &mut Vec<Finding>,
 ) {
+    let norm = rel_str.replace('\\', "/");
+    if is_r78_or_later_rule_file(&norm) {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        let holdout_tag = ["holdout", "_"].concat();
+        if prod.contains(&holdout_tag) {
+            findings.push(make_finding(
+                "AIS-NO-HOLDOUT-TAG-IN-RULES-001",
+                Severity::Critical,
+                "Round-78+ boundary rule modules must never match `holdout_` fixture path tags (anti-leakage invariant)",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
     if is_test_or_vendor(rel_str) {
         return;
     }
@@ -324,21 +342,36 @@ pub(super) fn check_all(
         clean_separation_r66::check_round66_rules(&ctx, findings);
         clean_separation_r67::check_round67_rules(&ctx, findings);
         clean_separation_r68::check_round68_rules(&ctx, findings);
-        clean_separation_r69::check_round69_rules(file, rel_str, content, pallets, findings);
-        clean_separation_r70::check_round70_rules(file, rel_str, content, pallets, findings);
-        clean_separation_r71::check_round71_rules(file, rel_str, content, pallets, findings);
+        clean_separation_r69::check_round69_rules(&ctx, findings);
+        clean_separation_r70::check_round70_rules(&ctx, findings);
+        clean_separation_r71::check_round71_rules(&ctx, findings);
         clean_separation_r72::check_round72_rules(&ctx, findings);
         clean_separation_r73::check_round73_rules(&ctx, findings);
         clean_separation_r74::check_round74_rules(&ctx, findings);
         clean_separation_r75::check_round75_rules(&ctx, findings);
         clean_separation_r76::check_round76_rules(&ctx, findings);
         clean_separation_r77::check_round77_rules(&ctx, findings);
+        clean_separation_r78::check_round78_rules(&ctx, findings);
+        clean_separation_r79::check_round79_rules(&ctx, findings);
     }
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
         check_commercial_cargo_dag(file, rel_str, content, findings);
         check_foundation_sync_parity(file, rel_str, content, findings);
     }
+}
+
+fn is_r78_or_later_rule_file(rel_str: &str) -> bool {
+    let Some(name) = rel_str.rsplit('/').next() else {
+        return false;
+    };
+    let Some(rest) = name.strip_prefix("clean_separation_r") else {
+        return false;
+    };
+    let Some(num_str) = rest.strip_suffix(".rs") else {
+        return false;
+    };
+    num_str.parse::<u32>().is_ok_and(|n| n >= 78)
 }
 
 fn check_ais_core_zero_commercial(

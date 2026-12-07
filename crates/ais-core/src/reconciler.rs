@@ -237,6 +237,10 @@ const SECURITY_RULE_PREFIXES_B: &[&str] = &[
     "FL-STORE-PRAGMA-",
     "CRM-GRAPHQL-AST-",
     "BUILD-POLYGLOT-TSC-",
+    "SQL-BULK-BIND-CHUNK-",
+    "GRAPHQL-EXPANDED-FRAGMENT-",
+    "JS-SQL-MULTI-TENANT-UPDATE-",
+    "POLYGLOT-TEST-GATE-",
     "WORKFLOW-TRIGGER-RUNNER-",
     "AIS-SQL-BIJECTION-",
     "MEET-",
@@ -472,6 +476,8 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("SUBPROC-SECRET-")
         || rule_code.starts_with("DEK-AND-VAULT-ACL-")
         || rule_code.starts_with("DR-CHAOS-SANDBOX-")
+        || rule_code.starts_with("TLS-VERIFY-HOSTNAME-")
+        || rule_code.starts_with("VERIFY-STDIN-CHECKED-")
     {
         RulePriorityTier::ZeroCustodyCryptography
     } else if rule_code.starts_with("AUTO-STAT")
@@ -517,11 +523,14 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("SRV-EBPF-PROBE-")
         || rule_code.starts_with("SRV-SELF-DEPLOY-")
         || rule_code.starts_with("SRV-NO-SHELL-")
+        || rule_code.starts_with("SRV-ZERO-SH-")
         || rule_code.starts_with("SYSTEMD-ONESHOT-")
         || rule_code.starts_with("SYSTEMD-ROOT-")
         || rule_code.starts_with("SYSTEMD-TIMER-")
+        || rule_code.starts_with("SYSTEMD-NO-EXPLICIT-")
         || rule_code.starts_with("K8S-OCI-IMAGE-VOLUME-")
         || rule_code.starts_with("PROM-CRITICAL-")
+        || rule_code.starts_with("PROM-ONESHOT-")
         || rule_code.starts_with("DOCKER-MEET-")
         || rule_code.starts_with("DOCKER-COMPOSE-")
     {
@@ -1164,6 +1173,11 @@ mod tests {
             "K8S-OCI-IMAGE-VOLUME-MOUNT-TOTALITY-001",
             "SYSTEMD-TIMER-AND-PERIPHERAL-SANDBOX-001",
             "TOKIO-HEALER-AND-SHEDDER-SPAWN-BLOCKING-001",
+            "SYSTEMD-NO-EXPLICIT-USER-ROOT-WITH-SECCOMP-001",
+            "PROM-ONESHOT-FAILED-NYQUIST-WINDOW-001",
+            "TLS-VERIFY-HOSTNAME-AND-NO-SHELL-PIPE-001",
+            "VERIFY-STDIN-CHECKED-FAIL-CLOSED-001",
+            "SRV-ZERO-SH-OUT-WRAPPER-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

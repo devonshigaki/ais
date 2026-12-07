@@ -4,19 +4,18 @@ use crate::pallets::PalletKind;
 
 pub(super) fn check_round76_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
     let norm = ctx.norm.as_str();
-    let is_agents = ctx.pallets.contains(&PalletKind::Agents)
-        || norm.starts_with("relocated/")
-        || norm.starts_with("alt_dir_")
-        || norm.starts_with("holdout_");
-    if !is_agents {
-        return;
-    }
     let Some(prod) = ctx.rust_prod.as_deref() else {
         return;
     };
-    check_support_and_billing_r76(ctx, norm, prod, findings);
-    check_mail_and_webhook_r76(ctx, norm, prod, findings);
-    check_cvss_and_social_r76(ctx, norm, prod, findings);
+    if ctx.pallets.contains(&PalletKind::Agents)
+        || norm.starts_with("relocated/")
+        || norm.starts_with("alt_dir_")
+        || norm.starts_with("holdout_")
+    {
+        check_support_and_billing_r76(ctx, norm, prod, findings);
+        check_mail_and_webhook_r76(ctx, norm, prod, findings);
+        check_cvss_and_social_r76(ctx, norm, prod, findings);
+    }
 }
 
 fn check_support_and_billing_r76(

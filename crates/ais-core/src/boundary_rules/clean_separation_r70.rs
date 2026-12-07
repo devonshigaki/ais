@@ -1,40 +1,26 @@
-use super::{
-    extract_all_rust_fn_spans, make_finding, should_skip_round_rule_path,
-    strip_rust_tests_and_comments,
-};
+use super::{extract_all_rust_fn_spans, make_finding, RoundScanCtx};
 use crate::findings::{Finding, Severity};
 use crate::pallets::PalletKind;
-use std::collections::BTreeSet;
 use std::path::Path;
 
-pub(super) fn check_round70_rules(
-    file: &Path,
-    rel_str: &str,
-    content: &str,
-    pallets: &BTreeSet<PalletKind>,
-    findings: &mut Vec<Finding>,
-) {
-    let norm = rel_str.replace('\\', "/");
-    if should_skip_round_rule_path(&norm) {
-        return;
-    }
-    let is_srv = pallets.contains(&PalletKind::SovereignSrv)
+pub(super) fn check_round70_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
+    let norm = ctx.norm.as_str();
+    let is_srv = ctx.pallets.contains(&PalletKind::SovereignSrv)
         || norm.starts_with("relocated/")
         || norm.starts_with("holdout_");
     if !is_srv {
         return;
     }
     if norm.ends_with(".service") {
-        check_oneshot_start_limit_r70(file, content, findings);
+        check_oneshot_start_limit_r70(ctx.file, ctx.raw, findings);
         return;
     }
     if norm.ends_with("09-prometheus.yaml") || norm.contains("holdout_r70_prom") {
-        check_prometheus_alerts_r70(file, content, findings);
+        check_prometheus_alerts_r70(ctx.file, ctx.raw, findings);
         return;
     }
-    if norm.ends_with(".rs") {
-        let prod = strip_rust_tests_and_comments(content);
-        check_rust_r70(file, &norm, &prod, findings);
+    if let Some(prod) = ctx.rust_prod.as_deref() {
+        check_rust_r70(ctx.file, norm, prod, findings);
     }
 }
 
