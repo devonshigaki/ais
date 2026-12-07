@@ -695,3 +695,56 @@ pub(super) fn check_dtc_fc_018(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-73 FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_019(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let state_rel = ["apps/", "product/api/src/state.rs"].concat();
+    if !ws.join(&state_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-019",
+            "[freshcredit] Compiler-Private shared_db, Clippy Legacy Pool Ban, GraphQL DAG/Cycle Guard, Chunked Finite DP & Browser-Server Schema Parity Watchman",
+            "Verifies private AppState::shared_db, disallowed_types, GraphQL FRAGMENT_SPREAD DAG guard, DP json_each chunking + 1e308 triggers, and pnpm@11 allowBuilds/vitest",
+            true,
+            "Round-78 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "Round-78 FreshCredit invariant missing",
+        );
+    }
+    let dp_repo_rel = ["apps/", "product/engine/src/repositories/data_plane.rs"].concat();
+    let gql_rel = [
+        "apps/",
+        "service/crm/src/logic-functions/src/logic-functions/twenty-graphql.logic-function.ts",
+    ]
+    .concat();
+    let pnpm_ws_rel = ["apps/", "product/website/pnpm-workspace.yaml"].concat();
+    let ws_val_rel = ["xtask/", "src/workspace_validator.rs"].concat();
+
+    let rustc_ok = std::fs::read_to_string(ws.join(&state_rel))
+        .is_ok_and(|s| !s.contains("pub shared_db:") && s.contains("pub db_pool:"))
+        && std::fs::read_to_string(ws.join(".clippy.toml"))
+            .is_ok_and(|s| s.contains("adapters::database::ConnectionPool"));
+    let sql_ok = std::fs::read_to_string(ws.join(&dp_repo_rel))
+        .is_ok_and(|s| s.contains("chunks(200)") && s.contains("1e308"))
+        && std::fs::read_to_string(ws.join("migrations/unified_schema.sql")).is_ok_and(|s| {
+            s.contains("trg_dp_tenant_budget_finite_ins")
+                && s.contains("sso_link_consumed_nonces")
+                && s.contains("plaid_connection_skipped")
+        });
+    let gql_ok = std::fs::read_to_string(ws.join(&gql_rel)).is_ok_and(|s| {
+        s.contains("FRAGMENT_SPREAD")
+            && s.contains("visiting")
+            && s.contains("ALLOWED_GRAPHQL_DIRECTIVES")
+    });
+    let poly_ok = std::fs::read_to_string(ws.join(&pnpm_ws_rel))
+        .is_ok_and(|s| s.contains("allowBuilds:") && !s.contains("onlyBuiltDependencies:"))
+        && std::fs::read_to_string(ws.join(&ws_val_rel))
+            .is_ok_and(|s| s.contains("vitest") && s.contains("--test"));
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-019",
+        "[freshcredit] Compiler-Private shared_db, Clippy Legacy Pool Ban, GraphQL DAG/Cycle Guard, Chunked Finite DP & Browser-Server Schema Parity Watchman",
+        "Verifies private AppState::shared_db, disallowed_types, GraphQL FRAGMENT_SPREAD DAG guard, DP json_each chunking + 1e308 triggers, and pnpm@11 allowBuilds/vitest",
+        rustc_ok && sql_ok && gql_ok && poly_ok,
+        "Compiler-private shared_db, Clippy disallowed_types, GraphQL DAG guard, chunked finite DP triggers & pnpm@11/vitest gates verified",
+        "One or more Round-78 FreshCredit invariants missing",
+    )
+}

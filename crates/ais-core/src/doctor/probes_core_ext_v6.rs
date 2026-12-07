@@ -288,3 +288,66 @@ pub(crate) fn check_dtc_150_v76_wave2_support_mail_billing_webhook_cvss4_and_soc
         "One or more AIS v7.6 watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_151_v78_ood_sql_graphql_js_tenant_and_polyglot_gates(
+) -> DiagnosticTroubleCode {
+    let core_pallets = BTreeSet::from([PalletKind::Core]);
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let ood_rust_dp = ["apps/", "product/engine/src/repositories/unseen_dp.rs"].concat();
+    let ood_gql = [
+        "apps/",
+        "service/crm/src/logic-functions/src/logic-functions/unseen-gql.ts",
+    ]
+    .concat();
+    let ood_js = ["apps/", "product/app/static/js/unseen-prefs.js"].concat();
+    let ood_pnpm = ["apps/", "product/website/pnpm-workspace.yaml"].concat();
+
+    let pass = probe_catches(
+        "crates/ais-core/src/boundary_rules/clean_separation_r78.rs",
+        "fn check_bad(n: &str) -> bool { n.contains(\"holdout_leaked\") }\n",
+        &core_pallets,
+        "AIS-NO-HOLDOUT-TAG-IN-RULES-001",
+    ) && probe_catches(
+        &ood_rust_dp,
+        "pub async fn batch_up(ids: &[String]) { let p = vec![\"(?, ?)\"; ids.len()].join(\", \"); let _ = p; }\n",
+        &fc_pallets,
+        "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
+    ) && probe_catches(
+        &ood_rust_dp,
+        "pub async fn init(c: &libsql::Connection) { let _ = c.execute(\"CREATE TABLE IF NOT EXISTS score_dp_ledger (user_id TEXT PRIMARY KEY) STRICT\", ()).await; }\n",
+        &fc_pallets,
+        "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
+    ) && probe_catches(
+        &ood_gql,
+        "export function isReadOnlyGraphqlQuery(q: string) { const ast = parse(q, { maxTokens: 500 }); return !!ast; }\n",
+        &fc_pallets,
+        "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
+    ) && probe_catches(
+        &ood_js,
+        "async function dismiss() { await window.FreshCreditDB.execute('UPDATE user_preferences SET onboarding_completed = 1'); }\n",
+        &fc_pallets,
+        "JS-SQL-MULTI-TENANT-UPDATE-WHERE-001",
+    ) && probe_catches(
+        &ood_pnpm,
+        "onlyBuiltDependencies:\n  - esbuild\n",
+        &fc_pallets,
+        "POLYGLOT-TEST-GATE-PARITY-001",
+    ) && [
+        "AIS-NO-HOLDOUT-TAG-IN-RULES-001",
+        "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
+        "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
+        "JS-SQL-MULTI-TENANT-UPDATE-WHERE-001",
+        "POLYGLOT-TEST-GATE-PARITY-001",
+    ]
+    .into_iter()
+    .all(|r| classify_rule_tier(r) == RulePriorityTier::SecurityAndPrivacy);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-151",
+        "AIS v7.8 Path-Blind OOD SQL Chunking/Finite DP Triggers, GraphQL Expanded DAG, Scoped Client SQL & Polyglot Test Gate Watchman",
+        "Asserts all 5 Round-78 path-blind OOD rules and anti-leakage holdout rule check",
+        pass,
+        "AIS v7.8 anti-leakage, SQLite chunk/finite-DP triggers, GraphQL expanded DAG, scoped JS SQL & polyglot test gates verified",
+        "One or more AIS v7.8 watchmen failed",
+    )
+}
