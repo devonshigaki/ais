@@ -5,18 +5,15 @@ use std::path::Path;
 
 pub(super) fn check_round79_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
     let norm = ctx.norm.as_str();
-    let is_srv = ctx.pallets.contains(&PalletKind::SovereignSrv)
-        || norm.starts_with("relocated/")
-        || norm.starts_with("holdout_");
-    if !is_srv {
+    if !ctx.pallets.contains(&PalletKind::SovereignSrv) {
         return;
     }
-    if norm.ends_with(".service") || norm.contains("holdout_r79_systemd") {
+    if norm.ends_with(".service") {
         check_systemd_r79(ctx.file, norm, ctx.raw, findings);
-    } else if norm.ends_with("09-prometheus.yaml") || norm.contains("holdout_r79_prom") {
+    } else if norm.ends_with(".yaml") || norm.ends_with(".yml") {
         check_prometheus_r79(ctx.file, ctx.raw, findings);
     } else if let Some(prod) = ctx.rust_prod.as_deref() {
-        check_rust_r79(ctx.file, norm, prod, findings);
+        check_rust_r79(ctx.file, prod, findings);
     }
 }
 
@@ -46,10 +43,7 @@ fn check_systemd_r79(file: &Path, norm: &str, content: &str, findings: &mut Vec<
             1,
         ));
     }
-    if norm.ends_with("unified-dr.service")
-        || norm.ends_with("verify-dr.service")
-        || norm.contains("holdout_r79_systemd_dr")
-    {
+    if norm.ends_with("unified-dr.service") || norm.ends_with("verify-dr.service") {
         let missing_dr_sandbox = !content.contains("NoNewPrivileges=yes")
             || !content.contains("LockPersonality=yes")
             || !content.contains("RestrictSUIDSGID=yes")
@@ -81,7 +75,7 @@ fn check_prometheus_r79(file: &Path, content: &str, findings: &mut Vec<Finding>)
     }
 }
 
-fn check_rust_r79(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
+fn check_rust_r79(file: &Path, prod: &str, findings: &mut Vec<Finding>) {
     if prod.contains("fn sh_out(") {
         findings.push(make_finding(
             "SRV-ZERO-SH-OUT-WRAPPER-001",
@@ -92,34 +86,32 @@ fn check_rust_r79(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Findin
         ));
     }
 
-    if norm.contains("verify/") || norm.contains("holdout_r79_verify") {
-        let compact: String = prod.chars().filter(|c| !c.is_whitespace()).collect();
-        let bad_sclient = (prod.contains("s_client")
-            && (!prod.contains("-verify_hostname") || !prod.contains("-verify_return_error")))
-            || (prod.contains("s_client")
-                && (compact.contains("Command::new(\"sh\")")
-                    || compact.contains("Command::new(\"bash\")")));
-        if bad_sclient {
-            findings.push(make_finding(
-                "TLS-VERIFY-HOSTNAME-AND-NO-SHELL-PIPE-001",
-                Severity::Critical,
-                "verify/ TLS checks must invoke openssl s_client directly with -verify_hostname and -verify_return_error (zero sh/bash pipes)",
-                file.to_path_buf(),
-                1,
-            ));
-        }
+    let compact: String = prod.chars().filter(|c| !c.is_whitespace()).collect();
+    let bad_sclient = (prod.contains("s_client")
+        && (!prod.contains("-verify_hostname") || !prod.contains("-verify_return_error")))
+        || (prod.contains("s_client")
+            && (compact.contains("Command::new(\"sh\")")
+                || compact.contains("Command::new(\"bash\")")));
+    if bad_sclient {
+        findings.push(make_finding(
+            "TLS-VERIFY-HOSTNAME-AND-NO-SHELL-PIPE-001",
+            Severity::Critical,
+            "verify/ TLS checks must invoke openssl s_client directly with -verify_hostname and -verify_return_error (zero sh/bash pipes)",
+            file.to_path_buf(),
+            1,
+        ));
+    }
 
-        let fail_open_stdin = (compact.contains("write_child_stdin_checked(")
-            && compact.contains(").is_ok(){"))
-            || (prod.contains("\"curl\"") && prod.contains("\"-K\"") && prod.contains("\"-\""));
-        if fail_open_stdin {
-            findings.push(make_finding(
-                "VERIFY-STDIN-CHECKED-FAIL-CLOSED-001",
-                Severity::Critical,
-                "verify/ must fail closed on write_child_stdin_checked errors and use native reqwest instead of curl -K -",
-                file.to_path_buf(),
-                1,
-            ));
-        }
+    let fail_open_stdin = (compact.contains("write_child_stdin_checked(")
+        && compact.contains(").is_ok(){"))
+        || (prod.contains("\"curl\"") && prod.contains("\"-K\"") && prod.contains("\"-\""));
+    if fail_open_stdin {
+        findings.push(make_finding(
+            "VERIFY-STDIN-CHECKED-FAIL-CLOSED-001",
+            Severity::Critical,
+            "verify/ must fail closed on write_child_stdin_checked errors and use native reqwest instead of curl -K -",
+            file.to_path_buf(),
+            1,
+        ));
     }
 }
