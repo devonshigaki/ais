@@ -274,6 +274,8 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext_v6::check_dtc_158_v88_kv_stride_p0_preempt_cadvisor_and_cascade_lock(),
         probes_core_ext_v6::check_dtc_159_v89_twenty_layout_graphql_ephemeral_ctx_and_sim_sync(),
         probes_core_ext_v6::check_dtc_160_v90_passive_ctx_p0_fallback_kepler_tjmax_and_bg_det(),
+        probes_core_ext_v6::check_dtc_161_v91_auth_failclosed_oauth_vault_unified_cap_bridge_usb_and_ingest(),
+        probes_core_ext_v6::check_dtc_162_v92_governance_enclave_cleanup_mime_and_systemone(),
     ] {
         report.record(dtc);
     }
@@ -360,6 +362,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_freshcredit::check_dtc_fc_019(root),
             pallet_freshcredit::check_dtc_fc_020(root),
             pallet_freshcredit::check_dtc_fc_021(root),
+            pallet_freshcredit::check_dtc_fc_022(root),
         ] {
             report.record(dtc);
         }

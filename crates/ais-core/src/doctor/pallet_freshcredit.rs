@@ -930,3 +930,80 @@ pub(super) fn check_dtc_fc_021(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-87 FreshCredit invariants missing",
     )
 }
+
+fn check_fc_022_auth_oauth_and_cap(ws: &Path) -> bool {
+    let auth_rel = ["apps/", "product/api/src/middleware/auth/middleware.rs"].concat();
+    let prov_rel = ["crates/", "engine-ports/src/protocol/providers.rs"].concat();
+    let fin_rel = ["apps/", "product/app/src/routes/staging/finalize.rs"].concat();
+    let sync_rel = ["apps/", "product/app/src/services/sync_orchestrator.rs"].concat();
+    let sat_rel = [
+        "apps/",
+        "product/app/src/routes/provider/credential_services/verification_satellites.rs",
+    ]
+    .concat();
+
+    let auth_ok = std::fs::read_to_string(ws.join(&auth_rel))
+        .is_ok_and(|s| !s.contains("protocol_engine.auth()"))
+        && std::fs::read_to_string(ws.join(&prov_rel))
+            .is_ok_and(|s| !s.contains("3_141_592") && !s.contains("compute_fallback_anchor_hash"));
+    let oauth_ok = std::fs::read_to_string(ws.join(&fin_rel))
+        .is_ok_and(|s| s.contains("persist_vault_oauth_credentials_from_raw"))
+        && std::fs::read_to_string(ws.join(&sync_rel)).is_ok_and(|s| {
+            s.contains("refresh_vault_oauth_source") && s.contains("\"credit_report\"")
+        });
+    let sat_ok = std::fs::read_to_string(ws.join(&sat_rel)).is_ok_and(|s| {
+        s.contains("resolve_vendor_auth_headers")
+            && !s.contains("send_pinned_get(provider, &url, &[])")
+    });
+    auth_ok && oauth_ok && sat_ok
+}
+
+fn check_fc_022_bridge_usb_and_ingest(ws: &Path) -> bool {
+    let nb_rel = ["apps/", "product/app/static/js/native-bridge.js"].concat();
+    let ds_rel = ["apps/", "product/app/static/js/connect-direct-sensor.js"].concat();
+    let usb_rel = [
+        "crates/",
+        "engine-ports/src/ingestion_lego/usb_filesystem.rs",
+    ]
+    .concat();
+    let ing_rel = ["apps/", "product/adapters/src/data_ingestion.rs"].concat();
+
+    let bridge_ok = std::fs::read_to_string(ws.join(&nb_rel)).is_ok_and(|s| {
+        s.contains("electrocardiogram:")
+            && s.contains("clinicalLabResult:")
+            && s.contains("hrvRmssd:")
+            && s.contains("opts?.sourceOverride")
+    }) && std::fs::read_to_string(ws.join(&ds_rel))
+        .is_ok_and(|s| s.contains("discovery.readSensor"));
+    let usb_ok = std::fs::read_to_string(ws.join(&usb_rel)).is_ok_and(|s| {
+        s.contains("FidelityTier::UserFileExport") && !s.contains("signature_verified: true")
+    });
+    let ing_ok =
+        std::fs::read_to_string(ws.join(&ing_rel)).is_ok_and(|s| !s.contains("_ => return Ok(0)"));
+    bridge_ok && usb_ok && ing_ok
+}
+
+pub(super) fn check_dtc_fc_022(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let auth_rel = ["apps/", "product/api/src/middleware/auth/middleware.rs"].concat();
+    if !ws.join(&auth_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-022",
+            "[freshcredit] Fail-Closed Auth/Blockchain, Vault OAuth Durability, Unified Capability Auth, Native Bridge Parity, USB Tier & Ingest Watchman",
+            "Verifies Round-88 auth/blockchain fail-closed guarantees, vault_credentials OAuth durability, unified capability auth, mobile bridge parity, USB provenance & ingestion dispatch",
+            true,
+            "Round-88 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "Round-88 FreshCredit invariant missing",
+        );
+    }
+
+    let ok = check_fc_022_auth_oauth_and_cap(&ws) && check_fc_022_bridge_usb_and_ingest(&ws);
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-022",
+        "[freshcredit] Fail-Closed Auth/Blockchain, Vault OAuth Durability, Unified Capability Auth, Native Bridge Parity, USB Tier & Ingest Watchman",
+        "Verifies Round-88 auth/blockchain fail-closed guarantees, vault_credentials OAuth durability, unified capability auth, mobile bridge parity, USB provenance & ingestion dispatch",
+        ok,
+        "Round-88 auth/blockchain fail-closed, vault OAuth durability, unified capability auth, bridge parity, USB tier & ingest dispatch verified",
+        "One or more Round-88 FreshCredit invariants missing",
+    )
+}

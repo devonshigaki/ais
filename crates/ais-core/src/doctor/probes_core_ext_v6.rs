@@ -795,3 +795,112 @@ pub(crate) fn check_dtc_160_v90_passive_ctx_p0_fallback_kepler_tjmax_and_bg_det(
         "One or more AIS v9.0 watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_161_v91_auth_failclosed_oauth_vault_unified_cap_bridge_usb_and_ingest(
+) -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let pass = probe_catches(
+        "unseen/auth_middleware.rs",
+        "pub async fn require_auth() { let _ = app_state.protocol_engine.auth().authenticate(&t).await; }\n",
+        &fc_pallets,
+        "NO-PROTOCOL-AUTH-FALLBACK-AND-FAKE-BLOCKCHAIN-001",
+    ) && probe_catches(
+        "unseen/finalize_stage.rs",
+        "async fn complete_finalize_lifecycle() { let _ = gateway::purge(s, h).await; }\n",
+        &fc_pallets,
+        "VAULT-OAUTH-DURABILITY-AND-SYNC-ORCHESTRATOR-001",
+    ) && probe_catches(
+        "unseen/satellites.rs",
+        "pub(crate) async fn verify_extended_satellite() { send_pinned_get(provider, &url, &[]).await?; }\n",
+        &fc_pallets,
+        "UNIFIED-CAPABILITY-AUTH-AND-HONEST-VERIFY-001",
+    ) && probe_catches(
+        "unseen/native_bridge.js",
+        "const METRIC_KEY_MAP = { heartRateVariability: 'hrv_rmssd' };\n",
+        &fc_pallets,
+        "NATIVE-BRIDGE-UNIT-PARITY-AND-NO-SILENT-DROP-001",
+    ) && probe_catches(
+        "unseen/usb_transport.rs",
+        "pub struct UsbFilesystemTransport; fn f() { let _ = FidelityTier::HardwareRawDirect; }\n",
+        &fc_pallets,
+        "USB-FILESYSTEM-PROVENANCE-TIER-001",
+    ) && probe_catches(
+        "unseen/ingest.rs",
+        "pub async fn normalize_and_ingest_domain_payload() { match x { _ => return Ok(0), }; }\n",
+        &fc_pallets,
+        "DATA-INGESTION-NO-SILENT-BLACKHOLE-001",
+    ) && [
+        "NO-PROTOCOL-AUTH-FALLBACK-AND-FAKE-BLOCKCHAIN-001",
+        "VAULT-OAUTH-DURABILITY-AND-SYNC-ORCHESTRATOR-001",
+        "UNIFIED-CAPABILITY-AUTH-AND-HONEST-VERIFY-001",
+        "NATIVE-BRIDGE-UNIT-PARITY-AND-NO-SILENT-DROP-001",
+        "USB-FILESYSTEM-PROVENANCE-TIER-001",
+        "DATA-INGESTION-NO-SILENT-BLACKHOLE-001",
+    ]
+    .into_iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-161",
+        "AIS v9.1 Fail-Closed Auth/Blockchain, Vault OAuth Durability, Unified Capability Auth, Native Bridge Parity, USB Provenance & Ingest Watchman",
+        "Asserts all 6 Round-91 path-blind integration hardening rules and Security/DDIA tier classifications",
+        pass,
+        "AIS v9.1 fail-closed auth/blockchain, vault OAuth durability, unified capability auth, native bridge parity, USB provenance & ingest watchmen verified",
+        "One or more AIS v9.1 watchmen failed",
+    )
+}
+
+pub(crate) fn check_dtc_162_v92_governance_enclave_cleanup_mime_and_systemone(
+) -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let pass = probe_catches(
+        "crates/shigaki-srv/src/gpu_governor.rs",
+        "fn is_valid_governor_tenant(e: &str) -> bool { let _ = GovernanceSeat::BoardChair; true }\n",
+        &srv_pallets,
+        "SERVER-TENANT-NEUTRALITY-NO-GOVERNANCE-LEAK-001",
+    ) && probe_catches(
+        "crates/agent-roles/src/secretary_crm.rs",
+        "pub fn select_scope_assignee() { let _ = 1; }\npub fn stage_person_followup_task_for_crm() { let _ = select_scope_assignee(); }\n",
+        &ag_pallets,
+        "ENTITY-GOVERNANCE-BOARD-VS-TEAM-ROUTING-001",
+    ) && probe_catches(
+        "crates/agent-service/src/ai_gateway.rs",
+        "fn verify_ai_bearer() { let _ = 1; }\n",
+        &ag_pallets,
+        "DAO-ZERO-HUMAN-EYES-ENCLAVE-ISOLATION-001",
+    ) && probe_catches(
+        "crates/agent-roles/src/secretary_tunnel.rs",
+        "async fn synthesize_secretary_reply() { let m = Some(\"qwen35-4b\"); }\n",
+        &ag_pallets,
+        "SECRETARY-MIME-DECODE-AND-NO-4B-OOM-001",
+    ) && probe_catches(
+        "crates/agent-roles/src/secretary_crm.rs",
+        "pub fn stage_report_envelope_for_crm() { let task_raw = format!(\"t|{utc_day}\"); }\n",
+        &ag_pallets,
+        "CRM-GAUGE-TASK-REOPENABLE-AND-SELF-CLEANUP-001",
+    ) && probe_catches(
+        "crates/agent-roles/src/secretary_tunnel.rs",
+        "pub async fn dispatch_daily_priority_reminders() { let _ = send_entity_email_with_cap(); }\n",
+        &ag_pallets,
+        "SECRETARY-REMINDER-THROTTLE-AND-SYSTEMONE-FALLBACK-001",
+    ) && [
+        "SERVER-TENANT-NEUTRALITY-NO-GOVERNANCE-LEAK-001",
+        "ENTITY-GOVERNANCE-BOARD-VS-TEAM-ROUTING-001",
+        "DAO-ZERO-HUMAN-EYES-ENCLAVE-ISOLATION-001",
+        "SECRETARY-MIME-DECODE-AND-NO-4B-OOM-001",
+        "CRM-GAUGE-TASK-REOPENABLE-AND-SELF-CLEANUP-001",
+        "SECRETARY-REMINDER-THROTTLE-AND-SYSTEMONE-FALLBACK-001",
+    ]
+    .into_iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-162",
+        "AIS v9.2 Server Tenant Neutrality, 3-Tier Governance Routing, DAO Enclave Isolation, Secretary MIME/No-4B, Gauge Cleanup & SystemOne Fallback Watchman",
+        "Asserts all 6 Round-92 path-blind governance, zero-human-eyes DAO enclave, CRM self-cleanup & Secretary MIME/throttle rules",
+        pass,
+        "AIS v9.2 server neutrality, 3-tier governance routing, DAO enclave isolation, Secretary MIME/no-4B OOM, gauge cleanup & SystemOne fallback verified",
+        "One or more AIS v9.2 watchmen failed",
+    )
+}
