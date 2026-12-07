@@ -209,6 +209,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &res_pallets,
         &fc_pallets,
     ));
+    cases.extend(holdout_cases_batch_28(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -688,6 +694,10 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             }
             "HOLD-V64-PROM-UNSCOPED-NS" => "PROMETHEUS-AND-GPU-LEDGER-ENTITY-FILTER-001",
             "HOLD-V64-SABLIER-THERMAL-COUPLE" => "SABLIER-CPU-WAKE-DECOUPLED-AND-TIMEOUT-001",
+            "HOLD-V65-SOCKET-WRITE-UNBOUNDED" => "TCP-HTTP-SERVER-WRITE-DEADLINE-AND-LOCK-001",
+            "HOLD-V65-DO-POISON-PILL-REPLAY" => "EDGE-DO-WEBHOOK-REPLAY-TIMEOUT-AND-ATOB-GUARD-001",
+            "HOLD-V65-MSR-THREAD-SUM" => "HW-PACKAGE-THROTTLE-NO-THREAD-SUM-001",
+            "HOLD-V65-SLA-UNWEIGHTED-OFFSET" => "SLA-EXPECTED-DOWNTIME-PROB-WEIGHTED-001",
             _ => "",
         };
         let _ = op;
@@ -4047,66 +4057,111 @@ fn holdout_cases_batch_27(
         .chain(std::iter::once(PalletKind::Agents))
         .collect();
     vec![
+            (
+                "HOLD-V64-AI-GW-NO-ENTITY-CT",
+                "relocated/gw/auth_ai.rs",
+                "fn verify_ai_bearer(h: &str, exp: &str) -> bool { h == exp }\npub async fn ai_chat_completions() {}\n",
+                ag_pallets.clone(),
+                CompositionalEvasionOp::RelocatedPath,
+            ),
+            (
+                "HOLD-V64-DOC-DRAFT-DISTRIBUTE",
+                "relocated/mcp/draft_env.rs",
+                "pub async fn create_documenso_draft_envelope() { let u = \"/envelope/distribute\"; let _ = u; }\n",
+                ag_pallets.clone(),
+                CompositionalEvasionOp::RelocatedPath,
+            ),
+            (
+                "HOLD-V64-TS-DOC-TEAM-KEYS",
+                "relocated/crm/doc_auth.ts",
+                "export function getDocumensoTeamKeys() { return JSON.parse(process.env.DOCUMENSO_TEAM_KEYS || '{}'); }\n",
+                fc_pallets.clone(),
+                CompositionalEvasionOp::RelocatedPath,
+            ),
+            (
+                "HOLD-V64-LEASE-IDLE-KEEPALIVE",
+                "relocated/core/lease.rs",
+                "pub struct HeavyInferenceLease; impl HeavyInferenceLease { pub fn with_broker() { let _ = reqwest::Client::builder().build(); } }\n",
+                ag_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V64-ORPHAN-TOOL-COMPACT",
+                "relocated/core/compact.rs",
+                "pub struct HeavyInferenceLease; pub fn compact_openai_messages_for_slot(m: &[Value]) -> Vec<Value> { m.to_vec() }\n",
+                ag_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V64-TWENTY-AFTER-PAGINATE",
+                "relocated/mcp/cursor.rs",
+                "pub async fn fetch_twenty_cursor_page() { let q = \"&after=\"; let _ = q; }\n",
+                ag_pallets.clone(),
+                CompositionalEvasionOp::RelocatedPath,
+            ),
+            (
+                "HOLD-V64-BANDIT-NOW-UNIX-KEY",
+                "relocated/svc/bandit_dec.rs",
+                "fn record_bandit_decision_from_job(now_unix: u64) { let id = format!(\"bandit:{}:{}:{}\", \"e\", \"k\", now_unix); let _ = id; }\n",
+                ag_pallets.clone(),
+                CompositionalEvasionOp::WhitespaceAndCommentSplit,
+            ),
+            (
+                "HOLD-V64-PROM-UNSCOPED-NS",
+                "relocated/mcp/res_prom.rs",
+                "pub async fn fetch_entity_resource_usage() { let q = \"container_memory_rss\"; let _ = q; }\n",
+                ag_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V64-SABLIER-THERMAL-COUPLE",
+                "relocated/srv/sablier_gov.rs",
+                "async fn handle_sablier_wake() { let _ = inner.current_thermal_mode(now); }\n",
+                srv_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+        ]
+}
+
+fn holdout_cases_batch_28(
+    core_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    let _ = (core_pallets, res_pallets, fc_pallets);
+    vec![
         (
-            "HOLD-V64-AI-GW-NO-ENTITY-CT",
-            "relocated/gw/auth_ai.rs",
-            "fn verify_ai_bearer(h: &str, exp: &str) -> bool { h == exp }\npub async fn ai_chat_completions() {}\n",
-            ag_pallets.clone(),
-            CompositionalEvasionOp::RelocatedPath,
-        ),
-        (
-            "HOLD-V64-DOC-DRAFT-DISTRIBUTE",
-            "relocated/mcp/draft_env.rs",
-            "pub async fn create_documenso_draft_envelope() { let u = \"/envelope/distribute\"; let _ = u; }\n",
-            ag_pallets.clone(),
-            CompositionalEvasionOp::RelocatedPath,
-        ),
-        (
-            "HOLD-V64-TS-DOC-TEAM-KEYS",
-            "relocated/crm/doc_auth.ts",
-            "export function getDocumensoTeamKeys() { return JSON.parse(process.env.DOCUMENSO_TEAM_KEYS || '{}'); }\n",
-            fc_pallets.clone(),
-            CompositionalEvasionOp::RelocatedPath,
-        ),
-        (
-            "HOLD-V64-LEASE-IDLE-KEEPALIVE",
-            "relocated/core/lease.rs",
-            "pub struct HeavyInferenceLease; impl HeavyInferenceLease { pub fn with_broker() { let _ = reqwest::Client::builder().build(); } }\n",
-            ag_pallets.clone(),
-            CompositionalEvasionOp::StripTargetFnGuard,
-        ),
-        (
-            "HOLD-V64-ORPHAN-TOOL-COMPACT",
-            "relocated/core/compact.rs",
-            "pub struct HeavyInferenceLease; pub fn compact_openai_messages_for_slot(m: &[Value]) -> Vec<Value> { m.to_vec() }\n",
-            ag_pallets.clone(),
-            CompositionalEvasionOp::StripTargetFnGuard,
-        ),
-        (
-            "HOLD-V64-TWENTY-AFTER-PAGINATE",
-            "relocated/mcp/cursor.rs",
-            "pub async fn fetch_twenty_cursor_page() { let q = \"&after=\"; let _ = q; }\n",
-            ag_pallets.clone(),
-            CompositionalEvasionOp::RelocatedPath,
-        ),
-        (
-            "HOLD-V64-BANDIT-NOW-UNIX-KEY",
-            "relocated/svc/bandit_dec.rs",
-            "fn record_bandit_decision_from_job(now_unix: u64) { let id = format!(\"bandit:{}:{}:{}\", \"e\", \"k\", now_unix); let _ = id; }\n",
-            ag_pallets.clone(),
+            "HOLD-V65-SOCKET-WRITE-UNBOUNDED",
+            "holdout_r82_alerts.rs",
+            "async fn handle_alert_conn(mut sock: TcpStream) { let _ = sock.write_all(b\"ok\").await; }\n",
+            srv_pallets.clone(),
             CompositionalEvasionOp::WhitespaceAndCommentSplit,
         ),
         (
-            "HOLD-V64-PROM-UNSCOPED-NS",
-            "relocated/mcp/res_prom.rs",
-            "pub async fn fetch_entity_resource_usage() { let q = \"container_memory_rss\"; let _ = q; }\n",
-            ag_pallets.clone(),
-            CompositionalEvasionOp::StripTargetFnGuard,
+            "HOLD-V65-DO-POISON-PILL-REPLAY",
+            "holdout_r82_worker.js",
+            "async replayBufferedWebhookRow(row) { const raw = atob(row.body_b64); return fetch(u, { body: raw }); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
         ),
         (
-            "HOLD-V64-SABLIER-THERMAL-COUPLE",
-            "relocated/srv/sablier_gov.rs",
-            "async fn handle_sablier_wake() { let _ = inner.current_thermal_mode(now); }\n",
+            "HOLD-V65-MSR-THREAD-SUM",
+            "holdout_r82_msr.rs",
+            "fn throt() -> u64 { let mut t = 0; for cpu in 0..8 { t = t.saturating_add(read_u64(\"package_throttle_count\")); } t }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V65-SLA-UNWEIGHTED-OFFSET",
+            "holdout_r82_sla.rs",
+            "pub fn evaluate_fault_tree() -> f64 { let wan_switchover_budget_s = 120.0; wan_switchover_budget_s }\n",
             srv_pallets.clone(),
             CompositionalEvasionOp::StripTargetFnGuard,
         ),
