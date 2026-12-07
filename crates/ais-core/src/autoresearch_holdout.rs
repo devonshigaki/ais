@@ -227,6 +227,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &res_pallets,
         &fc_pallets,
     ));
+    cases.extend(holdout_cases_batch_31(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -724,6 +730,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V67-DR-UNIX-PG-ISREADY" => "DR-SANDBOX-PG-TCP-READY-AND-PIPE-STDERR-001",
             "HOLD-V67-PROMOTER-RAW-SECRET" => "SECRET-CONFIG-ZEROIZING-MEMORY-001",
             "HOLD-V67-DO-ALARM-NO-DLQ-PRUNE" => "EDGE-DO-WEBHOOK-INPUT-ATOB-AND-DLQ-PRUNE-001",
+            "HOLD-V68-PLAID-PLAINTEXT-SYNC" => "PLAID-ENCRYPTED-TOKEN-REPO-AND-POOL-001",
+            "HOLD-V68-MCP-ORIGIN-PREFIX" => "MCP-ORIGIN-URL-AUTHORITY-AND-ENV-001",
+            "HOLD-V68-CRM-GCP-RAW-PROJECT"
+            | "HOLD-V68-CRM-HOGQL-UNVALIDATED"
+            | "HOLD-V68-CRM-FETCH-UNBOUNDED" => "CRM-OUTBOUND-TENANT-HOGQL-AND-STREAM-CAP-001",
+            "HOLD-V68-WEB-UNPOOLED-USERDB" => "WEB-USER-DB-SHARED-POOL-001",
             _ => "",
         };
         let _ = op;
@@ -742,6 +754,56 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         1.0
     };
     (tp, total, structural_depth_score, missed)
+}
+
+/// Evaluate Round-78+ and Round-81 path-blind OOD generalization under strictly untagged
+/// realistic workspace paths (`unseen_ood_<k>/...`, zero `holdout_` or `relocated/` prefixes).
+#[must_use]
+pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
+    let core_pallets = BTreeSet::from([PalletKind::Core]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let mut cases = holdout_cases_batch_31(&core_pallets, &srv_pallets, &res_pallets, &fc_pallets);
+    cases.push((
+        "OOD-R78-SQL-UNBOUNDED",
+        "apps/product/engine/src/repositories/unseen_batch.rs",
+        "pub async fn write_many(ids: &[String]) { let q = vec![\"(?, ?, ?)\"; ids.len()].join(\", \"); let _ = q; }\n",
+        fc_pallets.clone(),
+        CompositionalEvasionOp::WhitespaceAndCommentSplit,
+    ));
+    cases.push((
+        "OOD-R78-GQL-BOMB",
+        "apps/service/crm/src/logic-functions/src/logic-functions/unseen-gql-ast.ts",
+        "export function isReadOnlyGraphqlQuery(q: string) { const ast = parse(q, { noLocation: true, maxTokens: 500 }); return !!ast; }\n",
+        fc_pallets,
+        CompositionalEvasionOp::WhitespaceAndCommentSplit,
+    ));
+    let mut tp = 0usize;
+    let total = cases.len();
+    let mut missed = Vec::new();
+    for (id, rel, src, pallets, op) in &cases {
+        let eff_rel = format!("unseen_ood_{}/{}", seed % 97, rel);
+        let eff_src = apply_metamorphic_evasion(src, rel, *op, seed);
+        let hits = scan_file_boundaries(Path::new("."), Path::new(&eff_rel), &eff_src, pallets);
+        let expected = match *id {
+            "HOLD-V68-PLAID-PLAINTEXT-SYNC" => "PLAID-ENCRYPTED-TOKEN-REPO-AND-POOL-001",
+            "HOLD-V68-MCP-ORIGIN-PREFIX" => "MCP-ORIGIN-URL-AUTHORITY-AND-ENV-001",
+            "HOLD-V68-CRM-GCP-RAW-PROJECT"
+            | "HOLD-V68-CRM-HOGQL-UNVALIDATED"
+            | "HOLD-V68-CRM-FETCH-UNBOUNDED" => "CRM-OUTBOUND-TENANT-HOGQL-AND-STREAM-CAP-001",
+            "HOLD-V68-WEB-UNPOOLED-USERDB" => "WEB-USER-DB-SHARED-POOL-001",
+            "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
+            "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
+            _ => "",
+        };
+        if hits.iter().any(|f| f.rule_code == expected) {
+            tp += 1;
+        } else {
+            missed.push((*id).to_string());
+        }
+    }
+    (tp, total, missed)
 }
 
 fn holdout_cases_batch_0(
@@ -4315,4 +4377,79 @@ fn holdout_cases_batch_30(
             CompositionalEvasionOp::StripTargetFnGuard,
         ),
     ]
+}
+
+fn holdout_cases_batch_31(
+    core_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    let _ = (core_pallets, srv_pallets, res_pallets);
+    vec![
+        (
+            "HOLD-V68-PLAID-PLAINTEXT-SYNC",
+            "apps/product/adapters/src/plaid/client/unseen_storage.rs",
+            "impl PlaidClient { pub(crate) async fn store_access_token_in_database(&self) { let _ = \"INSERT INTO transactions_sync (access_token)\"; } }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V68-MCP-ORIGIN-PREFIX",
+            "apps/product/mcp/src/unseen_origin.rs",
+            "fn is_allowed_mcp_origin(origin: &str) -> bool { origin.starts_with(\"http://localhost:\") }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V68-CRM-GCP-RAW-PROJECT",
+            "apps/service/crm/src/logic-functions/src/logic-functions/unseen-gcp.ts",
+            "const ALLOWED_GCP_ENDPOINTS = [/https:\\/\\/run\\.googleapis\\.com/]; export function isEndpointAllowed(e: string) { return e.includes('/projects/p'); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V68-CRM-HOGQL-UNVALIDATED",
+            "apps/service/crm/src/logic-functions/src/logic-functions/unseen-ph.ts",
+            "switch (query_type) { case 'HogQLQuery': queryPayload = { kind: 'HogQLQuery', query }; break; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V68-CRM-FETCH-UNBOUNDED",
+            "apps/service/crm/src/logic-functions/src/logic-functions/unseen-retry.ts",
+            "export async function fetchWithRetry(url: string) { return fetch(url); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V68-WEB-UNPOOLED-USERDB",
+            "apps/product/app/src/services/unseen_db.rs",
+            "pub struct UserDatabaseService { shared_db: Arc<Database> } impl UserDatabaseService { pub async fn connect_shared_hardened(&self) { let _ = shared_wiring::connect_hardened(&self.shared_db).await; } }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_untagged_ood_recall_100pct() {
+        for seed in [7u64, 42, 99] {
+            let (tp, total, missed) = evaluate_holdout_untagged_ood(seed);
+            assert_eq!(
+                tp, total,
+                "Untagged OOD holdout missed on seed {seed}: {missed:?}"
+            );
+        }
+    }
 }
