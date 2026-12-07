@@ -767,6 +767,10 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V73-TWENTY-GQL-LAYOUT" => "TWENTY-GRAPHQL-LAYOUT-SCHEMA-PARITY-001",
             "HOLD-V73-EPHEMERAL-CTX" => "AI-GATEWAY-EPHEMERAL-BROWSING-CONTEXT-TAIL-001",
             "HOLD-V73-DASH-AGG-SIM" => "DASHBOARD-AGGREGATE-OP-AND-TRI-ENTITY-SIM-SYNC-001",
+            "HOLD-V74-PASSIVE-CTX" => "AI-GATEWAY-PASSIVE-VIEW-CTX-NO-IMPERATIVE-001",
+            "HOLD-V74-P0-FALLBACK" => "AI-GATEWAY-P0-FAST-LANE-FALLBACK-001",
+            "HOLD-V74-BG-DETERMINISTIC" => "BACKGROUND-ORCHESTRATOR-DETERMINISTIC-BOUNDARY-001",
+            "HOLD-V74-KEPLER-TJMAX" => "KEPLER-GOVERNOR-TJMAX-HYSTERESIS-PARITY-001",
             _ => "",
         };
         let _ = op;
@@ -855,6 +859,10 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V73-TWENTY-GQL-LAYOUT" => "TWENTY-GRAPHQL-LAYOUT-SCHEMA-PARITY-001",
             "HOLD-V73-EPHEMERAL-CTX" => "AI-GATEWAY-EPHEMERAL-BROWSING-CONTEXT-TAIL-001",
             "HOLD-V73-DASH-AGG-SIM" => "DASHBOARD-AGGREGATE-OP-AND-TRI-ENTITY-SIM-SYNC-001",
+            "HOLD-V74-PASSIVE-CTX" => "AI-GATEWAY-PASSIVE-VIEW-CTX-NO-IMPERATIVE-001",
+            "HOLD-V74-P0-FALLBACK" => "AI-GATEWAY-P0-FAST-LANE-FALLBACK-001",
+            "HOLD-V74-BG-DETERMINISTIC" => "BACKGROUND-ORCHESTRATOR-DETERMINISTIC-BOUNDARY-001",
+            "HOLD-V74-KEPLER-TJMAX" => "KEPLER-GOVERNOR-TJMAX-HYSTERESIS-PARITY-001",
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -4583,7 +4591,7 @@ fn holdout_cases_batch_33(
     BTreeSet<PalletKind>,
     CompositionalEvasionOp,
 )> {
-    let _ = (srv_pallets, res_pallets);
+    let _ = res_pallets;
     let ag_pallets: BTreeSet<PalletKind> = core_pallets
         .iter()
         .copied()
@@ -4671,7 +4679,35 @@ fn holdout_cases_batch_33(
             "HOLD-V73-DASH-AGG-SIM",
             "crates/agent-roles/src/unseen_dash_agg_sim.rs",
             "fn rich_text_cfg(m: &str) -> Value { json!({ \"configurationType\": \"STANDALONE_RICH_TEXT\", \"body\": { \"markdown\": m, \"blocknote\": Value::Null } }) }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V74-PASSIVE-CTX",
+            "crates/agent-service/src/unseen_passive_ctx.rs",
+            "async fn run_streaming_ai_chat() { let _ = 1; }\npub async fn ai_chat_completions() { let _ = 1; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V74-P0-FALLBACK",
+            "crates/agent-service/src/unseen_p0_fallback.rs",
+            "async fn run_streaming_ai_chat() { let _ = 1; }\npub async fn ai_chat_completions() { let _ = 1; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V74-BG-DETERMINISTIC",
+            "crates/agent-roles/src/unseen_bg_det.rs",
+            "pub async fn reconcile_agent_dashboards() { let _ = HeavyInferenceLease; }\n",
             ag_pallets,
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V74-KEPLER-TJMAX",
+            "crates/shigaki-srv/src/unseen_kepler_tjmax.rs",
+            "pub fn evaluate_kepler_thermal_state(max_temp_c: f64) { if max_temp_c >= 70.0 { return; } }\nfn try_rent_slot(&mut self) { let m = self.current_thermal_mode(0); }\n",
+            srv_pallets.clone(),
             CompositionalEvasionOp::WhitespaceAndCommentSplit,
         ),
     ]
