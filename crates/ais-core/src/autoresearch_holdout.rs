@@ -215,6 +215,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &res_pallets,
         &fc_pallets,
     ));
+    cases.extend(holdout_cases_batch_29(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -698,6 +704,16 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V65-DO-POISON-PILL-REPLAY" => "EDGE-DO-WEBHOOK-REPLAY-TIMEOUT-AND-ATOB-GUARD-001",
             "HOLD-V65-MSR-THREAD-SUM" => "HW-PACKAGE-THROTTLE-NO-THREAD-SUM-001",
             "HOLD-V65-SLA-UNWEIGHTED-OFFSET" => "SLA-EXPECTED-DOWNTIME-PROB-WEIGHTED-001",
+            "HOLD-V66-K8S-NONCANONICAL-SLUG" => "K8S-CANONICAL-ENTITY-LABEL-001",
+            "HOLD-V66-APOLLO-NONAME-HANDOFF" => "APOLLO-CORPORATE-NAME-AND-CHANNEL-TAG-001",
+            "HOLD-V66-TWENTY-UNIT-MISMATCH" | "HOLD-V66-TWENTY-NO-INDEX-DEDUP" => {
+                "TWENTY-SCHEMA-VERIFY-UNIT-PARITY-001"
+            }
+            "HOLD-V66-LLAMA-UNPINNED-BG" | "HOLD-V66-CAPSULE-PREPEND" => {
+                "LLAMA-BG-SLOT0-AND-TAIL-CAPSULE-001"
+            }
+            "HOLD-V66-AI-ROUTER-WEBHOOK-CAP" => "AI-GATEWAY-DEDICATED-BODY-LIMIT-001",
+            "HOLD-V66-MAIL-SPACE-COLON-FAKE-RE" => "MAIL-RSPAMD-FAKE-REPLY-AND-COLON-WS-001",
             _ => "",
         };
         let _ = op;
@@ -4163,6 +4179,84 @@ fn holdout_cases_batch_28(
             "holdout_r82_sla.rs",
             "pub fn evaluate_fault_tree() -> f64 { let wan_switchover_budget_s = 120.0; wan_switchover_budget_s }\n",
             srv_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_29(
+    core_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    let _ = (res_pallets, fc_pallets);
+    let ag_pallets: BTreeSet<PalletKind> = core_pallets
+        .iter()
+        .copied()
+        .chain(std::iter::once(PalletKind::Agents))
+        .collect();
+    vec![
+        (
+            "HOLD-V66-K8S-NONCANONICAL-SLUG",
+            "infra/k8s/relocated_sat.yaml",
+            "metadata:\n  labels:\n    legal-entity: devon-shigaki-personal\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V66-APOLLO-NONAME-HANDOFF",
+            "relocated/roles/apollo_sync.rs",
+            "async fn sync_apollo_saved_contacts_6h() { let _ = mcp.call_tool(r, \"crm.apollo_contacts_search\", &a).await; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V66-TWENTY-UNIT-MISMATCH",
+            "relocated/svc/sched_schema.rs",
+            "async fn heal_twenty_crm_cell() { if let Ok(healed) = ensure_twenty_content_schema().await { obj_count = healed; } }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V66-TWENTY-NO-INDEX-DEDUP",
+            "relocated/roles/dedup_http.rs",
+            "pub async fn fetch_and_audit_crm_duplicates_with_store() { let _ = client.get(\"/rest/companies\"); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V66-LLAMA-UNPINNED-BG",
+            "relocated/core/inf_bg.rs",
+            "pub struct HeavyInferenceLease; impl HeavyInferenceLease { pub async fn chat_json_schema_for(&self) { let p = json!({\"cache_prompt\": true}); } }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V66-CAPSULE-PREPEND",
+            "relocated/svc/ai_gw_pfx.rs",
+            "pub async fn ai_chat_completions() { let capsule = \"vol\"; let mut messages = vec![json!({ \"role\": \"system\", \"content\": capsule })]; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V66-AI-ROUTER-WEBHOOK-CAP",
+            "relocated/svc/router_cap.rs",
+            "pub fn build_router() { let _ = Router::new().route(\"/v1/entities/:entity/ai/v1/chat/completions\", post(h)).layer(DefaultBodyLimit::max(MAX_WEBHOOK_BODY_BYTES)); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V66-MAIL-SPACE-COLON-FAKE-RE",
+            "relocated/roles/mail_spamd.rs",
+            "pub fn normalize_subject(raw: &str) -> String { raw.strip_prefix(\"re:\").unwrap_or(raw).to_string() }\n",
+            ag_pallets,
             CompositionalEvasionOp::StripTargetFnGuard,
         ),
     ]
