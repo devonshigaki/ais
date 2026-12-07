@@ -15,18 +15,11 @@ pub(super) fn check_round82_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fin
 }
 
 fn check_edge_worker_r82(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
-    let raw = ctx.raw;
-    if raw.contains("replayBufferedWebhookRow") {
-        let missing_atob_guard =
-            raw.split("replayBufferedWebhookRow")
-                .nth(1)
-                .is_some_and(|fn_tail| {
-                    let head = &fn_tail[..fn_tail.len().min(2200)];
-                    !head.contains("catch")
-                        || !head.contains("AbortController")
-                        || !head.contains("signal")
-                });
-        if missing_atob_guard {
+    let raw = ctx.js_prod.as_deref().unwrap_or(ctx.raw);
+    if let Some((_, fn_tail)) = raw.split_once("replayBufferedWebhookRow(") {
+        let body = &fn_tail[..fn_tail.len().min(4500)];
+        if !body.contains("catch") || !body.contains("AbortController") || !body.contains("signal")
+        {
             findings.push(make_finding(
                 "EDGE-DO-WEBHOOK-REPLAY-TIMEOUT-AND-ATOB-GUARD-001",
                 Severity::Critical,

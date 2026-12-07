@@ -515,6 +515,9 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("TOKIO-HEALER-")
         || rule_code.starts_with("EBPF-RUST2018-")
         || rule_code.starts_with("TCP-HTTP-SERVER-")
+        || rule_code.starts_with("TRAEFIK-SSE-")
+        || rule_code.starts_with("EDGE-WORKER-SSE-")
+        || rule_code == "AI-GATEWAY-LIVE-SSE-TOKEN-STREAM-001"
     {
         RulePriorityTier::PerformanceLatency
     } else if is_security_rule_a(rule_code)
@@ -1216,7 +1219,11 @@ mod tests {
             "EDGE-DO-WEBHOOK-INPUT-ATOB-AND-DLQ-PRUNE-001",
             "BURST-ROUTER-MODEL-NAME-REQUIRED-001",
             "GOVERNOR-P0-BURST-SAVEPOINT-EXEMPT-001",
-            "RESEARCH-CASCADE-NO-XYZ-IN-COM-CRM-001",
+            "RESEARCH-CASCADE-TRI-ENTITY-GINA-PARITY-001",
+            "GOVERNOR-SABLIER-NO-HEAVY-LANE-SATURATION-001",
+            "TRAEFIK-SSE-NO-OXY-RESPONSE-BUFFER-001",
+            "EDGE-WORKER-SSE-STREAM-DEADLINE-001",
+            "AI-GATEWAY-LIVE-SSE-TOKEN-STREAM-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

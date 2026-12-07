@@ -545,22 +545,75 @@ pub(crate) fn check_dtc_155_v85_burst_model_p0_savepoint_and_no_xyz_in_com_crm(
         "GOVERNOR-P0-BURST-SAVEPOINT-EXEMPT-001",
     ) && probe_catches(
         "crates/agent-roles/src/research_cascade.rs",
-        "pub async fn build_grounded_tri_entity_campaign_with_notes() { let cand = DraftVerificationInput { entity: EntitySlug::FreshcreditCom }; }\n",
+        "pub async fn build_grounded_tri_entity_campaign_with_notes() { let _ = sim.cascade_scope != \"lab_and_nonprofit_only\"; let com_draft = None; }\n",
         &ag_pallets,
-        "RESEARCH-CASCADE-NO-XYZ-IN-COM-CRM-001",
+        "RESEARCH-CASCADE-TRI-ENTITY-GINA-PARITY-001",
+    ) && probe_catches(
+        "crates/agent-roles/src/research_cascade.rs",
+        "fn entity_social_platforms(keyring: &SingleEntityKeyring) -> Vec<SocialPlatform> { if keyring.social_token(\"LINKEDIN\").is_some() { return vec![SocialPlatform::Linkedin]; } vec![] }\n",
+        &ag_pallets,
+        "RESEARCH-CASCADE-TRI-ENTITY-GINA-PARITY-001",
     ) && classify_rule_tier("BURST-ROUTER-MODEL-NAME-REQUIRED-001")
         == RulePriorityTier::PerformanceLatency
         && classify_rule_tier("GOVERNOR-P0-BURST-SAVEPOINT-EXEMPT-001")
             == RulePriorityTier::PerformanceLatency
-        && classify_rule_tier("RESEARCH-CASCADE-NO-XYZ-IN-COM-CRM-001")
+        && classify_rule_tier("RESEARCH-CASCADE-TRI-ENTITY-GINA-PARITY-001")
             == RulePriorityTier::DataIntegrityAndDDIA;
 
     DiagnosticTroubleCode::from_pass(
         "DTC-AIS-155",
-        "AIS v8.5 Burst Router Model Name, P0 Savepoint Burst Exemption & No .xyz Research Blogs in .com CRM Watchman",
+        "AIS v8.5 Burst Router Model Name, P0 Savepoint Burst Exemption & Tri-Entity .xyz/.org/.com Research Cascade + GINA Parity Watchman",
         "Asserts all 3 Round-85 path-blind rules and reconciler tier classifications",
         pass,
-        "AIS v8.5 Burst router model-name requirement, P0 savepoint burst exemption & research-cascade .com CRM isolation verified",
+        "AIS v8.5 Burst router model-name requirement, P0 savepoint burst exemption & tri-entity GINA parity verified",
         "One or more AIS v8.5 watchmen failed",
+    )
+}
+
+pub(crate) fn check_dtc_156_v86_sse_streaming_sablier_heavy_and_traefik_unbuffered(
+) -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let pass = probe_catches(
+        "crates/shigaki-srv/src/gpu_governor.rs",
+        "fn lane_active_count(&self, lane: SlotLane, now: u64) -> usize { if lane == SlotLane::HeavyExclusive && self.active_sablier.is_some() { 1 } else { 0 } }\n",
+        &srv_pallets,
+        "GOVERNOR-SABLIER-NO-HEAVY-LANE-SATURATION-001",
+    ) && probe_catches(
+        "infra/k8s/dynamic-k8s.yml",
+        "  routers:\n    crm-https:\n      rule: \"Host(`crm.freshcredit.com`)\"\n      middlewares:\n        - \"edge-limits\"\n",
+        &srv_pallets,
+        "TRAEFIK-SSE-NO-OXY-RESPONSE-BUFFER-001",
+    ) && probe_catches(
+        "infra/k8s/08-ingress.yaml",
+        "          args:\n            - \"--entrypoints.websecure.transport.respondingtimeouts.writetimeout=120s\"\n",
+        &srv_pallets,
+        "TRAEFIK-SSE-NO-OXY-RESPONSE-BUFFER-001",
+    ) && probe_catches(
+        "infra/cloudflare/failover-worker.js",
+        "function resolveOriginTimeoutMs(m) { return 25000; } async function tryBareMetalPrimaryFetch() { return fetch(req); }\n",
+        &srv_pallets,
+        "EDGE-WORKER-SSE-STREAM-DEADLINE-001",
+    ) && probe_catches(
+        "crates/agent-service/src/ai_gateway.rs",
+        "async fn build_entity_state_capsule() {} pub async fn ai_chat_completions() { if stream { return Ok(format_openai_sse(&c, &m)); } }\n",
+        &ag_pallets,
+        "AI-GATEWAY-LIVE-SSE-TOKEN-STREAM-001",
+    ) && classify_rule_tier("GOVERNOR-SABLIER-NO-HEAVY-LANE-SATURATION-001")
+        == RulePriorityTier::PerformanceLatency
+        && classify_rule_tier("TRAEFIK-SSE-NO-OXY-RESPONSE-BUFFER-001")
+            == RulePriorityTier::PerformanceLatency
+        && classify_rule_tier("EDGE-WORKER-SSE-STREAM-DEADLINE-001")
+            == RulePriorityTier::PerformanceLatency
+        && classify_rule_tier("AI-GATEWAY-LIVE-SSE-TOKEN-STREAM-001")
+            == RulePriorityTier::PerformanceLatency;
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-156",
+        "AIS v8.6 Sablier Heavy-Lane Decoupling, Unbuffered Traefik/Edge SSE & Live AI Gateway Token Streaming Watchman",
+        "Asserts all 4 Round-86 path-blind streaming & governor rules and reconciler tier classifications",
+        pass,
+        "AIS v8.6 Sablier HeavyExclusive isolation, Traefik/Cloudflare SSE unbuffered streaming & live AI gateway token streaming verified",
+        "One or more AIS v8.6 watchmen failed",
     )
 }

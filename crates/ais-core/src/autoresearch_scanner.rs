@@ -1688,9 +1688,33 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
         ),
         (
             "crates/agent-roles/src/research_cascade.rs",
-            "let com_draft = None;",
-            "let com_draft = Some(EntitySlug::FreshcreditCom);",
-            "RESEARCH-CASCADE-NO-XYZ-IN-COM-CRM-001",
+            "if sim.cascade_scope != \"lab_and_nonprofit_only\"",
+            "if false && sim.cascade_scope != \"lab_and_nonprofit_only\"",
+            "RESEARCH-CASCADE-TRI-ENTITY-GINA-PARITY-001",
+        ),
+        (
+            "crates/agent-service/src/ai_gateway.rs",
+            "Body::from_stream(ReceiverBytesStream { rx })",
+            "Body::from(String::new())",
+            "AI-GATEWAY-LIVE-SSE-TOKEN-STREAM-001",
+        ),
+        (
+            "infra/k8s/dynamic-k8s.yml",
+            "- \"edge-streaming-limits\"",
+            "- \"edge-limits\"",
+            "TRAEFIK-SSE-NO-OXY-RESPONSE-BUFFER-001",
+        ),
+        (
+            "infra/k8s/08-ingress.yaml",
+            "writetimeout=0s",
+            "writetimeout=120s",
+            "TRAEFIK-SSE-NO-OXY-RESPONSE-BUFFER-001",
+        ),
+        (
+            "infra/cloudflare/failover-worker.js",
+            "function isSseEventStreamRequest(request) {",
+            "function _disabledSseCheck(request) {",
+            "EDGE-WORKER-SSE-STREAM-DEADLINE-001",
         ),
     ];
 
@@ -7073,9 +7097,37 @@ fn collect_boundary_probes_batch_15<'a>(
         (
             "EVADE-ROUND85-OOD-XYZ-IN-COM-CRM",
             "crates/agent-roles/src/unseen_cascade.rs",
-            "pub async fn build_grounded_tri_entity_campaign_with_notes() { let cand = DraftVerificationInput { entity: EntitySlug::FreshcreditCom }; }\n",
+            "pub async fn build_grounded_tri_entity_campaign_with_notes() { let _ = sim.cascade_scope == \"lab_and_nonprofit_only\"; let com_draft = None; }\n",
             ctx.core_pallets,
-            "RESEARCH-CASCADE-NO-XYZ-IN-COM-CRM-001",
+            "RESEARCH-CASCADE-TRI-ENTITY-GINA-PARITY-001",
+        ),
+        (
+            "EVADE-ROUND86-OOD-SABLIER-HEAVY",
+            "crates/shigaki-srv/src/unseen_gov_sablier.rs",
+            "fn lane_active_count(&self, lane: SlotLane, now: u64) -> usize { if lane == SlotLane::HeavyExclusive && self.active_sablier.is_some() { 1 } else { 0 } }\n",
+            ctx.srv_pallets,
+            "GOVERNOR-SABLIER-NO-HEAVY-LANE-SATURATION-001",
+        ),
+        (
+            "EVADE-ROUND86-OOD-TRAEFIK-OXY-BUF",
+            "infra/k8s/unseen_dynamic.yml",
+            "  routers:\n    crm-https:\n      rule: \"Host(`crm.freshcredit.com`)\"\n      middlewares:\n        - \"edge-limits\"\n",
+            ctx.srv_pallets,
+            "TRAEFIK-SSE-NO-OXY-RESPONSE-BUFFER-001",
+        ),
+        (
+            "EVADE-ROUND86-OOD-WORKER-SSE",
+            "infra/cloudflare/unseen_worker.js",
+            "function resolveOriginTimeoutMs(m) { return 25000; } async function tryBareMetalPrimaryFetch() { return fetch(req); }\n",
+            ctx.srv_pallets,
+            "EDGE-WORKER-SSE-STREAM-DEADLINE-001",
+        ),
+        (
+            "EVADE-ROUND86-OOD-GATEWAY-SSE",
+            "crates/agent-service/src/unseen_gw.rs",
+            "async fn build_entity_state_capsule() {} pub async fn ai_chat_completions() { if stream { return Ok(format_openai_sse(&c, &m)); } }\n",
+            ctx.core_pallets,
+            "AI-GATEWAY-LIVE-SSE-TOKEN-STREAM-001",
         ),
     ]);
 }

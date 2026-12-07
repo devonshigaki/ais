@@ -56,11 +56,36 @@ fn check_agents_rust_r85(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<
     for fn_body in
         extract_all_rust_fn_spans(prod, None, "build_grounded_tri_entity_campaign_with_notes")
     {
-        if fn_body.contains("FreshcreditCom") || fn_body.contains("com_draft.is_some()") {
+        let enforces_gina_firewall = fn_body
+            .contains("sim.cascade_scope != \"lab_and_nonprofit_only\"")
+            && !fn_body.contains("if false")
+            && !fn_body.contains("if true");
+        let generates_com_cascade = fn_body.contains("EntitySlug::FreshcreditCom")
+            && fn_body.contains("com_draft.is_some()")
+            && !fn_body.contains("let com_draft = None;");
+        if !enforces_gina_firewall || !generates_com_cascade {
             findings.push(make_finding(
-                "RESEARCH-CASCADE-NO-XYZ-IN-COM-CRM-001",
+                "RESEARCH-CASCADE-TRI-ENTITY-GINA-PARITY-001",
                 Severity::Critical,
-                "build_grounded_tri_entity_campaign_with_notes must not stage .xyz research simulation blogs/social posts into FreshcreditCom CRM",
+                "build_grounded_tri_entity_campaign_with_notes must cascade non-GINA studies (.xyz -> .org + .com with upstream_xyz_url) while keeping lab_and_nonprofit_only isolated",
+                ctx.file.to_path_buf(),
+                1,
+            ));
+            break;
+        }
+    }
+
+    for fn_body in extract_all_rust_fn_spans(prod, None, "entity_social_platforms") {
+        if !fn_body.contains("SocialPlatform::Linkedin")
+            || !fn_body.contains("SocialPlatform::X")
+            || !fn_body.contains("SocialPlatform::Bluesky")
+            || !fn_body.contains("SocialPlatform::Reddit")
+            || fn_body.contains("social_token(")
+        {
+            findings.push(make_finding(
+                "RESEARCH-CASCADE-TRI-ENTITY-GINA-PARITY-001",
+                Severity::Critical,
+                "entity_social_platforms must stage all 4 canonical review platforms (Linkedin, X, Bluesky, Reddit) symmetrically for .xyz/.org/.com CRM Kanban parity",
                 ctx.file.to_path_buf(),
                 1,
             ));
@@ -128,7 +153,7 @@ mod tests {
         let bad_casc = RoundScanCtx::new(
             Path::new("relocated/casc.rs"),
             "relocated/casc.rs",
-            "pub async fn build_grounded_tri_entity_campaign_with_notes() { let cand = DraftVerificationInput { entity: EntitySlug::FreshcreditCom }; }\n",
+            "pub async fn build_grounded_tri_entity_campaign_with_notes() { let _ = sim.cascade_scope == \"lab_and_nonprofit_only\"; let com_draft = None; }\n",
             &ag,
         )
         .unwrap();
@@ -136,6 +161,19 @@ mod tests {
         check_round85_rules(&bad_casc, &mut f3);
         assert!(f3
             .iter()
-            .any(|x| x.rule_code == "RESEARCH-CASCADE-NO-XYZ-IN-COM-CRM-001"));
+            .any(|x| x.rule_code == "RESEARCH-CASCADE-TRI-ENTITY-GINA-PARITY-001"));
+
+        let bad_plat = RoundScanCtx::new(
+            Path::new("relocated/plat.rs"),
+            "relocated/plat.rs",
+            "fn entity_social_platforms(keyring: &SingleEntityKeyring) -> Vec<SocialPlatform> { if keyring.social_token(\"LINKEDIN\").is_some() { return vec![SocialPlatform::Linkedin]; } vec![] }\n",
+            &ag,
+        )
+        .unwrap();
+        let mut f4 = Vec::new();
+        check_round85_rules(&bad_plat, &mut f4);
+        assert!(f4
+            .iter()
+            .any(|x| x.rule_code == "RESEARCH-CASCADE-TRI-ENTITY-GINA-PARITY-001"));
     }
 }
