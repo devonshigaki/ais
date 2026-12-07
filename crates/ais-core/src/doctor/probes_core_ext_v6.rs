@@ -904,3 +904,99 @@ pub(crate) fn check_dtc_162_v92_governance_enclave_cleanup_mime_and_systemone(
         "One or more AIS v9.2 watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_163_v93_oauth_shred_dataplane_and_missingness() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let pass = probe_catches(
+        "unseen/oauth_refresh.rs",
+        "pub(crate) fn oauth_client_auth_for(s: &str) -> OAuthClientAuth { OAuthClientAuth::FormBody }\n",
+        &fc_pallets,
+        "OAUTH-RFC6749-BASIC-WHOOP-LEASE-001",
+    ) && probe_catches(
+        "unseen/vault_store.rs",
+        "async fn store_encrypted_plaid_credential() { let _ = freshcredit_security::encrypt_token(\"x\"); }\n",
+        &fc_pallets,
+        "VAULT-CREDENTIAL-SHRED-AAD-001",
+    ) && probe_catches(
+        "unseen/opchain.rs",
+        "pub async fn append_integrity_op_for_user(tx: &Tx, uid: &str) { let _ = tx.query(\"SELECT op_hash FROM integrity_ops\", ()); }\n",
+        &fc_pallets,
+        "DATAPLANE-SHARED-SCRUB-AND-OPCHAIN-001",
+    ) && probe_catches(
+        "unseen/temporal.rs",
+        "fn normalize_ts_key(ts: &str) -> String { ts[..19].to_string() }\n",
+        &fc_pallets,
+        "INGEST-MISSINGNESS-UTC-FHIR-BUNDLE-001",
+    ) && [
+        "OAUTH-RFC6749-BASIC-WHOOP-LEASE-001",
+        "VAULT-CREDENTIAL-SHRED-AAD-001",
+        "DATAPLANE-SHARED-SCRUB-AND-OPCHAIN-001",
+        "INGEST-MISSINGNESS-UTC-FHIR-BUNDLE-001",
+    ]
+    .into_iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-163",
+        "AIS v9.3 OAuth2 Basic/Offline/Lease, Shred-Bound vc2: AEAD, Shared Scrub/Op-Chain & Missingness/UTC/FHIR Bundle Watchman",
+        "Asserts all 4 Round-93 path-blind OAuth2 RFC 6749, crypto-shredded vc2:, shared DB scrub, and missingness/UTC/FHIR Bundle rules",
+        pass,
+        "AIS v9.3 OAuth2 Basic/Offline/Lease, shred-bound vc2: AEAD, shared scrub/op-chain & missingness/UTC/FHIR Bundle watchmen verified",
+        "One or more AIS v9.3 watchmen failed",
+    )
+}
+
+pub(crate) fn check_dtc_164_v94_roster_bijection_post_send_calendar_probe_and_mail_triage(
+) -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let pass = probe_catches(
+        "crates/shigaki-srv/src/verify/mail.rs",
+        "pub fn validate_twenty_channels(rows: &str) -> Result<(), String> { Ok(()) }\n",
+        &srv_pallets,
+        "ROSTER-MAILBOX-NO-PLACEHOLDER-BIJECTION-001",
+    ) && probe_catches(
+        "crates/agent-roles/src/secretary_tunnel.rs",
+        "pub async fn dispatch_daily_priority_reminders() { let _ = send_entity_email_with_cap(); }\n",
+        &ag_pallets,
+        "SECRETARY-REMINDER-ASSIGNEE-AND-TIER-GUARD-001",
+    ) && probe_catches(
+        "crates/agent-roles/src/secretary_tunnel.rs",
+        "pub async fn send_entity_sms_with_cap() { if st.as_u16() != 401 { return Err(e); } }\n",
+        &ag_pallets,
+        "SECRETARY-POST-SEND-COMMIT-AND-SMS-FALLBACK-001",
+    ) && probe_catches(
+        "crates/agent-roles/src/secretary_tunnel.rs",
+        "pub async fn dispatch_calendar_meeting_reminders() { let ext_guests = vec![]; for g in ext_guests { let u = \"?jwt=1\"; } }\n",
+        &ag_pallets,
+        "CALENDAR-REMINDER-JWT-HOST-ONLY-ISOLATION-001",
+    ) && probe_catches(
+        "crates/agent-service/src/scheduler.rs",
+        "fn emit_probe_degradation() { let t = \"Satellite Probe Degraded (\"; }\n",
+        &ag_pallets,
+        "PROBE-DEGRADATION-SLUG-PARITY-AND-DAO-SKIP-001",
+    ) && probe_catches(
+        "crates/agent-service/src/lib.rs",
+        "async fn webhook_documenso() { let _ = report_tx.try_send(env); }\n",
+        &ag_pallets,
+        "WEBHOOK-DIRECT-CRM-STAGE-AND-SYSTEMONE-MAIL-001",
+    ) && [
+        "ROSTER-MAILBOX-NO-PLACEHOLDER-BIJECTION-001",
+        "SECRETARY-REMINDER-ASSIGNEE-AND-TIER-GUARD-001",
+        "SECRETARY-POST-SEND-COMMIT-AND-SMS-FALLBACK-001",
+        "CALENDAR-REMINDER-JWT-HOST-ONLY-ISOLATION-001",
+        "PROBE-DEGRADATION-SLUG-PARITY-AND-DAO-SKIP-001",
+        "WEBHOOK-DIRECT-CRM-STAGE-AND-SYSTEMONE-MAIL-001",
+    ]
+    .into_iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-164",
+        "AIS v9.4 Roster/Twenty Anti-Spam Channel, Reminder Assignee/Post-Send Rollback, Calendar JWT Isolation, Probe Recovery & SystemOne Mail Watchman",
+        "Asserts all 6 Round-94 path-blind roster/mail bijection, reminder ownership & rollback, guest JWT exclusion, probe recovery & webhook/SystemOne rules",
+        pass,
+        "AIS v9.4 roster/channel anti-spam, assignee & post-send rollback, guest JWT exclusion, probe recovery & webhook/SystemOne watchmen verified",
+        "One or more AIS v9.4 watchmen failed",
+    )
+}

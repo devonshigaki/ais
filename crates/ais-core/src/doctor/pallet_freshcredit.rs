@@ -1007,3 +1007,71 @@ pub(super) fn check_dtc_fc_022(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-88 FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_023(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let vk_rel = ["crates/", "shared-wiring/src/vault_keys.rs"].concat();
+    if !ws.join(&vk_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-023",
+            "[freshcredit] OAuth2 Basic/Offline/Lease, Shreddable vc2: Vault AEAD, Scrubbed Shared Ingestion & Missingness/UTC/FHIR Watchman",
+            "Verifies Round-92 OAuth2 Basic Auth/WHOOP offline/lease serialization, shred-bound vc2: vault_credentials AEAD, scrubbed shared ingestion, and spending_stability_observed/UTC/FHIR Bundle invariants",
+            true,
+            "Round-92 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "Round-92 FreshCredit invariant missing",
+        );
+    }
+    let wo_rel = ["apps/", "product/app/src/routes/staging/wearables_oauth.rs"].concat();
+    let sync_rel = ["apps/", "product/app/src/services/sync_orchestrator.rs"].concat();
+    let ing_rel = ["apps/", "product/adapters/src/data_ingestion.rs"].concat();
+    let dom_rel = ["apps/", "product/adapters/src/data_ingestion_domain.rs"].concat();
+    let comm_rel = [
+        "crates/",
+        "engine-ports/src/ingestion_lego/commerce_extractor.rs",
+    ]
+    .concat();
+    let fhir_rel = [
+        "crates/",
+        "engine-ports/src/ingestion_lego/travel_fhir_extractors.rs",
+    ]
+    .concat();
+    let tl_rel = [
+        "apps/",
+        "product/app/src/services/plaid_sync/trust_ledger.rs",
+    ]
+    .concat();
+    let m044_rel = [
+        "migrations/",
+        "versioned/044_domain_missingness_and_tenant_opchain.up.sql",
+    ]
+    .concat();
+
+    let oauth_ok = std::fs::read_to_string(ws.join(&wo_rel)).is_ok_and(|s| {
+        s.contains("OAuthClientAuth::HttpBasic") && s.contains("offline read:recovery")
+    }) && std::fs::read_to_string(ws.join(&sync_rel))
+        .is_ok_and(|s| s.contains("run_with_lease") && s.contains("Some(\"offline\")"));
+    let vault_ok = std::fs::read_to_string(ws.join(&vk_rel)).is_ok_and(|s| {
+        s.contains("encrypt_vault_credential_token") && s.contains("is_user_vault_shredded")
+    });
+    let ing_ok = std::fs::read_to_string(ws.join(&ing_rel))
+        .is_ok_and(|s| s.contains("consumer_shared_scrubbed"))
+        && std::fs::read_to_string(ws.join(&dom_rel)).is_ok_and(|s| {
+            s.contains("append_integrity_op_for_user") && s.contains("spending_stability_observed")
+        });
+    let domain_ok = std::fs::read_to_string(ws.join(&comm_rel))
+        .is_ok_and(|s| s.contains("spending_stability_observed"))
+        && std::fs::read_to_string(ws.join(&fhir_rel))
+            .is_ok_and(|s| s.contains("extract_all") && s.contains("\"Bundle\""))
+        && std::fs::read_to_string(ws.join(&tl_rel))
+            .is_ok_and(|s| s.contains("parse_from_rfc3339") && !s.contains("clean[..19]"))
+        && ws.join(&m044_rel).is_file();
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-023",
+        "[freshcredit] OAuth2 Basic/Offline/Lease, Shreddable vc2: Vault AEAD, Scrubbed Shared Ingestion & Missingness/UTC/FHIR Watchman",
+        "Verifies Round-92 OAuth2 Basic Auth/WHOOP offline/lease serialization, shred-bound vc2: vault_credentials AEAD, scrubbed shared ingestion, and spending_stability_observed/UTC/FHIR Bundle invariants",
+        oauth_ok && vault_ok && ing_ok && domain_ok,
+        "Round-92 OAuth2 Basic/Offline/Lease, shred-bound vc2: AEAD, scrubbed shared ingestion, and missingness/UTC/FHIR Bundle invariants verified",
+        "One or more Round-92 FreshCredit invariants missing",
+    )
+}

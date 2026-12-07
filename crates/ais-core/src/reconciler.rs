@@ -478,6 +478,8 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("DR-CHAOS-SANDBOX-")
         || rule_code.starts_with("TLS-VERIFY-HOSTNAME-")
         || rule_code.starts_with("VERIFY-STDIN-CHECKED-")
+        || rule_code.starts_with("OAUTH-RFC6749-")
+        || rule_code.starts_with("VAULT-CREDENTIAL-SHRED-")
     {
         RulePriorityTier::ZeroCustodyCryptography
     } else if rule_code.starts_with("AUTO-STAT")
@@ -564,6 +566,8 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("NO-PROTOCOL-AUTH-FALLBACK-")
         || rule_code.starts_with("UNIFIED-CAPABILITY-AUTH-")
         || rule_code.starts_with("DAO-ZERO-HUMAN-EYES-")
+        || rule_code.starts_with("ROSTER-MAILBOX-NO-PLACEHOLDER-")
+        || rule_code.starts_with("CALENDAR-REMINDER-JWT-HOST-ONLY-")
     {
         RulePriorityTier::SecurityAndPrivacy
     } else if rule_code.starts_with("DDIA")
@@ -572,10 +576,16 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("NATIVE-BRIDGE-UNIT-PARITY-")
         || rule_code.starts_with("USB-FILESYSTEM-PROVENANCE-")
         || rule_code.starts_with("DATA-INGESTION-NO-SILENT-")
+        || rule_code.starts_with("DATAPLANE-SHARED-SCRUB-")
+        || rule_code.starts_with("INGEST-MISSINGNESS-UTC-")
         || rule_code.starts_with("SERVER-TENANT-NEUTRALITY-")
         || rule_code.starts_with("ENTITY-GOVERNANCE-")
         || rule_code.starts_with("SECRETARY-MIME-DECODE-")
         || rule_code.starts_with("SECRETARY-REMINDER-THROTTLE-")
+        || rule_code.starts_with("SECRETARY-REMINDER-ASSIGNEE-")
+        || rule_code.starts_with("SECRETARY-POST-SEND-COMMIT-")
+        || rule_code.starts_with("PROBE-DEGRADATION-SLUG-PARITY-")
+        || rule_code.starts_with("WEBHOOK-DIRECT-CRM-STAGE-")
         || rule_code.starts_with("APOLLO-")
         || rule_code.starts_with("LLAMA-BG-")
         || rule_code.starts_with("MAIL-RSPAMD-")

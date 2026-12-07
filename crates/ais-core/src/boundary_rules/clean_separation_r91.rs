@@ -64,11 +64,14 @@ fn check_auth_and_blockchain_failclosed_r91(file: &Path, prod: &str, findings: &
     }
 }
 
+fn compact_ws(s: &str) -> String {
+    s.chars().filter(|c| !c.is_whitespace()).collect()
+}
+
 fn check_vault_oauth_durability_r91(file: &Path, prod: &str, findings: &mut Vec<Finding>) {
     for fn_body in extract_all_rust_fn_spans(prod, None, "complete_finalize_lifecycle") {
-        if fn_body.contains("gateway::purge")
-            && !fn_body.contains("persist_vault_oauth_credentials_from_raw")
-        {
+        let c = compact_ws(&fn_body);
+        if c.contains("gateway::purge") && !c.contains("persist_vault_oauth_credentials_from_raw") {
             findings.push(make_finding(
                 "VAULT-OAUTH-DURABILITY-AND-SYNC-ORCHESTRATOR-001",
                 Severity::Critical,
@@ -92,8 +95,9 @@ fn check_vault_oauth_durability_r91(file: &Path, prod: &str, findings: &mut Vec<
 
 fn check_unified_capability_auth_r91(file: &Path, prod: &str, findings: &mut Vec<Finding>) {
     for fn_body in extract_all_rust_fn_spans(prod, None, "verify_extended_satellite") {
-        if fn_body.contains("send_pinned_get(provider, &url, &[])")
-            || !fn_body.contains("resolve_vendor_auth_headers")
+        let c = compact_ws(&fn_body);
+        if c.contains("send_pinned_get(provider,&url,&[])")
+            || !c.contains("resolve_vendor_auth_headers")
         {
             findings.push(make_finding(
                 "UNIFIED-CAPABILITY-AUTH-AND-HONEST-VERIFY-001",
@@ -106,7 +110,8 @@ fn check_unified_capability_auth_r91(file: &Path, prod: &str, findings: &mut Vec
         }
     }
     for fn_body in extract_all_rust_fn_spans(prod, None, "apply_vendor_auth") {
-        if !fn_body.contains("resolve_vendor_auth_headers") {
+        let c = compact_ws(&fn_body);
+        if !c.contains("resolve_vendor_auth_headers") {
             findings.push(make_finding(
                 "UNIFIED-CAPABILITY-AUTH-AND-HONEST-VERIFY-001",
                 Severity::High,
@@ -120,9 +125,10 @@ fn check_unified_capability_auth_r91(file: &Path, prod: &str, findings: &mut Vec
 }
 
 fn check_usb_provenance_and_data_ingest_r91(file: &Path, prod: &str, findings: &mut Vec<Finding>) {
-    if prod.contains("struct UsbFilesystemTransport")
-        && (prod.contains("FidelityTier::HardwareRawDirect")
-            || prod.contains("signature_verified: true"))
+    let prod_compact = compact_ws(prod);
+    if prod_compact.contains("structUsbFilesystemTransport")
+        && (prod_compact.contains("FidelityTier::HardwareRawDirect")
+            || prod_compact.contains("signature_verified:true"))
     {
         findings.push(make_finding(
             "USB-FILESYSTEM-PROVENANCE-TIER-001",
@@ -133,7 +139,8 @@ fn check_usb_provenance_and_data_ingest_r91(file: &Path, prod: &str, findings: &
         ));
     }
     for fn_body in extract_all_rust_fn_spans(prod, None, "normalize_and_ingest_domain_payload") {
-        if fn_body.contains("_ => return Ok(0)") {
+        let c = compact_ws(&fn_body);
+        if c.contains("_=>returnOk(0)") {
             findings.push(make_finding(
                 "DATA-INGESTION-NO-SILENT-BLACKHOLE-001",
                 Severity::High,
