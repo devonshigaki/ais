@@ -53,7 +53,6 @@ fn check_api_routes_pool_r73(file: &Path, norm: &str, prod: &str, findings: &mut
     }
 
     let is_legacy_allowed = norm.contains("apps/product/app/src/wiring_legacy/")
-        || norm.ends_with("apps/product/adapters/src/database.rs")
         || norm.contains("crates/ais-core/")
         || norm.contains("crates/autoresearch-harness/")
         || norm.ends_with("_test.rs")

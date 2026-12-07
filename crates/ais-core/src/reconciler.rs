@@ -551,6 +551,11 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("EDGE-DO-WEBHOOK-INPUT-")
         || rule_code.starts_with("DOCKER-MEET-")
         || rule_code.starts_with("DOCKER-COMPOSE-")
+        || rule_code.starts_with("ZERO-DISALLOWED-TYPES-")
+        || rule_code.starts_with("WEB-ROUTES-NO-RAW-")
+        || rule_code.starts_with("PLAID-SYNC-SENTINEL-")
+        || rule_code.starts_with("MCP-HOSTED-HOSTS-")
+        || rule_code.starts_with("CRM-HTTP-SAFETY-")
     {
         RulePriorityTier::SecurityAndPrivacy
     } else if rule_code.starts_with("DDIA")
@@ -1224,6 +1229,11 @@ mod tests {
             "TRAEFIK-SSE-NO-OXY-RESPONSE-BUFFER-001",
             "EDGE-WORKER-SSE-STREAM-DEADLINE-001",
             "AI-GATEWAY-LIVE-SSE-TOKEN-STREAM-001",
+            "ZERO-DISALLOWED-TYPES-AND-LEGACY-DB-POOL-001",
+            "WEB-ROUTES-NO-RAW-SHARED-DB-BYPASS-001",
+            "PLAID-SYNC-SENTINEL-AND-NO-BROWSER-SYNC-001",
+            "MCP-HOSTED-HOSTS-CORS-AND-URL-HOST-SSRF-001",
+            "CRM-HTTP-SAFETY-BOUNDARY-AND-STREAM-CAP-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

@@ -7129,6 +7129,41 @@ fn collect_boundary_probes_batch_15<'a>(
             ctx.core_pallets,
             "AI-GATEWAY-LIVE-SSE-TOKEN-STREAM-001",
         ),
+        (
+            "EVADE-ROUND87-OOD-DEAD-POOL",
+            "apps/product/adapters/src/unseen_dead_pool.rs",
+            "pub struct ConnectionPool { local_client: Arc<LocalClient> }\n",
+            ctx.fc_pallets,
+            "ZERO-DISALLOWED-TYPES-AND-LEGACY-DB-POOL-001",
+        ),
+        (
+            "EVADE-ROUND87-OOD-ROUTE-SHARED-DB",
+            "apps/product/app/src/routes/unseen_route_bypass.rs",
+            "pub async fn h(State(state): State<AppState>) { let _ = state.user_db_service.shared_db(); }\n",
+            ctx.fc_pallets,
+            "WEB-ROUTES-NO-RAW-SHARED-DB-BYPASS-001",
+        ),
+        (
+            "EVADE-ROUND87-OOD-OPFS-SYNC-PLAID",
+            "apps/product/app/static/js/unseen_opfs_sync.js",
+            "const tablesToSync = ['user_profile', 'transactions', 'transactions_sync'];\n",
+            ctx.fc_pallets,
+            "PLAID-SYNC-SENTINEL-AND-NO-BROWSER-SYNC-001",
+        ),
+        (
+            "EVADE-ROUND87-OOD-MCP-SSRF-SLICE",
+            "apps/product/mcp/src/unseen_ssrf.rs",
+            "pub fn validate_byok_endpoint_url(raw_url: &str) { let _ = raw_url.strip_prefix(\"https://\"); }\n",
+            ctx.fc_pallets,
+            "MCP-HOSTED-HOSTS-CORS-AND-URL-HOST-SSRF-001",
+        ),
+        (
+            "EVADE-ROUND87-OOD-CF-HTTP-SAFETY",
+            "apps/service/crm/cloud-functions/unseen_safety.js",
+            "function resolvePinnedOriginUrl(b, p) { return b + p; } async function pinnedFetch(b, p) { return fetch(b + p); }\n",
+            ctx.fc_pallets,
+            "CRM-HTTP-SAFETY-BOUNDARY-AND-STREAM-CAP-001",
+        ),
     ]);
 }
 
@@ -8401,6 +8436,101 @@ mod tests {
             assert!(
                 hits.iter().any(|f| f.rule_code == expected_rule),
                 "Live freshcredit r81 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_freshcredit_subtractive_autoresearch_power_r87() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let fc_root = dev_root.join("freshcredit");
+        if !fc_root
+            .join("apps/product/adapters/src/database.rs")
+            .is_file()
+        {
+            return;
+        }
+        let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+        let live_cases = [
+            (
+                "apps/product/adapters/src/database.rs",
+                "pub struct LibSqlUserRepo {",
+                "#[allow(clippy::disallowed_types)]\npub struct ConnectionPool { local_client: Arc<LocalClient> }\npub struct LibSqlUserRepo {",
+                "ZERO-DISALLOWED-TYPES-AND-LEGACY-DB-POOL-001",
+            ),
+            (
+                "apps/product/app/src/services/user_database.rs",
+                "pub fn shared_db_for_daemons(&self)",
+                "pub fn shared_db(&self)",
+                "WEB-ROUTES-NO-RAW-SHARED-DB-BYPASS-001",
+            ),
+            (
+                "apps/product/app/src/routes/fl.rs",
+                "connect_shared_hardened()",
+                "shared_db()",
+                "WEB-ROUTES-NO-RAW-SHARED-DB-BYPASS-001",
+            ),
+            (
+                "apps/product/app/src/services/plaid_sync.rs",
+                "                SYNC_TOKEN_SENTINEL,",
+                "                \"raw_token_leak\",",
+                "PLAID-SYNC-SENTINEL-AND-NO-BROWSER-SYNC-001",
+            ),
+            (
+                "apps/product/app/static/js/libsql-browser-opfs.js",
+                "'signal_evaluations', 'statements',",
+                "'signal_evaluations', 'statements', 'transactions_sync',",
+                "PLAID-SYNC-SENTINEL-AND-NO-BROWSER-SYNC-001",
+            ),
+            (
+                "apps/product/mcp/src/integrations.rs",
+                "let Ok(parsed) = url::Url::parse(trimmed) else {",
+                "let _ = trimmed.strip_prefix(\"https://\"); let Ok(parsed) = url::Url::parse(trimmed) else {",
+                "MCP-HOSTED-HOSTS-CORS-AND-URL-HOST-SSRF-001",
+            ),
+            (
+                "apps/product/mcp/src/main.rs",
+                "get_all(axum::http::header::ORIGIN)",
+                "get(axum::http::header::ORIGIN)",
+                "MCP-HOSTED-HOSTS-CORS-AND-URL-HOST-SSRF-001",
+            ),
+            (
+                "apps/service/crm/cloud-functions/http-safety.js",
+                "maxResponseBytes",
+                "unlimitedBytes",
+                "CRM-HTTP-SAFETY-BOUNDARY-AND-STREAM-CAP-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(fc_root.join(rel)).expect("read live freshcredit file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &fc_root,
+                Path::new(rel),
+                &live_src,
+                &fc_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &fc_root,
+                Path::new(rel),
+                &sabotaged,
+                &fc_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live freshcredit r87 subtractive mutation missed {expected_rule} on {rel}"
             );
         }
     }

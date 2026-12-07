@@ -617,3 +617,51 @@ pub(crate) fn check_dtc_156_v86_sse_streaming_sablier_heavy_and_traefik_unbuffer
         "One or more AIS v8.6 watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_157_v87_zero_disallowed_pool_route_sync_mcp_ssrf_and_cf_safety(
+) -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let pass = probe_catches(
+        "apps/product/adapters/src/unseen_db.rs",
+        "pub struct ConnectionPool { local_client: Arc<LocalClient> }\n",
+        &fc_pallets,
+        "ZERO-DISALLOWED-TYPES-AND-LEGACY-DB-POOL-001",
+    ) && probe_catches(
+        "apps/product/app/src/routes/unseen_route.rs",
+        "pub async fn h(s: State<AppState>) { let _ = s.user_db_service.shared_db(); }\n",
+        &fc_pallets,
+        "WEB-ROUTES-NO-RAW-SHARED-DB-BYPASS-001",
+    ) && probe_catches(
+        "apps/product/app/static/js/unseen_opfs.js",
+        "const tablesToSync = ['user_profile', 'transactions', 'transactions_sync'];\n",
+        &fc_pallets,
+        "PLAID-SYNC-SENTINEL-AND-NO-BROWSER-SYNC-001",
+    ) && probe_catches(
+        "apps/product/mcp/src/unseen_integrations.rs",
+        "pub fn validate_byok_endpoint_url(u: &str) { let _ = u.strip_prefix(\"https://\"); }\n",
+        &fc_pallets,
+        "MCP-HOSTED-HOSTS-CORS-AND-URL-HOST-SSRF-001",
+    ) && probe_catches(
+        "apps/service/crm/cloud-functions/unseen_safety.js",
+        "function resolvePinnedOriginUrl(b, p) { return b + p; } async function pinnedFetch(b, p) { return fetch(b + p); }\n",
+        &fc_pallets,
+        "CRM-HTTP-SAFETY-BOUNDARY-AND-STREAM-CAP-001",
+    ) && [
+        "ZERO-DISALLOWED-TYPES-AND-LEGACY-DB-POOL-001",
+        "WEB-ROUTES-NO-RAW-SHARED-DB-BYPASS-001",
+        "PLAID-SYNC-SENTINEL-AND-NO-BROWSER-SYNC-001",
+        "MCP-HOSTED-HOSTS-CORS-AND-URL-HOST-SSRF-001",
+        "CRM-HTTP-SAFETY-BOUNDARY-AND-STREAM-CAP-001",
+    ]
+    .into_iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-157",
+        "AIS v8.7 Zero Legacy Pool, Compiler-Scoped UserDB, Plaid Sync Sentinel, MCP Url::Host SSRF & CRM HTTP-Safety Watchman",
+        "Asserts all 5 Round-87 path-blind hardening rules and SecurityAndPrivacy tier classifications",
+        pass,
+        "AIS v8.7 zero disallowed_types/ConnectionPool, route pool closure, Plaid sync sentinel, MCP Url::Host/CorsLayer & CRM http-safety verified",
+        "One or more AIS v8.7 watchmen failed",
+    )
+}

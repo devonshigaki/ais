@@ -837,3 +837,96 @@ pub(super) fn check_dtc_fc_020(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-81 FreshCredit invariants missing",
     )
 }
+
+fn check_fc_021_db_and_sync(ws: &Path) -> bool {
+    let adapters_db_rel = ["apps/", "product/adapters/src/database.rs"].concat();
+    let user_db_rel = ["apps/", "product/app/src/services/user_database.rs"].concat();
+    let plaid_sync_rel = ["apps/", "product/app/src/services/plaid_sync.rs"].concat();
+    let opfs_rel = ["apps/", "product/app/static/js/libsql-browser-opfs.js"].concat();
+    let x402_rel = ["apps/", "product/app/src/middleware/x402/handlers/core.rs"].concat();
+
+    let db_clean = std::fs::read_to_string(ws.join(&adapters_db_rel)).is_ok_and(|s| {
+        !s.contains("struct ConnectionPool")
+            && !s.contains("struct ConnectionWrapper")
+            && !s.contains("disallowed_types")
+    });
+    let user_db_ok = std::fs::read_to_string(ws.join(&user_db_rel)).is_ok_and(|s| {
+        !s.contains("fn shared_db(")
+            && s.contains("fn shared_db_for_daemons(")
+            && s.contains("fn shared_pool(")
+            && !s.contains("shared_wiring::connect_hardened(&self.shared_db)")
+    });
+    let sync_ok = std::fs::read_to_string(ws.join(&plaid_sync_rel)).is_ok_and(|s| {
+        s.contains("SYNC_TOKEN_SENTINEL")
+            && !s.contains("encrypt_token(&item.access_token)")
+            && s.contains("connect_shared_hardened()")
+    });
+    let opfs_ok = std::fs::read_to_string(ws.join(&opfs_rel)).is_ok_and(|s| {
+        s.split("const tablesToSync = [").skip(1).all(|seg| {
+            !seg.split("];")
+                .next()
+                .unwrap_or("")
+                .contains("'transactions_sync'")
+        })
+    });
+    let x402_ok = std::fs::read_to_string(ws.join(&x402_rel))
+        .is_ok_and(|s| s.contains("shared_pool()") && !s.contains("shared_db()"));
+    db_clean && user_db_ok && sync_ok && opfs_ok && x402_ok
+}
+
+fn check_fc_021_mcp_and_crm(ws: &Path) -> bool {
+    let mcp_int_rel = ["apps/", "product/mcp/src/integrations.rs"].concat();
+    let mcp_cfg_rel = ["apps/", "product/mcp/src/config.rs"].concat();
+    let mcp_main_rel = ["apps/", "product/mcp/src/main.rs"].concat();
+    let cf_safety_rel = ["apps/", "service/crm/cloud-functions/http-safety.js"].concat();
+    let retry_rel = [
+        "apps/",
+        "service/crm/src/logic-functions/src/logic-functions/fetch-retry.ts",
+    ]
+    .concat();
+
+    let mcp_ok = std::fs::read_to_string(ws.join(&mcp_int_rel)).is_ok_and(|s| {
+        s.contains("Url::parse")
+            && s.contains("Host::Ipv4")
+            && !s.contains("strip_prefix(\"https://\")")
+    }) && std::fs::read_to_string(ws.join(&mcp_cfg_rel))
+        .is_ok_and(|s| s.contains("default_allowed_hosts") && s.contains("if is_hosted"))
+        && std::fs::read_to_string(ws.join(&mcp_main_rel)).is_ok_and(|s| {
+            s.contains("get_all")
+                && s.contains("mcp-protocol-version")
+                && s.contains("AllowOrigin::predicate")
+        });
+    let crm_ok = std::fs::read_to_string(ws.join(&cf_safety_rel)).is_ok_and(|s| {
+        s.contains("maxResponseBytes")
+            && s.contains("getReader()")
+            && s.contains("%2f")
+            && s.contains("NULL_BODY_STATUS_CODES")
+    }) && std::fs::read_to_string(ws.join(&retry_rel))
+        .is_ok_and(|s| s.contains("%2f") && s.contains("decodeURIComponent"));
+    mcp_ok && crm_ok
+}
+
+pub(super) fn check_dtc_fc_021(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let adapters_db_rel = ["apps/", "product/adapters/src/database.rs"].concat();
+    if !ws.join(&adapters_db_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-021",
+            "[freshcredit] Zero Legacy Pool, Compiler-Scoped UserDB, Plaid Sync Sentinel, MCP Url::Host SSRF & CRM Cloud-Functions Safety Watchman",
+            "Verifies deleted ConnectionPool/ConnectionWrapper, shared_db_for_daemons/shared_pool scoping, Plaid sync sentinel, MCP Url::parse+CORS+get_all(ORIGIN), and CRM http-safety.js byte caps",
+            true,
+            "Round-87 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "Round-87 FreshCredit invariant missing",
+        );
+    }
+
+    let ok = check_fc_021_db_and_sync(&ws) && check_fc_021_mcp_and_crm(&ws);
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-021",
+        "[freshcredit] Zero Legacy Pool, Compiler-Scoped UserDB, Plaid Sync Sentinel, MCP Url::Host SSRF & CRM Cloud-Functions Safety Watchman",
+        "Verifies deleted ConnectionPool/ConnectionWrapper, shared_db_for_daemons/shared_pool scoping, Plaid sync sentinel, MCP Url::parse+CORS+get_all(ORIGIN), and CRM http-safety.js byte caps",
+        ok,
+        "Zero legacy pool/disallowed_types, compiler-scoped UserDB, Plaid sync sentinel, MCP Url::Host/CORS/Origin & CRM http-safety verified",
+        "One or more Round-87 FreshCredit invariants missing",
+    )
+}
