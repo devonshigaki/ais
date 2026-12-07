@@ -140,3 +140,24 @@ fn check_spsc_and_epoch_and_promoter_r64(
         ));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn round64_catches_ufw_gate_and_spsc_sync() {
+        let p = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let mut f = Vec::new();
+        check_round64_rules(
+            Path::new("crates/shigaki-srv/src/ops/host_ops.rs"),
+            "crates/shigaki-srv/src/ops/host_ops.rs",
+            "fn apply_ufw() { allow(\"8096\"); }\n",
+            &p,
+            &mut f,
+        );
+        assert!(f
+            .iter()
+            .any(|x| x.rule_code == "SRV-UFW-SD-SERVER-GATE-001"));
+    }
+}

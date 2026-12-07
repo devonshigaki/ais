@@ -86,6 +86,12 @@ fn check_ingress_r63(file: &Path, norm: &str, content: &str, findings: &mut Vec<
 }
 
 fn check_js_ts_r63(file: &Path, norm: &str, prod_js: &str, findings: &mut Vec<Finding>) {
+    check_edge_replay_js_r63(file, prod_js, findings);
+    check_dlq_lease_js_r63(file, norm, prod_js, findings);
+    check_cb_lua_js_r63(file, norm, prod_js, findings);
+}
+
+fn check_edge_replay_js_r63(file: &Path, prod_js: &str, findings: &mut Vec<Finding>) {
     if let Some((line_no, span)) = extract_js_fn_span(prod_js, "verifyEdgeReplayRequest") {
         if span.contains("edge-replay:") && !span.contains("reqPath") && !span.contains("pathname")
         {
@@ -98,11 +104,13 @@ fn check_js_ts_r63(file: &Path, norm: &str, prod_js: &str, findings: &mut Vec<Fi
             ));
         }
     }
+}
 
-    if (norm.ends_with("retry-processor.ts")
-        || norm.contains("holdout_r63_dr")
+fn check_dlq_lease_js_r63(file: &Path, norm: &str, prod_js: &str, findings: &mut Vec<Finding>) {
+    let is_dlq_target = norm.contains("holdout_r63_dr")
         || norm.starts_with("relocated/")
-        || norm.contains("/relocated/"))
+        || norm.contains("/relocated/");
+    if (norm.ends_with("retry-processor.ts") || is_dlq_target)
         && prod_js.contains("claimPendingRetries")
         && (!prod_js.contains("IN_PROGRESS") || !prod_js.contains("INTERVAL"))
     {
@@ -114,11 +122,7 @@ fn check_js_ts_r63(file: &Path, norm: &str, prod_js: &str, findings: &mut Vec<Fi
             1,
         ));
     }
-
-    if (norm.ends_with("dlq-api.ts")
-        || norm.contains("holdout_r63_dr")
-        || norm.starts_with("relocated/")
-        || norm.contains("/relocated/"))
+    if (norm.ends_with("dlq-api.ts") || is_dlq_target)
         && prod_js.contains("manualRetry")
         && prod_js.contains("reset_for_manual_retry")
         && prod_js.contains("triggerRetryWebhook")
@@ -132,7 +136,9 @@ fn check_js_ts_r63(file: &Path, norm: &str, prod_js: &str, findings: &mut Vec<Fi
             1,
         ));
     }
+}
 
+fn check_cb_lua_js_r63(file: &Path, norm: &str, prod_js: &str, findings: &mut Vec<Finding>) {
     if norm.ends_with("redis.ts")
         && prod_js.contains("async evalsha(")
         && !prod_js.contains("this.prefixKey")
@@ -237,5 +243,27 @@ fn check_rust_r63(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Findin
                 break;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn round63_catches_catalog_truncation() {
+        let p = BTreeSet::from([PalletKind::Core]);
+        let mut f = Vec::new();
+        check_round63_rules(
+            Path::new("."),
+            Path::new("crates/ais-core/src/coverage_bleed.rs"),
+            "crates/ais-core/src/coverage_bleed.rs",
+            "impl SchemaCatalog { pub fn discover(r: &Path) { for d in &inv.source_roots {} } }\n",
+            &p,
+            &mut f,
+        );
+        assert!(f
+            .iter()
+            .any(|x| x.rule_code == "AIS-CATALOG-CANONICAL-DISCOVERY-001"));
     }
 }

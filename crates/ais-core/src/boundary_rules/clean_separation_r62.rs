@@ -201,3 +201,24 @@ fn check_verify_and_prom_r62(file: &Path, prod: &str, findings: &mut Vec<Finding
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn round62_catches_raft_fallback_and_prom_typo() {
+        let p = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let mut f = Vec::new();
+        check_round62_rules(
+            Path::new("crates/shigaki-srv/src/dr/backup.rs"),
+            "crates/shigaki-srv/src/dr/backup.rs",
+            "fn backup_k3s_and_vault() { let _ = \"tar vault fallback\"; }\n",
+            &p,
+            &mut f,
+        );
+        assert!(f
+            .iter()
+            .any(|x| x.rule_code == "DR-VAULT-RAFT-SNAPSHOT-FAIL-CLOSED-001"));
+    }
+}

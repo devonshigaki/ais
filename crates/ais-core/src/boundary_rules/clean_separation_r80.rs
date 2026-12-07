@@ -210,7 +210,8 @@ fn check_ts_r80(ctx: &RoundScanCtx<'_>, js_clean: &str, findings: &mut Vec<Findi
         || js_clean.contains("distribute = true")
         || js_clean.contains("distributeDocument: true")
         || js_clean.contains("process.env.DOCUMENSO_TEAM_KEYS")
-        || (js_clean.contains("documenso_create_from_template")
+        || ((js_clean.contains("name: 'documenso_create_from_template'")
+            || js_clean.contains("name: \"documenso_create_from_template\""))
             && !js_clean.contains("distributeDocument: false"))
     {
         findings.push(make_finding(
@@ -220,5 +221,29 @@ fn check_ts_r80(ctx: &RoundScanCtx<'_>, js_clean: &str, findings: &mut Vec<Findi
             ctx.file.to_path_buf(),
             1,
         ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+    use std::path::Path;
+
+    #[test]
+    fn round80_catches_documenso_distribute() {
+        let fc = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+        let bad = RoundScanCtx::new(
+            Path::new("apps/service/crm/src/logic-functions/src/logic-functions/doc.ts"),
+            "apps/service/crm/src/logic-functions/src/logic-functions/doc.ts",
+            "export async function run() { return fetch('/envelope/distribute'); }\n",
+            &fc,
+        )
+        .unwrap();
+        let mut f = Vec::new();
+        check_round80_rules(&bad, &mut f);
+        assert!(f
+            .iter()
+            .any(|x| x.rule_code == "DOCUMENSO-DRAFT-ONLY-NO-DISTRIBUTE-001"));
     }
 }

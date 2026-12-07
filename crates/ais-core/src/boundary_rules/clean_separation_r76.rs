@@ -181,3 +181,27 @@ fn check_cvss_and_social_r76(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+    use std::path::Path;
+
+    #[test]
+    fn round76_catches_support_orphan_note_and_clean_passes() {
+        let ag = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+        let bad = RoundScanCtx::new(
+            Path::new("crates/agent-roles/src/support.rs"),
+            "crates/agent-roles/src/support.rs",
+            "pub async fn enrich_eod_audit_with_ai_and_crm() { let _ = client.post(\"/rest/notes\"); }\n",
+            &ag,
+        )
+        .unwrap();
+        let mut f = Vec::new();
+        check_round76_rules(&bad, &mut f);
+        assert!(f
+            .iter()
+            .any(|x| x.rule_code == "SUPPORT-NO-ORPHAN-EOD-NOTES-001"));
+    }
+}

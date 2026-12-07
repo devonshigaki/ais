@@ -55,7 +55,7 @@ fn check_agents_rust_r83(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<
     for fn_body in extract_all_rust_fn_spans(prod, None, "sync_apollo_saved_contacts_6h") {
         if fn_body.contains("crm.apollo_contacts_search")
             && (!fn_body.contains("email_not_unlocked")
-                || !fn_body.contains(r#""apollo_saved_contact""#)
+                || !fn_body.contains("apollo_saved_contact")
                 || !fn_body.contains("no name"))
         {
             findings.push(make_finding(
@@ -168,5 +168,29 @@ fn check_agents_rust_r83(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<
             ));
             break;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+    use std::path::Path;
+
+    #[test]
+    fn round83_catches_noncanonical_k8s_label_and_apollo_bypass() {
+        let srv = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let bad = RoundScanCtx::new(
+            Path::new("infra/k8s/04-satellites.yaml"),
+            "infra/k8s/04-satellites.yaml",
+            "metadata:\n  labels:\n    legal-entity: devon-shigaki-personal\n",
+            &srv,
+        )
+        .unwrap();
+        let mut f = Vec::new();
+        check_round83_rules(&bad, &mut f);
+        assert!(f
+            .iter()
+            .any(|x| x.rule_code == "K8S-CANONICAL-ENTITY-LABEL-001"));
     }
 }

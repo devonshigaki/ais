@@ -123,3 +123,26 @@ fn check_rust_r79(file: &Path, prod: &str, findings: &mut Vec<Finding>) {
         ));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn round79_catches_sh_out_wrapper() {
+        let srv = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let bad = RoundScanCtx::new(
+            Path::new("crates/shigaki-srv/src/ops/host_ops.rs"),
+            "crates/shigaki-srv/src/ops/host_ops.rs",
+            "fn sh_out(cmd: &str) -> String { cmd.to_string() }\n",
+            &srv,
+        )
+        .unwrap();
+        let mut f = Vec::new();
+        check_round79_rules(&bad, &mut f);
+        assert!(f
+            .iter()
+            .any(|x| x.rule_code == "SRV-ZERO-SH-OUT-WRAPPER-001"));
+    }
+}

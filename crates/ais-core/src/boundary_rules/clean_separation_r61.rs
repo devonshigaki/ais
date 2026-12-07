@@ -208,3 +208,25 @@ fn check_coverage_bleed_symbols_r61(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn round61_catches_hogql_and_edge_regressions() {
+        let p = BTreeSet::from([PalletKind::Core]);
+        let mut f = Vec::new();
+        check_round61_rules(
+            Path::new("."),
+            Path::new("crates/agent-mcp/src/crm_analytics.rs"),
+            "crates/agent-mcp/src/crm_analytics.rs",
+            "pub fn is_readonly_hogql(q: &str) -> bool { !q.contains(\"DROP \") }\n",
+            &p,
+            &mut f,
+        );
+        assert!(f
+            .iter()
+            .any(|x| x.rule_code == "MCP-HOGQL-TABLE-FN-AND-LEX-001"));
+    }
+}

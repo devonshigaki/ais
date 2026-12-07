@@ -729,14 +729,15 @@ pub fn check_unauthorized_scripts(root: &Path, findings: &mut Vec<Finding>) -> u
     violations
 }
 
-pub fn check_staged_mod_targets_tracked(root: &Path, findings: &mut Vec<Finding>) -> usize {
+fn collect_git_rs_paths(root: &Path) -> Option<(HashSet<String>, Vec<String>)> {
     if !root.join(".git").exists() {
-        return 0;
+        return None;
     }
-    let Ok(st_out) = std::process::Command::new("git")
+    let root_s = root.to_string_lossy();
+    let st_out = std::process::Command::new("git")
         .args([
             "-C",
-            &root.to_string_lossy(),
+            &root_s,
             "status",
             "--porcelain",
             "--untracked-files=all",
@@ -744,11 +745,9 @@ pub fn check_staged_mod_targets_tracked(root: &Path, findings: &mut Vec<Finding>
             "*.rs",
         ])
         .output()
-    else {
-        return 0;
-    };
+        .ok()?;
     if !st_out.status.success() {
-        return 0;
+        return None;
     }
     let untracked: HashSet<String> = String::from_utf8_lossy(&st_out.stdout)
         .lines()
@@ -756,22 +755,101 @@ pub fn check_staged_mod_targets_tracked(root: &Path, findings: &mut Vec<Finding>
         .map(|p| p.trim().trim_matches('"').replace('\\', "/"))
         .collect();
     if untracked.is_empty() {
-        return 0;
+        return None;
     }
-    let Ok(ls_out) = std::process::Command::new("git")
-        .args(["-C", &root.to_string_lossy(), "ls-files", "--", "*.rs"])
+    let ls_out = std::process::Command::new("git")
+        .args(["-C", &root_s, "ls-files", "--", "*.rs"])
         .output()
-    else {
-        return 0;
-    };
+        .ok()?;
     if !ls_out.status.success() {
-        return 0;
+        return None;
     }
-    let tracked: Vec<String> = String::from_utf8_lossy(&ls_out.stdout)
+    let tracked = String::from_utf8_lossy(&ls_out.stdout)
         .lines()
         .map(|l| l.trim().replace('\\', "/"))
         .filter(|l| !l.is_empty())
         .collect();
+    Some((untracked, tracked))
+}
+
+fn parse_mod_path_attr(t: &str) -> Option<String> {
+    let rest = t.strip_prefix("#[path")?;
+    let (_, rhs) = rest.split_once('=')?;
+    let q1 = rhs.find('"')?;
+    let q2 = rhs[q1 + 1..].find('"')?;
+    Some(rhs[q1 + 1..q1 + 1 + q2].to_string())
+}
+
+fn scan_staged_rs_blob(
+    root: &Path,
+    rel: &str,
+    src: &str,
+    untracked: &HashSet<String>,
+    findings: &mut Vec<Finding>,
+) -> usize {
+    let parent_dir = Path::new(rel).parent().unwrap_or_else(|| Path::new(""));
+    let mut pending_path: Option<String> = None;
+    let mut violations = 0usize;
+    for line in src.lines() {
+        let t = line.trim();
+        if t.starts_with("//") {
+            continue;
+        }
+        if let Some(p) = parse_mod_path_attr(t) {
+            pending_path = Some(p);
+            continue;
+        }
+        let mod_name = t
+            .strip_prefix("pub mod ")
+            .or_else(|| t.strip_prefix("pub(crate) mod "))
+            .or_else(|| t.strip_prefix("pub(super) mod "))
+            .or_else(|| t.strip_prefix("mod "))
+            .and_then(|tail| tail.strip_suffix(';').map(str::trim));
+        let Some(mod_name) = mod_name else {
+            pending_path = None;
+            continue;
+        };
+        let candidates: Vec<String> = if let Some(p) = pending_path.take() {
+            vec![parent_dir.join(p).to_string_lossy().replace('\\', "/")]
+        } else {
+            vec![
+                parent_dir
+                    .join(format!("{mod_name}.rs"))
+                    .to_string_lossy()
+                    .replace('\\', "/"),
+                parent_dir
+                    .join(mod_name)
+                    .join("mod.rs")
+                    .to_string_lossy()
+                    .replace('\\', "/"),
+            ]
+        };
+        for cand in candidates {
+            let norm_cand = cand.trim_start_matches("./").to_string();
+            if untracked.contains(&norm_cand) {
+                violations += 1;
+                findings.push(Finding {
+                    rule_code: "GIT-STAGED-MOD-UNTRACKED-TARGET-001".to_string(),
+                    severity: Severity::Critical,
+                    message: format!(
+                        "Staged/committed '{rel}' declares external module '{norm_cand}' which is untracked in Git index"
+                    ),
+                    file: root.join(rel),
+                    line: 1,
+                    confidence: Confidence::new(1.0),
+                    suppressed: None,
+                    hint: Some(format!("Run `git add {norm_cand}` before committing")),
+                });
+            }
+        }
+    }
+    violations
+}
+
+pub fn check_staged_mod_targets_tracked(root: &Path, findings: &mut Vec<Finding>) -> usize {
+    let Some((untracked, tracked)) = collect_git_rs_paths(root) else {
+        return 0;
+    };
     let untracked_dirs: HashSet<String> = untracked
         .iter()
         .filter_map(|u| {
@@ -798,73 +876,9 @@ pub fn check_staged_mod_targets_tracked(root: &Path, findings: &mut Vec<Finding>
         else {
             continue;
         };
-        if !blob.status.success() {
-            continue;
-        }
-        let src = String::from_utf8_lossy(&blob.stdout);
-        let parent_dir = Path::new(rel).parent().unwrap_or_else(|| Path::new(""));
-        let mut pending_path: Option<String> = None;
-        for line in src.lines() {
-            let t = line.trim();
-            if t.starts_with("//") {
-                continue;
-            }
-            if let Some(rest) = t.strip_prefix("#[path") {
-                if let Some((_, rhs)) = rest.split_once('=') {
-                    if let Some(q1) = rhs.find('"') {
-                        if let Some(q2) = rhs[q1 + 1..].find('"') {
-                            pending_path = Some(rhs[q1 + 1..q1 + 1 + q2].to_string());
-                        }
-                    }
-                }
-                continue;
-            }
-            if let Some(mod_tail) = t
-                .strip_prefix("pub mod ")
-                .or_else(|| t.strip_prefix("pub(crate) mod "))
-                .or_else(|| t.strip_prefix("pub(super) mod "))
-                .or_else(|| t.strip_prefix("mod "))
-            {
-                if let Some(mod_name) = mod_tail.strip_suffix(';').map(str::trim) {
-                    let candidates: Vec<String> = if let Some(p) = pending_path.take() {
-                        vec![parent_dir.join(p).to_string_lossy().replace('\\', "/")]
-                    } else {
-                        vec![
-                            parent_dir
-                                .join(format!("{mod_name}.rs"))
-                                .to_string_lossy()
-                                .replace('\\', "/"),
-                            parent_dir
-                                .join(mod_name)
-                                .join("mod.rs")
-                                .to_string_lossy()
-                                .replace('\\', "/"),
-                        ]
-                    };
-                    for cand in candidates {
-                        let norm_cand = cand.trim_start_matches("./").to_string();
-                        if untracked.contains(&norm_cand) {
-                            violations += 1;
-                            findings.push(Finding {
-                                rule_code: "GIT-STAGED-MOD-UNTRACKED-TARGET-001".to_string(),
-                                severity: Severity::Critical,
-                                message: format!(
-                                    "Staged/committed '{rel}' declares external module '{norm_cand}' which is untracked in Git index"
-                                ),
-                                file: root.join(rel),
-                                line: 1,
-                                confidence: Confidence::new(1.0),
-                                suppressed: None,
-                                hint: Some(format!("Run `git add {norm_cand}` before committing")),
-                            });
-                        }
-                    }
-                } else {
-                    pending_path = None;
-                }
-            } else {
-                pending_path = None;
-            }
+        if blob.status.success() {
+            let src = String::from_utf8_lossy(&blob.stdout);
+            violations += scan_staged_rs_blob(root, rel, &src, &untracked, findings);
         }
     }
     violations

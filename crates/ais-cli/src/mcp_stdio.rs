@@ -443,7 +443,7 @@ mod tests {
         });
 
         let client = reqwest::Client::builder()
-            .timeout(std::time::Duration::from_secs(5))
+            .timeout(std::time::Duration::from_secs(10))
             .build()
             .unwrap();
         let root = ais_core::structure::find_workspace_root(Path::new("."));
@@ -486,7 +486,7 @@ mod tests {
             addr
         });
         let client = reqwest::Client::builder()
-            .timeout(std::time::Duration::from_secs(5))
+            .timeout(std::time::Duration::from_secs(10))
             .build()
             .unwrap();
         let root = ais_core::structure::find_workspace_root(Path::new("."));

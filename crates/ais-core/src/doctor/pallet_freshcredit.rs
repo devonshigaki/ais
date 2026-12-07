@@ -749,6 +749,66 @@ pub(super) fn check_dtc_fc_019(root: &Path) -> DiagnosticTroubleCode {
     )
 }
 
+fn check_fc_020_plaid(ws: &Path) -> bool {
+    let plaid_mod_rel = ["apps/", "product/adapters/src/plaid/client/mod.rs"].concat();
+    let plaid_storage_rel = [
+        "apps/",
+        "product/adapters/src/plaid/client/helpers/storage.rs",
+    ]
+    .concat();
+    let web_svc_rel = ["apps/", "product/app/src/wiring_legacy/state/services.rs"].concat();
+    let mod_ok = std::fs::read_to_string(ws.join(&plaid_mod_rel)).is_ok_and(|s| {
+        s.contains("plaid_token_repo:")
+            && s.contains("db::pool::ConnectionPool")
+            && !s.contains("disallowed_types")
+    });
+    let st_ok = std::fs::read_to_string(ws.join(&plaid_storage_rel)).is_ok_and(|s| {
+        s.contains("plaid_token_repo")
+            && s.contains("store_item")
+            && s.contains("list_items_for_user")
+    });
+    let svc_ok = std::fs::read_to_string(ws.join(&web_svc_rel))
+        .is_ok_and(|s| !s.contains("disallowed_types") && s.contains("shared_for_database"));
+    mod_ok && st_ok && svc_ok
+}
+
+fn check_fc_020_crm_and_web(ws: &Path) -> bool {
+    let user_db_rel = ["apps/", "product/app/src/services/user_database.rs"].concat();
+    let mcp_main_rel = ["apps/", "product/mcp/src/main.rs"].concat();
+    let gcp_rel = [
+        "apps/",
+        "service/crm/src/logic-functions/src/logic-functions/gcp-universal-query.logic-function.ts",
+    ]
+    .concat();
+    let ph_rel = [
+        "apps/",
+        "service/crm/src/logic-functions/src/logic-functions/posthog-query.logic-function.ts",
+    ]
+    .concat();
+    let retry_rel = [
+        "apps/",
+        "service/crm/src/logic-functions/src/logic-functions/fetch-retry.ts",
+    ]
+    .concat();
+    let mcp_ok = std::fs::read_to_string(ws.join(&mcp_main_rel)).is_ok_and(|s| {
+        s.contains("Url::parse")
+            && s.contains("is_mcp_hosted_env")
+            && !s.contains("starts_with(\"http://localhost:")
+    });
+    let gcp_ok = std::fs::read_to_string(ws.join(&gcp_rel))
+        .is_ok_and(|s| s.contains("decodeURIComponent") && s.contains("matchAll"));
+    let ph_ok = std::fs::read_to_string(ws.join(&ph_rel))
+        .is_ok_and(|s| s.contains("isReadonlyHogql(") && s.contains("URLCLUSTER"));
+    let retry_ok = std::fs::read_to_string(ws.join(&retry_rel))
+        .is_ok_and(|s| s.contains("maxResponseBytes") && s.contains("getReader()"));
+    let web_ok = std::fs::read_to_string(ws.join(&user_db_rel)).is_ok_and(|s| {
+        s.contains("shared_pool:")
+            && s.contains("self.shared_pool")
+            && s.contains("get_connection()")
+    });
+    mcp_ok && gcp_ok && ph_ok && retry_ok && web_ok
+}
+
 pub(super) fn check_dtc_fc_020(root: &Path) -> DiagnosticTroubleCode {
     let ws = crate::structure::find_workspace_root(root);
     let plaid_storage_rel = [
@@ -767,60 +827,12 @@ pub(super) fn check_dtc_fc_020(root: &Path) -> DiagnosticTroubleCode {
         );
     }
 
-    let plaid_mod_rel = ["apps/", "product/adapters/src/plaid/client/mod.rs"].concat();
-    let web_svc_rel = ["apps/", "product/app/src/wiring_legacy/state/services.rs"].concat();
-    let user_db_rel = ["apps/", "product/app/src/services/user_database.rs"].concat();
-    let mcp_main_rel = ["apps/", "product/mcp/src/main.rs"].concat();
-    let gcp_rel = [
-        "apps/",
-        "service/crm/src/logic-functions/src/logic-functions/gcp-universal-query.logic-function.ts",
-    ]
-    .concat();
-    let ph_rel = [
-        "apps/",
-        "service/crm/src/logic-functions/src/logic-functions/posthog-query.logic-function.ts",
-    ]
-    .concat();
-    let retry_rel = [
-        "apps/",
-        "service/crm/src/logic-functions/src/logic-functions/fetch-retry.ts",
-    ]
-    .concat();
-
-    let plaid_ok = std::fs::read_to_string(ws.join(&plaid_mod_rel)).is_ok_and(|s| {
-        s.contains("plaid_token_repo:")
-            && s.contains("db::pool::ConnectionPool")
-            && !s.contains("disallowed_types")
-    }) && std::fs::read_to_string(ws.join(&plaid_storage_rel)).is_ok_and(|s| {
-        s.contains("plaid_token_repo.store_item")
-            && s.contains("plaid_token_repo.list_items_for_user")
-    }) && std::fs::read_to_string(ws.join(&web_svc_rel))
-        .is_ok_and(|s| !s.contains("disallowed_types") && s.contains("shared_for_database"));
-
-    let mcp_ok = std::fs::read_to_string(ws.join(&mcp_main_rel)).is_ok_and(|s| {
-        s.contains("Url::parse")
-            && s.contains("is_mcp_hosted_env")
-            && !s.contains("starts_with(\"http://localhost:")
-    });
-
-    let crm_ok = std::fs::read_to_string(ws.join(&gcp_rel))
-        .is_ok_and(|s| s.contains("decodeURIComponent") && s.contains("matchAll"))
-        && std::fs::read_to_string(ws.join(&ph_rel))
-            .is_ok_and(|s| s.contains("isReadonlyHogql(") && s.contains("URLCLUSTER"))
-        && std::fs::read_to_string(ws.join(&retry_rel))
-            .is_ok_and(|s| s.contains("maxResponseBytes") && s.contains("getReader()"));
-
-    let web_pool_ok = std::fs::read_to_string(ws.join(&user_db_rel)).is_ok_and(|s| {
-        s.contains("shared_pool:")
-            && s.contains("self.shared_pool")
-            && s.contains("get_connection()")
-    });
-
+    let ok = check_fc_020_plaid(&ws) && check_fc_020_crm_and_web(&ws);
     DiagnosticTroubleCode::from_pass(
         "DTC-FC-020",
         "[freshcredit] Plaid Encrypted Token Repo, Zero Legacy Pool, Strict MCP Origin, CRM Tenant/Stream Caps & Pooled Web UserDB Watchman",
         "Verifies PlaidTokenRepo encryption in PlaidClient, zero disallowed_types exemptions, Url::parse + hosted MCP Origin guard, CRM tenant/HogQL/stream caps, and pooled UserDatabaseService",
-        plaid_ok && mcp_ok && crm_ok && web_pool_ok,
+        ok,
         "PlaidTokenRepo AES-256-GCM, zero legacy pool exemptions, MCP Url::parse + hosted guard, CRM tenant/HogQL/stream caps & web shared pool verified",
         "One or more Round-81 FreshCredit invariants missing",
     )
