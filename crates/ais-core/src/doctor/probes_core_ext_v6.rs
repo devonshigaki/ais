@@ -473,3 +473,58 @@ pub(crate) fn check_dtc_153_v81_plaid_token_mcp_origin_crm_and_web_pool() -> Dia
         "One or more AIS v8.1 watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_154_v83_k8s_label_apollo_twenty_unit_llama_slot_and_mail(
+) -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let pass = probe_catches(
+        "infra/k8s/04-satellites.yaml",
+        "metadata:\n  labels:\n    legal-entity: devon-shigaki-personal\n",
+        &srv_pallets,
+        "K8S-CANONICAL-ENTITY-LABEL-001",
+    ) && probe_catches(
+        "crates/agent-roles/src/crm_hygiene.rs",
+        "async fn sync_apollo_saved_contacts_6h() { let _ = mcp.call_tool(r, \"crm.apollo_contacts_search\", &args).await; }\n",
+        &ag_pallets,
+        "APOLLO-CORPORATE-NAME-AND-CHANNEL-TAG-001",
+    ) && probe_catches(
+        "crates/agent-service/src/scheduler.rs",
+        "async fn heal_twenty_crm_cell() { if let Ok(healed) = ensure_twenty_content_schema().await { obj_count = healed; } }\n",
+        &ag_pallets,
+        "TWENTY-SCHEMA-VERIFY-UNIT-PARITY-001",
+    ) && probe_catches(
+        "crates/agent-core/src/inference.rs",
+        "pub struct HeavyInferenceLease; impl HeavyInferenceLease { pub async fn chat_json_schema_for(&self) { let p = json!({\"cache_prompt\": true}); } }\n",
+        &ag_pallets,
+        "LLAMA-BG-SLOT0-AND-TAIL-CAPSULE-001",
+    ) && probe_catches(
+        "crates/agent-service/src/lib.rs",
+        "pub fn build_router() { let _ = Router::new().route(\"/v1/entities/:entity/ai/v1/chat/completions\", post(h)).layer(DefaultBodyLimit::max(MAX_WEBHOOK_BODY_BYTES)); }\n",
+        &ag_pallets,
+        "AI-GATEWAY-DEDICATED-BODY-LIMIT-001",
+    ) && probe_catches(
+        "crates/agent-roles/src/mail_audit.rs",
+        "pub fn is_automated_sender_or_header() -> bool { spamd.contains(\"RBL_\") }\n",
+        &ag_pallets,
+        "MAIL-RSPAMD-FAKE-REPLY-AND-COLON-WS-001",
+    ) && [
+        "K8S-CANONICAL-ENTITY-LABEL-001",
+        "APOLLO-CORPORATE-NAME-AND-CHANNEL-TAG-001",
+        "TWENTY-SCHEMA-VERIFY-UNIT-PARITY-001",
+        "LLAMA-BG-SLOT0-AND-TAIL-CAPSULE-001",
+        "AI-GATEWAY-DEDICATED-BODY-LIMIT-001",
+        "MAIL-RSPAMD-FAKE-REPLY-AND-COLON-WS-001",
+    ]
+    .into_iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-154",
+        "AIS v8.3 Canonical K8s Label, Apollo Prospect Gate, Twenty 15-Check Unit Parity, Llama Slot-0/Tail Capsule, AI Body Limit & Rspamd FAKE_REPLY Watchman",
+        "Asserts all 6 Round-83 path-blind rules and reconciler tier classifications",
+        pass,
+        "AIS v8.3 K8s label, Apollo gate, Twenty schema unit/index dedup, llama slot-0/KV prefix, AI route limit & Rspamd mail watchmen verified",
+        "One or more AIS v8.3 watchmen failed",
+    )
+}

@@ -535,6 +535,7 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("PROM-CRITICAL-")
         || rule_code.starts_with("PROM-ONESHOT-")
         || rule_code.starts_with("AI-GATEWAY-")
+        || rule_code.starts_with("K8S-CANONICAL-")
         || rule_code.starts_with("DOCUMENSO-DRAFT-")
         || rule_code.starts_with("PROMETHEUS-AND-GPU-")
         || rule_code.starts_with("CRM-OUTBOUND-")
@@ -546,6 +547,8 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
     } else if rule_code.starts_with("DDIA")
         || rule_code.starts_with("MIGRATE")
         || rule_code.starts_with("APOLLO-")
+        || rule_code.starts_with("LLAMA-BG-")
+        || rule_code.starts_with("MAIL-RSPAMD-")
         || rule_code.starts_with("STRIPE-")
         || rule_code.starts_with("CRM-")
         || rule_code.starts_with("SIM-CATALOG-")
@@ -1195,6 +1198,12 @@ mod tests {
             "TWENTY-REST-STARTING-AFTER-AND-BANDIT-IDEMPOTENCY-001",
             "PROMETHEUS-AND-GPU-LEDGER-ENTITY-FILTER-001",
             "SABLIER-CPU-WAKE-DECOUPLED-AND-TIMEOUT-001",
+            "K8S-CANONICAL-ENTITY-LABEL-001",
+            "APOLLO-CORPORATE-NAME-AND-CHANNEL-TAG-001",
+            "TWENTY-SCHEMA-VERIFY-UNIT-PARITY-001",
+            "LLAMA-BG-SLOT0-AND-TAIL-CAPSULE-001",
+            "AI-GATEWAY-DEDICATED-BODY-LIMIT-001",
+            "MAIL-RSPAMD-FAKE-REPLY-AND-COLON-WS-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

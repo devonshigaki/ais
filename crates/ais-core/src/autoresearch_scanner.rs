@@ -1644,6 +1644,36 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
             "shared_wiring::connect_hardened(&self.shared_db)",
             "WEB-USER-DB-SHARED-POOL-001",
         ),
+        (
+            "crates/agent-roles/src/crm_hygiene.rs",
+            "\"apollo_saved_contact\"",
+            "\"legacy_contact\"",
+            "APOLLO-CORPORATE-NAME-AND-CHANNEL-TAG-001",
+        ),
+        (
+            "crates/agent-roles/src/crm_hygiene.rs",
+            "st.list_crm_index_companies()",
+            "Vec::<(String, String, String)>::new()",
+            "TWENTY-SCHEMA-VERIFY-UNIT-PARITY-001",
+        ),
+        (
+            "crates/agent-core/src/inference.rs",
+            "payload[\"id_slot\"] = json!(0);",
+            "let _ = 0;",
+            "LLAMA-BG-SLOT0-AND-TAIL-CAPSULE-001",
+        ),
+        (
+            "crates/agent-service/src/lib.rs",
+            ".layer(DefaultBodyLimit::max(MAX_AI_CHAT_BODY_BYTES));",
+            ".layer(DefaultBodyLimit::max(MAX_WEBHOOK_BODY_BYTES));",
+            "AI-GATEWAY-DEDICATED-BODY-LIMIT-001",
+        ),
+        (
+            "crates/agent-roles/src/mail_audit.rs",
+            "|| spamd.contains(\"FAKE_REPLY\")",
+            "",
+            "MAIL-RSPAMD-FAKE-REPLY-AND-COLON-WS-001",
+        ),
     ];
 
     let mut tp = 0usize;
