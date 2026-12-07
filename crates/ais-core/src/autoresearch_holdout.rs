@@ -197,6 +197,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &res_pallets,
         &fc_pallets,
     ));
+    cases.extend(holdout_cases_batch_26(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -659,6 +665,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V62-K8S-OCI-VOL-UNMOUNTED" => "K8S-OCI-IMAGE-VOLUME-MOUNT-TOTALITY-001",
             "HOLD-V62-SYSTEMD-TIMER-UNHARDENED" => "SYSTEMD-TIMER-AND-PERIPHERAL-SANDBOX-001",
             "HOLD-V62-SHEDDER-BLOCKING-TOKIO" => "TOKIO-HEALER-AND-SHEDDER-SPAWN-BLOCKING-001",
+            "HOLD-V63-USER-ROOT-SECCOMP-DROP" => "SYSTEMD-NO-EXPLICIT-USER-ROOT-WITH-SECCOMP-001",
+            "HOLD-V63-PROM-ONESHOT-ALIASING" => "PROM-ONESHOT-FAILED-NYQUIST-WINDOW-001",
+            "HOLD-V63-TLS-SCLIENT-NO-HOSTNAME" => "TLS-VERIFY-HOSTNAME-AND-NO-SHELL-PIPE-001",
+            "HOLD-V63-CURL-STDIN-SECRET" => "VERIFY-STDIN-CHECKED-FAIL-CLOSED-001",
+            "HOLD-V63-SH-OUT-WRAPPER" => "SRV-ZERO-SH-OUT-WRAPPER-001",
             _ => "",
         };
         let _ = op;
@@ -3902,34 +3913,34 @@ fn holdout_cases_batch_25(
 )> {
     let _ = (core_pallets, res_pallets, fc_pallets);
     vec![
-        (
-            "HOLD-V62-PRIVILEGED-SHELL-INTERP",
-            "holdout_r77_shell.rs",
-            "pub fn apply_sqld_migrations_to() { let _ = sh_out(&format!(\"k3s kubectl {}\", a)); }\n",
-            srv_pallets.clone(),
-            CompositionalEvasionOp::WhitespaceAndCommentSplit,
-        ),
-        (
-            "HOLD-V62-DEK-STDIN-UNCHECKED",
-            "holdout_r77_stdin.rs",
-            "fn check_vault_acl_and_luks() { let _ = writeln!(stdin, \"{tok}\"); }\n",
-            srv_pallets.clone(),
-            CompositionalEvasionOp::WhitespaceAndCommentSplit,
-        ),
-        (
-            "HOLD-V62-DR-CHAOS-NO-RAM-MOUNT",
-            "holdout_r77_dr.rs",
-            "fn verify_entity_cluster_restore() { run_cmd_checked(\"docker\", &[\"run\", \"-d\"], \"x\"); }\n",
-            srv_pallets.clone(),
-            CompositionalEvasionOp::StripTargetFnGuard,
-        ),
-        (
-            "HOLD-V62-K8S-OCI-VOL-UNMOUNTED",
-            "holdout_r77_k8s_vol.yaml",
-            "spec:\n  containers:\n    - name: vault\n      image: hashicorp/vault@sha256:def\n      volumeMounts:\n        - mountPath: /vault/file\n",
-            srv_pallets.clone(),
-            CompositionalEvasionOp::RelocatedPath,
-        ),
+            (
+                "HOLD-V62-PRIVILEGED-SHELL-INTERP",
+                "holdout_r77_shell.rs",
+                "pub fn apply_sqld_migrations_to() { let _ = sh_out(&format!(\"k3s kubectl {}\", a)); }\n",
+                srv_pallets.clone(),
+                CompositionalEvasionOp::WhitespaceAndCommentSplit,
+            ),
+            (
+                "HOLD-V62-DEK-STDIN-UNCHECKED",
+                "holdout_r77_stdin.rs",
+                "fn check_vault_acl_and_luks() { let _ = writeln!(stdin, \"{tok}\"); }\n",
+                srv_pallets.clone(),
+                CompositionalEvasionOp::WhitespaceAndCommentSplit,
+            ),
+            (
+                "HOLD-V62-DR-CHAOS-NO-RAM-MOUNT",
+                "holdout_r77_dr.rs",
+                "fn verify_entity_cluster_restore() { run_cmd_checked(\"docker\", &[\"run\", \"-d\"], \"x\"); }\n",
+                srv_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V62-K8S-OCI-VOL-UNMOUNTED",
+                "holdout_r77_k8s_vol.yaml",
+                "spec:\n  containers:\n    - name: vault\n      image: hashicorp/vault@sha256:def\n      volumeMounts:\n        - mountPath: /vault/file\n",
+                srv_pallets.clone(),
+                CompositionalEvasionOp::RelocatedPath,
+            ),
         (
             "HOLD-V62-SYSTEMD-TIMER-UNHARDENED",
             "holdout_r77_systemd_net.service",
@@ -3941,6 +3952,58 @@ fn holdout_cases_batch_25(
             "HOLD-V62-SHEDDER-BLOCKING-TOKIO",
             "holdout_r77_psi.rs",
             "pub async fn run_psi_shedder() { restore_load(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_26(
+    core_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    let _ = (core_pallets, res_pallets, fc_pallets);
+    vec![
+        (
+            "HOLD-V63-USER-ROOT-SECCOMP-DROP",
+            "holdout_r79_systemd.service",
+            "[Service]\nType=oneshot\nUser=root\nProtectClock=yes\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V63-PROM-ONESHOT-ALIASING",
+            "holdout_r79_prom.yaml",
+            "- alert: SystemdUnitFailed\n  expr: node_systemd_unit_state{state=\"failed\"} == 1\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V63-TLS-SCLIENT-NO-HOSTNAME",
+            "holdout_r79_verify.rs",
+            "fn v() { let _ = Command::new(\"openssl\").args([\"s_client\", \"-connect\", \"a:443\"]); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V63-CURL-STDIN-SECRET",
+            "holdout_r79_verify_curl.rs",
+            "fn c() { let _ = Command::new(\"curl\").args([\"-sS\", \"-K\", \"-\", &u]); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V63-SH-OUT-WRAPPER",
+            "holdout_r79_sh_out.rs",
+            "fn sh_out(cmd: &str) -> String { cmd.to_string() }\n",
             srv_pallets.clone(),
             CompositionalEvasionOp::WhitespaceAndCommentSplit,
         ),
