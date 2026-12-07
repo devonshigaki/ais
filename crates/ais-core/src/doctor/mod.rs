@@ -278,6 +278,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext_v6::check_dtc_162_v92_governance_enclave_cleanup_mime_and_systemone(),
         probes_core_ext_v6::check_dtc_163_v93_oauth_shred_dataplane_and_missingness(),
         probes_core_ext_v6::check_dtc_164_v94_roster_bijection_post_send_calendar_probe_and_mail_triage(),
+        probes_core_ext_v6::check_dtc_165_v95_ai_gateway_usage_ctx_tool_budget_and_stale_stream(),
     ] {
         report.record(dtc);
     }

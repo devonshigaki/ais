@@ -1000,3 +1000,52 @@ pub(crate) fn check_dtc_164_v94_roster_bijection_post_send_calendar_probe_and_ma
         "One or more AIS v9.4 watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_165_v95_ai_gateway_usage_ctx_tool_budget_and_stale_stream(
+) -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let pass = probe_catches(
+        "crates/agent-service/src/ai_gateway.rs",
+        "async fn run_streaming_ai_chat() { done_chunk[\"usage\"] = u; }\n",
+        &ag_pallets,
+        "AI-GATEWAY-USAGE-NO-CACHED-DOUBLECOUNT-001",
+    ) && probe_catches(
+        "crates/agent-service/src/ai_gateway.rs",
+        "pub async fn ai_models_list() { let _ = json!({ \"context_window\": 8192 }); }\n",
+        &ag_pallets,
+        "AI-GATEWAY-VIRTUAL-SLIDING-CTX-WINDOW-001",
+    ) && probe_catches(
+        "crates/agent-core/src/inference.rs",
+        "pub async fn chat_raw_openai_stream_for() { let slot_budget = if use_burst { 14_000 } else { 4_000 }; }\n",
+        &ag_pallets,
+        "AI-GATEWAY-TOOL-BUDGET-AND-BURST-SUBTRACT-001",
+    ) && probe_catches(
+        "crates/agent-service/src/ai_gateway.rs",
+        "async fn execute_secretary_tool_call() -> Option<String> { Some(\"10.42.0.1\".into()) }\n",
+        &ag_pallets,
+        "AI-GATEWAY-SECURITY-POSTURE-NO-HOST-LEAK-001",
+    ) && probe_catches(
+        "crates/shigaki-srv/src/verify/workloads.rs",
+        "pub fn evaluate_postgres_parity(m: &PgParityMetrics) -> bool { m.crm_count >= 5966 }\n",
+        &srv_pallets,
+        "TWENTY-CHAT-STALE-STREAM-WATCHDOG-001",
+    ) && [
+        "AI-GATEWAY-USAGE-NO-CACHED-DOUBLECOUNT-001",
+        "AI-GATEWAY-VIRTUAL-SLIDING-CTX-WINDOW-001",
+        "AI-GATEWAY-TOOL-BUDGET-AND-BURST-SUBTRACT-001",
+        "AI-GATEWAY-SECURITY-POSTURE-NO-HOST-LEAK-001",
+        "TWENTY-CHAT-STALE-STREAM-WATCHDOG-001",
+    ]
+    .into_iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-165",
+        "AIS v9.5 AI Gateway Cached-Token Strip, Virtual Sliding Context, Burst Tool Budget, Posture Isolation & Stale Chat Stream Watchman",
+        "Asserts all 5 Round-95 path-blind AI gateway usage normalization, virtual sliding window, burst tool budget, posture safety & stale chat stream watchdog rules",
+        pass,
+        "AIS v9.5 AI gateway cached-token normalization, virtual sliding context, burst tool budget, posture isolation & stale chat stream watchmen verified",
+        "One or more AIS v9.5 watchmen failed",
+    )
+}

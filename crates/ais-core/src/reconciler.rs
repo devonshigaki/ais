@@ -568,6 +568,7 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("DAO-ZERO-HUMAN-EYES-")
         || rule_code.starts_with("ROSTER-MAILBOX-NO-PLACEHOLDER-")
         || rule_code.starts_with("CALENDAR-REMINDER-JWT-HOST-ONLY-")
+        || rule_code.starts_with("AI-GATEWAY-SECURITY-POSTURE-")
     {
         RulePriorityTier::SecurityAndPrivacy
     } else if rule_code.starts_with("DDIA")
@@ -586,6 +587,10 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("SECRETARY-POST-SEND-COMMIT-")
         || rule_code.starts_with("PROBE-DEGRADATION-SLUG-PARITY-")
         || rule_code.starts_with("WEBHOOK-DIRECT-CRM-STAGE-")
+        || rule_code.starts_with("AI-GATEWAY-USAGE-NO-CACHED-")
+        || rule_code.starts_with("AI-GATEWAY-VIRTUAL-SLIDING-")
+        || rule_code.starts_with("AI-GATEWAY-TOOL-BUDGET-")
+        || rule_code.starts_with("TWENTY-CHAT-STALE-STREAM-")
         || rule_code.starts_with("APOLLO-")
         || rule_code.starts_with("LLAMA-BG-")
         || rule_code.starts_with("MAIL-RSPAMD-")
