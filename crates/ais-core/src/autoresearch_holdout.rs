@@ -4437,19 +4437,3 @@ fn holdout_cases_batch_31(
         ),
     ]
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_untagged_ood_recall_100pct() {
-        for seed in [7u64, 42, 99] {
-            let (tp, total, missed) = evaluate_holdout_untagged_ood(seed);
-            assert_eq!(
-                tp, total,
-                "Untagged OOD holdout missed on seed {seed}: {missed:?}"
-            );
-        }
-    }
-}

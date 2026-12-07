@@ -7055,6 +7055,14 @@ mod tests {
             report.missed_probes
         );
         assert!((report.score - 1.0).abs() < 1e-9);
+        for seed in [7u64, 42, 99] {
+            let (tp, total, missed) =
+                crate::autoresearch_holdout::evaluate_holdout_untagged_ood(seed);
+            assert_eq!(
+                tp, total,
+                "Untagged OOD holdout missed on seed {seed}: {missed:?}"
+            );
+        }
     }
 
     #[test]
