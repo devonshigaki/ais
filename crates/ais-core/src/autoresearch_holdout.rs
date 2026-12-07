@@ -239,6 +239,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &res_pallets,
         &fc_pallets,
     ));
+    cases.extend(holdout_cases_batch_33(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -749,6 +755,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V70-TRAEFIK-SSE-BUF" => "TRAEFIK-SSE-NO-OXY-RESPONSE-BUFFER-001",
             "HOLD-V70-WORKER-SSE-DEADLINE" => "EDGE-WORKER-SSE-STREAM-DEADLINE-001",
             "HOLD-V70-GATEWAY-LIVE-SSE" => "AI-GATEWAY-LIVE-SSE-TOKEN-STREAM-001",
+            "HOLD-V71-DEAD-LEGACY-POOL" => "ZERO-DISALLOWED-TYPES-AND-LEGACY-DB-POOL-001",
+            "HOLD-V71-ROUTE-SHARED-DB" => "WEB-ROUTES-NO-RAW-SHARED-DB-BYPASS-001",
+            "HOLD-V71-OPFS-SYNC-PLAID" => "PLAID-SYNC-SENTINEL-AND-NO-BROWSER-SYNC-001",
+            "HOLD-V71-MCP-SSRF-AND-CORS" => "MCP-HOSTED-HOSTS-CORS-AND-URL-HOST-SSRF-001",
+            "HOLD-V71-CRM-HTTP-SAFETY" => "CRM-HTTP-SAFETY-BOUNDARY-AND-STREAM-CAP-001",
             _ => "",
         };
         let _ = op;
@@ -779,6 +790,12 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
     let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
     let mut cases = holdout_cases_batch_31(&core_pallets, &srv_pallets, &res_pallets, &fc_pallets);
     cases.extend(holdout_cases_batch_32(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_33(
         &core_pallets,
         &srv_pallets,
         &res_pallets,
@@ -819,6 +836,11 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V70-TRAEFIK-SSE-BUF" => "TRAEFIK-SSE-NO-OXY-RESPONSE-BUFFER-001",
             "HOLD-V70-WORKER-SSE-DEADLINE" => "EDGE-WORKER-SSE-STREAM-DEADLINE-001",
             "HOLD-V70-GATEWAY-LIVE-SSE" => "AI-GATEWAY-LIVE-SSE-TOKEN-STREAM-001",
+            "HOLD-V71-DEAD-LEGACY-POOL" => "ZERO-DISALLOWED-TYPES-AND-LEGACY-DB-POOL-001",
+            "HOLD-V71-ROUTE-SHARED-DB" => "WEB-ROUTES-NO-RAW-SHARED-DB-BYPASS-001",
+            "HOLD-V71-OPFS-SYNC-PLAID" => "PLAID-SYNC-SENTINEL-AND-NO-BROWSER-SYNC-001",
+            "HOLD-V71-MCP-SSRF-AND-CORS" => "MCP-HOSTED-HOSTS-CORS-AND-URL-HOST-SSRF-001",
+            "HOLD-V71-CRM-HTTP-SAFETY" => "CRM-HTTP-SAFETY-BOUNDARY-AND-STREAM-CAP-001",
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -4530,6 +4552,58 @@ fn holdout_cases_batch_32(
             "crates/agent-service/src/unseen_gateway_sse.rs",
             "async fn build_entity_state_capsule() {} pub async fn ai_chat_completions() { if stream { return Ok(format_openai_sse(&c, &m)); } }\n",
             ag_pallets,
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_33(
+    core_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    let _ = (core_pallets, srv_pallets, res_pallets);
+    vec![
+        (
+            "HOLD-V71-DEAD-LEGACY-POOL",
+            "apps/product/adapters/src/unseen_legacy_pool.rs",
+            "#[allow(clippy::disallowed_types)]\npub struct ConnectionPool { local_client: Arc<LocalClient> }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V71-ROUTE-SHARED-DB",
+            "apps/product/app/src/routes/unseen_route_pool.rs",
+            "pub async fn handler(State(state): State<AppState>) { let _ = state.user_db_service.shared_db(); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V71-OPFS-SYNC-PLAID",
+            "apps/product/app/static/js/unseen_browser_sync.js",
+            "const tablesToSync = ['user_profile', 'accounts', 'transactions_sync'];\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V71-MCP-SSRF-AND-CORS",
+            "apps/product/mcp/src/unseen_mcp_ssrf.rs",
+            "pub fn validate_byok_endpoint_url(raw_url: &str) { let _ = raw_url.strip_prefix(\"https://\"); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V71-CRM-HTTP-SAFETY",
+            "apps/service/crm/cloud-functions/unseen_cf_http.js",
+            "function resolvePinnedOriginUrl(b, p) { return b + p; }\nasync function pinnedFetch(b, p) { return fetch(b + p); }\n",
+            fc_pallets.clone(),
             CompositionalEvasionOp::WhitespaceAndCommentSplit,
         ),
     ]
