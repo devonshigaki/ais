@@ -144,6 +144,8 @@ mod clean_separation_r82;
 mod clean_separation_r83;
 #[path = "clean_separation_r84.rs"]
 mod clean_separation_r84;
+#[path = "clean_separation_r85.rs"]
+mod clean_separation_r85;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -368,6 +370,7 @@ pub(super) fn check_all(
         clean_separation_r82::check_round82_rules(&ctx, findings);
         clean_separation_r83::check_round83_rules(&ctx, findings);
         clean_separation_r84::check_round84_rules(&ctx, findings);
+        clean_separation_r85::check_round85_rules(&ctx, findings);
     }
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {

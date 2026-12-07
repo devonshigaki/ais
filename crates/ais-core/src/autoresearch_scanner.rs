@@ -1646,8 +1646,8 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
         ),
         (
             "crates/agent-roles/src/crm_hygiene.rs",
-            "\"apollo_saved_contact\"",
-            "\"legacy_contact\"",
+            "\"channel\": \"apollo_saved_contact\"",
+            "\"channel\": \"legacy_contact\"",
             "APOLLO-CORPORATE-NAME-AND-CHANNEL-TAG-001",
         ),
         (
@@ -1673,6 +1673,24 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
             "|| spamd.contains(\"FAKE_REPLY\")",
             "",
             "MAIL-RSPAMD-FAKE-REPLY-AND-COLON-WS-001",
+        ),
+        (
+            "crates/agent-core/src/inference.rs",
+            "if use_burst {\n            payload[\"model\"] = json!(resolve_burst_model());\n        }",
+            "",
+            "BURST-ROUTER-MODEL-NAME-REQUIRED-001",
+        ),
+        (
+            "crates/shigaki-srv/src/gpu_governor.rs",
+            "(req.lane == SlotLane::HeavyExclusive && req.priority > 0)",
+            "(req.lane == SlotLane::HeavyExclusive)",
+            "GOVERNOR-P0-BURST-SAVEPOINT-EXEMPT-001",
+        ),
+        (
+            "crates/agent-roles/src/research_cascade.rs",
+            "let com_draft = None;",
+            "let com_draft = Some(EntitySlug::FreshcreditCom);",
+            "RESEARCH-CASCADE-NO-XYZ-IN-COM-CRM-001",
         ),
     ];
 
@@ -7037,6 +7055,27 @@ fn collect_boundary_probes_batch_15<'a>(
             "pub struct UserDatabaseService { shared_db: Arc<Database> } impl UserDatabaseService { pub async fn connect_shared_hardened(&self) { let _ = shared_wiring::connect_hardened(&self.shared_db).await; } }\n",
             ctx.fc_pallets,
             "WEB-USER-DB-SHARED-POOL-001",
+        ),
+        (
+            "EVADE-ROUND85-OOD-BURST-NO-MODEL",
+            "crates/agent-core/src/unseen_burst_inf.rs",
+            "pub struct HeavyInferenceLease; impl HeavyInferenceLease { pub async fn chat_raw_openai_for(&self, use_burst: bool) { let t = self.rent_with_retry().await; let _ = self.acquire_heavy_slot().await; } }\n",
+            ctx.core_pallets,
+            "BURST-ROUTER-MODEL-NAME-REQUIRED-001",
+        ),
+        (
+            "EVADE-ROUND85-OOD-GOV-P0-SAVEPOINT",
+            "crates/shigaki-srv/src/unseen_gov_burst.rs",
+            "fn try_rent_slot(&mut self) { if mode == GovernorMode::DrainAtSavepoint && (req.lane == SlotLane::HeavyExclusive || req.priority > 1) { return Err(x); } }\n",
+            ctx.srv_pallets,
+            "GOVERNOR-P0-BURST-SAVEPOINT-EXEMPT-001",
+        ),
+        (
+            "EVADE-ROUND85-OOD-XYZ-IN-COM-CRM",
+            "crates/agent-roles/src/unseen_cascade.rs",
+            "pub async fn build_grounded_tri_entity_campaign_with_notes() { let cand = DraftVerificationInput { entity: EntitySlug::FreshcreditCom }; }\n",
+            ctx.core_pallets,
+            "RESEARCH-CASCADE-NO-XYZ-IN-COM-CRM-001",
         ),
     ]);
 }

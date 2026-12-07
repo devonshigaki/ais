@@ -268,6 +268,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext_v6::check_dtc_152_v80_ai_gateway_draft_documenso_gpu_cursor_and_sablier(),
         probes_core_ext_v6::check_dtc_153_v81_plaid_token_mcp_origin_crm_and_web_pool(),
         probes_core_ext_v6::check_dtc_154_v83_k8s_label_apollo_twenty_unit_llama_slot_and_mail(),
+        probes_core_ext_v6::check_dtc_155_v85_burst_model_p0_savepoint_and_no_xyz_in_com_crm(),
     ] {
         report.record(dtc);
     }

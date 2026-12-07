@@ -504,8 +504,10 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("SRV-PERF")
         || rule_code.starts_with("KV-")
         || rule_code.starts_with("LLM-")
+        || rule_code.starts_with("BURST-")
         || rule_code.starts_with("GPU-")
         || rule_code.starts_with("GOV-")
+        || rule_code.starts_with("GOVERNOR-")
         || rule_code.starts_with("SABLIER-")
         || rule_code.starts_with("CGROUP-MEMORY-HIGH-")
         || rule_code.starts_with("ASYNC-DAEMON-")
@@ -1212,6 +1214,9 @@ mod tests {
             "DR-SANDBOX-PG-TCP-READY-AND-PIPE-STDERR-001",
             "SECRET-CONFIG-ZEROIZING-MEMORY-001",
             "EDGE-DO-WEBHOOK-INPUT-ATOB-AND-DLQ-PRUNE-001",
+            "BURST-ROUTER-MODEL-NAME-REQUIRED-001",
+            "GOVERNOR-P0-BURST-SAVEPOINT-EXEMPT-001",
+            "RESEARCH-CASCADE-NO-XYZ-IN-COM-CRM-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

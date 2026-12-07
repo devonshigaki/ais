@@ -55,7 +55,7 @@ fn check_agents_rust_r83(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<
     for fn_body in extract_all_rust_fn_spans(prod, None, "sync_apollo_saved_contacts_6h") {
         if fn_body.contains("crm.apollo_contacts_search")
             && (!fn_body.contains("email_not_unlocked")
-                || !fn_body.contains("apollo_saved_contact")
+                || !fn_body.contains("\"apollo_saved_contact\"")
                 || !fn_body.contains("no name"))
         {
             findings.push(make_finding(

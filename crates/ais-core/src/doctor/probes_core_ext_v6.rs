@@ -528,3 +528,39 @@ pub(crate) fn check_dtc_154_v83_k8s_label_apollo_twenty_unit_llama_slot_and_mail
         "One or more AIS v8.3 watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_155_v85_burst_model_p0_savepoint_and_no_xyz_in_com_crm(
+) -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let pass = probe_catches(
+        "crates/agent-core/src/inference.rs",
+        "pub struct HeavyInferenceLease; impl HeavyInferenceLease { pub async fn chat_raw_openai_for(&self, use_burst: bool) { let t = self.rent_with_retry().await; let _ = self.acquire_heavy_slot().await; } }\n",
+        &ag_pallets,
+        "BURST-ROUTER-MODEL-NAME-REQUIRED-001",
+    ) && probe_catches(
+        "crates/shigaki-srv/src/gpu_governor.rs",
+        "fn try_rent_slot(&mut self) { if mode == GovernorMode::DrainAtSavepoint && (req.lane == SlotLane::HeavyExclusive || req.priority > 1) { return Err(x); } }\n",
+        &srv_pallets,
+        "GOVERNOR-P0-BURST-SAVEPOINT-EXEMPT-001",
+    ) && probe_catches(
+        "crates/agent-roles/src/research_cascade.rs",
+        "pub async fn build_grounded_tri_entity_campaign_with_notes() { let cand = DraftVerificationInput { entity: EntitySlug::FreshcreditCom }; }\n",
+        &ag_pallets,
+        "RESEARCH-CASCADE-NO-XYZ-IN-COM-CRM-001",
+    ) && classify_rule_tier("BURST-ROUTER-MODEL-NAME-REQUIRED-001")
+        == RulePriorityTier::PerformanceLatency
+        && classify_rule_tier("GOVERNOR-P0-BURST-SAVEPOINT-EXEMPT-001")
+            == RulePriorityTier::PerformanceLatency
+        && classify_rule_tier("RESEARCH-CASCADE-NO-XYZ-IN-COM-CRM-001")
+            == RulePriorityTier::DataIntegrityAndDDIA;
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-155",
+        "AIS v8.5 Burst Router Model Name, P0 Savepoint Burst Exemption & No .xyz Research Blogs in .com CRM Watchman",
+        "Asserts all 3 Round-85 path-blind rules and reconciler tier classifications",
+        pass,
+        "AIS v8.5 Burst router model-name requirement, P0 savepoint burst exemption & research-cascade .com CRM isolation verified",
+        "One or more AIS v8.5 watchmen failed",
+    )
+}
