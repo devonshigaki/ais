@@ -271,6 +271,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext_v6::check_dtc_155_v85_burst_model_p0_savepoint_and_no_xyz_in_com_crm(),
         probes_core_ext_v6::check_dtc_156_v86_sse_streaming_sablier_heavy_and_traefik_unbuffered(),
         probes_core_ext_v6::check_dtc_157_v87_zero_disallowed_pool_route_sync_mcp_ssrf_and_cf_safety(),
+        probes_core_ext_v6::check_dtc_158_v88_kv_stride_p0_preempt_cadvisor_and_cascade_lock(),
     ] {
         report.record(dtc);
     }

@@ -1716,6 +1716,30 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
             "function _disabledSseCheck(request) {",
             "EDGE-WORKER-SSE-STREAM-DEADLINE-001",
         ),
+        (
+            "crates/agent-core/src/inference.rs",
+            "const COMPACTION_STRIDE: usize = 6;",
+            "const _NO_STRIDE: usize = 1;",
+            "KV-CACHE-STATIC-SYSTEM-AND-CHUNK-COMPACT-001",
+        ),
+        (
+            "crates/agent-core/src/inference.rs",
+            "!self.p0_burst_active_or_recent()",
+            "true",
+            "BURST-P0-PREEMPTS-BACKGROUND-KV-SLOT-001",
+        ),
+        (
+            "crates/agent-mcp/src/satellites.rs",
+            "container=\"\",namespace",
+            "container!=\"\",namespace",
+            "PROM-CADVISOR-POD-EMPTY-CONTAINER-LABEL-001",
+        ),
+        (
+            "crates/agent-roles/src/research_cascade.rs",
+            "store_mutex.try_lock_owned()",
+            "Err::<(), ()>(())",
+            "RESEARCH-CASCADE-SINGLEFLIGHT-LOCK-001",
+        ),
     ];
 
     let mut tp = 0usize;
@@ -7163,6 +7187,34 @@ fn collect_boundary_probes_batch_15<'a>(
             "function resolvePinnedOriginUrl(b, p) { return b + p; } async function pinnedFetch(b, p) { return fetch(b + p); }\n",
             ctx.fc_pallets,
             "CRM-HTTP-SAFETY-BOUNDARY-AND-STREAM-CAP-001",
+        ),
+        (
+            "EVADE-ROUND88-OOD-KV-STRIDE",
+            "crates/agent-core/src/unseen_kv.rs",
+            "pub struct HeavyInferenceLease; impl HeavyInferenceLease { pub fn compact_openai_messages_for_slot(m: &[Value], max_chars: usize) { let sys_cap = max_chars / 2; } }\n",
+            ctx.core_pallets,
+            "KV-CACHE-STATIC-SYSTEM-AND-CHUNK-COMPACT-001",
+        ),
+        (
+            "EVADE-ROUND88-OOD-P0-PREEMPT",
+            "crates/agent-core/src/unseen_preempt.rs",
+            "pub struct HeavyInferenceLease; impl HeavyInferenceLease { pub async fn chat_json_schema_for(&self, use_burst: bool) { let u = if use_burst { 1 } else { 2 }; } }\n",
+            ctx.core_pallets,
+            "BURST-P0-PREEMPTS-BACKGROUND-KV-SLOT-001",
+        ),
+        (
+            "EVADE-ROUND88-OOD-CADVISOR",
+            "crates/agent-mcp/src/unseen_sat.rs",
+            "async fn query_prom_pod_rss_map() { let q = \"container!=\\\"\\\",namespace=\\\"n\\\"\"; }\n",
+            ctx.core_pallets,
+            "PROM-CADVISOR-POD-EMPTY-CONTAINER-LABEL-001",
+        ),
+        (
+            "EVADE-ROUND88-OOD-CASCADE-LOCK",
+            "crates/agent-roles/src/unseen_casc_lock.rs",
+            "pub async fn process_research_campaign_backlog_and_tasks() { let _ = load_research_simulation_catalog(); }\n",
+            ctx.core_pallets,
+            "RESEARCH-CASCADE-SINGLEFLIGHT-LOCK-001",
         ),
     ]);
 }

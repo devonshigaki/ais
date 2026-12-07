@@ -665,3 +665,50 @@ pub(crate) fn check_dtc_157_v87_zero_disallowed_pool_route_sync_mcp_ssrf_and_cf_
         "One or more AIS v8.7 watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_158_v88_kv_stride_p0_preempt_cadvisor_and_cascade_lock(
+) -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let pass = probe_catches(
+        "crates/agent-service/src/ai_gateway.rs",
+        "pub async fn ai_chat_completions() {} async fn build_entity_state_capsule() { let _ = rep.entity_reports(entity); }\n",
+        &ag_pallets,
+        "KV-CACHE-STATIC-SYSTEM-AND-CHUNK-COMPACT-001",
+    ) && probe_catches(
+        "crates/agent-core/src/inference.rs",
+        "pub struct HeavyInferenceLease; impl HeavyInferenceLease { pub fn compact_openai_messages_for_slot(m: &[Value], max_chars: usize) { let sys_cap = max_chars / 2; } pub async fn chat_json_schema_for(&self, use_burst: bool) { let u = if use_burst { 1 } else { 2 }; } }\n",
+        &ag_pallets,
+        "KV-CACHE-STATIC-SYSTEM-AND-CHUNK-COMPACT-001",
+    ) && probe_catches(
+        "crates/agent-core/src/inference.rs",
+        "pub struct HeavyInferenceLease; impl HeavyInferenceLease { pub async fn chat_json_schema_for(&self, use_burst: bool) { let u = if use_burst { 1 } else { 2 }; } }\n",
+        &ag_pallets,
+        "BURST-P0-PREEMPTS-BACKGROUND-KV-SLOT-001",
+    ) && probe_catches(
+        "crates/agent-mcp/src/satellites.rs",
+        "async fn query_prom_pod_rss_map() { let q = \"container!=\\\"\\\",namespace=\\\"n\\\"\"; }\n",
+        &ag_pallets,
+        "PROM-CADVISOR-POD-EMPTY-CONTAINER-LABEL-001",
+    ) && probe_catches(
+        "crates/agent-roles/src/research_cascade.rs",
+        "pub async fn process_research_campaign_backlog_and_tasks() { let _ = load_research_simulation_catalog(); }\n",
+        &ag_pallets,
+        "RESEARCH-CASCADE-SINGLEFLIGHT-LOCK-001",
+    ) && classify_rule_tier("KV-CACHE-STATIC-SYSTEM-AND-CHUNK-COMPACT-001")
+        == RulePriorityTier::PerformanceLatency
+        && classify_rule_tier("BURST-P0-PREEMPTS-BACKGROUND-KV-SLOT-001")
+            == RulePriorityTier::PerformanceLatency
+        && classify_rule_tier("PROM-CADVISOR-POD-EMPTY-CONTAINER-LABEL-001")
+            == RulePriorityTier::DataIntegrityAndDDIA
+        && classify_rule_tier("RESEARCH-CASCADE-SINGLEFLIGHT-LOCK-001")
+            == RulePriorityTier::DataIntegrityAndDDIA;
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-158",
+        "AIS v8.8 Stride KV Compaction, Static Capsule, P0 Burst Preemption, cAdvisor Empty-Container & Single-Flight Cascade Watchman",
+        "Asserts all 4 Round-88 path-blind KV/PromQL/cascade rules and reconciler tier classifications",
+        pass,
+        "AIS v8.8 KV stride compaction, static system capsule, P0 burst preemption, cAdvisor container=\"\" & cascade single-flight lock verified",
+        "One or more AIS v8.8 watchmen failed",
+    )
+}

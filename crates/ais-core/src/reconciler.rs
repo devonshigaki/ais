@@ -517,6 +517,7 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("TCP-HTTP-SERVER-")
         || rule_code.starts_with("TRAEFIK-SSE-")
         || rule_code.starts_with("EDGE-WORKER-SSE-")
+        || rule_code.starts_with("KV-CACHE-")
         || rule_code == "AI-GATEWAY-LIVE-SSE-TOKEN-STREAM-001"
     {
         RulePriorityTier::PerformanceLatency
@@ -572,6 +573,7 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("COLD-SATELLITE-")
         || rule_code.starts_with("EOD-ROLLUP-")
         || rule_code.starts_with("RESEARCH-")
+        || rule_code.starts_with("PROM-CADVISOR-")
         || rule_code.starts_with("SOCIAL-")
         || rule_code.starts_with("SUPPORT-")
         || rule_code.starts_with("BILLING-")
@@ -1234,6 +1236,10 @@ mod tests {
             "PLAID-SYNC-SENTINEL-AND-NO-BROWSER-SYNC-001",
             "MCP-HOSTED-HOSTS-CORS-AND-URL-HOST-SSRF-001",
             "CRM-HTTP-SAFETY-BOUNDARY-AND-STREAM-CAP-001",
+            "KV-CACHE-STATIC-SYSTEM-AND-CHUNK-COMPACT-001",
+            "BURST-P0-PREEMPTS-BACKGROUND-KV-SLOT-001",
+            "PROM-CADVISOR-POD-EMPTY-CONTAINER-LABEL-001",
+            "RESEARCH-CASCADE-SINGLEFLIGHT-LOCK-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),
