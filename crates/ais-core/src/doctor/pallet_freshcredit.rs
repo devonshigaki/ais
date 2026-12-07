@@ -748,3 +748,80 @@ pub(super) fn check_dtc_fc_019(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-78 FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_020(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let plaid_storage_rel = [
+        "apps/",
+        "product/adapters/src/plaid/client/helpers/storage.rs",
+    ]
+    .concat();
+    if !ws.join(&plaid_storage_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-020",
+            "[freshcredit] Plaid Encrypted Token Repo, Zero Legacy Pool, Strict MCP Origin, CRM Tenant/Stream Caps & Pooled Web UserDB Watchman",
+            "Verifies PlaidTokenRepo encryption in PlaidClient, zero disallowed_types exemptions, Url::parse + hosted MCP Origin guard, CRM tenant/HogQL/stream caps, and pooled UserDatabaseService",
+            true,
+            "Round-81 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "Round-81 FreshCredit invariant missing",
+        );
+    }
+
+    let plaid_mod_rel = ["apps/", "product/adapters/src/plaid/client/mod.rs"].concat();
+    let web_svc_rel = ["apps/", "product/app/src/wiring_legacy/state/services.rs"].concat();
+    let user_db_rel = ["apps/", "product/app/src/services/user_database.rs"].concat();
+    let mcp_main_rel = ["apps/", "product/mcp/src/main.rs"].concat();
+    let gcp_rel = [
+        "apps/",
+        "service/crm/src/logic-functions/src/logic-functions/gcp-universal-query.logic-function.ts",
+    ]
+    .concat();
+    let ph_rel = [
+        "apps/",
+        "service/crm/src/logic-functions/src/logic-functions/posthog-query.logic-function.ts",
+    ]
+    .concat();
+    let retry_rel = [
+        "apps/",
+        "service/crm/src/logic-functions/src/logic-functions/fetch-retry.ts",
+    ]
+    .concat();
+
+    let plaid_ok = std::fs::read_to_string(ws.join(&plaid_mod_rel)).is_ok_and(|s| {
+        s.contains("plaid_token_repo:")
+            && s.contains("db::pool::ConnectionPool")
+            && !s.contains("disallowed_types")
+    }) && std::fs::read_to_string(ws.join(&plaid_storage_rel)).is_ok_and(|s| {
+        s.contains("plaid_token_repo.store_item")
+            && s.contains("plaid_token_repo.list_items_for_user")
+    }) && std::fs::read_to_string(ws.join(&web_svc_rel))
+        .is_ok_and(|s| !s.contains("disallowed_types") && s.contains("shared_for_database"));
+
+    let mcp_ok = std::fs::read_to_string(ws.join(&mcp_main_rel)).is_ok_and(|s| {
+        s.contains("Url::parse")
+            && s.contains("is_mcp_hosted_env")
+            && !s.contains("starts_with(\"http://localhost:")
+    });
+
+    let crm_ok = std::fs::read_to_string(ws.join(&gcp_rel))
+        .is_ok_and(|s| s.contains("decodeURIComponent") && s.contains("matchAll"))
+        && std::fs::read_to_string(ws.join(&ph_rel))
+            .is_ok_and(|s| s.contains("isReadonlyHogql(") && s.contains("URLCLUSTER"))
+        && std::fs::read_to_string(ws.join(&retry_rel))
+            .is_ok_and(|s| s.contains("maxResponseBytes") && s.contains("getReader()"));
+
+    let web_pool_ok = std::fs::read_to_string(ws.join(&user_db_rel)).is_ok_and(|s| {
+        s.contains("shared_pool:")
+            && s.contains("self.shared_pool")
+            && s.contains("get_connection()")
+    });
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-020",
+        "[freshcredit] Plaid Encrypted Token Repo, Zero Legacy Pool, Strict MCP Origin, CRM Tenant/Stream Caps & Pooled Web UserDB Watchman",
+        "Verifies PlaidTokenRepo encryption in PlaidClient, zero disallowed_types exemptions, Url::parse + hosted MCP Origin guard, CRM tenant/HogQL/stream caps, and pooled UserDatabaseService",
+        plaid_ok && mcp_ok && crm_ok && web_pool_ok,
+        "PlaidTokenRepo AES-256-GCM, zero legacy pool exemptions, MCP Url::parse + hosted guard, CRM tenant/HogQL/stream caps & web shared pool verified",
+        "One or more Round-81 FreshCredit invariants missing",
+    )
+}

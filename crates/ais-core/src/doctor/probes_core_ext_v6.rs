@@ -412,3 +412,64 @@ pub(crate) fn check_dtc_152_v80_ai_gateway_draft_documenso_gpu_cursor_and_sablie
         "One or more AIS v8.0 watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_153_v81_plaid_token_mcp_origin_crm_and_web_pool() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let ood_plaid = ["apps/", "product/adapters/src/plaid/unseen_storage.rs"].concat();
+    let ood_mcp = ["apps/", "product/mcp/src/unseen_origin.rs"].concat();
+    let ood_crm = [
+        "apps/",
+        "service/crm/src/logic-functions/src/logic-functions/unseen-proxy.ts",
+    ]
+    .concat();
+    let ood_web = ["apps/", "product/app/src/services/unseen_db.rs"].concat();
+
+    let pass = probe_catches(
+        &ood_plaid,
+        "impl PlaidClient { pub(crate) async fn store_access_token_in_database(&self) { let _ = \"INSERT INTO transactions_sync\"; } }\n",
+        &fc_pallets,
+        "PLAID-ENCRYPTED-TOKEN-REPO-AND-POOL-001",
+    ) && probe_catches(
+        &ood_mcp,
+        "fn is_allowed_mcp_origin(origin: &str) -> bool { origin.starts_with(\"http://localhost:\") }\n",
+        &ag_pallets,
+        "MCP-ORIGIN-URL-AUTHORITY-AND-ENV-001",
+    ) && probe_catches(
+        &ood_crm,
+        "const ALLOWED_GCP_ENDPOINTS = [/https:\\/\\/run\\.googleapis\\.com/]; export function isEndpointAllowed(e: string) { return e.includes('/projects/p'); }\n",
+        &fc_pallets,
+        "CRM-OUTBOUND-TENANT-HOGQL-AND-STREAM-CAP-001",
+    ) && probe_catches(
+        &ood_crm,
+        "switch (query_type) { case 'HogQLQuery': queryPayload = { kind: 'HogQLQuery', query }; break; }\n",
+        &fc_pallets,
+        "CRM-OUTBOUND-TENANT-HOGQL-AND-STREAM-CAP-001",
+    ) && probe_catches(
+        &ood_crm,
+        "export async function fetchWithRetry(url: string) { return fetch(url); }\n",
+        &fc_pallets,
+        "CRM-OUTBOUND-TENANT-HOGQL-AND-STREAM-CAP-001",
+    ) && probe_catches(
+        &ood_web,
+        "pub struct UserDatabaseService { shared_db: Arc<Database> } impl UserDatabaseService { pub async fn connect_shared_hardened(&self) { let _ = shared_wiring::connect_hardened(&self.shared_db).await; } }\n",
+        &fc_pallets,
+        "WEB-USER-DB-SHARED-POOL-001",
+    ) && [
+        "PLAID-ENCRYPTED-TOKEN-REPO-AND-POOL-001",
+        "MCP-ORIGIN-URL-AUTHORITY-AND-ENV-001",
+        "CRM-OUTBOUND-TENANT-HOGQL-AND-STREAM-CAP-001",
+        "WEB-USER-DB-SHARED-POOL-001",
+    ]
+    .into_iter()
+    .all(|r| classify_rule_tier(r) == RulePriorityTier::SecurityAndPrivacy);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-153",
+        "AIS v8.1 Plaid Encrypted Token Repo, Strict MCP Origin, CRM Tenant/HogQL/Stream Caps & Web Shared Pool Watchman",
+        "Asserts all 4 Round-81 path-blind rules and reconciler tier classifications",
+        pass,
+        "AIS v8.1 PlaidTokenRepo, MCP Url::parse + hosted guard, CRM tenant/HogQL/stream caps & web shared pool watchmen verified",
+        "One or more AIS v8.1 watchmen failed",
+    )
+}
