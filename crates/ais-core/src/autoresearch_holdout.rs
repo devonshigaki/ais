@@ -760,6 +760,10 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V71-OPFS-SYNC-PLAID" => "PLAID-SYNC-SENTINEL-AND-NO-BROWSER-SYNC-001",
             "HOLD-V71-MCP-SSRF-AND-CORS" => "MCP-HOSTED-HOSTS-CORS-AND-URL-HOST-SSRF-001",
             "HOLD-V71-CRM-HTTP-SAFETY" => "CRM-HTTP-SAFETY-BOUNDARY-AND-STREAM-CAP-001",
+            "HOLD-V72-KV-STRIDE-COMPACT" => "KV-CACHE-STATIC-SYSTEM-AND-CHUNK-COMPACT-001",
+            "HOLD-V72-BURST-P0-PREEMPT" => "BURST-P0-PREEMPTS-BACKGROUND-KV-SLOT-001",
+            "HOLD-V72-PROM-EMPTY-CONT" => "PROM-CADVISOR-POD-EMPTY-CONTAINER-LABEL-001",
+            "HOLD-V72-CASCADE-LOCK" => "RESEARCH-CASCADE-SINGLEFLIGHT-LOCK-001",
             _ => "",
         };
         let _ = op;
@@ -841,6 +845,10 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V71-OPFS-SYNC-PLAID" => "PLAID-SYNC-SENTINEL-AND-NO-BROWSER-SYNC-001",
             "HOLD-V71-MCP-SSRF-AND-CORS" => "MCP-HOSTED-HOSTS-CORS-AND-URL-HOST-SSRF-001",
             "HOLD-V71-CRM-HTTP-SAFETY" => "CRM-HTTP-SAFETY-BOUNDARY-AND-STREAM-CAP-001",
+            "HOLD-V72-KV-STRIDE-COMPACT" => "KV-CACHE-STATIC-SYSTEM-AND-CHUNK-COMPACT-001",
+            "HOLD-V72-BURST-P0-PREEMPT" => "BURST-P0-PREEMPTS-BACKGROUND-KV-SLOT-001",
+            "HOLD-V72-PROM-EMPTY-CONT" => "PROM-CADVISOR-POD-EMPTY-CONTAINER-LABEL-001",
+            "HOLD-V72-CASCADE-LOCK" => "RESEARCH-CASCADE-SINGLEFLIGHT-LOCK-001",
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -4569,7 +4577,12 @@ fn holdout_cases_batch_33(
     BTreeSet<PalletKind>,
     CompositionalEvasionOp,
 )> {
-    let _ = (core_pallets, srv_pallets, res_pallets);
+    let _ = (srv_pallets, res_pallets);
+    let ag_pallets: BTreeSet<PalletKind> = core_pallets
+        .iter()
+        .copied()
+        .chain(std::iter::once(PalletKind::Agents))
+        .collect();
     vec![
         (
             "HOLD-V71-DEAD-LEGACY-POOL",
@@ -4604,6 +4617,34 @@ fn holdout_cases_batch_33(
             "apps/service/crm/cloud-functions/unseen_cf_http.js",
             "function resolvePinnedOriginUrl(b, p) { return b + p; }\nasync function pinnedFetch(b, p) { return fetch(b + p); }\n",
             fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V72-KV-STRIDE-COMPACT",
+            "crates/agent-core/src/unseen_kv_stride.rs",
+            "pub struct HeavyInferenceLease; impl HeavyInferenceLease { pub fn compact_openai_messages_for_slot(m: &[Value], max_chars: usize) { let sys_cap = max_chars / 2; } }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V72-BURST-P0-PREEMPT",
+            "crates/agent-core/src/unseen_p0_preempt.rs",
+            "pub struct HeavyInferenceLease; impl HeavyInferenceLease { pub async fn chat_json_schema_for(&self, use_burst: bool) { let u = if use_burst { 1 } else { 2 }; } }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V72-PROM-EMPTY-CONT",
+            "crates/agent-mcp/src/unseen_cadvisor_prom.rs",
+            "async fn query_prom_pod_rss_map() { let q = \"container!=\\\"\\\",namespace=\\\"n\\\"\"; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V72-CASCADE-LOCK",
+            "crates/agent-roles/src/unseen_cascade_singleflight.rs",
+            "pub async fn process_research_campaign_backlog_and_tasks() { let _ = load_research_simulation_catalog(); }\n",
+            ag_pallets,
             CompositionalEvasionOp::WhitespaceAndCommentSplit,
         ),
     ]
