@@ -233,6 +233,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &res_pallets,
         &fc_pallets,
     ));
+    cases.extend(holdout_cases_batch_32(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -736,6 +742,9 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             | "HOLD-V68-CRM-HOGQL-UNVALIDATED"
             | "HOLD-V68-CRM-FETCH-UNBOUNDED" => "CRM-OUTBOUND-TENANT-HOGQL-AND-STREAM-CAP-001",
             "HOLD-V68-WEB-UNPOOLED-USERDB" => "WEB-USER-DB-SHARED-POOL-001",
+            "HOLD-V69-BURST-NO-MODEL" => "BURST-ROUTER-MODEL-NAME-REQUIRED-001",
+            "HOLD-V69-GOV-P0-SAVEPOINT" => "GOVERNOR-P0-BURST-SAVEPOINT-EXEMPT-001",
+            "HOLD-V69-XYZ-IN-COM-CRM" => "RESEARCH-CASCADE-NO-XYZ-IN-COM-CRM-001",
             _ => "",
         };
         let _ = op;
@@ -765,6 +774,12 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
     let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
     let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
     let mut cases = holdout_cases_batch_31(&core_pallets, &srv_pallets, &res_pallets, &fc_pallets);
+    cases.extend(holdout_cases_batch_32(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
     cases.push((
         "OOD-R78-SQL-UNBOUNDED",
         "apps/product/engine/src/repositories/unseen_batch.rs",
@@ -793,6 +808,9 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             | "HOLD-V68-CRM-HOGQL-UNVALIDATED"
             | "HOLD-V68-CRM-FETCH-UNBOUNDED" => "CRM-OUTBOUND-TENANT-HOGQL-AND-STREAM-CAP-001",
             "HOLD-V68-WEB-UNPOOLED-USERDB" => "WEB-USER-DB-SHARED-POOL-001",
+            "HOLD-V69-BURST-NO-MODEL" => "BURST-ROUTER-MODEL-NAME-REQUIRED-001",
+            "HOLD-V69-GOV-P0-SAVEPOINT" => "GOVERNOR-P0-BURST-SAVEPOINT-EXEMPT-001",
+            "HOLD-V69-XYZ-IN-COM-CRM" => "RESEARCH-CASCADE-NO-XYZ-IN-COM-CRM-001",
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -4433,6 +4451,49 @@ fn holdout_cases_batch_31(
             "apps/product/app/src/services/unseen_db.rs",
             "pub struct UserDatabaseService { shared_db: Arc<Database> } impl UserDatabaseService { pub async fn connect_shared_hardened(&self) { let _ = shared_wiring::connect_hardened(&self.shared_db).await; } }\n",
             fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_32(
+    core_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    let _ = (res_pallets, fc_pallets);
+    let ag_pallets: BTreeSet<PalletKind> = core_pallets
+        .iter()
+        .copied()
+        .chain(std::iter::once(PalletKind::Agents))
+        .collect();
+    vec![
+        (
+            "HOLD-V69-BURST-NO-MODEL",
+            "crates/agent-core/src/unseen_burst_router.rs",
+            "pub struct HeavyInferenceLease; impl HeavyInferenceLease { pub async fn chat_raw_openai_for(&self, use_burst: bool) { let t = self.rent_with_retry().await; let _ = self.acquire_heavy_slot().await; } }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V69-GOV-P0-SAVEPOINT",
+            "crates/shigaki-srv/src/unseen_gov_savepoint.rs",
+            "fn try_rent_slot(&mut self) { if mode == GovernorMode::DrainAtSavepoint && (req.lane == SlotLane::HeavyExclusive || req.priority > 1) { return Err(x); } }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V69-XYZ-IN-COM-CRM",
+            "crates/agent-roles/src/unseen_sim_cascade.rs",
+            "pub async fn build_grounded_tri_entity_campaign_with_notes() { let cand = DraftVerificationInput { entity: EntitySlug::FreshcreditCom }; }\n",
+            ag_pallets,
             CompositionalEvasionOp::WhitespaceAndCommentSplit,
         ),
     ]
