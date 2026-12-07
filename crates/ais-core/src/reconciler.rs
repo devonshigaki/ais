@@ -531,6 +531,9 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("K8S-OCI-IMAGE-VOLUME-")
         || rule_code.starts_with("PROM-CRITICAL-")
         || rule_code.starts_with("PROM-ONESHOT-")
+        || rule_code.starts_with("AI-GATEWAY-")
+        || rule_code.starts_with("DOCUMENSO-DRAFT-")
+        || rule_code.starts_with("PROMETHEUS-AND-GPU-")
         || rule_code.starts_with("DOCKER-MEET-")
         || rule_code.starts_with("DOCKER-COMPOSE-")
     {
@@ -542,6 +545,8 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("CRM-")
         || rule_code.starts_with("SIM-CATALOG-")
         || rule_code.starts_with("TWENTY-")
+        || rule_code.starts_with("GPU1-P0-")
+        || rule_code.starts_with("SABLIER-CPU-")
         || rule_code.starts_with("COLD-SATELLITE-")
         || rule_code.starts_with("EOD-ROLLUP-")
         || rule_code.starts_with("RESEARCH-")
@@ -1178,6 +1183,12 @@ mod tests {
             "TLS-VERIFY-HOSTNAME-AND-NO-SHELL-PIPE-001",
             "VERIFY-STDIN-CHECKED-FAIL-CLOSED-001",
             "SRV-ZERO-SH-OUT-WRAPPER-001",
+            "AI-GATEWAY-PER-ENTITY-CONSTANT-TIME-AUTH-001",
+            "DOCUMENSO-DRAFT-ONLY-NO-DISTRIBUTE-001",
+            "GPU1-P0-RESERVATION-AND-NO-STALE-KEEPALIVE-001",
+            "TWENTY-REST-STARTING-AFTER-AND-BANDIT-IDEMPOTENCY-001",
+            "PROMETHEUS-AND-GPU-LEDGER-ENTITY-FILTER-001",
+            "SABLIER-CPU-WAKE-DECOUPLED-AND-TIMEOUT-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

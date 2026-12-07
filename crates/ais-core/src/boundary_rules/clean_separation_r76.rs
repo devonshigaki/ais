@@ -106,8 +106,9 @@ fn check_mail_and_webhook_r76(
         || norm.contains("holdout_r76_webhook")
     {
         for fn_body in extract_all_rust_fn_spans(prod, None, "ensure_twenty_webhook_registered") {
-            if fn_body.contains("== Some(\"*.*\")") && !fn_body.contains("exact_ops")
-                || (!fn_body.contains("exact_ops") && fn_body.contains("has_task_op"))
+            let compact: String = fn_body.chars().filter(|c| !c.is_whitespace()).collect();
+            if (fn_body.contains("== Some(\"*.*\")") && !compact.contains("if!exact_ops"))
+                || (fn_body.contains("has_task_op") && !compact.contains("if!exact_ops"))
             {
                 findings.push(make_finding(
                     "TWENTY-WEBHOOK-NO-WILDCARD-ECHO-001",

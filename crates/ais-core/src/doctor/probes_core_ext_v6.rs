@@ -351,3 +351,64 @@ pub(crate) fn check_dtc_151_v78_ood_sql_graphql_js_tenant_and_polyglot_gates(
         "One or more AIS v7.8 watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_152_v80_ai_gateway_draft_documenso_gpu_cursor_and_sablier(
+) -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let pass = probe_catches(
+        "crates/agent-service/src/ai_gateway.rs",
+        "fn verify_ai_bearer() -> bool { true }\npub async fn ai_models_list() {}\n",
+        &ag_pallets,
+        "AI-GATEWAY-PER-ENTITY-CONSTANT-TIME-AUTH-001",
+    ) && probe_catches(
+        "crates/agent-mcp/src/satellites.rs",
+        "pub async fn create_documenso_draft_envelope() { let _ = \"/envelope/distribute\"; }\n",
+        &ag_pallets,
+        "DOCUMENSO-DRAFT-ONLY-NO-DISTRIBUTE-001",
+    ) && probe_catches(
+        "apps/service/crm/src/logic-functions/src/logic-functions/documenso-send.ts",
+        "export async function run() { return fetch('/envelope/distribute'); }\n",
+        &fc_pallets,
+        "DOCUMENSO-DRAFT-ONLY-NO-DISTRIBUTE-001",
+    ) && probe_catches(
+        "crates/agent-core/src/inference.rs",
+        "pub struct HeavyInferenceLease; impl HeavyInferenceLease { pub fn with_broker() { let _ = reqwest::Client::builder().build(); } }\n",
+        &ag_pallets,
+        "GPU1-P0-RESERVATION-AND-NO-STALE-KEEPALIVE-001",
+    ) && probe_catches(
+        "crates/agent-mcp/src/crm_analytics.rs",
+        "pub async fn fetch_twenty_cursor_page() { let _ = \"&after=\"; }\n",
+        &ag_pallets,
+        "TWENTY-REST-STARTING-AFTER-AND-BANDIT-IDEMPOTENCY-001",
+    ) && probe_catches(
+        "crates/agent-mcp/src/satellites.rs",
+        "pub async fn fetch_entity_resource_usage() { let _ = query_prom_scalar(c, p, \"up\").await; }\n",
+        &ag_pallets,
+        "PROMETHEUS-AND-GPU-LEDGER-ENTITY-FILTER-001",
+    ) && probe_catches(
+        "crates/shigaki-srv/src/gpu_governor.rs",
+        "async fn handle_sablier_wake() { let _ = inner.current_thermal_mode(now); }\n",
+        &srv_pallets,
+        "SABLIER-CPU-WAKE-DECOUPLED-AND-TIMEOUT-001",
+    ) && [
+        "AI-GATEWAY-PER-ENTITY-CONSTANT-TIME-AUTH-001",
+        "DOCUMENSO-DRAFT-ONLY-NO-DISTRIBUTE-001",
+        "GPU1-P0-RESERVATION-AND-NO-STALE-KEEPALIVE-001",
+        "TWENTY-REST-STARTING-AFTER-AND-BANDIT-IDEMPOTENCY-001",
+        "PROMETHEUS-AND-GPU-LEDGER-ENTITY-FILTER-001",
+        "SABLIER-CPU-WAKE-DECOUPLED-AND-TIMEOUT-001",
+    ]
+    .into_iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-152",
+        "AIS v8.0 Per-Entity AI Gateway, Draft-Only Documenso, GPU1 P0/Keepalive, Twenty REST starting_after, PromQL/Ledger Entity Filter & Decoupled Sablier Wake Watchman",
+        "Asserts all 6 Round-80 rules and reconciler tier classifications",
+        pass,
+        "AIS v8.0 AI gateway auth, draft Documenso, GPU1 P0/keepalive, Twenty starting_after, PromQL/ledger filter & Sablier wake watchmen verified",
+        "One or more AIS v8.0 watchmen failed",
+    )
+}

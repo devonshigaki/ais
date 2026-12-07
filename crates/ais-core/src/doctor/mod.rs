@@ -265,6 +265,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext_v6::check_dtc_149_v73_api_pool_fl_strict_gql_ast_web_stream_and_polyglot_tsc(),
         probes_core_ext_v6::check_dtc_150_v76_wave2_support_mail_billing_webhook_cvss4_and_social_gov(),
         probes_core_ext_v6::check_dtc_151_v78_ood_sql_graphql_js_tenant_and_polyglot_gates(),
+        probes_core_ext_v6::check_dtc_152_v80_ai_gateway_draft_documenso_gpu_cursor_and_sablier(),
     ] {
         report.record(dtc);
     }

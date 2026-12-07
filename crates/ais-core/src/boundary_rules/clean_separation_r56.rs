@@ -106,8 +106,9 @@ fn check_rust_r56(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Findin
         || norm.starts_with("relocated/")
     {
         for fn_body in extract_all_rust_fn_spans(prod, None, "claim_due_jobs") {
-            if fn_body.contains("SET status='Publishing', updated_at=?3")
-                && !fn_body.contains("attempts+1")
+            let compact_ws: String = fn_body.split_whitespace().collect::<Vec<_>>().join(" ");
+            if compact_ws.contains("SET status='Publishing', updated_at=?3")
+                && !compact_ws.contains("attempts+1")
             {
                 findings.push(make_finding(
                     "DDIA-OUTBOX-PUBLISHING-ATTEMPTS-AND-CRM-RECONCILE-001",

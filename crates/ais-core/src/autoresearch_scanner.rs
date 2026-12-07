@@ -1572,6 +1572,42 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
             "let _ = (\"commit_omitted\",",
             "SOCIAL-GOV-COMMIT-AND-STALE-RESERVE-001",
         ),
+        (
+            "crates/agent-service/src/ai_gateway.rs",
+            "constant_time_compare_secrets(auth, expected)",
+            "auth == expected",
+            "AI-GATEWAY-PER-ENTITY-CONSTANT-TIME-AUTH-001",
+        ),
+        (
+            "crates/agent-mcp/src/satellites.rs",
+            "\"distribute\": false,",
+            "\"distribute\": true,",
+            "DOCUMENSO-DRAFT-ONLY-NO-DISTRIBUTE-001",
+        ),
+        (
+            "crates/agent-core/src/inference.rs",
+            ".pool_max_idle_per_host(0)",
+            ".pool_max_idle_per_host(4)",
+            "GPU1-P0-RESERVATION-AND-NO-STALE-KEEPALIVE-001",
+        ),
+        (
+            "crates/agent-mcp/src/crm_analytics.rs",
+            "\"&starting_after=\"",
+            "\"&after=\"",
+            "TWENTY-REST-STARTING-AFTER-AND-BANDIT-IDEMPOTENCY-001",
+        ),
+        (
+            "crates/agent-mcp/src/satellites.rs",
+            "tenant_key.starts_with(&ent_prefix)",
+            "true",
+            "PROMETHEUS-AND-GPU-LEDGER-ENTITY-FILTER-001",
+        ),
+        (
+            "crates/agent-harness/src/lib.rs",
+            "Duration::from_secs(130)",
+            "Duration::from_secs(70)",
+            "SABLIER-CPU-WAKE-DECOUPLED-AND-TIMEOUT-001",
+        ),
     ];
 
     let mut tp = 0usize;
