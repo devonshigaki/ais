@@ -6932,6 +6932,34 @@ fn collect_boundary_probes_batch_15<'a>(
             ctx.srv_pallets,
             "SRV-ZERO-SH-OUT-WRAPPER-001",
         ),
+        (
+            "EVADE-ROUND84-CLI-FALLTHROUGH-JOIN",
+            "relocated/r84/main.rs",
+            "fn main() { let g = tokio::spawn(a()); let b = tokio::spawn(b()); let _ = tokio::try_join!(g, b); }\n",
+            ctx.srv_pallets,
+            "CLI-UNKNOWN-SUBCOMMAND-AND-TRY-JOIN-FLATTEN-001",
+        ),
+        (
+            "EVADE-ROUND84-DR-UNIX-PG-ISREADY",
+            "relocated/r84/dr_verify.rs",
+            "fn verify_logical_cluster_restore() { Command::new(\"docker\").args([\"exec\", c, \"pg_isready\"]); std::io::copy(&mut r, &mut s); }\n",
+            ctx.srv_pallets,
+            "DR-SANDBOX-PG-TCP-READY-AND-PIPE-STDERR-001",
+        ),
+        (
+            "EVADE-ROUND84-PROMOTER-RAW-SECRET",
+            "relocated/r84/promoter_lib.rs",
+            "pub struct PromoterConfig { pub promoter_secret: String }\n",
+            ctx.srv_pallets,
+            "SECRET-CONFIG-ZEROIZING-MEMORY-001",
+        ),
+        (
+            "EVADE-ROUND84-DO-INPUT-ATOB-MISSING",
+            "relocated/r84/failover_worker.js",
+            "class C { async handleBufferWebhook(req, now) { this.sql.exec('INSERT'); } }\n",
+            ctx.srv_pallets,
+            "EDGE-DO-WEBHOOK-INPUT-ATOB-AND-DLQ-PRUNE-001",
+        ),
         // Round-78 path-blind OOD evasion probes (realistic unseen domain paths, zero holdout_ tags)
         (
             "EVADE-ROUND78-OOD-SQL-UNBOUNDED-VALUES",
@@ -8112,6 +8140,42 @@ mod tests {
                 "match crate::ops::write_child_stdin_checked(\n                    &mut child,\n                    tok_line.as_bytes(),\n                    \"vault token lookup\",\n                )",
                 "if write_child_stdin_checked(&mut child, tok_line.as_bytes(), \"vault token lookup\").is_ok() {",
                 "VERIFY-STDIN-CHECKED-FAIL-CLOSED-001",
+            ),
+            (
+                "crates/shigaki-srv/src/main.rs",
+                "flatten_daemon_task(\"gatekeeper\", gatekeeper),\n            flatten_daemon_task(\"alert_bridge\", alert_bridge),",
+                "gatekeeper, alert_bridge,",
+                "CLI-UNKNOWN-SUBCOMMAND-AND-TRY-JOIN-FLATTEN-001",
+            ),
+            (
+                "crates/shigaki-srv/src/dr/verify.rs",
+                "stream_reader_into_child_stdin_checked(gunzip, child, \"cluster ingest\")",
+                "std::io::copy(&mut gunzip, &mut stdin)",
+                "DR-SANDBOX-PG-TCP-READY-AND-PIPE-STDERR-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ops/beta_deploy.rs",
+                "\"/usr/bin/install\",",
+                "\"sh\", \"-c\",",
+                "SRV-NO-SHELL-INTERP-PRIVILEGED-OPS-001",
+            ),
+            (
+                "crates/shigaki-gcp-promoter/src/lib.rs",
+                "pub promoter_secret: Zeroizing<String>,",
+                "pub promoter_secret: String,",
+                "SECRET-CONFIG-ZEROIZING-MEMORY-001",
+            ),
+            (
+                "crates/shigaki-srv/src/psi.rs",
+                "fn read_coord_env() -> Option<(String, zeroize::Zeroizing<String>)> {\n    let env_txt = zeroize::Zeroizing::new(std::fs::read_to_string(COORD_ENV_PATH).ok()?);\n    let mut coord_url = String::new();\n    let mut coord_secret = zeroize::Zeroizing::new(String::new());",
+                "fn read_coord_env() -> Option<(String, String)> {\n    let env_txt = std::fs::read_to_string(COORD_ENV_PATH).ok()?;\n    let mut coord_url = String::new();\n    let mut coord_secret = String::new();",
+                "SECRET-CONFIG-ZEROIZING-MEMORY-001",
+            ),
+            (
+                "infra/cloudflare/failover-worker.js",
+                "atob(bodyB64);",
+                "/* skip atob */",
+                "EDGE-DO-WEBHOOK-INPUT-ATOB-AND-DLQ-PRUNE-001",
             ),
         ];
         for (rel, needle, repl, expected_rule) in live_cases {

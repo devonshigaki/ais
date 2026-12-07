@@ -170,3 +170,44 @@ fn check_agents_rust_r83(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn debug_apollo_span_on_live_crm_hygiene() {
+        let p = std::path::Path::new(
+            "/Users/devonshigaki/Developer/agents/crates/agent-roles/src/crm_hygiene.rs",
+        );
+        if let Ok(raw) = std::fs::read_to_string(p) {
+            let sabotaged = raw.replace("apollo_saved_contact", "legacy_contact");
+            let pals = std::collections::BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+            let ctx_opt = super::RoundScanCtx::new(
+                std::path::Path::new("crates/agent-roles/src/crm_hygiene.rs"),
+                "crates/agent-roles/src/crm_hygiene.rs",
+                &sabotaged,
+                &pals,
+            );
+            let mut r83_hits = Vec::new();
+            if let Some(ctx) = ctx_opt {
+                let prod = ctx.rust_prod.as_deref().unwrap();
+                let sp = extract_all_rust_fn_spans(prod, None, "sync_apollo_saved_contacts_6h");
+                eprintln!(
+                    "sp_len={}, has_search={}, has_tag={}",
+                    sp.len(),
+                    sp.first()
+                        .is_some_and(|s| s.contains("crm.apollo_contacts_search")),
+                    sp.first()
+                        .is_some_and(|s| s.contains("apollo_saved_contact"))
+                );
+                check_round83_rules(&ctx, &mut r83_hits);
+            } else {
+                eprintln!("ctx_opt IS NONE!");
+            }
+            eprintln!(
+                "r83_hits={:?}",
+                r83_hits.iter().map(|f| &f.rule_code).collect::<Vec<_>>()
+            );
+        }
+    }
+}

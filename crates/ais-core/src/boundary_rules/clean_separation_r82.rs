@@ -15,12 +15,18 @@ pub(super) fn check_round82_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fin
 }
 
 fn check_edge_worker_r82(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
-    let raw = ctx.js_prod.as_deref().unwrap_or(ctx.raw);
-    if let Some((_, fn_tail)) = raw.split_once("replayBufferedWebhookRow(") {
-        let end = fn_tail.len().min(4500);
-        let body = &fn_tail[..end];
-        if !body.contains("catch") || !body.contains("AbortController") || !body.contains("signal")
-        {
+    let raw = ctx.raw;
+    if raw.contains("replayBufferedWebhookRow") {
+        let missing_atob_guard =
+            raw.split("replayBufferedWebhookRow")
+                .nth(1)
+                .is_some_and(|fn_tail| {
+                    let head = &fn_tail[..fn_tail.len().min(2200)];
+                    !head.contains("catch")
+                        || !head.contains("AbortController")
+                        || !head.contains("signal")
+                });
+        if missing_atob_guard {
             findings.push(make_finding(
                 "EDGE-DO-WEBHOOK-REPLAY-TIMEOUT-AND-ATOB-GUARD-001",
                 Severity::Critical,
@@ -87,5 +93,29 @@ fn check_rust_r82(ctx: &RoundScanCtx<'_>, norm: &str, prod: &str, findings: &mut
                 1,
             ));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+    use std::path::Path;
+
+    #[test]
+    fn round82_catches_unbounded_tcp_write() {
+        let srv = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let bad = RoundScanCtx::new(
+            Path::new("crates/shigaki-srv/src/gpu_governor.rs"),
+            "crates/shigaki-srv/src/gpu_governor.rs",
+            "async fn handle_http_conn(mut sock: TcpStream) { let _ = sock.write_all(b\"hi\").await; }\n",
+            &srv,
+        )
+        .unwrap();
+        let mut f = Vec::new();
+        check_round82_rules(&bad, &mut f);
+        assert!(f
+            .iter()
+            .any(|x| x.rule_code == "TCP-HTTP-SERVER-WRITE-DEADLINE-AND-LOCK-001"));
     }
 }

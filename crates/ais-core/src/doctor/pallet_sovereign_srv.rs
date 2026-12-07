@@ -2255,3 +2255,51 @@ pub(super) fn check_dtc_srv_051() -> DiagnosticTroubleCode {
         "One or more Round-80 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_052() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let cli_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/r84/main.rs"),
+        "fn main() { let gatekeeper = tokio::spawn(a()); let alert_bridge = tokio::spawn(b()); let _ = tokio::try_join!(gatekeeper, alert_bridge); }\n",
+        &srv_pallets,
+    );
+    let dr_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/r84/verify.rs"),
+        "fn verify_logical_cluster_restore() { Command::new(\"docker\").args([\"exec\", c, \"pg_isready\"]); std::io::copy(&mut r, &mut s); }\n",
+        &srv_pallets,
+    );
+    let sec_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/r84/lib.rs"),
+        "pub struct PromoterConfig { pub promoter_secret: String }\n",
+        &srv_pallets,
+    );
+    let edge_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/r84/worker.js"),
+        "class C { async handleBufferWebhook(req, now) { this.sql.exec('INSERT'); } async alarm() { return; } }\n",
+        &srv_pallets,
+    );
+    let pass = cli_bad
+        .iter()
+        .any(|f| f.rule_code == "CLI-UNKNOWN-SUBCOMMAND-AND-TRY-JOIN-FLATTEN-001")
+        && dr_bad
+            .iter()
+            .any(|f| f.rule_code == "DR-SANDBOX-PG-TCP-READY-AND-PIPE-STDERR-001")
+        && sec_bad
+            .iter()
+            .any(|f| f.rule_code == "SECRET-CONFIG-ZEROIZING-MEMORY-001")
+        && edge_bad
+            .iter()
+            .any(|f| f.rule_code == "EDGE-DO-WEBHOOK-INPUT-ATOB-AND-DLQ-PRUNE-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-052",
+        "[sovereign-srv] Fail-Closed CLI & try_join! Flatten, Chaos PG TCP Readiness & Pipe Stderr, Zeroizing Secrets & DO DLQ Prune Watchman",
+        "Asserts CLI-UNKNOWN-SUBCOMMAND-AND-TRY-JOIN-FLATTEN-001, DR-SANDBOX-PG-TCP-READY-AND-PIPE-STDERR-001, SECRET-CONFIG-ZEROIZING-MEMORY-001 & EDGE-DO-WEBHOOK-INPUT-ATOB-AND-DLQ-PRUNE-001",
+        pass,
+        "All Round-84 SovereignSrv CLI/DR-TCP/Zeroizing/DO-DLQ watchmen verified",
+        "One or more Round-84 SovereignSrv watchmen blind",
+    )
+}

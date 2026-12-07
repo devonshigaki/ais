@@ -540,6 +540,10 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("PROMETHEUS-AND-GPU-")
         || rule_code.starts_with("CRM-OUTBOUND-")
         || rule_code.starts_with("GIT-STAGED-MOD-")
+        || rule_code.starts_with("CLI-UNKNOWN-")
+        || rule_code.starts_with("DR-SANDBOX-")
+        || rule_code.starts_with("SECRET-CONFIG-")
+        || rule_code.starts_with("EDGE-DO-WEBHOOK-INPUT-")
         || rule_code.starts_with("DOCKER-MEET-")
         || rule_code.starts_with("DOCKER-COMPOSE-")
     {
@@ -1204,6 +1208,10 @@ mod tests {
             "LLAMA-BG-SLOT0-AND-TAIL-CAPSULE-001",
             "AI-GATEWAY-DEDICATED-BODY-LIMIT-001",
             "MAIL-RSPAMD-FAKE-REPLY-AND-COLON-WS-001",
+            "CLI-UNKNOWN-SUBCOMMAND-AND-TRY-JOIN-FLATTEN-001",
+            "DR-SANDBOX-PG-TCP-READY-AND-PIPE-STDERR-001",
+            "SECRET-CONFIG-ZEROIZING-MEMORY-001",
+            "EDGE-DO-WEBHOOK-INPUT-ATOB-AND-DLQ-PRUNE-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

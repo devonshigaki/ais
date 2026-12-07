@@ -64,96 +64,103 @@ fn check_systemd_timers_r77(file: &Path, norm: &str, content: &str, findings: &m
     }
 }
 
+const OCI_VOLS_R77: &[(&str, &[&str])] = &[
+    ("postgres@", &["/var/lib/postgresql/data"]),
+    ("redis@", &["/data"]),
+    ("hashicorp/vault@", &["/vault/file", "/vault/logs"]),
+    ("prom/prometheus@", &["/prometheus"]),
+    ("freshcredit-node@", &["/data"]),
+    ("libsql-server@", &["/var/lib/sqld"]),
+    ("freshcredit-libsql@", &["/var/lib/sqld"]),
+];
+
+fn check_oci_container_mounts_r77(
+    file: &Path,
+    name: &str,
+    img: &str,
+    mounts: &[String],
+    out: &mut Vec<Finding>,
+) {
+    if img.is_empty() {
+        return;
+    }
+    for (pat, reqs) in OCI_VOLS_R77 {
+        if !img.contains(pat) {
+            continue;
+        }
+        for &req in *reqs {
+            let ok = mounts.iter().any(|mp| {
+                mp == req
+                    || req
+                        .strip_prefix(mp.as_str())
+                        .is_some_and(|r| r.starts_with('/'))
+            });
+            if !ok {
+                out.push(make_finding(
+                    "K8S-OCI-IMAGE-VOLUME-MOUNT-TOTALITY-001",
+                    Severity::High,
+                    format!("K8s container '{name}' ({pat}) must mount OCI VOLUME '{req}'"),
+                    file.to_path_buf(),
+                    1,
+                ));
+            }
+        }
+    }
+}
+
+fn push_yaml_mount_paths(trimmed: &str, cur_mounts: &mut Vec<String>) {
+    for after in trimmed.split("mountPath:").skip(1) {
+        let val = after
+            .trim_start()
+            .split([',', '}', ']'])
+            .next()
+            .unwrap_or("")
+            .trim()
+            .trim_matches(['"', '\'']);
+        if !val.is_empty() {
+            cur_mounts.push(val.to_string());
+        }
+    }
+}
+
 fn check_k8s_oci_volumes_r77(file: &Path, yaml: &str, findings: &mut Vec<Finding>) {
-    const OCI_VOLS: &[(&str, &[&str])] = &[
-        ("postgres@", &["/var/lib/postgresql/data"]),
-        ("redis@", &["/data"]),
-        ("hashicorp/vault@", &["/vault/file", "/vault/logs"]),
-        ("prom/prometheus@", &["/prometheus"]),
-        ("freshcredit-node@", &["/data"]),
-        ("libsql-server@", &["/var/lib/sqld"]),
-        ("freshcredit-libsql@", &["/var/lib/sqld"]),
-    ];
     let mut cur_name = String::new();
     let mut cur_img = String::new();
     let mut cur_mounts: Vec<String> = Vec::new();
     let mut item_indent: Option<usize> = None;
-    let check_item = |name: &str, img: &str, mounts: &[String], out: &mut Vec<Finding>| {
-        if img.is_empty() {
-            return;
-        }
-        for (pat, reqs) in OCI_VOLS {
-            if img.contains(pat) {
-                for &req in *reqs {
-                    let ok = mounts.iter().any(|mp| {
-                        mp == req
-                            || req
-                                .strip_prefix(mp.as_str())
-                                .is_some_and(|r| r.starts_with('/'))
-                    });
-                    if !ok {
-                        out.push(make_finding(
-                            "K8S-OCI-IMAGE-VOLUME-MOUNT-TOTALITY-001",
-                            Severity::High,
-                            format!("K8s container '{name}' ({pat}) must mount OCI VOLUME '{req}'"),
-                            file.to_path_buf(),
-                            1,
-                        ));
-                    }
-                }
-            }
-        }
-    };
     for line in yaml.lines() {
         let trimmed = line.split('#').next().unwrap_or("").trim();
         if trimmed.is_empty() {
             continue;
         }
-        if trimmed == "---" {
-            check_item(&cur_name, &cur_img, &cur_mounts, findings);
+        let indent = line.len() - line.trim_start_matches(' ').len();
+        if trimmed == "---" || item_indent.is_some_and(|base| indent <= base) {
+            check_oci_container_mounts_r77(file, &cur_name, &cur_img, &cur_mounts, findings);
             cur_name.clear();
             cur_img.clear();
             cur_mounts.clear();
             item_indent = None;
-            continue;
-        }
-        let indent = line.len() - line.trim_start_matches(' ').len();
-        if let Some(base) = item_indent {
-            if indent <= base {
-                check_item(&cur_name, &cur_img, &cur_mounts, findings);
-                cur_name.clear();
-                cur_img.clear();
-                cur_mounts.clear();
-                item_indent = None;
+            if trimmed == "---" {
+                continue;
             }
         }
-        if let Some(rest) = trimmed.strip_prefix("- ") {
-            if let Some(n) = rest.trim().strip_prefix("name:") {
-                if item_indent.is_none() {
-                    item_indent = Some(indent);
-                    cur_name = n.trim().trim_matches(['"', '\'']).to_string();
-                }
+        if let Some(n) = trimmed
+            .strip_prefix("- ")
+            .and_then(|r| r.trim().strip_prefix("name:"))
+        {
+            if item_indent.is_none() {
+                item_indent = Some(indent);
+                cur_name = n.trim().trim_matches(['"', '\'']).to_string();
             }
         }
         if item_indent.is_some() {
             if let Some(img) = trimmed.strip_prefix("image:") {
                 cur_img = img.trim().trim_matches(['"', '\'']).to_string();
             }
-            for after in trimmed.split("mountPath:").skip(1) {
-                let val = after
-                    .trim_start()
-                    .split([',', '}', ']'])
-                    .next()
-                    .unwrap_or("")
-                    .trim()
-                    .trim_matches(['"', '\'']);
-                if !val.is_empty() {
-                    cur_mounts.push(val.to_string());
-                }
-            }
+            push_yaml_mount_paths(trimmed, &mut cur_mounts);
         }
     }
-    check_item(&cur_name, &cur_img, &cur_mounts, findings);
+    check_oci_container_mounts_r77(file, &cur_name, &cur_img, &cur_mounts, findings);
 }
 
 fn check_rust_r77(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
@@ -161,9 +168,10 @@ fn check_rust_r77(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Findin
         || norm.ends_with("gcs_vault.rs")
         || norm.ends_with("treasury.rs")
         || norm.ends_with("verify_cli.rs")
+        || norm.ends_with("beta_deploy.rs")
         || norm.contains("holdout_r77_shell");
     let compact: String = prod.chars().filter(|c| !c.is_whitespace()).collect();
-    if sh_scope && compact.contains("sh_out(&format!(") {
+    if sh_scope && (compact.contains("sh_out(&format!(") || compact.contains("\"sh\",\"-c\"")) {
         findings.push(make_finding(
             "SRV-NO-SHELL-INTERP-PRIVILEGED-OPS-001",
             Severity::Critical,
@@ -233,5 +241,28 @@ fn check_rust_r77(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Findin
                 1,
             ));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn round77_catches_shedder_blocking_and_shell_interp() {
+        let srv = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let bad = RoundScanCtx::new(
+            Path::new("crates/shigaki-srv/src/disk_healer.rs"),
+            "crates/shigaki-srv/src/disk_healer.rs",
+            "pub async fn run_psi_shedder() { restore_load(); }\n",
+            &srv,
+        )
+        .unwrap();
+        let mut f = Vec::new();
+        check_round77_rules(&bad, &mut f);
+        assert!(f
+            .iter()
+            .any(|x| x.rule_code == "TOKIO-HEALER-AND-SHEDDER-SPAWN-BLOCKING-001"));
     }
 }
