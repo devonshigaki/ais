@@ -44,11 +44,12 @@ fn check_oauth_protocol_and_lease_r92(file: &Path, prod: &str, findings: &mut Ve
     }
     for fn_body in extract_all_rust_fn_spans(prod, None, "oauth_refresh_spec") {
         let c = compact_ws(&fn_body);
-        if !c.contains("\"whoop\"") || !c.contains("\"offline\"") {
+        if !c.contains("\"whoop\"") || !c.contains("\"offline\"") || c.contains("auth.letsdeel.com")
+        {
             findings.push(make_finding(
                 "OAUTH-RFC6749-BASIC-WHOOP-LEASE-001",
                 Severity::Critical,
-                "oauth_refresh_spec must pass scope=\"offline\" on WHOOP v2 token refreshes",
+                "oauth_refresh_spec must pass scope=\"offline\" on WHOOP v2 and use https://app.deel.com/oauth2/tokens for Deel",
                 file.to_path_buf(),
                 1,
             ));
@@ -75,20 +76,33 @@ fn check_vault_credential_shred_aad_r92(file: &Path, prod: &str, findings: &mut 
         "persist_wearable_vault_credentials",
         "store_encrypted_plaid_credential",
         "persist_rotated_vault_oauth_tokens",
+        "persist_vault_oauth_credentials_from_raw",
     ] {
         for fn_body in extract_all_rust_fn_spans(prod, None, fn_name) {
             let c = compact_ws(&fn_body);
-            if !c.contains("encrypt_vault_credential_token") {
+            let calls_raw = c.contains("freshcredit_security::encrypt_token(");
+            if !c.contains("encrypt_vault_credential_token") || calls_raw {
                 findings.push(make_finding(
                     "VAULT-CREDENTIAL-SHRED-AAD-001",
                     Severity::Critical,
-                    "vault_credentials token writes must use shreddable row-bound encrypt_vault_credential_token",
+                    "vault_credentials token writes must use shreddable row-bound encrypt_vault_credential_token (never raw global encrypt_token)",
                     file.to_path_buf(),
                     1,
                 ));
                 break;
             }
         }
+    }
+    if compact_ws(prod).contains("INSERTINTOvault_credentials")
+        && compact_ws(prod).contains("freshcredit_security::encrypt_token(")
+    {
+        findings.push(make_finding(
+            "VAULT-CREDENTIAL-SHRED-AAD-001",
+            Severity::Critical,
+            "Files writing to vault_credentials must never encrypt tokens with unshreddable global freshcredit_security::encrypt_token",
+            file.to_path_buf(),
+            1,
+        ));
     }
     for fn_body in extract_all_rust_fn_spans(prod, None, "resolve_vault_credential_subkey") {
         let c = compact_ws(&fn_body);

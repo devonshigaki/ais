@@ -479,6 +479,7 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("TLS-VERIFY-HOSTNAME-")
         || rule_code.starts_with("VERIFY-STDIN-CHECKED-")
         || rule_code.starts_with("OAUTH-RFC6749-")
+        || rule_code.starts_with("OAUTH-FENCED-")
         || rule_code.starts_with("VAULT-CREDENTIAL-SHRED-")
     {
         RulePriorityTier::ZeroCustodyCryptography
@@ -566,6 +567,7 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("NO-PROTOCOL-AUTH-FALLBACK-")
         || rule_code.starts_with("UNIFIED-CAPABILITY-AUTH-")
         || rule_code.starts_with("DAO-ZERO-HUMAN-EYES-")
+        || rule_code.starts_with("MULTI-TENANT-DELETE-")
         || rule_code.starts_with("ROSTER-MAILBOX-NO-PLACEHOLDER-")
         || rule_code.starts_with("CALENDAR-REMINDER-JWT-HOST-ONLY-")
         || rule_code.starts_with("AI-GATEWAY-SECURITY-POSTURE-")
@@ -579,6 +581,7 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("DATA-INGESTION-NO-SILENT-")
         || rule_code.starts_with("DATAPLANE-SHARED-SCRUB-")
         || rule_code.starts_with("INGEST-MISSINGNESS-UTC-")
+        || rule_code.starts_with("DOMAIN-MISSINGNESS-4WAY-")
         || rule_code.starts_with("SERVER-TENANT-NEUTRALITY-")
         || rule_code.starts_with("ENTITY-GOVERNANCE-")
         || rule_code.starts_with("SECRETARY-MIME-DECODE-")

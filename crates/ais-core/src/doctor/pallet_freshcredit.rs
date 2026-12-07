@@ -1075,3 +1075,72 @@ pub(super) fn check_dtc_fc_023(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-92 FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_024(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let plaid_repo_rel = ["apps/", "product/adapters/src/db/plaid_tokens/repo.rs"].concat();
+    if !ws.join(&plaid_repo_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-024",
+            "[freshcredit] Fenced OAuth CAS, Disconnect Revoke, Plaid Delete Pushdown, Music Missingness & xtask Rule Freeze Watchman",
+            "Verifies Round-94 fenced/CAS OAuth rotation, 3-route disconnect revocation, tenant-scoped Plaid item delete, music_feature_vectors missingness, 4-way JS schema parity, and xtask rule freeze",
+            true,
+            "Round-94 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "Round-94 FreshCredit invariant missing",
+        );
+    }
+    let sync_rel = ["apps/", "product/app/src/services/sync_orchestrator.rs"].concat();
+    let conn_rel = [
+        "apps/",
+        "product/app/src/routes/consumer/actions/connect.rs",
+    ]
+    .concat();
+    let tog_rel = [
+        "apps/",
+        "product/app/src/routes/consumer/connect/toggles.rs",
+    ]
+    .concat();
+    let pconn_rel = [
+        "apps/",
+        "product/app/src/routes/provider/actions/connect.rs",
+    ]
+    .concat();
+    let dom_rel = ["apps/", "product/adapters/src/data_ingestion_domain.rs"].concat();
+    let opfs_rel = ["apps/", "product/app/static/js/libsql-browser-opfs.js"].concat();
+    let idb_rel = ["apps/", "product/app/static/js/libsql-browser-indexeddb.js"].concat();
+    let xtask_mod_rel = ["xtask/", "src/compliance/rules/mod.rs"].concat();
+
+    let oauth_ok = std::fs::read_to_string(ws.join(&sync_rel)).is_ok_and(|s| {
+        s.contains("https://app.deel.com/oauth2/tokens")
+            && !s.contains("auth.letsdeel.com")
+            && s.contains("validate_fencing")
+            && s.contains("AND refresh_token_ciphertext =")
+    });
+    let disconnect_ok = [conn_rel, tog_rel, pconn_rel].iter().all(|rel| {
+        std::fs::read_to_string(ws.join(rel))
+            .is_ok_and(|s| s.contains("revoke_source_credentials_and_purge"))
+    });
+    let delete_ok = std::fs::read_to_string(ws.join(&plaid_repo_rel))
+        .is_ok_and(|s| s.contains("DELETE FROM plaid_items WHERE user_id = ?1 AND item_id = ?2"));
+    let schema_ok = std::fs::read_to_string(ws.join(&dom_rel))
+        .is_ok_and(|s| s.contains("phase_dynamics_observed") && s.contains("skip_ratio_observed"))
+        && std::fs::read_to_string(ws.join(&opfs_rel)).is_ok_and(|s| {
+            s.contains("spending_stability_observed INTEGER NOT NULL DEFAULT 0")
+                && s.contains("activity_type TEXT NOT NULL")
+        })
+        && std::fs::read_to_string(ws.join(&idb_rel)).is_ok_and(|s| {
+            s.contains("spending_stability_observed INTEGER NOT NULL DEFAULT 0")
+                && s.contains("activity_type TEXT NOT NULL")
+        });
+    let xtask_frozen = std::fs::read_to_string(ws.join(&xtask_mod_rel))
+        .is_ok_and(|s| s.matches("code: \"").count() <= 526);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-024",
+        "[freshcredit] Fenced OAuth CAS, Disconnect Revoke, Plaid Delete Pushdown, Music Missingness & xtask Rule Freeze Watchman",
+        "Verifies Round-94 fenced/CAS OAuth rotation, 3-route disconnect revocation, tenant-scoped Plaid item delete, music_feature_vectors missingness, 4-way JS schema parity, and xtask rule freeze",
+        oauth_ok && disconnect_ok && delete_ok && schema_ok && xtask_frozen,
+        "Round-94 fenced OAuth CAS, 3-route disconnect revoke, Plaid delete pushdown, music missingness, 4-way JS schema parity & xtask freeze verified",
+        "One or more Round-94 FreshCredit invariants missing",
+    )
+}

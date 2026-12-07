@@ -1049,3 +1049,44 @@ pub(crate) fn check_dtc_165_v95_ai_gateway_usage_ctx_tool_budget_and_stale_strea
         "One or more AIS v9.5 watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_166_v96_fenced_cas_delete_idor_and_4way_bijection() -> DiagnosticTroubleCode
+{
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let pass = probe_catches(
+        "unseen/oauth_cas.rs",
+        "async fn persist_rotated_vault_oauth_tokens() { let _ = \"UPDATE vault_credentials SET status='active' WHERE id=?4\"; }\n",
+        &fc_pallets,
+        "OAUTH-FENCED-CAS-AND-DISCONNECT-REVOKE-001",
+    ) && probe_catches(
+        "unseen/plaid_repo.rs",
+        "async fn delete_item(&self, item_id: &str) { let _ = \"DELETE FROM plaid_items WHERE item_id = ?1\"; }\n",
+        &fc_pallets,
+        "MULTI-TENANT-DELETE-OWNER-PUSHDOWN-001",
+    ) && probe_catches(
+        "unseen/music_persist.rs",
+        "async fn persist_music() { let _ = \"INSERT INTO music_feature_vectors (phase_dynamics) VALUES (?1)\"; }\n",
+        &fc_pallets,
+        "DOMAIN-MISSINGNESS-4WAY-SCHEMA-BIJECTION-001",
+    ) && probe_catches(
+        "unseen/browser_schema.js",
+        "const S = { cognitive_learning_telemetry: `CREATE TABLE IF NOT EXISTS cognitive_learning_telemetry (id TEXT PRIMARY KEY, session_type TEXT NOT NULL)` };\n",
+        &fc_pallets,
+        "DOMAIN-MISSINGNESS-4WAY-SCHEMA-BIJECTION-001",
+    ) && [
+        "OAUTH-FENCED-CAS-AND-DISCONNECT-REVOKE-001",
+        "MULTI-TENANT-DELETE-OWNER-PUSHDOWN-001",
+        "DOMAIN-MISSINGNESS-4WAY-SCHEMA-BIJECTION-001",
+    ]
+    .into_iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-166",
+        "AIS v9.6 Fenced OAuth CAS/Revoke, Tenant Delete Pushdown & Music/Browser 4-Way Schema Bijection Watchman",
+        "Asserts all Round-96 path-blind fenced/CAS OAuth rotation, disconnect revocation, tenant-scoped DELETE, and music/browser 4-way schema parity rules",
+        pass,
+        "AIS v9.6 fenced OAuth CAS/revoke, tenant-scoped DELETE pushdown & music/browser 4-way schema bijection watchmen verified",
+        "One or more AIS v9.6 watchmen failed",
+    )
+}

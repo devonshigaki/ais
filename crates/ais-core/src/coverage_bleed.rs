@@ -867,22 +867,17 @@ pub fn scan_sql_update_bleed(
                             .iter()
                             .any(|pattern| set_clause.to_lowercase().contains(pattern));
 
-                            let where_has_owner = where_clause.contains(owner)
-                                || where_clause.contains(&format!("{table_name}.{owner}"))
-                                || where_clause.contains("user_id")
-                                || where_clause.contains("consumer_id")
-                                || where_clause.contains("tenant_id")
-                                || where_clause.contains("provider_id");
+                            let where_has_owner = sql_clause_mentions_column(where_clause, owner)
+                                || sql_clause_mentions_column(where_clause, "user_id")
+                                || sql_clause_mentions_column(where_clause, "azure_id")
+                                || sql_clause_mentions_column(where_clause, "platform_user_id")
+                                || sql_clause_mentions_column(where_clause, "consumer_id")
+                                || sql_clause_mentions_column(where_clause, "tenant_id")
+                                || sql_clause_mentions_column(where_clause, "provider_id");
 
                             let pk = catalog.get_table_primary_key(&table_name);
-                            let where_has_pk = where_clause.contains("id =")
-                                || where_clause.contains("id=")
-                                || where_clause.contains("id IN")
-                                || where_clause.contains("id in")
-                                || where_clause.contains(&format!("{table_name}.id"))
-                                || where_clause.contains(&format!("{pk} ="))
-                                || where_clause.contains(&format!("{pk}="))
-                                || where_clause.contains(&format!("{table_name}.{pk}"));
+                            let where_has_pk =
+                                is_scoped_owner_or_row_key(&table_name, owner, pk, where_clause);
 
                             let valid_owner_guard = if set_assigns_owner {
                                 where_has_owner
@@ -1001,19 +996,7 @@ pub fn scan_sql_delete_bleed(
                         } else {
                             in_quote_where
                         };
-                        let ok = where_clause.contains(owner)
-                            || where_clause.contains(&format!("{table_name}.{owner}"))
-                            || where_clause.contains("id =")
-                            || where_clause.contains("id=")
-                            || where_clause.contains("id IN")
-                            || where_clause.contains("id in")
-                            || where_clause.contains(&format!("{pk} ="))
-                            || where_clause.contains(&format!("{pk}="))
-                            || where_clause.contains(&format!("{table_name}.{pk}"))
-                            || where_clause.contains("user_id =")
-                            || where_clause.contains("consumer_id =")
-                            || where_clause.contains("phone_number =")
-                            || where_clause.contains(&format!("{table_name}.id"))
+                        let ok = is_scoped_owner_or_row_key(&table_name, owner, pk, where_clause)
                             || is_ttl_or_system;
                         (true, ok)
                     } else if let Some(w_pos) = forward_upper.find(" WHERE ") {
@@ -1026,19 +1009,7 @@ pub fn scan_sql_delete_bleed(
                         } else {
                             in_quote_where
                         };
-                        let ok = where_clause.contains(owner)
-                            || where_clause.contains(&format!("{table_name}.{owner}"))
-                            || where_clause.contains("id =")
-                            || where_clause.contains("id=")
-                            || where_clause.contains(&format!("{pk} ="))
-                            || where_clause.contains(&format!("{pk}="))
-                            || where_clause.contains(&format!("{table_name}.{pk}"))
-                            || where_clause.contains("id IN")
-                            || where_clause.contains("id in")
-                            || where_clause.contains("user_id =")
-                            || where_clause.contains("consumer_id =")
-                            || where_clause.contains("phone_number =")
-                            || where_clause.contains(&format!("{table_name}.id"))
+                        let ok = is_scoped_owner_or_row_key(&table_name, owner, pk, where_clause)
                             || is_ttl_or_system;
                         (true, ok)
                     } else {
@@ -1731,6 +1702,64 @@ fn step_sql_quote_state(
     true
 }
 
+fn sql_clause_mentions_column(clause: &str, col: &str) -> bool {
+    if col.is_empty() {
+        return false;
+    }
+    let bytes = clause.as_bytes();
+    let needle = col.as_bytes();
+    let mut start = 0usize;
+    while let Some(rel) = clause[start..].find(col) {
+        let idx = start + rel;
+        let before_ok =
+            idx == 0 || !(bytes[idx - 1].is_ascii_alphanumeric() || bytes[idx - 1] == b'_');
+        let after_idx = idx + needle.len();
+        let after_ok = after_idx >= bytes.len()
+            || !(bytes[after_idx].is_ascii_alphanumeric() || bytes[after_idx] == b'_');
+        if before_ok && after_ok {
+            let rest = clause[after_idx..].trim_start();
+            let rest_up = rest.to_ascii_uppercase();
+            if rest.starts_with('=')
+                || rest.starts_with("!=")
+                || rest_up.starts_with("IN")
+                || rest_up.starts_with("IS ")
+                || (idx > 0 && bytes[idx - 1] == b'.')
+                || (idx > 0 && bytes[idx - 1] == b'(')
+            {
+                return true;
+            }
+        }
+        start = idx + needle.len();
+    }
+    false
+}
+
+fn is_scoped_owner_or_row_key(table_name: &str, owner: &str, pk: &str, where_clause: &str) -> bool {
+    let table_unique_key = match table_name {
+        "webauthn_credentials" => Some("credential_id"),
+        "provider_settlement_accounts" => Some("account_id"),
+        "reward_redemptions" => Some("order_id"),
+        "report_shares" => Some("report_id"),
+        "webhook_events" => Some("event_id"),
+        "generated_reports" => Some("public_id"),
+        "user_profile" => Some("object_id"),
+        _ => None,
+    };
+    sql_clause_mentions_column(where_clause, owner)
+        || sql_clause_mentions_column(where_clause, "id")
+        || sql_clause_mentions_column(where_clause, pk)
+        || sql_clause_mentions_column(where_clause, "rowid")
+        || sql_clause_mentions_column(where_clause, "user_id")
+        || sql_clause_mentions_column(where_clause, "azure_id")
+        || sql_clause_mentions_column(where_clause, "platform_user_id")
+        || sql_clause_mentions_column(where_clause, "tenant_id")
+        || sql_clause_mentions_column(where_clause, "consumer_id")
+        || sql_clause_mentions_column(where_clause, "phone_number")
+        || (table_name == "reward_redemptions"
+            && sql_clause_mentions_column(where_clause, "reward_id"))
+        || table_unique_key.is_some_and(|k| sql_clause_mentions_column(where_clause, k))
+}
+
 fn strip_update_set_tail_clauses(s: &str) -> &str {
     let bytes = s.as_bytes();
     let (mut in_single, mut in_double, mut paren_depth, mut i) = (false, false, 0usize, 0usize);
@@ -2002,5 +2031,17 @@ mod tests {
             &mut good,
         );
         assert!(good.is_empty());
+    }
+
+    #[test]
+    fn test_sql_clause_mentions_column_rejects_item_id_substring() {
+        assert!(!sql_clause_mentions_column("item_id = ?1", "id"));
+        assert!(!sql_clause_mentions_column("connection_id = ?1", "id"));
+        assert!(sql_clause_mentions_column("id = ?1", "id"));
+        assert!(sql_clause_mentions_column("plaid_items.id = ?1", "id"));
+        assert!(sql_clause_mentions_column(
+            "user_id = ?1 AND item_id = ?2",
+            "user_id"
+        ));
     }
 }

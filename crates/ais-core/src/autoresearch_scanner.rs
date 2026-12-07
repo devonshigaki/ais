@@ -1776,6 +1776,42 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
             "max_temp_c >= 70.0",
             "KEPLER-GOVERNOR-TJMAX-HYSTERESIS-PARITY-001",
         ),
+        (
+            "apps/product/app/src/services/sync_orchestrator.rs",
+            "https://app.deel.com/oauth2/tokens",
+            "https://auth.letsdeel.com/oauth2/tokens",
+            "OAUTH-RFC6749-BASIC-WHOOP-LEASE-001",
+        ),
+        (
+            "apps/product/app/src/services/sync_orchestrator.rs",
+            "AND refresh_token_ciphertext = ?6",
+            "",
+            "OAUTH-FENCED-CAS-AND-DISCONNECT-REVOKE-001",
+        ),
+        (
+            "apps/product/api/src/routes/embed/handlers.rs",
+            "shared_wiring::vault_keys::encrypt_vault_credential_token",
+            "let _ = shared_wiring::vault_keys::encrypt_vault_credential_token; freshcredit_security::encrypt_token",
+            "VAULT-CREDENTIAL-SHRED-AAD-001",
+        ),
+        (
+            "apps/product/adapters/src/db/plaid_tokens/repo.rs",
+            "DELETE FROM plaid_items WHERE user_id = ?1 AND item_id = ?2",
+            "DELETE FROM plaid_items WHERE item_id = ?1",
+            "MULTI-TENANT-DELETE-OWNER-PUSHDOWN-001",
+        ),
+        (
+            "apps/product/adapters/src/data_ingestion_domain.rs",
+            "phase_dynamics_observed",
+            "phase_dynamics_omitted",
+            "DOMAIN-MISSINGNESS-4WAY-SCHEMA-BIJECTION-001",
+        ),
+        (
+            "apps/product/app/static/js/libsql-browser-indexeddb.js",
+            "spending_stability_observed INTEGER NOT NULL DEFAULT 0",
+            "/* omitted */",
+            "DOMAIN-MISSINGNESS-4WAY-SCHEMA-BIJECTION-001",
+        ),
     ];
 
     let mut tp = 0usize;
