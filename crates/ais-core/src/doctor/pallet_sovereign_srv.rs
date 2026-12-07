@@ -2207,3 +2207,51 @@ pub(super) fn check_dtc_srv_050() -> DiagnosticTroubleCode {
         "One or more Round-79 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_051() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let tcp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/gpu_governor.rs"),
+        "async fn handle_http_conn(mut sock: TcpStream) { let _ = sock.write_all(b\"hi\").await; }\n",
+        &srv_pallets,
+    );
+    let edge_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/cloudflare/failover-worker.js"),
+        "async replayBufferedWebhookRow(row) { const raw = atob(row.body_b64); return fetch(url, { body: raw }); }\n",
+        &srv_pallets,
+    );
+    let msr_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/hw_telemetry.rs"),
+        "fn read_pkg() -> u64 { let mut t = 0; for cpu in 0..8 { t = t.saturating_add(read_u64(\"package_throttle_count\")); } t }\n",
+        &srv_pallets,
+    );
+    let sla_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/hw_reliability.rs"),
+        "pub fn evaluate_fault_tree() -> f64 { let wan_switchover_budget_s = 120.0; wan_switchover_budget_s }\n",
+        &srv_pallets,
+    );
+    let pass = tcp_bad
+        .iter()
+        .any(|f| f.rule_code == "TCP-HTTP-SERVER-WRITE-DEADLINE-AND-LOCK-001")
+        && edge_bad
+            .iter()
+            .any(|f| f.rule_code == "EDGE-DO-WEBHOOK-REPLAY-TIMEOUT-AND-ATOB-GUARD-001")
+        && msr_bad
+            .iter()
+            .any(|f| f.rule_code == "HW-PACKAGE-THROTTLE-NO-THREAD-SUM-001")
+        && sla_bad
+            .iter()
+            .any(|f| f.rule_code == "SLA-EXPECTED-DOWNTIME-PROB-WEIGHTED-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-051",
+        "[sovereign-srv] Socket Write Deadlines, DO Poison-Pill & Replay Timeout, MSR Package-Throttle Dedup & Expected-Value SLA Watchman",
+        "Asserts TCP-HTTP-SERVER-WRITE-DEADLINE-AND-LOCK-001, EDGE-DO-WEBHOOK-REPLAY-TIMEOUT-AND-ATOB-GUARD-001, HW-PACKAGE-THROTTLE-NO-THREAD-SUM-001 & SLA-EXPECTED-DOWNTIME-PROB-WEIGHTED-001",
+        pass,
+        "All Round-80 SovereignSrv socket-write/DO-poison-pill/MSR-dedup/expected-value-SLA watchmen verified",
+        "One or more Round-80 SovereignSrv watchmen blind",
+    )
+}

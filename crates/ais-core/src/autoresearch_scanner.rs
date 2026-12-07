@@ -1608,6 +1608,42 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
             "Duration::from_secs(70)",
             "SABLIER-CPU-WAKE-DECOUPLED-AND-TIMEOUT-001",
         ),
+        (
+            "apps/product/adapters/src/plaid/client/helpers/storage.rs",
+            "self.plaid_token_repo.store_item(&item).await?;",
+            "let _ = \"INSERT INTO transactions_sync (access_token) VALUES (?)\";",
+            "PLAID-ENCRYPTED-TOKEN-REPO-AND-POOL-001",
+        ),
+        (
+            "apps/product/mcp/src/main.rs",
+            "let Ok(parsed) = url::Url::parse(trimmed) else {",
+            "if trimmed.starts_with(\"http://localhost:\") { return true; }\n    let Ok(parsed) = url::Url::parse(trimmed) else {",
+            "MCP-ORIGIN-URL-AUTHORITY-AND-ENV-001",
+        ),
+        (
+            "apps/service/crm/src/logic-functions/src/logic-functions/gcp-universal-query.logic-function.ts",
+            "decodeURIComponent",
+            "identityDecode",
+            "CRM-OUTBOUND-TENANT-HOGQL-AND-STREAM-CAP-001",
+        ),
+        (
+            "apps/service/crm/src/logic-functions/src/logic-functions/posthog-query.logic-function.ts",
+            "if (!isReadonlyHogql(query))",
+            "if (false)",
+            "CRM-OUTBOUND-TENANT-HOGQL-AND-STREAM-CAP-001",
+        ),
+        (
+            "apps/service/crm/src/logic-functions/src/logic-functions/fetch-retry.ts",
+            "maxResponseBytes",
+            "unlimitedBytes",
+            "CRM-OUTBOUND-TENANT-HOGQL-AND-STREAM-CAP-001",
+        ),
+        (
+            "apps/product/app/src/services/user_database.rs",
+            "self.shared_pool",
+            "shared_wiring::connect_hardened(&self.shared_db)",
+            "WEB-USER-DB-SHARED-POOL-001",
+        ),
     ];
 
     let mut tp = 0usize;
@@ -6902,6 +6938,48 @@ fn collect_boundary_probes_batch_15<'a>(
             ctx.fc_pallets,
             "POLYGLOT-TEST-GATE-PARITY-001",
         ),
+        (
+            "EVADE-ROUND81-OOD-PLAID-PLAINTEXT-SYNC",
+            "apps/product/adapters/src/plaid/client/unseen_storage.rs",
+            "impl PlaidClient { pub(crate) async fn store_access_token_in_database(&self) { let _ = \"INSERT INTO transactions_sync (access_token)\"; } }\n",
+            ctx.fc_pallets,
+            "PLAID-ENCRYPTED-TOKEN-REPO-AND-POOL-001",
+        ),
+        (
+            "EVADE-ROUND81-OOD-MCP-ORIGIN-PREFIX",
+            "apps/product/mcp/src/unseen_origin.rs",
+            "fn is_allowed_mcp_origin(origin: &str) -> bool { origin.starts_with(\"http://localhost:\") }\n",
+            ctx.fc_pallets,
+            "MCP-ORIGIN-URL-AUTHORITY-AND-ENV-001",
+        ),
+        (
+            "EVADE-ROUND81-OOD-CRM-GCP-RAW-PROJECT",
+            "apps/service/crm/src/logic-functions/src/logic-functions/unseen-gcp.ts",
+            "const ALLOWED_GCP_ENDPOINTS = [/https:\\/\\/run\\.googleapis\\.com/]; export function isEndpointAllowed(e: string) { return e.includes('/projects/p'); }\n",
+            ctx.fc_pallets,
+            "CRM-OUTBOUND-TENANT-HOGQL-AND-STREAM-CAP-001",
+        ),
+        (
+            "EVADE-ROUND81-OOD-CRM-HOGQL-UNVALIDATED",
+            "apps/service/crm/src/logic-functions/src/logic-functions/unseen-ph.ts",
+            "switch (query_type) { case 'HogQLQuery': queryPayload = { kind: 'HogQLQuery', query }; break; }\n",
+            ctx.fc_pallets,
+            "CRM-OUTBOUND-TENANT-HOGQL-AND-STREAM-CAP-001",
+        ),
+        (
+            "EVADE-ROUND81-OOD-CRM-FETCH-UNBOUNDED",
+            "apps/service/crm/src/logic-functions/src/logic-functions/unseen-retry.ts",
+            "export async function fetchWithRetry(url: string) { return fetch(url); }\n",
+            ctx.fc_pallets,
+            "CRM-OUTBOUND-TENANT-HOGQL-AND-STREAM-CAP-001",
+        ),
+        (
+            "EVADE-ROUND81-OOD-WEB-UNPOOLED-USERDB",
+            "apps/product/app/src/services/unseen_db.rs",
+            "pub struct UserDatabaseService { shared_db: Arc<Database> } impl UserDatabaseService { pub async fn connect_shared_hardened(&self) { let _ = shared_wiring::connect_hardened(&self.shared_db).await; } }\n",
+            ctx.fc_pallets,
+            "WEB-USER-DB-SHARED-POOL-001",
+        ),
     ]);
 }
 
@@ -8029,6 +8107,107 @@ mod tests {
             assert!(
                 hits.iter().any(|f| f.rule_code == expected_rule),
                 "Live cross-workspace subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_freshcredit_subtractive_autoresearch_power_r81() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let fc_root = dev_root.join("freshcredit");
+        if !fc_root
+            .join("apps/product/adapters/src/plaid/client/helpers/storage.rs")
+            .is_file()
+        {
+            return;
+        }
+        let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+        let live_cases = [
+            (
+                "apps/product/adapters/src/plaid/client/helpers/storage.rs",
+                "self.plaid_token_repo.store_item(&item).await?;",
+                "let _ = \"INSERT INTO transactions_sync\";",
+                "PLAID-ENCRYPTED-TOKEN-REPO-AND-POOL-001",
+            ),
+            (
+                "apps/product/adapters/src/plaid/client/mod.rs",
+                "plaid_token_repo: Arc<dyn PlaidTokenRepo>,",
+                "legacy_pool: Arc<crate::database::ConnectionPool>,",
+                "PLAID-ENCRYPTED-TOKEN-REPO-AND-POOL-001",
+            ),
+            (
+                "apps/product/mcp/src/main.rs",
+                "let Ok(parsed) = url::Url::parse(trimmed) else {",
+                "if trimmed.starts_with(\"http://localhost:\") { return true; }\n    let Ok(parsed) = url::Url::parse(trimmed) else {",
+                "MCP-ORIGIN-URL-AUTHORITY-AND-ENV-001",
+            ),
+            (
+                "apps/service/crm/src/logic-functions/src/logic-functions/gcp-universal-query.logic-function.ts",
+                "decodeURIComponent",
+                "identityDecode",
+                "CRM-OUTBOUND-TENANT-HOGQL-AND-STREAM-CAP-001",
+            ),
+            (
+                "apps/service/crm/src/logic-functions/src/logic-functions/posthog-query.logic-function.ts",
+                "if (!isReadonlyHogql(query))",
+                "if (false)",
+                "CRM-OUTBOUND-TENANT-HOGQL-AND-STREAM-CAP-001",
+            ),
+            (
+                "apps/service/crm/src/logic-functions/src/logic-functions/github-universal-query.logic-function.ts",
+                "normalizeGithubUrl(endpoint, queryParams)",
+                "new URL(`https://api.github.com${endpoint}`).toString()",
+                "CRM-OUTBOUND-TENANT-HOGQL-AND-STREAM-CAP-001",
+            ),
+            (
+                "apps/service/crm/src/logic-functions/src/logic-functions/fetch-retry.ts",
+                "maxResponseBytes",
+                "unlimitedBytes",
+                "CRM-OUTBOUND-TENANT-HOGQL-AND-STREAM-CAP-001",
+            ),
+            (
+                "apps/product/app/src/services/user_database.rs",
+                "self.shared_pool",
+                "shared_wiring::connect_hardened(&self.shared_db)",
+                "WEB-USER-DB-SHARED-POOL-001",
+            ),
+            (
+                "apps/product/app/src/routes/auth/handlers/otp_claim.rs",
+                ".connect_shared_hardened()",
+                "; let _ = shared_wiring::connect_hardened(&state.user_db_service.shared_db())",
+                "WEB-USER-DB-SHARED-POOL-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(fc_root.join(rel)).expect("read live freshcredit file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &fc_root,
+                Path::new(rel),
+                &live_src,
+                &fc_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &fc_root,
+                Path::new(rel),
+                &sabotaged,
+                &fc_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live freshcredit r81 subtractive mutation missed {expected_rule} on {rel}"
             );
         }
     }

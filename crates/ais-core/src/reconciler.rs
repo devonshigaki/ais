@@ -492,6 +492,8 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("AUTO-ACTUATOR")
         || rule_code.starts_with("AUTO-TSV")
         || rule_code.starts_with("HW-RAT")
+        || rule_code.starts_with("HW-PACKAGE-")
+        || rule_code.starts_with("TCP-HTTP-SERVER-")
         || rule_code.starts_with("HW-BOOT")
         || rule_code.starts_with("HW-CGROUP-PSI")
         || rule_code.starts_with("PERF")
@@ -510,6 +512,7 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("TOKIO-ASYNC-")
         || rule_code.starts_with("TOKIO-HEALER-")
         || rule_code.starts_with("EBPF-RUST2018-")
+        || rule_code.starts_with("TCP-HTTP-SERVER-")
     {
         RulePriorityTier::PerformanceLatency
     } else if is_security_rule_a(rule_code)
@@ -534,6 +537,8 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("AI-GATEWAY-")
         || rule_code.starts_with("DOCUMENSO-DRAFT-")
         || rule_code.starts_with("PROMETHEUS-AND-GPU-")
+        || rule_code.starts_with("CRM-OUTBOUND-")
+        || rule_code.starts_with("GIT-STAGED-MOD-")
         || rule_code.starts_with("DOCKER-MEET-")
         || rule_code.starts_with("DOCKER-COMPOSE-")
     {
@@ -600,6 +605,7 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("USPTO-")
         || rule_code.starts_with("AUTORESEARCH-CONTENT-")
         || rule_code.starts_with("MEDIA-PROMPT-LOCK-")
+        || rule_code.starts_with("SLA-")
     {
         RulePriorityTier::DataIntegrityAndDDIA
     } else if rule_code.starts_with("BEHAV")

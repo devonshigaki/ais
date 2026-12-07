@@ -729,6 +729,147 @@ pub fn check_unauthorized_scripts(root: &Path, findings: &mut Vec<Finding>) -> u
     violations
 }
 
+pub fn check_staged_mod_targets_tracked(root: &Path, findings: &mut Vec<Finding>) -> usize {
+    if !root.join(".git").exists() {
+        return 0;
+    }
+    let Ok(st_out) = std::process::Command::new("git")
+        .args([
+            "-C",
+            &root.to_string_lossy(),
+            "status",
+            "--porcelain",
+            "--untracked-files=all",
+            "--",
+            "*.rs",
+        ])
+        .output()
+    else {
+        return 0;
+    };
+    if !st_out.status.success() {
+        return 0;
+    }
+    let untracked: HashSet<String> = String::from_utf8_lossy(&st_out.stdout)
+        .lines()
+        .filter_map(|l| l.strip_prefix("?? "))
+        .map(|p| p.trim().trim_matches('"').replace('\\', "/"))
+        .collect();
+    if untracked.is_empty() {
+        return 0;
+    }
+    let Ok(ls_out) = std::process::Command::new("git")
+        .args(["-C", &root.to_string_lossy(), "ls-files", "--", "*.rs"])
+        .output()
+    else {
+        return 0;
+    };
+    if !ls_out.status.success() {
+        return 0;
+    }
+    let tracked: Vec<String> = String::from_utf8_lossy(&ls_out.stdout)
+        .lines()
+        .map(|l| l.trim().replace('\\', "/"))
+        .filter(|l| !l.is_empty())
+        .collect();
+    let untracked_dirs: HashSet<String> = untracked
+        .iter()
+        .filter_map(|u| {
+            Path::new(u)
+                .parent()
+                .map(|p| p.to_string_lossy().replace('\\', "/"))
+        })
+        .collect();
+    let mut violations = 0usize;
+    for rel in &tracked {
+        let dir = Path::new(rel)
+            .parent()
+            .map(|p| p.to_string_lossy().replace('\\', "/"))
+            .unwrap_or_default();
+        if !untracked_dirs
+            .iter()
+            .any(|ud| ud.starts_with(&dir) || dir.starts_with(ud))
+        {
+            continue;
+        }
+        let Ok(blob) = std::process::Command::new("git")
+            .args(["-C", &root.to_string_lossy(), "show", &format!(":{rel}")])
+            .output()
+        else {
+            continue;
+        };
+        if !blob.status.success() {
+            continue;
+        }
+        let src = String::from_utf8_lossy(&blob.stdout);
+        let parent_dir = Path::new(rel).parent().unwrap_or_else(|| Path::new(""));
+        let mut pending_path: Option<String> = None;
+        for line in src.lines() {
+            let t = line.trim();
+            if t.starts_with("//") {
+                continue;
+            }
+            if let Some(rest) = t.strip_prefix("#[path") {
+                if let Some((_, rhs)) = rest.split_once('=') {
+                    if let Some(q1) = rhs.find('"') {
+                        if let Some(q2) = rhs[q1 + 1..].find('"') {
+                            pending_path = Some(rhs[q1 + 1..q1 + 1 + q2].to_string());
+                        }
+                    }
+                }
+                continue;
+            }
+            if let Some(mod_tail) = t
+                .strip_prefix("pub mod ")
+                .or_else(|| t.strip_prefix("pub(crate) mod "))
+                .or_else(|| t.strip_prefix("pub(super) mod "))
+                .or_else(|| t.strip_prefix("mod "))
+            {
+                if let Some(mod_name) = mod_tail.strip_suffix(';').map(str::trim) {
+                    let candidates: Vec<String> = if let Some(p) = pending_path.take() {
+                        vec![parent_dir.join(p).to_string_lossy().replace('\\', "/")]
+                    } else {
+                        vec![
+                            parent_dir
+                                .join(format!("{mod_name}.rs"))
+                                .to_string_lossy()
+                                .replace('\\', "/"),
+                            parent_dir
+                                .join(mod_name)
+                                .join("mod.rs")
+                                .to_string_lossy()
+                                .replace('\\', "/"),
+                        ]
+                    };
+                    for cand in candidates {
+                        let norm_cand = cand.trim_start_matches("./").to_string();
+                        if untracked.contains(&norm_cand) {
+                            violations += 1;
+                            findings.push(Finding {
+                                rule_code: "GIT-STAGED-MOD-UNTRACKED-TARGET-001".to_string(),
+                                severity: Severity::Critical,
+                                message: format!(
+                                    "Staged/committed '{rel}' declares external module '{norm_cand}' which is untracked in Git index"
+                                ),
+                                file: root.join(rel),
+                                line: 1,
+                                confidence: Confidence::new(1.0),
+                                suppressed: None,
+                                hint: Some(format!("Run `git add {norm_cand}` before committing")),
+                            });
+                        }
+                    }
+                } else {
+                    pending_path = None;
+                }
+            } else {
+                pending_path = None;
+            }
+        }
+    }
+    violations
+}
+
 /// Execute full codebase structure audit
 pub fn scan_codebase_structure(start: &Path) -> StructureScanReport {
     let root = find_workspace_root(start);
@@ -738,11 +879,13 @@ pub fn scan_codebase_structure(start: &Path) -> StructureScanReport {
     let ais_isolation_violations = check_ais_isolation(&root, &mut findings);
     let broken_symlink_violations = check_broken_symlinks(&root, &mut findings);
     let script_drift_violations = check_unauthorized_scripts(&root, &mut findings);
+    let staged_mod_violations = check_staged_mod_targets_tracked(&root, &mut findings);
     let total_violations = root_violations
         + db_leak_violations
         + ais_isolation_violations
         + broken_symlink_violations
-        + script_drift_violations;
+        + script_drift_violations
+        + staged_mod_violations;
 
     StructureScanReport {
         total_violations,
@@ -901,5 +1044,45 @@ mod tests {
         assert!(is_ignored_directory_name(".git"));
         assert!(!is_ignored_directory_name("apps"));
         assert!(!is_ignored_directory_name("crates"));
+    }
+
+    #[test]
+    fn test_staged_mod_untracked_target_caught() {
+        let dir = std::env::temp_dir().join(format!("ais_git_mod_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("src")).unwrap();
+        let init = std::process::Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(&dir)
+            .status()
+            .unwrap();
+        assert!(init.success());
+        fs::write(
+            dir.join("src/lib.rs"),
+            "#[path = \"missing_mod.rs\"]\nmod missing_mod;\n",
+        )
+        .unwrap();
+        fs::write(dir.join("src/missing_mod.rs"), "pub fn ok() {}\n").unwrap();
+        let add = std::process::Command::new("git")
+            .args(["add", "src/lib.rs"])
+            .current_dir(&dir)
+            .status()
+            .unwrap();
+        assert!(add.success());
+
+        let mut findings = Vec::new();
+        let v = check_staged_mod_targets_tracked(&dir, &mut findings);
+        assert_eq!(v, 1);
+        assert_eq!(findings[0].rule_code, "GIT-STAGED-MOD-UNTRACKED-TARGET-001");
+
+        let add2 = std::process::Command::new("git")
+            .args(["add", "src/missing_mod.rs"])
+            .current_dir(&dir)
+            .status()
+            .unwrap();
+        assert!(add2.success());
+        let mut clean = Vec::new();
+        assert_eq!(check_staged_mod_targets_tracked(&dir, &mut clean), 0);
+        let _ = fs::remove_dir_all(&dir);
     }
 }

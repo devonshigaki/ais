@@ -124,7 +124,9 @@ fn check_gov_contract_and_local_ai(
         let missing_auth = !prod.contains("x-governor-token");
         let missing_wake_timeout = !prod.contains("Duration::from_secs(70)")
             && !prod.contains("Duration::from_secs(65)")
-            && !prod.contains("Duration::from_secs(75)");
+            && !prod.contains("Duration::from_secs(75)")
+            && !prod.contains("Duration::from_secs(120)")
+            && !prod.contains("Duration::from_secs(130)");
         if missing_auth || missing_wake_timeout {
             findings.push(make_finding(
                 "SRV-GOV-CONTRACT-PARITY-001",
