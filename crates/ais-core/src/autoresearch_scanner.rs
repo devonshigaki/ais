@@ -1740,6 +1740,24 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
             "Err::<(), ()>(())",
             "RESEARCH-CASCADE-SINGLEFLIGHT-LOCK-001",
         ),
+        (
+            "crates/agent-roles/src/twenty_dashboards.rs",
+            "query($id: String!)",
+            "query($id: UUID!)",
+            "TWENTY-GRAPHQL-LAYOUT-SCHEMA-PARITY-001",
+        ),
+        (
+            "crates/agent-service/src/ai_gateway.rs",
+            "split_browsing_context_and_compact_catalog(",
+            "noop_identity_sys(",
+            "AI-GATEWAY-EPHEMERAL-BROWSING-CONTEXT-TAIL-001",
+        ),
+        (
+            "crates/agent-roles/src/research_cascade.rs",
+            "reconcile_missing_research_simulations_in_crm(",
+            "noop_sim_sync(",
+            "DASHBOARD-AGGREGATE-OP-AND-TRI-ENTITY-SIM-SYNC-001",
+        ),
     ];
 
     let mut tp = 0usize;
@@ -7215,6 +7233,27 @@ fn collect_boundary_probes_batch_15<'a>(
             "pub async fn process_research_campaign_backlog_and_tasks() { let _ = load_research_simulation_catalog(); }\n",
             ctx.core_pallets,
             "RESEARCH-CASCADE-SINGLEFLIGHT-LOCK-001",
+        ),
+        (
+            "EVADE-ROUND89-OOD-TWENTY-GQL",
+            "crates/agent-roles/src/unseen_dash_gql.rs",
+            "async fn fetch_layout_tab_and_widgets() { let q = \"query($id: UUID!) { getPageLayout(id: $id) { tabs { widgets { id title type objectMetadataId configuration } } } }\"; }\n",
+            ctx.core_pallets,
+            "TWENTY-GRAPHQL-LAYOUT-SCHEMA-PARITY-001",
+        ),
+        (
+            "EVADE-ROUND89-OOD-EPHEMERAL-CTX",
+            "crates/agent-service/src/unseen_gw_ctx.rs",
+            "pub async fn ai_chat_completions() { let _ = sys_parts.push(t.to_string()); }\n",
+            ctx.core_pallets,
+            "AI-GATEWAY-EPHEMERAL-BROWSING-CONTEXT-TAIL-001",
+        ),
+        (
+            "EVADE-ROUND89-OOD-SIM-SYNC",
+            "crates/agent-roles/src/unseen_sim_sync.rs",
+            "fn rich_text_cfg(m: &str) -> Value { json!({ \"configurationType\": \"STANDALONE_RICH_TEXT\", \"body\": { \"markdown\": m, \"blocknote\": Value::Null } }) }\n",
+            ctx.core_pallets,
+            "DASHBOARD-AGGREGATE-OP-AND-TRI-ENTITY-SIM-SYNC-001",
         ),
     ]);
 }

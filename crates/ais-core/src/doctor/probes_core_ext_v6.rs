@@ -712,3 +712,43 @@ pub(crate) fn check_dtc_158_v88_kv_stride_p0_preempt_cadvisor_and_cascade_lock(
         "One or more AIS v8.8 watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_159_v89_twenty_layout_graphql_ephemeral_ctx_and_sim_sync(
+) -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let pass = probe_catches(
+        "crates/agent-roles/src/twenty_dashboards.rs",
+        "async fn fetch_layout_tab_and_widgets() { let q = \"query($id: UUID!) { getPageLayout(id: $id) { tabs { widgets { id title type objectMetadataId configuration } } } }\"; }\n",
+        &ag_pallets,
+        "TWENTY-GRAPHQL-LAYOUT-SCHEMA-PARITY-001",
+    ) && probe_catches(
+        "crates/agent-service/src/ai_gateway.rs",
+        "pub async fn ai_chat_completions() { let _ = sys_parts.push(t.to_string()); }\n",
+        &ag_pallets,
+        "AI-GATEWAY-EPHEMERAL-BROWSING-CONTEXT-TAIL-001",
+    ) && probe_catches(
+        "crates/agent-roles/src/twenty_dashboards.rs",
+        "fn rich_text_cfg(m: &str) -> Value { json!({ \"configurationType\": \"STANDALONE_RICH_TEXT\", \"body\": { \"markdown\": m, \"blocknote\": Value::Null } }) }\n",
+        &ag_pallets,
+        "DASHBOARD-AGGREGATE-OP-AND-TRI-ENTITY-SIM-SYNC-001",
+    ) && probe_catches(
+        "crates/agent-roles/src/research_cascade.rs",
+        "pub async fn process_research_campaign_backlog_and_tasks() { let _ = fetch_relevant_news_anchor(xyz_mcp, &sim, Some(lease)).await; }\n",
+        &ag_pallets,
+        "DASHBOARD-AGGREGATE-OP-AND-TRI-ENTITY-SIM-SYNC-001",
+    ) && classify_rule_tier("TWENTY-GRAPHQL-LAYOUT-SCHEMA-PARITY-001")
+        == RulePriorityTier::SecurityAndPrivacy
+        && classify_rule_tier("AI-GATEWAY-EPHEMERAL-BROWSING-CONTEXT-TAIL-001")
+            == RulePriorityTier::PerformanceLatency
+        && classify_rule_tier("DASHBOARD-AGGREGATE-OP-AND-TRI-ENTITY-SIM-SYNC-001")
+            == RulePriorityTier::DataIntegrityAndDDIA;
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-159",
+        "AIS v8.9 Twenty GraphQL Layout Schema Parity, Ephemeral Browsing Context Tail, Rich-Text BlockNote & Tri-Entity Sim Sync Watchman",
+        "Asserts all 3 Round-89 path-blind Twenty GraphQL/LCP/dashboard rules and reconciler tier classifications",
+        pass,
+        "AIS v8.9 Twenty GraphQL layout schema parity, ephemeral browsing-context KV tail, STANDALONE_RICH_TEXT & tri-entity sim sync verified",
+        "One or more AIS v8.9 watchmen failed",
+    )
+}
