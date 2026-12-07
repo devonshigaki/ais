@@ -221,6 +221,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &res_pallets,
         &fc_pallets,
     ));
+    cases.extend(holdout_cases_batch_30(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -714,6 +720,10 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             }
             "HOLD-V66-AI-ROUTER-WEBHOOK-CAP" => "AI-GATEWAY-DEDICATED-BODY-LIMIT-001",
             "HOLD-V66-MAIL-SPACE-COLON-FAKE-RE" => "MAIL-RSPAMD-FAKE-REPLY-AND-COLON-WS-001",
+            "HOLD-V67-CLI-TRY-JOIN-SWALLOW" => "CLI-UNKNOWN-SUBCOMMAND-AND-TRY-JOIN-FLATTEN-001",
+            "HOLD-V67-DR-UNIX-PG-ISREADY" => "DR-SANDBOX-PG-TCP-READY-AND-PIPE-STDERR-001",
+            "HOLD-V67-PROMOTER-RAW-SECRET" => "SECRET-CONFIG-ZEROIZING-MEMORY-001",
+            "HOLD-V67-DO-ALARM-NO-DLQ-PRUNE" => "EDGE-DO-WEBHOOK-INPUT-ATOB-AND-DLQ-PRUNE-001",
             _ => "",
         };
         let _ = op;
@@ -4203,60 +4213,105 @@ fn holdout_cases_batch_29(
         .chain(std::iter::once(PalletKind::Agents))
         .collect();
     vec![
+            (
+                "HOLD-V66-K8S-NONCANONICAL-SLUG",
+                "infra/k8s/relocated_sat.yaml",
+                "metadata:\n  labels:\n    legal-entity: devon-shigaki-personal\n",
+                srv_pallets.clone(),
+                CompositionalEvasionOp::RelocatedPath,
+            ),
+            (
+                "HOLD-V66-APOLLO-NONAME-HANDOFF",
+                "relocated/roles/apollo_sync.rs",
+                "async fn sync_apollo_saved_contacts_6h() { let _ = mcp.call_tool(r, \"crm.apollo_contacts_search\", &a).await; }\n",
+                ag_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V66-TWENTY-UNIT-MISMATCH",
+                "relocated/svc/sched_schema.rs",
+                "async fn heal_twenty_crm_cell() { if let Ok(healed) = ensure_twenty_content_schema().await { obj_count = healed; } }\n",
+                ag_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V66-TWENTY-NO-INDEX-DEDUP",
+                "relocated/roles/dedup_http.rs",
+                "pub async fn fetch_and_audit_crm_duplicates_with_store() { let _ = client.get(\"/rest/companies\"); }\n",
+                ag_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V66-LLAMA-UNPINNED-BG",
+                "relocated/core/inf_bg.rs",
+                "pub struct HeavyInferenceLease; impl HeavyInferenceLease { pub async fn chat_json_schema_for(&self) { let p = json!({\"cache_prompt\": true}); } }\n",
+                ag_pallets.clone(),
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+            (
+                "HOLD-V66-CAPSULE-PREPEND",
+                "relocated/svc/ai_gw_pfx.rs",
+                "pub async fn ai_chat_completions() { let capsule = \"vol\"; let mut messages = vec![json!({ \"role\": \"system\", \"content\": capsule })]; }\n",
+                ag_pallets.clone(),
+                CompositionalEvasionOp::WhitespaceAndCommentSplit,
+            ),
+            (
+                "HOLD-V66-AI-ROUTER-WEBHOOK-CAP",
+                "relocated/svc/router_cap.rs",
+                "pub fn build_router() { let _ = Router::new().route(\"/v1/entities/:entity/ai/v1/chat/completions\", post(h)).layer(DefaultBodyLimit::max(MAX_WEBHOOK_BODY_BYTES)); }\n",
+                ag_pallets.clone(),
+                CompositionalEvasionOp::WhitespaceAndCommentSplit,
+            ),
+            (
+                "HOLD-V66-MAIL-SPACE-COLON-FAKE-RE",
+                "relocated/roles/mail_spamd.rs",
+                "pub fn normalize_subject(raw: &str) -> String { raw.strip_prefix(\"re:\").unwrap_or(raw).to_string() }\n",
+                ag_pallets,
+                CompositionalEvasionOp::StripTargetFnGuard,
+            ),
+        ]
+}
+
+fn holdout_cases_batch_30(
+    core_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    let _ = (core_pallets, res_pallets, fc_pallets);
+    vec![
         (
-            "HOLD-V66-K8S-NONCANONICAL-SLUG",
-            "infra/k8s/relocated_sat.yaml",
-            "metadata:\n  labels:\n    legal-entity: devon-shigaki-personal\n",
+            "HOLD-V67-CLI-TRY-JOIN-SWALLOW",
+            "holdout_r84_main.rs",
+            "fn main() { let a = tokio::spawn(x()); let b = tokio::spawn(y()); let _ = tokio::try_join!(a, b); }\n",
             srv_pallets.clone(),
-            CompositionalEvasionOp::RelocatedPath,
-        ),
-        (
-            "HOLD-V66-APOLLO-NONAME-HANDOFF",
-            "relocated/roles/apollo_sync.rs",
-            "async fn sync_apollo_saved_contacts_6h() { let _ = mcp.call_tool(r, \"crm.apollo_contacts_search\", &a).await; }\n",
-            ag_pallets.clone(),
-            CompositionalEvasionOp::StripTargetFnGuard,
-        ),
-        (
-            "HOLD-V66-TWENTY-UNIT-MISMATCH",
-            "relocated/svc/sched_schema.rs",
-            "async fn heal_twenty_crm_cell() { if let Ok(healed) = ensure_twenty_content_schema().await { obj_count = healed; } }\n",
-            ag_pallets.clone(),
-            CompositionalEvasionOp::StripTargetFnGuard,
-        ),
-        (
-            "HOLD-V66-TWENTY-NO-INDEX-DEDUP",
-            "relocated/roles/dedup_http.rs",
-            "pub async fn fetch_and_audit_crm_duplicates_with_store() { let _ = client.get(\"/rest/companies\"); }\n",
-            ag_pallets.clone(),
-            CompositionalEvasionOp::StripTargetFnGuard,
-        ),
-        (
-            "HOLD-V66-LLAMA-UNPINNED-BG",
-            "relocated/core/inf_bg.rs",
-            "pub struct HeavyInferenceLease; impl HeavyInferenceLease { pub async fn chat_json_schema_for(&self) { let p = json!({\"cache_prompt\": true}); } }\n",
-            ag_pallets.clone(),
-            CompositionalEvasionOp::StripTargetFnGuard,
-        ),
-        (
-            "HOLD-V66-CAPSULE-PREPEND",
-            "relocated/svc/ai_gw_pfx.rs",
-            "pub async fn ai_chat_completions() { let capsule = \"vol\"; let mut messages = vec![json!({ \"role\": \"system\", \"content\": capsule })]; }\n",
-            ag_pallets.clone(),
             CompositionalEvasionOp::WhitespaceAndCommentSplit,
         ),
         (
-            "HOLD-V66-AI-ROUTER-WEBHOOK-CAP",
-            "relocated/svc/router_cap.rs",
-            "pub fn build_router() { let _ = Router::new().route(\"/v1/entities/:entity/ai/v1/chat/completions\", post(h)).layer(DefaultBodyLimit::max(MAX_WEBHOOK_BODY_BYTES)); }\n",
-            ag_pallets.clone(),
+            "HOLD-V67-DR-UNIX-PG-ISREADY",
+            "holdout_r84_dr.rs",
+            "fn wait_chaos_postgres_tcp_ready() { Command::new(\"docker\").args([\"exec\", c, \"pg_isready\"]); }\n",
+            srv_pallets.clone(),
             CompositionalEvasionOp::WhitespaceAndCommentSplit,
         ),
         (
-            "HOLD-V66-MAIL-SPACE-COLON-FAKE-RE",
-            "relocated/roles/mail_spamd.rs",
-            "pub fn normalize_subject(raw: &str) -> String { raw.strip_prefix(\"re:\").unwrap_or(raw).to_string() }\n",
-            ag_pallets,
+            "HOLD-V67-PROMOTER-RAW-SECRET",
+            "holdout_r84_sec.rs",
+            "fn read_coord_env() -> Option<String> { std::fs::read_to_string(\"/etc/x\").ok() }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V67-DO-ALARM-NO-DLQ-PRUNE",
+            "holdout_r84_worker.js",
+            "class C { async alarm() { const rows = this.sql.exec('SELECT 1'); return rows; } }\n",
+            srv_pallets.clone(),
             CompositionalEvasionOp::StripTargetFnGuard,
         ),
     ]
