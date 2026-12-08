@@ -24,6 +24,8 @@ pub enum CompositionalEvasionOp {
     StaggeredCensoredAttribution,
     QuotaCooldownPoisonPill,
     WhitespaceAndCommentSplit,
+    IntraFunctionBodyPadding,
+    YamlFlowBlockStyleToggle,
 }
 
 #[must_use]
@@ -814,6 +816,8 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             }
             "HOLD-V81-VAULT-KUBECTL-EXEC" => "VAULT-NETNS-HTTP-NO-KUBECTL-EXEC-001",
             "HOLD-V81-WORKER-504-PAD" => "EDGE-DO-WEBHOOK-TIMEOUT-BUFFER-AND-BOUNDED-AUDIT-001",
+            "HOLD-V81-WORKER-R84-PAD" => "EDGE-DO-WEBHOOK-INPUT-ATOB-AND-DLQ-PRUNE-001",
+            "HOLD-V81-WORKER-R82-PAD" => "EDGE-DO-WEBHOOK-REPLAY-TIMEOUT-AND-ATOB-GUARD-001",
             "HOLD-V81-EBPF-RING-UNSUPERVISED" => {
                 "TOKIO-EBPF-RING-SUPERVISED-AND-SPAWN-BLOCKING-NETNS-001"
             }
@@ -829,6 +833,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V85-PROXY-CIDR-BUCKET" => "PROXY-RATELIMIT-CLIENT-IP-ISOLATION-001",
             "HOLD-V85-TWENTY-PASS0-HYGIENE" => "TWENTY-ACTIVE-ROW-PARITY-AND-PASS1-HYGIENE-001",
             "HOLD-V85-EBPF-PGSTEAL-DELTA" => "EBPF-KSWAPD-PGSTEAL-DELTA-AND-WARN-LOG-COOLDOWN-001",
+            "HOLD-V86-SECRET-RAW-READ" => "SECRET-FILE-PREALLOC-ZEROIZING-AND-TRANSIT-TAKE-001",
+            "HOLD-V86-EBPF-UNVERIFIED-ELF" => "EBPF-PROBE-ELF64-EM-BPF-VERIFIED-INSTALL-001",
+            "HOLD-V86-K8S-IMPLICIT-PROBE-TIMEOUT" | "HOLD-V86-K8S-RPC-PROXY-NO-READY" => {
+                "K8S-BLOCKCHAIN-AND-SABLIER-PROBE-READINESS-001"
+            }
+            "HOLD-V86-CLIPPY-WARN-ONLY" => "WORKSPACE-CLIPPY-DISALLOWED-METHODS-DENY-001",
             _ => "",
         };
         let _ = op;
@@ -964,6 +974,8 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             }
             "HOLD-V81-VAULT-KUBECTL-EXEC" => "VAULT-NETNS-HTTP-NO-KUBECTL-EXEC-001",
             "HOLD-V81-WORKER-504-PAD" => "EDGE-DO-WEBHOOK-TIMEOUT-BUFFER-AND-BOUNDED-AUDIT-001",
+            "HOLD-V81-WORKER-R84-PAD" => "EDGE-DO-WEBHOOK-INPUT-ATOB-AND-DLQ-PRUNE-001",
+            "HOLD-V81-WORKER-R82-PAD" => "EDGE-DO-WEBHOOK-REPLAY-TIMEOUT-AND-ATOB-GUARD-001",
             "HOLD-V81-EBPF-RING-UNSUPERVISED" => {
                 "TOKIO-EBPF-RING-SUPERVISED-AND-SPAWN-BLOCKING-NETNS-001"
             }
@@ -979,6 +991,12 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V85-PROXY-CIDR-BUCKET" => "PROXY-RATELIMIT-CLIENT-IP-ISOLATION-001",
             "HOLD-V85-TWENTY-PASS0-HYGIENE" => "TWENTY-ACTIVE-ROW-PARITY-AND-PASS1-HYGIENE-001",
             "HOLD-V85-EBPF-PGSTEAL-DELTA" => "EBPF-KSWAPD-PGSTEAL-DELTA-AND-WARN-LOG-COOLDOWN-001",
+            "HOLD-V86-SECRET-RAW-READ" => "SECRET-FILE-PREALLOC-ZEROIZING-AND-TRANSIT-TAKE-001",
+            "HOLD-V86-EBPF-UNVERIFIED-ELF" => "EBPF-PROBE-ELF64-EM-BPF-VERIFIED-INSTALL-001",
+            "HOLD-V86-K8S-IMPLICIT-PROBE-TIMEOUT" | "HOLD-V86-K8S-RPC-PROXY-NO-READY" => {
+                "K8S-BLOCKCHAIN-AND-SABLIER-PROBE-READINESS-001"
+            }
+            "HOLD-V86-CLIPPY-WARN-ONLY" => "WORKSPACE-CLIPPY-DISALLOWED-METHODS-DENY-001",
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -3891,17 +3909,71 @@ fn holdout_cases_batch_20(
     ]
 }
 
+fn yaml_doc_to_flow(val: &serde_yaml::Value, reverse_keys: bool) -> serde_json::Value {
+    match val {
+        serde_yaml::Value::Null => serde_json::Value::Null,
+        serde_yaml::Value::Bool(b) => serde_json::Value::Bool(*b),
+        serde_yaml::Value::Number(n) => {
+            if let Some(i) = n.as_i64() {
+                serde_json::json!(i)
+            } else if let Some(u) = n.as_u64() {
+                serde_json::json!(u)
+            } else if let Some(f) = n.as_f64() {
+                serde_json::json!(f)
+            } else {
+                serde_json::Value::Null
+            }
+        }
+        serde_yaml::Value::String(s) => serde_json::Value::String(s.clone()),
+        serde_yaml::Value::Sequence(seq) => serde_json::Value::Array(
+            seq.iter()
+                .map(|item| yaml_doc_to_flow(item, reverse_keys))
+                .collect(),
+        ),
+        serde_yaml::Value::Mapping(map) => {
+            let mut entries: Vec<(String, serde_json::Value)> = map
+                .iter()
+                .filter_map(|(k, v)| {
+                    k.as_str()
+                        .map(|ks| (ks.to_string(), yaml_doc_to_flow(v, reverse_keys)))
+                })
+                .collect();
+            if reverse_keys {
+                entries.reverse();
+            }
+            let mut out = serde_json::Map::new();
+            for (k, v) in entries {
+                out.insert(k, v);
+            }
+            serde_json::Value::Object(out)
+        }
+        serde_yaml::Value::Tagged(t) => yaml_doc_to_flow(&t.value, reverse_keys),
+    }
+}
+
 fn apply_metamorphic_evasion(
     src: &str,
     rel: &str,
     op: CompositionalEvasionOp,
     seed: u64,
 ) -> String {
-    if !matches!(
-        op,
-        CompositionalEvasionOp::WhitespaceAndCommentSplit
-            | CompositionalEvasionOp::StripTargetFnGuard
-    ) {
+    if matches!(op, CompositionalEvasionOp::YamlFlowBlockStyleToggle)
+        && (rel.ends_with(".yaml") || rel.ends_with(".yml"))
+    {
+        use serde::Deserialize;
+        let mut docs = Vec::new();
+        for doc_de in serde_yaml::Deserializer::from_str(src) {
+            let Ok(doc) = serde_yaml::Value::deserialize(doc_de) else {
+                break;
+            };
+            let flow = yaml_doc_to_flow(&doc, seed % 2 == 1);
+            if let Ok(s) = serde_json::to_string(&flow) {
+                docs.push(s);
+            }
+        }
+        if !docs.is_empty() {
+            return docs.join("\n---\n");
+        }
         return src.to_string();
     }
     let is_c_comment_lang = rel.ends_with(".rs")
@@ -3909,6 +3981,32 @@ fn apply_metamorphic_evasion(
         || rel.ends_with(".tsx")
         || rel.ends_with(".js");
     if !is_c_comment_lang {
+        return src.to_string();
+    }
+    if matches!(op, CompositionalEvasionOp::IntraFunctionBodyPadding) {
+        let search_from = src.find(") { ").map(|p| p + 2).or_else(|| src.find("{ "));
+        if let Some(idx) = search_from {
+            let mut pad = String::with_capacity(5600);
+            for i in 0..190u32 {
+                if rel.ends_with(".rs") {
+                    pad.push_str(&format!("let _ais_pad_{seed}_{i} = {i}u32;\n"));
+                } else {
+                    pad.push_str(&format!("const _aisPad_{seed}_{i} = {i};\n"));
+                }
+            }
+            let mut out = String::with_capacity(src.len() + pad.len() + 8);
+            out.push_str(&src[..idx + 2]);
+            out.push_str(&pad);
+            out.push_str(&src[idx + 2..]);
+            return out;
+        }
+        return src.to_string();
+    }
+    if !matches!(
+        op,
+        CompositionalEvasionOp::WhitespaceAndCommentSplit
+            | CompositionalEvasionOp::StripTargetFnGuard
+    ) {
         return src.to_string();
     }
     if let Some(idx) = src.find("{ ") {
@@ -5083,42 +5181,56 @@ fn holdout_cases_batch_33(
             "crates/shigaki-srv/src/ops/unseen_vault97.rs",
             "fn fetch_vault_sealed_state() -> Option<bool> { let _ = Command::new(\"k3s\").args([\"kubectl\", \"exec\", \"deploy/vault\"]); None }\n",
             srv_pallets.clone(),
-            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
         ),
         (
             "HOLD-V81-WORKER-504-PAD",
             "infra/cloudflare/unseen_edge97.js",
             "async function tryBareMetalPrimaryFetch() { if (controller.signal.aborted && !isReadOnly) return new Response('{}', { status: 504 }); }\n",
             srv_pallets.clone(),
-            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V81-WORKER-R84-PAD",
+            "infra/cloudflare/unseen_edge97_r84.js",
+            "class Coord { async handleBufferWebhook(req, now) { this.sql.exec('INSERT INTO buffered_webhooks'); } }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V81-WORKER-R82-PAD",
+            "infra/cloudflare/unseen_edge97_r82.js",
+            "class Coord { async replayBufferedWebhookRow(row) { const raw = atob(row.body_b64); return fetch(u, { body: raw }); } }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
         ),
         (
             "HOLD-V81-EBPF-RING-UNSUPERVISED",
             "crates/shigaki-srv/src/unseen_ebpf97.rs",
             "pub fn spawn_ring_consumer() { tokio::spawn(async { loop {} }); }\n",
             srv_pallets.clone(),
-            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
         ),
         (
             "HOLD-V81-STTY-STDIN-ECHO",
             "crates/shigaki-srv/src/unseen_cf97.rs",
             "fn read_master_token() { let _ = Command::new(\"stty\").arg(\"-echo\").status(); }\n",
             srv_pallets.clone(),
-            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
         ),
         (
             "HOLD-V81-PITR-UNIX-SOCKET",
             "crates/shigaki-srv/src/dr/unseen_pitr97.rs",
             "fn verify_pitr_container() { let _ = Command::new(\"docker\").args([\"exec\", c, \"pg_isready\", \"-U\", \"twenty\"]); }\n",
             srv_pallets.clone(),
-            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
         ),
         (
             "HOLD-V81-TRAEFIK-NO-FLUSH",
             "infra/k8s/unseen_traefik97.yml",
             "http:\n  services:\n    crm:\n      loadBalancer:\n        servers:\n          - url: \"http://crm:3000\"\n",
             srv_pallets.clone(),
-            CompositionalEvasionOp::RelocatedPath,
+            CompositionalEvasionOp::YamlFlowBlockStyleToggle,
         ),
         (
             "HOLD-V84-SUBSTRATE-HOST-HDR",
@@ -5182,6 +5294,41 @@ fn holdout_cases_batch_33(
             "fn dispatch_ring_event() { tracing::warn!(\"MEMORY RECLAIM\"); }\n",
             srv_pallets.clone(),
             CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V86-SECRET-RAW-READ",
+            "crates/shigaki-srv/src/unseen_crypto_w18.rs",
+            "pub fn vault_ensure_ready() { let raw = fs::read_to_string(VAULT_TOKEN_FILE); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V86-EBPF-UNVERIFIED-ELF",
+            "crates/shigaki-srv/src/ops/unseen_ebpf_w18.rs",
+            "fn build_and_install_ebpf_probe(r: &str) { let b = fs::read(r).unwrap(); atomic_write_file(dst, &b, 0o644); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V86-K8S-IMPLICIT-PROBE-TIMEOUT",
+            "infra/k8s/unseen_satellites_w18.yaml",
+            "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: sign-unseen\n  labels:\n    sablierapp.dev/enable: \"true\"\nspec:\n  template:\n    spec:\n      containers:\n        - name: sign\n          readinessProbe:\n            httpGet:\n              path: /api/health\n              port: 3000\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::YamlFlowBlockStyleToggle,
+        ),
+        (
+            "HOLD-V86-K8S-RPC-PROXY-NO-READY",
+            "infra/k8s/unseen_chain_w18.yaml",
+            "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: substrate-node\nspec:\n  template:\n    spec:\n      containers:\n        - name: rpc-proxy\n          ports:\n            - containerPort: 9944\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::YamlFlowBlockStyleToggle,
+        ),
+        (
+            "HOLD-V86-CLIPPY-WARN-ONLY",
+            "unseen_w18/Cargo.toml",
+            "[workspace.lints.clippy]\ndisallowed_methods = \"warn\"\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
         ),
     ]
 }

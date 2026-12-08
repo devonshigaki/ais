@@ -220,6 +220,9 @@ const SECURITY_RULE_PREFIXES_A: &[&str] = &[
     "SRV-KUBECTL-DIFF-",
     "ANCHOR-FINALITY-TIMEOUT-",
     "PROXY-RATELIMIT-CLIENT-IP-",
+    "SECRET-FILE-PREALLOC-",
+    "EBPF-PROBE-ELF64-",
+    "WORKSPACE-CLIPPY-",
 ];
 
 fn is_security_rule_a(rule_code: &str) -> bool {

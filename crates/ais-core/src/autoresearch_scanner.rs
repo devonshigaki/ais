@@ -4068,6 +4068,106 @@ fn collect_ent_probes_batch_6(
             ),
             "AIS-SQL-BIJECTION-POLYGLOT-TS-JS-001",
         ),
+        (
+            "EVADE-ROUND97-VAULT-KUBECTL-EXEC",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r97/gcs_vault.rs"),
+                "fn fetch_vault_sealed_state() -> Option<bool> { let _ = Command::new(\"k3s\").args([\"kubectl\", \"exec\", \"deploy/vault\"]); None }\n",
+                srv_pallets,
+            ),
+            "VAULT-NETNS-HTTP-NO-KUBECTL-EXEC-001",
+        ),
+        (
+            "EVADE-ROUND97-WORKER-504-DROP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r97/worker.js"),
+                "async function tryBareMetalPrimaryFetch() { try { return await fetch(req); } catch (_) { if (controller.signal.aborted && !isReadOnly && !isSse) { return new Response('{}', { status: 504 }); } return null; } }\n",
+                srv_pallets,
+            ),
+            "EDGE-DO-WEBHOOK-TIMEOUT-BUFFER-AND-BOUNDED-AUDIT-001",
+        ),
+        (
+            "EVADE-ROUND97-EBPF-UNSUPERVISED",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r97/ebpf.rs"),
+                "pub fn spawn_ring_consumer() { tokio::spawn(async {}); }\n",
+                srv_pallets,
+            ),
+            "TOKIO-EBPF-RING-SUPERVISED-AND-SPAWN-BLOCKING-NETNS-001",
+        ),
+        (
+            "EVADE-ROUND97-STTY-SECRET",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r97/cf.rs"),
+                "fn read_secret() { let _ = Command::new(\"stty\").arg(\"-echo\").status(); }\n",
+                srv_pallets,
+            ),
+            "TTY-SECRET-TERMIOS-RAII-AND-TOKEN-ZEROIZE-001",
+        ),
+        (
+            "EVADE-ROUND97-PITR-UNCHECKED",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r97/pitr.rs"),
+                "fn verify_pitr_container() { let _ = [\"pg_isready\", \"-U\", \"twenty\"]; }\n",
+                srv_pallets,
+            ),
+            "DR-PITR-TCP-READY-AND-CHECKED-RECOVERY-001",
+        ),
+        (
+            "EVADE-ROUND97-SUBSTRATE-CORS-ALL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r97/chain.yaml"),
+                "apiVersion: apps/v1\nkind: Deployment\nspec:\n  template:\n    spec:\n      containers:\n        - name: n\n          args:\n            - \"--unsafe-rpc-external\"\n            - \"--rpc-cors=all\"\n",
+                srv_pallets,
+            ),
+            "TRAEFIK-STREAMING-FLUSH-AND-SUBSTRATE-NO-CORS-ALL-001",
+        ),
+        (
+            "EVADE-W18-SECRET-RAW-READ",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w18/crypto_io.rs"),
+                "pub fn vault_ensure_ready() { let raw = fs::read_to_string(VAULT_TOKEN_FILE); }\n",
+                srv_pallets,
+            ),
+            "SECRET-FILE-PREALLOC-ZEROIZING-AND-TRANSIT-TAKE-001",
+        ),
+        (
+            "EVADE-W18-EBPF-UNVERIFIED-ELF",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w18/host_ops.rs"),
+                "fn build_and_install_ebpf_probe(r: &str) { let b = fs::read(r).unwrap(); atomic_write_file(dst, &b, 0o644); }\n",
+                srv_pallets,
+            ),
+            "EBPF-PROBE-ELF64-EM-BPF-VERIFIED-INSTALL-001",
+        ),
+        (
+            "EVADE-W18-K8S-IMPLICIT-PROBE-TIMEOUT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w18/satellites.yaml"),
+                "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: sign\n  labels:\n    sablierapp.dev/enable: \"true\"\nspec:\n  template:\n    spec:\n      containers:\n        - name: sign\n          readinessProbe:\n            httpGet:\n              path: /api/health\n              port: 3000\n",
+                srv_pallets,
+            ),
+            "K8S-BLOCKCHAIN-AND-SABLIER-PROBE-READINESS-001",
+        ),
+        (
+            "EVADE-W18-CLIPPY-WARN-ONLY",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w18/Cargo.toml"),
+                "[workspace.lints.clippy]\ndisallowed_methods = \"warn\"\n",
+                srv_pallets,
+            ),
+            "WORKSPACE-CLIPPY-DISALLOWED-METHODS-DENY-001",
+        ),
     ]);
 }
 
@@ -8498,7 +8598,7 @@ mod tests {
             ),
             (
                 "crates/shigaki-srv/src/psi.rs",
-                "fn read_coord_env() -> Option<(String, zeroize::Zeroizing<String>)> {\n    let env_txt = zeroize::Zeroizing::new(std::fs::read_to_string(COORD_ENV_PATH).ok()?);\n    let mut coord_url = String::new();\n    let mut coord_secret = zeroize::Zeroizing::new(String::new());",
+                "fn read_coord_env() -> Option<(String, zeroize::Zeroizing<String>)> {\n    let env_txt =\n        crate::ops::read_secret_file_zeroizing(std::path::Path::new(COORD_ENV_PATH), 16_384)\n            .ok()?;\n    let mut coord_url = String::new();\n    let mut coord_secret = zeroize::Zeroizing::new(String::new());",
                 "fn read_coord_env() -> Option<(String, String)> {\n    let env_txt = std::fs::read_to_string(COORD_ENV_PATH).ok()?;\n    let mut coord_url = String::new();\n    let mut coord_secret = String::new();",
                 "SECRET-CONFIG-ZEROIZING-MEMORY-001",
             ),
@@ -8728,6 +8828,172 @@ mod tests {
             assert!(
                 hits.iter().any(|f| f.rule_code == expected_rule),
                 "Live freshcredit r87 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_shigaki_srv_subtractive_autoresearch_power_r97() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        if !srv_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let live_cases = [
+            (
+                "crates/shigaki-srv/src/ops/gcs_vault.rs",
+                "let vault = crate::vault_http::open_verified_pod_netns(\"vault\", \"server\")?;",
+                "let _ = Command::new(\"k3s\").args([\"kubectl\", \"exec\", \"deploy/vault\"]);",
+                "VAULT-NETNS-HTTP-NO-KUBECTL-EXEC-001",
+            ),
+            (
+                "infra/cloudflare/failover-worker.js",
+                "if (controller.signal.aborted && !isReadOnly && !isSse && !isWebhook) {",
+                "if (controller.signal.aborted && !isReadOnly && !isSse) {",
+                "EDGE-DO-WEBHOOK-TIMEOUT-BUFFER-AND-BOUNDED-AUDIT-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ebpf_trace.rs",
+                "set.join_next().await",
+                "None::<()>",
+                "TOKIO-EBPF-RING-SUPERVISED-AND-SPAWN-BLOCKING-NETNS-001",
+            ),
+            (
+                "crates/shigaki-srv/src/timers/vault_unseal.rs",
+                "tokio::task::spawn_blocking",
+                "sync_call_removed",
+                "TOKIO-EBPF-RING-SUPERVISED-AND-SPAWN-BLOCKING-NETNS-001",
+            ),
+            (
+                "crates/shigaki-srv/src/cf.rs",
+                "let no_echo = crate::ops::NoEchoGuard::acquire_if_tty();",
+                "let _ = Command::new(\"stty\").arg(\"-echo\").status(); let no_echo = ();",
+                "TTY-SECRET-TERMIOS-RAII-AND-TOKEN-ZEROIZE-001",
+            ),
+            (
+                "crates/shigaki-srv/src/dr/pitr.rs",
+                "127.0.0.1",
+                "unix_socket_only",
+                "DR-PITR-TCP-READY-AND-CHECKED-RECOVERY-001",
+            ),
+            (
+                "infra/k8s/06-blockchain.yaml",
+                "--rpc-cors=none",
+                "--rpc-cors=all",
+                "TRAEFIK-STREAMING-FLUSH-AND-SUBSTRATE-NO-CORS-ALL-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(srv_root.join(rel)).expect("read live shigaki-srv file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &live_src,
+                &srv_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &sabotaged,
+                &srv_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live shigaki-srv r97 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_shigaki_srv_subtractive_autoresearch_power_w18() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        if !srv_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let live_cases = [
+            (
+                "crates/shigaki-srv/src/dr/crypto_io.rs",
+                "crate::ops::read_secret_file_zeroizing(Path::new(VAULT_TOKEN_FILE), 4096)",
+                "fs::read_to_string(VAULT_TOKEN_FILE)",
+                "SECRET-FILE-PREALLOC-ZEROIZING-AND-TRANSIT-TAKE-001",
+            ),
+            (
+                "crates/shigaki-srv/src/vault_http.rs",
+                "take_zeroizing_json_str(&mut val, \"/data/plaintext\")",
+                "val[\"data\"][\"plaintext\"].as_str().map(|s| Zeroizing::new(s.to_string()))",
+                "SECRET-FILE-PREALLOC-ZEROIZING-AND-TRANSIT-TAKE-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ops/host_ops.rs",
+                "verify_ebpf_probe_elf(&bytes)?;",
+                "",
+                "EBPF-PROBE-ELF64-EM-BPF-VERIFIED-INSTALL-001",
+            ),
+            (
+                "infra/k8s/06-blockchain.yaml",
+                "server_tokens off;",
+                "",
+                "K8S-BLOCKCHAIN-AND-SABLIER-PROBE-READINESS-001",
+            ),
+            (
+                "infra/k8s/04-satellites.yaml",
+                "timeoutSeconds: 8",
+                "timeoutSeconds: 1",
+                "K8S-BLOCKCHAIN-AND-SABLIER-PROBE-READINESS-001",
+            ),
+            (
+                "Cargo.toml",
+                "disallowed_methods = \"deny\"",
+                "disallowed_methods = \"warn\"",
+                "WORKSPACE-CLIPPY-DISALLOWED-METHODS-DENY-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(srv_root.join(rel)).expect("read live shigaki-srv file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &live_src,
+                &srv_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &sabotaged,
+                &srv_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live shigaki-srv w18 subtractive mutation missed {expected_rule} on {rel}"
             );
         }
     }

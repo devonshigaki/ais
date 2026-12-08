@@ -234,7 +234,10 @@ fn check_vault_netns_and_zeroize_r97(
                 ));
                 break;
             }
-            if fn_name == "run_vault_remote_unseal" && !span.contains("Zeroizing") {
+            if fn_name == "run_vault_remote_unseal"
+                && !span.contains("Zeroizing")
+                && !span.contains("read_secret_file_zeroizing")
+            {
                 findings.push(make_finding(
                     "VAULT-NETNS-HTTP-NO-KUBECTL-EXEC-001",
                     Severity::Critical,

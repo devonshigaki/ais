@@ -178,6 +178,8 @@ mod clean_separation_r97_srv;
 mod clean_separation_r98;
 #[path = "clean_separation_r99.rs"]
 mod clean_separation_r99;
+#[path = "clean_separation_srv_w18.rs"]
+mod clean_separation_srv_w18;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -419,6 +421,7 @@ pub(super) fn check_all(
         clean_separation_r98::check_round98_rules(&ctx, findings);
         clean_separation_r99::check_round99_rules(&ctx, findings);
         clean_separation_r100::check_round100_rules(&ctx, findings);
+        clean_separation_srv_w18::check_srv_w18_rules(&ctx, findings);
     }
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
@@ -431,6 +434,12 @@ fn is_r78_or_later_rule_file(rel_str: &str) -> bool {
     let Some(name) = rel_str.rsplit('/').next() else {
         return false;
     };
+    if matches!(
+        name,
+        "clean_separation_r97_srv.rs" | "clean_separation_srv_w18.rs"
+    ) {
+        return true;
+    }
     let Some(rest) = name.strip_prefix("clean_separation_r") else {
         return false;
     };

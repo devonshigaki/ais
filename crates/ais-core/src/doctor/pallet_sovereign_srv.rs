@@ -2351,3 +2351,51 @@ pub(super) fn check_dtc_srv_053() -> DiagnosticTroubleCode {
         "One or more Round-97 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_054() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let sec_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w18/crypto_io.rs"),
+        "pub fn vault_ensure_ready() { let r = fs::read_to_string(VAULT_TOKEN_FILE); }\n",
+        &srv_pallets,
+    );
+    let ebpf_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w18/host_ops.rs"),
+        "fn build_and_install_ebpf_probe(r: &str) { let b = fs::read(r).unwrap(); atomic_write_file(dst, &b, 0o644); }\n",
+        &srv_pallets,
+    );
+    let k8s_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w18/chain.yaml"),
+        "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: substrate-node\nspec:\n  template:\n    spec:\n      containers:\n        - name: rpc-proxy\n          ports:\n            - containerPort: 9944\n",
+        &srv_pallets,
+    );
+    let clippy_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w18/Cargo.toml"),
+        "[workspace.lints.clippy]\ndisallowed_methods = \"warn\"\n",
+        &srv_pallets,
+    );
+    let pass = sec_bad
+        .iter()
+        .any(|f| f.rule_code == "SECRET-FILE-PREALLOC-ZEROIZING-AND-TRANSIT-TAKE-001")
+        && ebpf_bad
+            .iter()
+            .any(|f| f.rule_code == "EBPF-PROBE-ELF64-EM-BPF-VERIFIED-INSTALL-001")
+        && k8s_bad
+            .iter()
+            .any(|f| f.rule_code == "K8S-BLOCKCHAIN-AND-SABLIER-PROBE-READINESS-001")
+        && clippy_bad
+            .iter()
+            .any(|f| f.rule_code == "WORKSPACE-CLIPPY-DISALLOWED-METHODS-DENY-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-054",
+        "[sovereign-srv] Wave-18 Prealloc Zeroizing Secrets, ELF64 EM_BPF Probe Verification, K8s Readiness Timeouts & Clippy Deny Watchman",
+        "Asserts SECRET-FILE-PREALLOC-ZEROIZING-AND-TRANSIT-TAKE-001, EBPF-PROBE-ELF64-EM-BPF-VERIFIED-INSTALL-001, K8S-BLOCKCHAIN-AND-SABLIER-PROBE-READINESS-001 & WORKSPACE-CLIPPY-DISALLOWED-METHODS-DENY-001",
+        pass,
+        "All Wave-18 SovereignSrv zeroizing/eBPF-ELF/K8s-probe/clippy-deny watchmen verified",
+        "One or more Wave-18 SovereignSrv watchmen blind",
+    )
+}

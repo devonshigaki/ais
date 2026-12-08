@@ -1,6 +1,7 @@
 use super::{extract_all_rust_fn_spans, make_finding, RoundScanCtx};
 use crate::findings::{Finding, Severity};
 use crate::pallets::PalletKind;
+use serde::Deserialize;
 
 pub(super) fn check_round99_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
     if ctx.norm.contains("crates/ais-core/") || ctx.norm.contains("crates/autoresearch-harness/") {
@@ -10,19 +11,57 @@ pub(super) fn check_round99_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fin
         ctx.pallets.contains(&PalletKind::Agents) || ctx.pallets.contains(&PalletKind::Core);
     let is_srv = ctx.pallets.contains(&PalletKind::SovereignSrv);
 
-    if is_srv && ctx.norm.ends_with("06-blockchain.yaml") {
-        if ctx.raw.contains("--rpc-cors=none")
-            && (!ctx.raw.contains("rpc-proxy")
-                || !ctx.raw.contains("$http_origin")
-                || !ctx.raw.contains("127.0.0.1:9945"))
-        {
-            findings.push(make_finding(
-                "SUBSTRATE-RPC-CORS-NONE-PROXY-AND-HOST-HEADER-001",
-                Severity::Critical,
-                "06-blockchain.yaml validators with --rpc-cors=none must expose origin-rejecting rpc-proxy sidecar on :9944 -> 127.0.0.1:9945",
-                ctx.file.to_path_buf(),
-                1,
-            ));
+    if is_srv && (ctx.norm.ends_with(".yaml") || ctx.norm.ends_with(".yml")) {
+        if ctx.raw.contains("--rpc-cors=none") {
+            let mut has_cors_none_node = false;
+            let mut has_proxy_sidecar = false;
+            let mut has_proxy_cfg = false;
+            for doc_de in serde_yaml::Deserializer::from_str(ctx.raw) {
+                let Ok(doc) = serde_yaml::Value::deserialize(doc_de) else {
+                    break;
+                };
+                if doc.get("kind").and_then(|k| k.as_str()) == Some("ConfigMap") {
+                    let conf = doc
+                        .get("data")
+                        .and_then(|d| d.get("nginx.conf"))
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("");
+                    if conf.contains("$http_origin") && conf.contains("127.0.0.1:9945") {
+                        has_proxy_cfg = true;
+                    }
+                }
+                if let Some(containers) = doc
+                    .get("spec")
+                    .and_then(|s| s.get("template"))
+                    .and_then(|t| t.get("spec"))
+                    .and_then(|s| s.get("containers"))
+                    .and_then(|c| c.as_sequence())
+                {
+                    for ctr in containers {
+                        if ctr.get("name").and_then(|n| n.as_str()) == Some("rpc-proxy") {
+                            has_proxy_sidecar = true;
+                        }
+                        if ctr
+                            .get("args")
+                            .and_then(|a| a.as_sequence())
+                            .is_some_and(|args| {
+                                args.iter().any(|a| a.as_str() == Some("--rpc-cors=none"))
+                            })
+                        {
+                            has_cors_none_node = true;
+                        }
+                    }
+                }
+            }
+            if has_cors_none_node && (!has_proxy_sidecar || !has_proxy_cfg) {
+                findings.push(make_finding(
+                    "SUBSTRATE-RPC-CORS-NONE-PROXY-AND-HOST-HEADER-001",
+                    Severity::Critical,
+                    "06-blockchain.yaml validators with --rpc-cors=none must expose origin-rejecting rpc-proxy sidecar on :9944 -> 127.0.0.1:9945",
+                    ctx.file.to_path_buf(),
+                    1,
+                ));
+            }
         }
         return;
     }
