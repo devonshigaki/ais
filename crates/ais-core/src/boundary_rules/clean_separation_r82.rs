@@ -1,4 +1,4 @@
-use super::{extract_all_js_fn_spans, extract_all_rust_fn_spans, make_finding, RoundScanCtx};
+use super::{extract_all_rust_fn_spans, make_finding, RoundScanCtx};
 use crate::findings::{Finding, Severity};
 use crate::pallets::PalletKind;
 
@@ -16,7 +16,8 @@ pub(super) fn check_round82_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fin
 
 fn check_edge_worker_r82(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
     let raw = ctx.js_prod.as_deref().unwrap_or(ctx.raw);
-    for body in extract_all_js_fn_spans(raw, "replayBufferedWebhookRow") {
+    if let Some((_, fn_tail)) = raw.split_once("replayBufferedWebhookRow(") {
+        let body = &fn_tail[..fn_tail.len().min(4500)];
         if !body.contains("catch") || !body.contains("AbortController") || !body.contains("signal")
         {
             findings.push(make_finding(
@@ -26,7 +27,6 @@ fn check_edge_worker_r82(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
                 ctx.file.to_path_buf(),
                 1,
             ));
-            break;
         }
     }
 }

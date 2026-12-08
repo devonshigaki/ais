@@ -1735,6 +1735,12 @@ fn sql_clause_mentions_column(clause: &str, col: &str) -> bool {
 }
 
 fn is_scoped_owner_or_row_key(table_name: &str, owner: &str, pk: &str, where_clause: &str) -> bool {
+    let has_tenant_or_user = sql_clause_mentions_column(where_clause, owner)
+        || sql_clause_mentions_column(where_clause, "user_id")
+        || sql_clause_mentions_column(where_clause, "tenant_id");
+    if table_name == "deletion_requests" {
+        return has_tenant_or_user;
+    }
     let table_unique_key = match table_name {
         "webauthn_credentials" => Some("credential_id"),
         "provider_settlement_accounts" => Some("account_id"),
@@ -1745,14 +1751,12 @@ fn is_scoped_owner_or_row_key(table_name: &str, owner: &str, pk: &str, where_cla
         "user_profile" => Some("object_id"),
         _ => None,
     };
-    sql_clause_mentions_column(where_clause, owner)
+    has_tenant_or_user
         || sql_clause_mentions_column(where_clause, "id")
         || sql_clause_mentions_column(where_clause, pk)
         || sql_clause_mentions_column(where_clause, "rowid")
-        || sql_clause_mentions_column(where_clause, "user_id")
         || sql_clause_mentions_column(where_clause, "azure_id")
         || sql_clause_mentions_column(where_clause, "platform_user_id")
-        || sql_clause_mentions_column(where_clause, "tenant_id")
         || sql_clause_mentions_column(where_clause, "consumer_id")
         || sql_clause_mentions_column(where_clause, "phone_number")
         || (table_name == "reward_redemptions"

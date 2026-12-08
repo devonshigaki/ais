@@ -1090,3 +1090,44 @@ pub(crate) fn check_dtc_166_v96_fenced_cas_delete_idor_and_4way_bijection() -> D
         "One or more AIS v9.6 watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_167_v97_plaid_remove_gdpr_shred_sync_honesty_and_biostat_utc(
+) -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let pass = probe_catches(
+        "unseen/plaid_disconnect.rs",
+        "async fn connect_disconnect_plaid_item() { let _ = delete_item(uid, id); }\n",
+        &fc_pallets,
+        "PLAID-UPSTREAM-REMOVE-AND-GDPR-SHRED-001",
+    ) && probe_catches(
+        "unseen/gdpr_erase.rs",
+        "async fn execute_gdpr_user_erasure() { let _ = \"DELETE FROM plaid_items\"; }\n",
+        &fc_pallets,
+        "PLAID-UPSTREAM-REMOVE-AND-GDPR-SHRED-001",
+    ) && probe_catches(
+        "unseen/sync_honest.rs",
+        "async fn refresh_vault_oauth_source_inner() -> bool { Ok(true) }\n",
+        &fc_pallets,
+        "SYNC-NO-PHANTOM-FRESHNESS-AND-STATELESS-ESTIMATOR-001",
+    ) && probe_catches(
+        "unseen/debias_tz.rs",
+        "fn debias_glucose_postprandial(ts: &str) { let _ = &ts[..ts.len().min(19)]; }\n",
+        &fc_pallets,
+        "BIOSTAT-UTC-OFFSET-AND-BESSEL-MISSINGNESS-001",
+    ) && [
+        "PLAID-UPSTREAM-REMOVE-AND-GDPR-SHRED-001",
+        "SYNC-NO-PHANTOM-FRESHNESS-AND-STATELESS-ESTIMATOR-001",
+        "BIOSTAT-UTC-OFFSET-AND-BESSEL-MISSINGNESS-001",
+    ]
+    .into_iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-167",
+        "AIS v9.7 Plaid /item/remove & GDPR Shred, Honest OAuth Sync & Stateless Estimators, and RFC3339/Bessel Biostat Watchman",
+        "Asserts Round-97 path-blind upstream Plaid revocation, GDPR crypto-shredding, honest OAuth sync freshness, stateless vault estimators, and RFC3339/Bessel biostat rules",
+        pass,
+        "AIS v9.7 Plaid /item/remove & GDPR shred, honest OAuth sync & stateless estimators, and RFC3339/Bessel biostat watchmen verified",
+        "One or more AIS v9.7 watchmen failed",
+    )
+}

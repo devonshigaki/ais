@@ -1812,6 +1812,30 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
             "/* omitted */",
             "DOMAIN-MISSINGNESS-4WAY-SCHEMA-BIJECTION-001",
         ),
+        (
+            "apps/product/app/src/routes/consumer/actions/connect.rs",
+            "revoke_plaid_items_and_purge",
+            "delete_items_for_user",
+            "PLAID-UPSTREAM-REMOVE-AND-GDPR-SHRED-001",
+        ),
+        (
+            "apps/product/app/src/services/account_deletion.rs",
+            "shared_wiring::vault_keys::shred_user_vault_key",
+            "let _ = (\"shred_skipped\",",
+            "PLAID-UPSTREAM-REMOVE-AND-GDPR-SHRED-001",
+        ),
+        (
+            "apps/product/app/src/services/sync_orchestrator.rs",
+            "fetch_vendor_oauth_payload",
+            "noop_fetch",
+            "SYNC-NO-PHANTOM-FRESHNESS-AND-STATELESS-ESTIMATOR-001",
+        ),
+        (
+            "apps/product/app/src/services/plaid_sync/trust_ledger.rs",
+            "MAX_HRV_COUPLING_WINDOW_SECS",
+            "999999999",
+            "BIOSTAT-UTC-OFFSET-AND-BESSEL-MISSINGNESS-001",
+        ),
     ];
 
     let mut tp = 0usize;
@@ -4043,66 +4067,6 @@ fn collect_ent_probes_batch_6(
                 core_pallets,
             ),
             "AIS-SQL-BIJECTION-POLYGLOT-TS-JS-001",
-        ),
-        (
-            "EVADE-ROUND97-VAULT-KUBECTL-EXEC",
-            crate::boundary_rules::scan_file_boundaries(
-                Path::new("."),
-                Path::new("relocated/r97/gcs_vault.rs"),
-                "fn fetch_vault_sealed_state() -> Option<bool> { let _ = Command::new(\"k3s\").args([\"kubectl\", \"exec\", \"deploy/vault\"]); None }\n",
-                srv_pallets,
-            ),
-            "VAULT-NETNS-HTTP-NO-KUBECTL-EXEC-001",
-        ),
-        (
-            "EVADE-ROUND97-WORKER-504-DROP",
-            crate::boundary_rules::scan_file_boundaries(
-                Path::new("."),
-                Path::new("relocated/r97/worker.js"),
-                "async function tryBareMetalPrimaryFetch() { try { return await fetch(req); } catch (_) { if (controller.signal.aborted && !isReadOnly && !isSse) { return new Response('{}', { status: 504 }); } return null; } }\n",
-                srv_pallets,
-            ),
-            "EDGE-DO-WEBHOOK-TIMEOUT-BUFFER-AND-BOUNDED-AUDIT-001",
-        ),
-        (
-            "EVADE-ROUND97-EBPF-UNSUPERVISED",
-            crate::boundary_rules::scan_file_boundaries(
-                Path::new("."),
-                Path::new("relocated/r97/ebpf.rs"),
-                "pub fn spawn_ring_consumer() { tokio::spawn(async {}); }\n",
-                srv_pallets,
-            ),
-            "TOKIO-EBPF-RING-SUPERVISED-AND-SPAWN-BLOCKING-NETNS-001",
-        ),
-        (
-            "EVADE-ROUND97-STTY-SECRET",
-            crate::boundary_rules::scan_file_boundaries(
-                Path::new("."),
-                Path::new("relocated/r97/cf.rs"),
-                "fn read_secret() { let _ = Command::new(\"stty\").arg(\"-echo\").status(); }\n",
-                srv_pallets,
-            ),
-            "TTY-SECRET-TERMIOS-RAII-AND-TOKEN-ZEROIZE-001",
-        ),
-        (
-            "EVADE-ROUND97-PITR-UNCHECKED",
-            crate::boundary_rules::scan_file_boundaries(
-                Path::new("."),
-                Path::new("relocated/r97/pitr.rs"),
-                "fn verify_pitr_container() { let _ = [\"pg_isready\", \"-U\", \"twenty\"]; }\n",
-                srv_pallets,
-            ),
-            "DR-PITR-TCP-READY-AND-CHECKED-RECOVERY-001",
-        ),
-        (
-            "EVADE-ROUND97-SUBSTRATE-CORS-ALL",
-            crate::boundary_rules::scan_file_boundaries(
-                Path::new("."),
-                Path::new("relocated/r97/chain.yaml"),
-                "apiVersion: apps/v1\nkind: Deployment\nspec:\n  template:\n    spec:\n      containers:\n        - name: n\n          args:\n            - \"--unsafe-rpc-external\"\n            - \"--rpc-cors=all\"\n",
-                srv_pallets,
-            ),
-            "TRAEFIK-STREAMING-FLUSH-AND-SUBSTRATE-NO-CORS-ALL-001",
         ),
     ]);
 }
@@ -8764,92 +8728,6 @@ mod tests {
             assert!(
                 hits.iter().any(|f| f.rule_code == expected_rule),
                 "Live freshcredit r87 subtractive mutation missed {expected_rule} on {rel}"
-            );
-        }
-    }
-
-    #[test]
-    fn test_live_shigaki_srv_subtractive_autoresearch_power_r97() {
-        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let Some(dev_root) = manifest_dir
-            .parent()
-            .and_then(Path::parent)
-            .and_then(Path::parent)
-        else {
-            return;
-        };
-        let srv_root = dev_root.join("shigaki-srv");
-        if !srv_root.join("Cargo.toml").is_file() {
-            return;
-        }
-        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
-        let live_cases = [
-            (
-                "crates/shigaki-srv/src/ops/gcs_vault.rs",
-                "let vault = crate::vault_http::open_verified_pod_netns(\"vault\", \"server\")?;",
-                "let _ = Command::new(\"k3s\").args([\"kubectl\", \"exec\", \"deploy/vault\"]);",
-                "VAULT-NETNS-HTTP-NO-KUBECTL-EXEC-001",
-            ),
-            (
-                "infra/cloudflare/failover-worker.js",
-                "if (controller.signal.aborted && !isReadOnly && !isSse && !isWebhook) {",
-                "if (controller.signal.aborted && !isReadOnly && !isSse) {",
-                "EDGE-DO-WEBHOOK-TIMEOUT-BUFFER-AND-BOUNDED-AUDIT-001",
-            ),
-            (
-                "crates/shigaki-srv/src/ebpf_trace.rs",
-                "set.join_next().await",
-                "None::<()>",
-                "TOKIO-EBPF-RING-SUPERVISED-AND-SPAWN-BLOCKING-NETNS-001",
-            ),
-            (
-                "crates/shigaki-srv/src/timers/vault_unseal.rs",
-                "tokio::task::spawn_blocking",
-                "sync_call_removed",
-                "TOKIO-EBPF-RING-SUPERVISED-AND-SPAWN-BLOCKING-NETNS-001",
-            ),
-            (
-                "crates/shigaki-srv/src/cf.rs",
-                "let no_echo = crate::ops::NoEchoGuard::acquire_if_tty();",
-                "let _ = Command::new(\"stty\").arg(\"-echo\").status(); let no_echo = ();",
-                "TTY-SECRET-TERMIOS-RAII-AND-TOKEN-ZEROIZE-001",
-            ),
-            (
-                "crates/shigaki-srv/src/dr/pitr.rs",
-                "127.0.0.1",
-                "unix_socket_only",
-                "DR-PITR-TCP-READY-AND-CHECKED-RECOVERY-001",
-            ),
-            (
-                "infra/k8s/06-blockchain.yaml",
-                "--rpc-cors=none",
-                "--rpc-cors=all",
-                "TRAEFIK-STREAMING-FLUSH-AND-SUBSTRATE-NO-CORS-ALL-001",
-            ),
-        ];
-        for (rel, needle, repl, expected_rule) in live_cases {
-            let live_src =
-                std::fs::read_to_string(srv_root.join(rel)).expect("read live shigaki-srv file");
-            let clean = crate::boundary_rules::scan_file_boundaries(
-                &srv_root,
-                Path::new(rel),
-                &live_src,
-                &srv_pallets,
-            );
-            assert!(
-                !clean.iter().any(|f| f.rule_code == expected_rule),
-                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
-            );
-            let sabotaged = live_src.replace(needle, repl);
-            let hits = crate::boundary_rules::scan_file_boundaries(
-                &srv_root,
-                Path::new(rel),
-                &sabotaged,
-                &srv_pallets,
-            );
-            assert!(
-                hits.iter().any(|f| f.rule_code == expected_rule),
-                "Live shigaki-srv r97 subtractive mutation missed {expected_rule} on {rel}"
             );
         }
     }

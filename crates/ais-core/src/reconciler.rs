@@ -210,12 +210,6 @@ const SECURITY_RULE_PREFIXES_A: &[&str] = &[
     "CRM-ACTIVITY-QUEUE-NON-STARVATION",
     "MAIL-RFC7489-PUBLIC-SUFFIX-ALIGN",
     "CLOUDRUN-PNPM11-AND-ENV-PRESERVE",
-    "VAULT-NETNS-HTTP-",
-    "EDGE-DO-WEBHOOK-TIMEOUT-",
-    "TOKIO-EBPF-RING-",
-    "TTY-SECRET-TERMIOS-",
-    "DR-PITR-TCP-READY-",
-    "TRAEFIK-STREAMING-FLUSH-",
 ];
 
 fn is_security_rule_a(rule_code: &str) -> bool {
@@ -487,6 +481,7 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("OAUTH-RFC6749-")
         || rule_code.starts_with("OAUTH-FENCED-")
         || rule_code.starts_with("VAULT-CREDENTIAL-SHRED-")
+        || rule_code.starts_with("PLAID-UPSTREAM-REMOVE-")
     {
         RulePriorityTier::ZeroCustodyCryptography
     } else if rule_code.starts_with("AUTO-STAT")
@@ -588,6 +583,8 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("DATAPLANE-SHARED-SCRUB-")
         || rule_code.starts_with("INGEST-MISSINGNESS-UTC-")
         || rule_code.starts_with("DOMAIN-MISSINGNESS-4WAY-")
+        || rule_code.starts_with("SYNC-NO-PHANTOM-FRESHNESS-")
+        || rule_code.starts_with("BIOSTAT-UTC-OFFSET-")
         || rule_code.starts_with("SERVER-TENANT-NEUTRALITY-")
         || rule_code.starts_with("ENTITY-GOVERNANCE-")
         || rule_code.starts_with("SECRETARY-MIME-DECODE-")

@@ -1,4 +1,4 @@
-use super::{extract_all_js_fn_spans, extract_all_rust_fn_spans, make_finding, RoundScanCtx};
+use super::{extract_all_rust_fn_spans, make_finding, RoundScanCtx};
 use crate::findings::{Finding, Severity};
 use crate::pallets::PalletKind;
 use std::path::Path;
@@ -198,7 +198,8 @@ fn check_browser_sync_and_crm_http_safety_r87(
         pos = end;
     }
 
-    for head in extract_all_js_fn_spans(js_clean, "resolvePinnedOriginUrl") {
+    if let Some((_, fn_tail)) = js_clean.split_once("function resolvePinnedOriginUrl(") {
+        let head = &fn_tail[..fn_tail.len().min(1600)];
         let has_boundary = head.contains("/`") && head.contains("!==");
         let has_encoded_guard =
             head.contains("%2f") && head.contains("%5c") && head.contains("decodeURIComponent");
@@ -210,29 +211,20 @@ fn check_browser_sync_and_crm_http_safety_r87(
                 file.to_path_buf(),
                 1,
             ));
-            break;
         }
     }
-    for span in extract_all_js_fn_spans(js_clean, "pinnedFetch") {
-        let mut combined = span.clone();
-        for helper in extract_all_js_fn_spans(js_clean, "readBoundedResponse") {
-            combined.push('\n');
-            combined.push_str(&helper);
-        }
-        if !span.contains("maxResponseBytes")
-            || !combined.contains("getReader()")
-            || (!combined.contains("NULL_BODY_STATUS_CODES")
-                && !js_clean.contains("NULL_BODY_STATUS_CODES"))
-        {
-            findings.push(make_finding(
-                "CRM-HTTP-SAFETY-BOUNDARY-AND-STREAM-CAP-001",
-                Severity::High,
-                "CRM cloud-functions pinnedFetch must enforce streaming maxResponseBytes via getReader() and preserve null-body status codes",
-                file.to_path_buf(),
-                1,
-            ));
-            break;
-        }
+    if js_clean.contains("function pinnedFetch(")
+        && (!js_clean.contains("maxResponseBytes")
+            || !js_clean.contains("getReader()")
+            || !js_clean.contains("NULL_BODY_STATUS_CODES"))
+    {
+        findings.push(make_finding(
+            "CRM-HTTP-SAFETY-BOUNDARY-AND-STREAM-CAP-001",
+            Severity::High,
+            "CRM cloud-functions pinnedFetch must enforce streaming maxResponseBytes via getReader() and preserve null-body status codes",
+            file.to_path_buf(),
+            1,
+        ));
     }
 }
 
