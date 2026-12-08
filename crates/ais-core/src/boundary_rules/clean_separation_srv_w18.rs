@@ -113,8 +113,14 @@ fn check_secret_file_reads_w18(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mu
             }
         }
     }
+    let reader_spans = extract_all_rust_fn_spans(prod, None, "read_secret_reader_zeroizing");
     for span in extract_all_rust_fn_spans(prod, None, "read_secret_file_zeroizing") {
-        if !span.contains("with_capacity") || !span.contains("trim_zeroizing_in_place") {
+        let mut combined = span.clone();
+        for rs in &reader_spans {
+            combined.push('\n');
+            combined.push_str(rs);
+        }
+        if !combined.contains("with_capacity") || !combined.contains("trim_zeroizing_in_place") {
             findings.push(make_finding(
                 "SECRET-FILE-PREALLOC-ZEROIZING-AND-TRANSIT-TAKE-001",
                 Severity::High,
