@@ -2,6 +2,10 @@
 mod clean_separation_r10;
 #[path = "clean_separation_r100.rs"]
 mod clean_separation_r100;
+#[path = "clean_separation_r101.rs"]
+mod clean_separation_r101;
+#[path = "clean_separation_r102.rs"]
+mod clean_separation_r102;
 #[path = "clean_separation_r13.rs"]
 mod clean_separation_r13;
 #[path = "clean_separation_r14.rs"]
@@ -421,6 +425,8 @@ pub(super) fn check_all(
         clean_separation_r98::check_round98_rules(&ctx, findings);
         clean_separation_r99::check_round99_rules(&ctx, findings);
         clean_separation_r100::check_round100_rules(&ctx, findings);
+        clean_separation_r101::check_round101_rules(&ctx, findings);
+        clean_separation_r102::check_round102_rules(&ctx, findings);
         clean_separation_srv_w18::check_srv_w18_rules(&ctx, findings);
     }
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
@@ -2332,6 +2338,122 @@ pub(super) fn extract_all_rust_fn_spans(
             &mut out,
         );
         out
+    })
+}
+
+fn collect_all_rust_fn_bodies(
+    node: tree_sitter::Node<'_>,
+    bytes: &[u8],
+    out: &mut std::collections::HashMap<String, Vec<String>>,
+) {
+    if node.kind() == "function_item" {
+        if let (Some(name_node), Ok(txt)) =
+            (node.child_by_field_name("name"), node.utf8_text(bytes))
+        {
+            if let Ok(name) = name_node.utf8_text(bytes) {
+                out.entry(name.to_string())
+                    .or_default()
+                    .push(txt.to_string());
+            }
+        }
+    }
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        collect_all_rust_fn_bodies(child, bytes, out);
+    }
+}
+
+fn collect_rust_callee_idents(
+    node: tree_sitter::Node<'_>,
+    bytes: &[u8],
+    out: &mut BTreeSet<String>,
+) {
+    if node.kind() == "call_expression" {
+        if let Some(func) = node.child_by_field_name("function") {
+            let ident_node = if func.kind() == "scoped_identifier" {
+                func.child_by_field_name("name").unwrap_or(func)
+            } else if func.kind() == "field_expression" {
+                func.child_by_field_name("field").unwrap_or(func)
+            } else {
+                func
+            };
+            if let Ok(name) = ident_node.utf8_text(bytes) {
+                let clean = name.trim();
+                if !clean.is_empty() && clean.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+                {
+                    out.insert(clean.to_string());
+                }
+            }
+        }
+    }
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        collect_rust_callee_idents(child, bytes, out);
+    }
+}
+
+fn append_1hop_callee_bodies(
+    parser: &mut tree_sitter::Parser,
+    target_fn_name: &str,
+    span: &str,
+    all_fns: &std::collections::HashMap<String, Vec<String>>,
+) -> String {
+    let Some(span_tree) = parser.parse(span, None) else {
+        return span.to_string();
+    };
+    let mut callees = BTreeSet::new();
+    collect_rust_callee_idents(span_tree.root_node(), span.as_bytes(), &mut callees);
+    let mut combined = String::from(span);
+    for callee in callees {
+        if callee == target_fn_name {
+            continue;
+        }
+        if let Some(bodies) = all_fns.get(&callee) {
+            for b in bodies {
+                combined.push('\n');
+                combined.push_str(b);
+            }
+        }
+    }
+    combined
+}
+
+/// Extract target Rust function spans augmented with 1-hop intra-file helper callee bodies.
+/// Preserves NASA P10 helper extraction compatibility while closing `SplitHandlerAcrossHelper` evasions.
+pub(super) fn extract_all_rust_fn_spans_with_1hop_helpers(
+    prod: &str,
+    impl_type: Option<&str>,
+    fn_name: &str,
+) -> Vec<String> {
+    let base_spans = extract_all_rust_fn_spans(prod, impl_type, fn_name);
+    if base_spans.is_empty() {
+        return base_spans;
+    }
+    thread_local! {
+        static HELPER_PARSER: std::cell::RefCell<Option<tree_sitter::Parser>> =
+            const { std::cell::RefCell::new(None) };
+    }
+    HELPER_PARSER.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        if slot.is_none() {
+            let mut p = tree_sitter::Parser::new();
+            if p.set_language(&tree_sitter_rust::language()).is_err() {
+                return base_spans;
+            }
+            *slot = Some(p);
+        }
+        let Some(parser) = slot.as_mut() else {
+            return base_spans;
+        };
+        let Some(tree) = parser.parse(prod, None) else {
+            return base_spans;
+        };
+        let mut all_fns = std::collections::HashMap::new();
+        collect_all_rust_fn_bodies(tree.root_node(), prod.as_bytes(), &mut all_fns);
+        base_spans
+            .into_iter()
+            .map(|span| append_1hop_callee_bodies(parser, fn_name, &span, &all_fns))
+            .collect()
     })
 }
 

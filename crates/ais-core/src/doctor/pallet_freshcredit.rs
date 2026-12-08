@@ -1212,3 +1212,96 @@ pub(super) fn check_dtc_fc_025(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-97 FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_026(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let wh_rel = ["apps/", "product/app/src/routes/webhooks/plaid.rs"].concat();
+    if !ws.join(&wh_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-026",
+            "[freshcredit] Plaid Webhook JWT Dedup/Lease, GDPR Closure & Observed-Modality Biostat Watchman",
+            "Verifies Round-99 Plaid JWT delivery dedup & revocation/lease, GDPR staged_oauth/settings_delete closure, and observed-modality/EB/UTC biostats",
+            true,
+            "Round-99 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "Round-99 FreshCredit invariant missing",
+        );
+    }
+    let kyc_app_rel = ["apps/", "product/app/src/routes/kyc/handlers/webhook.rs"].concat();
+    let kyc_api_rel = ["apps/", "product/api/src/routes/kyc/handlers/core.rs"].concat();
+    let sync_rel = ["apps/", "product/app/src/services/plaid_sync.rs"].concat();
+    let sf_rel = ["apps/", "product/app/src/services/settlement_flywheel.rs"].concat();
+    let del_rel = ["apps/", "product/app/src/services/account_deletion.rs"].concat();
+    let set_rel = [
+        "apps/",
+        "product/app/src/routes/consumer/actions/settings.rs",
+    ]
+    .concat();
+    let snap_rel = [
+        "apps/",
+        "product/app/src/services/report_persistence/snapshot.rs",
+    ]
+    .concat();
+    let tl_rel = [
+        "apps/",
+        "product/app/src/services/plaid_sync/trust_ledger.rs",
+    ]
+    .concat();
+    let checks_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                &wh_rel,
+                &[
+                    "derive_plaid_delivery_id",
+                    "USER_PERMISSION_REVOKED",
+                    "USER_ACCOUNT_REVOKED",
+                    "PENDING_DISCONNECT",
+                ],
+            ),
+            (&kyc_app_rel, &["derive_plaid_delivery_id"]),
+            (
+                &kyc_api_rel,
+                &["derive_api_kyc_delivery_id", "store_webhook_event"],
+            ),
+            (
+                &sync_rel,
+                &["acquire_plaid_sync_lease", "release_fenced_lease"],
+            ),
+            (
+                &sf_rel,
+                &["encrypt_vault_credential_token", "is_user_vault_shredded"],
+            ),
+            (
+                &del_rel,
+                &[
+                    "staged_oauth_payloads",
+                    "account_encryption_keys",
+                    "connection_sync_state",
+                    "generated_reports",
+                    "report_shares",
+                    "execute_full_account_deletion",
+                ],
+            ),
+            (&set_rel, &["execute_full_account_deletion"]),
+            (
+                &snap_rel,
+                &["compute_snapshot_for_user_observed", "to_shrunk_baseline"],
+            ),
+            (
+                &tl_rel,
+                &["utc_bounds_for_event", "select_causal_post_glucose"],
+            ),
+        ],
+    );
+    let no_stale =
+        std::fs::read_to_string(ws.join(&set_rel)).is_ok_and(|s| !s.contains("coming_soon=delete"));
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-026",
+        "[freshcredit] Plaid Webhook JWT Dedup/Lease, GDPR Closure & Observed-Modality Biostat Watchman",
+        "Verifies Round-99 Plaid JWT delivery dedup & revocation/lease, GDPR staged_oauth/settings_delete closure, and observed-modality/EB/UTC biostats",
+        checks_ok && no_stale,
+        "Round-99 Plaid JWT dedup/revocation/lease, GDPR erasure closure & observed-modality/EB/UTC biostats verified",
+        "One or more Round-99 FreshCredit invariants missing",
+    )
+}

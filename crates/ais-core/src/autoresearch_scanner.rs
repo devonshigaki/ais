@@ -1836,6 +1836,24 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
             "999999999",
             "BIOSTAT-UTC-OFFSET-AND-BESSEL-MISSINGNESS-001",
         ),
+        (
+            "apps/product/app/src/routes/webhooks/plaid.rs",
+            "derive_plaid_delivery_id(jwt_hdr, &fallback_id)",
+            "fallback_id.clone()",
+            "PLAID-WEBHOOK-JWT-DEDUP-AND-REVOCATION-001",
+        ),
+        (
+            "apps/product/app/src/services/settlement_flywheel.rs",
+            "shared_wiring::vault_keys::encrypt_vault_credential_token",
+            "encryption::encrypt_pii_to_string_with_entity_aad",
+            "GDPR-CRYPTO-ERASURE-CLOSURE-001",
+        ),
+        (
+            "apps/product/app/src/services/report_persistence/snapshot.rs",
+            "compute_snapshot_for_user_observed",
+            "PhysioWindow::population_neutral(); let _ = compute_snapshot_for_user_with_obs",
+            "BIOSTAT-OBSERVED-MODALITY-AND-UTC-HORIZON-001",
+        ),
     ];
 
     let mut tp = 0usize;

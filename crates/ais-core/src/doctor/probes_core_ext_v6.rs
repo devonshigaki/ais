@@ -1274,3 +1274,99 @@ pub(crate) fn check_dtc_170_v100_anchor_nomt_proxy_ip_twenty_active_and_kswapd(
         "One or more AIS v10.0 watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_171_v101_1hop_helper_plaid_webhook_gdpr_closure_and_biostat(
+) -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let pass = probe_catches(
+        "unseen/plaid_wh99.rs",
+        "async fn handle_plaid_webhook() { store_plaid_webhook_event(s, t, &id, &d).await; }\n",
+        &fc_pallets,
+        "PLAID-WEBHOOK-JWT-DEDUP-AND-REVOCATION-001",
+    ) && probe_catches(
+        "unseen/plaid_item99.rs",
+        "fn spawn_plaid_webhook_action() { spawn_item_helper(); }\nfn spawn_item_helper() { let _ = \"ERROR\"; }\n",
+        &fc_pallets,
+        "PLAID-WEBHOOK-JWT-DEDUP-AND-REVOCATION-001",
+    ) && probe_catches(
+        "unseen/gdpr_stage99.rs",
+        "async fn store_oauth_payload() { encrypt_pii_to_string_with_entity_aad(p, u, s); }\n",
+        &fc_pallets,
+        "GDPR-CRYPTO-ERASURE-CLOSURE-001",
+    ) && probe_catches(
+        "unseen/settings_del99.rs",
+        "pub async fn settings_delete() -> Redirect { Redirect::to(\"/consumer/settings?coming_soon=delete\") }\n",
+        &fc_pallets,
+        "GDPR-CRYPTO-ERASURE-CLOSURE-001",
+    ) && probe_catches(
+        "unseen/biostat99.rs",
+        "async fn build_gtt_snapshot_bundle() { let _ = PhysioWindow::population_neutral(); }\n",
+        &fc_pallets,
+        "BIOSTAT-OBSERVED-MODALITY-AND-UTC-HORIZON-001",
+    ) && [
+        "PLAID-WEBHOOK-JWT-DEDUP-AND-REVOCATION-001",
+        "GDPR-CRYPTO-ERASURE-CLOSURE-001",
+        "BIOSTAT-OBSERVED-MODALITY-AND-UTC-HORIZON-001",
+    ]
+    .into_iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-171",
+        "AIS v10.1 1-Hop Helper Folding, Plaid Webhook JWT/Revocation, GDPR Erasure Closure & Observed-Modality Biostat Watchman",
+        "Asserts Round-101 1-hop intra-file helper folding and path-blind Plaid webhook JWT dedup/revocation, GDPR crypto erasure closure, and observed-modality/UTC rules",
+        pass,
+        "AIS v10.1 1-hop helper resolution, Plaid webhook JWT/revocation, GDPR closure & observed-modality biostat watchmen verified",
+        "One or more AIS v10.1 watchmen failed",
+    )
+}
+
+pub(crate) fn check_dtc_172_v102_protocol_parity_k8s_least_priv_proxy_wg_and_crm_404(
+) -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let pass = probe_catches(
+        "unseen/Cargo.toml",
+        "blockchain-client = { git = \"https://github.com/FreshCredit/fresh-protocol\", tag = \"v0.1.3\" }\n",
+        &fc_pallets,
+        "PROTOCOL-NO-SYMLINK-CYCLE-AND-TAG-PARITY-001",
+    ) && probe_catches(
+        "infra/k8s/06-blockchain.yaml",
+        "kind: Deployment\nmetadata:\n  name: freshcredit-blockchain-explorer\nspec:\n  template:\n    spec:\n      containers:\n        - name: explorer\n          envFrom:\n            - secretRef:\n                name: core-secrets\n",
+        &srv_pallets,
+        "K8S-EXPLORER-LEAST-PRIVILEGE-AND-NOMT-KEY-REQUIRED-001",
+    ) && probe_catches(
+        "infra/k8s/05-core.yaml",
+        "kind: Deployment\nmetadata:\n  name: freshcredit-web\nspec:\n  template:\n    spec:\n      containers:\n        - name: web\n          env:\n            - name: TRUSTED_PROXY_CIDRS\n              value: \"10.42.0.0/16\"\n",
+        &srv_pallets,
+        "PROXY-CIDR-WEB-API-AND-WG-BIJECTION-001",
+    ) && probe_catches(
+        "unseen/sec102.rs",
+        "pub async fn flush_staged_crm_activities() { if is_patch { store.defer_or_fail_crm_activity(); } }\n",
+        &ag_pallets,
+        "CRM-TASK-404-SELF-HEAL-AND-SLUG-AUTORESOLVE-001",
+    ) && probe_catches(
+        "unseen/mail102.rs",
+        "fn is_unthreaded_external_fake_reply() { let has_reply_pfx = true; }\n",
+        &ag_pallets,
+        "MAIL-DRIP-RECIPIENT-GUARD-AND-AI-NOTE-SANITIZE-001",
+    ) && [
+        "PROTOCOL-NO-SYMLINK-CYCLE-AND-TAG-PARITY-001",
+        "K8S-EXPLORER-LEAST-PRIVILEGE-AND-NOMT-KEY-REQUIRED-001",
+        "PROXY-CIDR-WEB-API-AND-WG-BIJECTION-001",
+        "CRM-TASK-404-SELF-HEAL-AND-SLUG-AUTORESOLVE-001",
+        "MAIL-DRIP-RECIPIENT-GUARD-AND-AI-NOTE-SANITIZE-001",
+    ]
+    .into_iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-172",
+        "AIS v10.2 Protocol Tag Parity, Explorer Least-Privilege, Web/WG Proxy CIDR, CRM 404 Self-Heal & Mail Drip/AI Grounding Watchman",
+        "Asserts all 5 Round-102 protocol parity, K8s Secret least-privilege, Web+WG proxy CIDR, CRM 404 self-heal & mail drip/AI echo sanitization rules",
+        pass,
+        "AIS v10.2 protocol parity, explorer least-privilege, web/WG proxy CIDR, CRM 404 self-heal & mail drip/AI grounding watchmen verified",
+        "One or more AIS v10.2 watchmen failed",
+    )
+}
