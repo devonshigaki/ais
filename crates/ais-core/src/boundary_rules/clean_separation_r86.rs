@@ -1,4 +1,4 @@
-use super::{extract_all_rust_fn_spans, make_finding, RoundScanCtx};
+use super::{extract_all_js_fn_spans, extract_all_rust_fn_spans, make_finding, RoundScanCtx};
 use crate::findings::{Finding, Severity};
 use crate::pallets::PalletKind;
 
@@ -65,18 +65,15 @@ fn check_srv_js_r86(ctx: &RoundScanCtx<'_>, js_clean: &str, findings: &mut Vec<F
         let has_sse_helper = js_clean.contains("function isSseEventStreamRequest")
             && js_clean.contains("text/event-stream")
             && js_clean.contains("ORIGIN_SSE_HEADER_TIMEOUT_MS");
-        let primary_ok = js_clean
-            .split_once("tryBareMetalPrimaryFetch(")
-            .is_some_and(|(_, tail)| {
-                let win = &tail[..tail.len().min(2200)];
-                win.contains("isSseEventStreamRequest") && win.contains("no-transform")
-            });
-        let entity_ok = js_clean
-            .split_once("handleIndependentEntityFetch(")
-            .is_none_or(|(_, tail)| {
-                let win = &tail[..tail.len().min(1800)];
-                win.contains("isSseEventStreamRequest") && win.contains("no-transform")
-            });
+        let primary_spans = extract_all_js_fn_spans(js_clean, "tryBareMetalPrimaryFetch");
+        let primary_ok = !primary_spans.is_empty()
+            && primary_spans
+                .iter()
+                .all(|win| win.contains("isSseEventStreamRequest") && win.contains("no-transform"));
+        let entity_spans = extract_all_js_fn_spans(js_clean, "handleIndependentEntityFetch");
+        let entity_ok = entity_spans
+            .iter()
+            .all(|win| win.contains("isSseEventStreamRequest") && win.contains("no-transform"));
         if !has_sse_helper || !primary_ok || !entity_ok {
             findings.push(make_finding(
                 "EDGE-WORKER-SSE-STREAM-DEADLINE-001",
@@ -88,45 +85,51 @@ fn check_srv_js_r86(ctx: &RoundScanCtx<'_>, js_clean: &str, findings: &mut Vec<F
         }
     }
 }
-fn extract_yaml_router_block(raw: &str, router_key: &str) -> Option<String> {
-    let pos = raw.find(router_key)?;
-    let block: String = raw[pos..]
-        .lines()
-        .enumerate()
-        .take_while(|(i, line)| *i == 0 || line.trim().is_empty() || line.starts_with("      "))
-        .map(|(_, l)| l)
-        .collect::<Vec<_>>()
-        .join("\n");
-    Some(block)
-}
 
 fn check_srv_yaml_r86(ctx: &RoundScanCtx<'_>, raw: &str, findings: &mut Vec<Finding>) {
     let crm_routers = [
-        "crm-http:",
-        "crm-https:",
-        "crm-org-http:",
-        "crm-org-https:",
-        "crm-xyz-http:",
-        "crm-xyz-https:",
-        "crm-zaplit-http:",
-        "crm-zaplit-https:",
-        "crm-tism-http:",
-        "crm-tism-https:",
+        "crm-http",
+        "crm-https",
+        "crm-org-http",
+        "crm-org-https",
+        "crm-xyz-http",
+        "crm-xyz-https",
+        "crm-zaplit-http",
+        "crm-zaplit-https",
+        "crm-tism-http",
+        "crm-tism-https",
     ];
-    for router in crm_routers {
-        if let Some(block) = extract_yaml_router_block(raw, router) {
-            if block.contains("\"edge-limits\"")
-                || block.contains("\"edge-buffering\"")
-                || block.contains("\"edge-upload-buffering\"")
-            {
-                findings.push(make_finding(
-                    "TRAEFIK-SSE-NO-OXY-RESPONSE-BUFFER-001",
-                    Severity::Critical,
-                    format!("Traefik CRM router `{router}` must use unbuffered streaming middleware (never oxy/buffer edge-limits/edge-buffering which deadlocks graphql-sse)"),
-                    ctx.file.to_path_buf(),
-                    1,
-                ));
-                break;
+    if let Ok(doc) = serde_yaml::from_str::<serde_yaml::Value>(raw) {
+        if let Some(routers) = doc
+            .get("http")
+            .and_then(|h| h.get("routers"))
+            .or_else(|| doc.get("routers"))
+            .and_then(|r| r.as_mapping())
+        {
+            for router in crm_routers {
+                let key = serde_yaml::Value::String(router.to_string());
+                if let Some(mws) = routers
+                    .get(&key)
+                    .and_then(|cfg| cfg.get("middlewares"))
+                    .and_then(|m| m.as_sequence())
+                {
+                    let has_oxy_buf = mws.iter().any(|v| {
+                        matches!(
+                            v.as_str(),
+                            Some("edge-limits" | "edge-buffering" | "edge-upload-buffering")
+                        )
+                    });
+                    if has_oxy_buf {
+                        findings.push(make_finding(
+                            "TRAEFIK-SSE-NO-OXY-RESPONSE-BUFFER-001",
+                            Severity::Critical,
+                            format!("Traefik CRM router `{router}:` must use unbuffered streaming middleware (never oxy/buffer edge-limits/edge-buffering which deadlocks graphql-sse)"),
+                            ctx.file.to_path_buf(),
+                            1,
+                        ));
+                        break;
+                    }
+                }
             }
         }
     }

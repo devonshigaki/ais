@@ -168,6 +168,8 @@ mod clean_separation_r94;
 mod clean_separation_r95;
 #[path = "clean_separation_r96.rs"]
 mod clean_separation_r96;
+#[path = "clean_separation_r97.rs"]
+mod clean_separation_r97;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -404,6 +406,7 @@ pub(super) fn check_all(
         clean_separation_r94::check_round94_rules(&ctx, findings);
         clean_separation_r95::check_round95_rules(&ctx, findings);
         clean_separation_r96::check_round96_rules(&ctx, findings);
+        clean_separation_r97::check_round97_rules(&ctx, findings);
     }
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
@@ -2371,6 +2374,93 @@ pub(super) fn ts_fn_bodies_calling(src: &str, is_tsx: bool, callee: &str) -> Vec
 
 pub(super) fn ts_calls_fn(src: &str, is_tsx: bool, callee: &str) -> bool {
     clean_separation_r18::ts_calls_fn(src, is_tsx, callee)
+}
+
+fn collect_js_fn_spans_in_node(
+    node: tree_sitter::Node<'_>,
+    bytes: &[u8],
+    fn_name: &str,
+    out: &mut Vec<String>,
+) {
+    let mut stack = vec![node];
+    while let Some(cur) = stack.pop() {
+        match cur.kind() {
+            "function_declaration" | "method_definition" => {
+                let matched = cur
+                    .child_by_field_name("name")
+                    .and_then(|n| n.utf8_text(bytes).ok())
+                    .is_some_and(|n| n == fn_name);
+                if matched {
+                    if let Ok(txt) = std::str::from_utf8(&bytes[cur.start_byte()..cur.end_byte()]) {
+                        out.push(txt.to_string());
+                    }
+                }
+            }
+            "variable_declarator" => {
+                let matched = cur
+                    .child_by_field_name("name")
+                    .and_then(|n| n.utf8_text(bytes).ok())
+                    .is_some_and(|n| n == fn_name);
+                let is_fn_val = cur.child_by_field_name("value").is_some_and(|v| {
+                    matches!(
+                        v.kind(),
+                        "arrow_function" | "function_expression" | "function"
+                    )
+                });
+                if matched && is_fn_val {
+                    if let Ok(txt) = std::str::from_utf8(&bytes[cur.start_byte()..cur.end_byte()]) {
+                        out.push(txt.to_string());
+                    }
+                }
+            }
+            _ => {}
+        }
+        let mut cursor = cur.walk();
+        for ch in cur.children(&mut cursor) {
+            stack.push(ch);
+        }
+    }
+}
+
+pub(super) fn extract_all_js_fn_spans(js_clean: &str, fn_name: &str) -> Vec<String> {
+    if !js_clean.contains(fn_name) {
+        return Vec::new();
+    }
+    thread_local! {
+        static JS_SPAN_PARSER: std::cell::RefCell<Option<tree_sitter::Parser>> =
+            const { std::cell::RefCell::new(None) };
+    }
+    JS_SPAN_PARSER.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        if slot.is_none() {
+            let mut p = tree_sitter::Parser::new();
+            if p.set_language(&tree_sitter_typescript::language_typescript())
+                .is_err()
+            {
+                return Vec::new();
+            }
+            *slot = Some(p);
+        }
+        let Some(parser) = slot.as_mut() else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        if let Some(tree) = parser.parse(js_clean, None) {
+            collect_js_fn_spans_in_node(tree.root_node(), js_clean.as_bytes(), fn_name, &mut out);
+        }
+        if out.is_empty() {
+            let wrapped = format!("class __AisWrap {{\n{js_clean}\n}}");
+            if let Some(tree) = parser.parse(&wrapped, None) {
+                collect_js_fn_spans_in_node(
+                    tree.root_node(),
+                    wrapped.as_bytes(),
+                    fn_name,
+                    &mut out,
+                );
+            }
+        }
+        out
+    })
 }
 
 fn check_v1_7_closedloop_outbox_auth_and_feed_rules(

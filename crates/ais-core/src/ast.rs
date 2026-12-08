@@ -362,6 +362,8 @@ pub enum NodeKind {
     Function,
     Method,
     Struct,
+    Enum,
+    Trait,
     Class,
     Import,
     CallExpression,
@@ -499,8 +501,13 @@ fn classify_rust_node(
         "struct_item" | "enum_item" | "trait_item" => {
             let name = node_name(node, content);
             let snippet = node_snippet(node, content);
+            let ast_kind = match kind {
+                "enum_item" => NodeKind::Enum,
+                "trait_item" => NodeKind::Trait,
+                _ => NodeKind::Struct,
+            };
             Some(AstNodeSummary {
-                kind: NodeKind::Struct,
+                kind: ast_kind,
                 name,
                 start_line,
                 end_line,
@@ -1318,6 +1325,8 @@ mod tests {
                 let x = 1;
             }
             pub struct UserOffer;
+            pub enum OfferState { Open }
+            pub trait OfferCheck { fn ok(&self) -> bool; }
         "#;
         let nodes = extract_named_declarations(code, SupportedLanguage::Rust);
         assert!(nodes
@@ -1326,6 +1335,12 @@ mod tests {
         assert!(nodes
             .iter()
             .any(|n| n.name.as_deref() == Some("UserOffer") && n.kind == NodeKind::Struct));
+        assert!(nodes
+            .iter()
+            .any(|n| n.name.as_deref() == Some("OfferState") && n.kind == NodeKind::Enum));
+        assert!(nodes
+            .iter()
+            .any(|n| n.name.as_deref() == Some("OfferCheck") && n.kind == NodeKind::Trait));
         assert!(nodes
             .iter()
             .any(|n| n.name.as_deref() == Some("adapters::db::LibSqlRepo")

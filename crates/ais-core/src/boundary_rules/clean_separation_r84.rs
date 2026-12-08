@@ -1,4 +1,4 @@
-use super::{extract_all_rust_fn_spans, make_finding, RoundScanCtx};
+use super::{extract_all_js_fn_spans, extract_all_rust_fn_spans, make_finding, RoundScanCtx};
 use crate::findings::{Finding, Severity};
 use crate::pallets::PalletKind;
 
@@ -14,8 +14,7 @@ pub(super) fn check_round84_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fin
 }
 
 fn check_edge_worker_r84(ctx: &RoundScanCtx<'_>, js_clean: &str, findings: &mut Vec<Finding>) {
-    if let Some((_, buf_tail)) = js_clean.split_once("handleBufferWebhook(") {
-        let body = &buf_tail[..buf_tail.len().min(1800)];
+    for body in extract_all_js_fn_spans(js_clean, "handleBufferWebhook") {
         if !body.contains("atob(bodyB64)") {
             findings.push(make_finding(
                 "EDGE-DO-WEBHOOK-INPUT-ATOB-AND-DLQ-PRUNE-001",
@@ -24,10 +23,10 @@ fn check_edge_worker_r84(ctx: &RoundScanCtx<'_>, js_clean: &str, findings: &mut 
                 ctx.file.to_path_buf(),
                 1,
             ));
+            break;
         }
     }
-    if let Some((_, alarm_tail)) = js_clean.split_once("async alarm()") {
-        let body = &alarm_tail[..alarm_tail.len().min(2200)];
+    for body in extract_all_js_fn_spans(js_clean, "alarm") {
         if !body.contains("DELETE FROM buffered_webhooks WHERE attempts >=") {
             findings.push(make_finding(
                 "EDGE-DO-WEBHOOK-INPUT-ATOB-AND-DLQ-PRUNE-001",
@@ -36,8 +35,50 @@ fn check_edge_worker_r84(ctx: &RoundScanCtx<'_>, js_clean: &str, findings: &mut 
                 ctx.file.to_path_buf(),
                 1,
             ));
+            break;
         }
     }
+}
+
+fn has_unflattened_try_join_arg(span: &str) -> bool {
+    if !span.contains("tokio::spawn(") {
+        return false;
+    }
+    let Some((_, tail)) = span.split_once("tokio::try_join!(") else {
+        return false;
+    };
+    let mut depth = 1i32;
+    let mut args = Vec::new();
+    let mut cur = String::new();
+    for ch in tail.chars() {
+        match ch {
+            '(' => {
+                depth += 1;
+                cur.push(ch);
+            }
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    if !cur.trim().is_empty() {
+                        args.push(cur.trim().to_string());
+                    }
+                    break;
+                }
+                cur.push(ch);
+            }
+            ',' if depth == 1 => {
+                if !cur.trim().is_empty() {
+                    args.push(cur.trim().to_string());
+                }
+                cur.clear();
+            }
+            _ => cur.push(ch),
+        }
+    }
+    args.iter().any(|arg| {
+        let a = arg.trim();
+        !a.is_empty() && !a.starts_with("flatten_daemon_task(")
+    })
 }
 
 fn check_rust_r84(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding>) {
@@ -45,9 +86,7 @@ fn check_rust_r84(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding
         let has_cli_fallthrough = span.contains("dispatch_daemon_cli")
             && !span.contains("Unknown")
             && !span.contains("exit(2)");
-        let has_raw_try_join_handle = span.contains("tokio::spawn(")
-            && span.contains("tokio::try_join!")
-            && !span.contains("flatten_daemon_task");
+        let has_raw_try_join_handle = has_unflattened_try_join_arg(&span);
         if has_cli_fallthrough || has_raw_try_join_handle {
             findings.push(make_finding(
                 "CLI-UNKNOWN-SUBCOMMAND-AND-TRY-JOIN-FLATTEN-001",

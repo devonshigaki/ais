@@ -695,7 +695,11 @@ fn append_symbol_nodes(
         .filter(|d| {
             matches!(
                 d.kind,
-                NodeKind::Function | NodeKind::Method | NodeKind::Struct
+                NodeKind::Function
+                    | NodeKind::Method
+                    | NodeKind::Struct
+                    | NodeKind::Enum
+                    | NodeKind::Trait
             )
         })
         .take(8);
