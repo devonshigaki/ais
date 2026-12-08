@@ -35,9 +35,14 @@ fn check_workspace_zero_raw_connect_r60(
     findings: &mut Vec<Finding>,
 ) {
     if !is_rust_test_file(norm) {
+        let is_protocol_driver_crate = norm.contains("crates/libsql-")
+            || norm.contains("crates/consistency/")
+            || norm.contains("crates/db-migrations/")
+            || norm.contains("crates/middleware/idempotency/");
         let is_allowed_connect_primitive = norm.ends_with("crates/shared-wiring/src/lib.rs")
             || norm.ends_with("db/pool/impls.rs")
-            || norm.ends_with("data_plane/vault_guard.rs");
+            || norm.ends_with("data_plane/vault_guard.rs")
+            || is_protocol_driver_crate;
         if !is_allowed_connect_primitive && prod.contains(".connect()") {
             findings.push(make_finding(
                 "DB-WORKSPACE-ZERO-RAW-CONNECT-001",

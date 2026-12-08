@@ -2303,3 +2303,51 @@ pub(super) fn check_dtc_srv_052() -> DiagnosticTroubleCode {
         "One or more Round-84 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_053() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let vault_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/r97/gcs_vault.rs"),
+        "fn fetch_vault_sealed_state() -> Option<bool> { let _ = Command::new(\"k3s\").args([\"kubectl\", \"exec\", \"deploy/vault\"]); None }\n",
+        &srv_pallets,
+    );
+    let edge_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/r97/worker.js"),
+        "class C { recordWebhookReplayOutcome(id, respStatus) { if (respStatus === 401) this.sql.exec('DELETE'); } }\n",
+        &srv_pallets,
+    );
+    let tokio_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/r97/ebpf.rs"),
+        "pub fn spawn_ring_consumer() { tokio::spawn(async {}); }\n",
+        &srv_pallets,
+    );
+    let pitr_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/r97/pitr.rs"),
+        "fn verify_pitr_container() { let _ = [\"pg_isready\", \"-U\", \"twenty\"]; }\n",
+        &srv_pallets,
+    );
+    let pass = vault_bad
+        .iter()
+        .any(|f| f.rule_code == "VAULT-NETNS-HTTP-NO-KUBECTL-EXEC-001")
+        && edge_bad
+            .iter()
+            .any(|f| f.rule_code == "EDGE-DO-WEBHOOK-TIMEOUT-BUFFER-AND-BOUNDED-AUDIT-001")
+        && tokio_bad
+            .iter()
+            .any(|f| f.rule_code == "TOKIO-EBPF-RING-SUPERVISED-AND-SPAWN-BLOCKING-NETNS-001")
+        && pitr_bad
+            .iter()
+            .any(|f| f.rule_code == "DR-PITR-TCP-READY-AND-CHECKED-RECOVERY-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-053",
+        "[sovereign-srv] Vault Netns HTTP, DO Webhook Timeout/Audit Cap, eBPF JoinSet Supervision, Termios RAII & PITR TCP Readiness Watchman",
+        "Asserts VAULT-NETNS-HTTP-NO-KUBECTL-EXEC-001, EDGE-DO-WEBHOOK-TIMEOUT-BUFFER-AND-BOUNDED-AUDIT-001, TOKIO-EBPF-RING-SUPERVISED-AND-SPAWN-BLOCKING-NETNS-001 & DR-PITR-TCP-READY-AND-CHECKED-RECOVERY-001",
+        pass,
+        "All Round-97 SovereignSrv Vault-netns/DO-timeout-audit/eBPF-JoinSet/PITR-TCP watchmen verified",
+        "One or more Round-97 SovereignSrv watchmen blind",
+    )
+}

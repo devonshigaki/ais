@@ -1180,3 +1180,97 @@ pub(crate) fn check_dtc_168_v98_crm_gc_lead_grounding_digest_sieve_and_twenty_mu
         "One or more AIS v9.8 watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_169_v99_substrate_host_mail_osv_chmod_and_kubectl_diff(
+) -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let pass = probe_catches(
+        "unseen/sec99.rs",
+        "async fn substrate_rpc_call() {}\n",
+        &ag_pallets,
+        "SUBSTRATE-RPC-CORS-NONE-PROXY-AND-HOST-HEADER-001",
+    ) && probe_catches(
+        "unseen/mail99.rs",
+        "fn classify_entity_mailboxes() { if !matches!(disp, ThreadDisposition::ColdAliasOutreach) { a.push(x); } }\n",
+        &ag_pallets,
+        "MAIL-AUDIT-ACTIVE-CONTACTS-REPLIED-ONLY-001",
+    ) && probe_catches(
+        "unseen/osv99.rs",
+        "pub async fn scan_osv_batch_with_store() { let _ = env.summary.split_once(']'); }\n",
+        &ag_pallets,
+        "OSV-DELTA-DIRECT-ID-SET-AND-SLUG-PARITY-001",
+    ) && probe_catches(
+        "unseen/arch99.rs",
+        "pub fn with_archive_dir() { let _ = create_dir_all(&dir); }\n",
+        &ag_pallets,
+        "SECRETARY-ARCHIVE-EXISTING-CHMOD-0600-001",
+    ) && probe_catches(
+        "unseen/ops99.rs",
+        "fn warn_on_static_k8s_manifest_drift() { let code = 1; }\n",
+        &srv_pallets,
+        "SRV-KUBECTL-DIFF-IGNORE-OMITEMPTY-GENERATION-001",
+    ) && [
+        "SUBSTRATE-RPC-CORS-NONE-PROXY-AND-HOST-HEADER-001",
+        "MAIL-AUDIT-ACTIVE-CONTACTS-REPLIED-ONLY-001",
+        "OSV-DELTA-DIRECT-ID-SET-AND-SLUG-PARITY-001",
+        "SECRETARY-ARCHIVE-EXISTING-CHMOD-0600-001",
+        "SRV-KUBECTL-DIFF-IGNORE-OMITEMPTY-GENERATION-001",
+    ]
+    .into_iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-169",
+        "AIS v9.9 Substrate --rpc-cors=none Proxy/Host, Mail Tautology, Direct OSV ID Delta, Archive 0600 & K8s Omitempty Diff Watchman",
+        "Asserts all 5 Round-99 path-blind Substrate proxy/Host header, mail active-contact tautology, OSV direct ID set/slug parity, archive chmod 0600 & kubectl omitempty diff rules",
+        pass,
+        "AIS v9.9 Substrate proxy/Host, mail active-contact triage, OSV direct delta/slug parity, archive 0600 & kubectl diff watchmen verified",
+        "One or more AIS v9.9 watchmen failed",
+    )
+}
+
+pub(crate) fn check_dtc_170_v100_anchor_nomt_proxy_ip_twenty_active_and_kswapd(
+) -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let proto_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let pass = probe_catches(
+        "relocated/blockchain_anchor.rs",
+        "const ANCHOR_TIMEOUT: Duration = Duration::from_secs(5);\n",
+        &fc_pallets,
+        "ANCHOR-FINALITY-TIMEOUT-AND-NOMT-NETPOL-BIJECTION-001",
+    ) && probe_catches(
+        "unseen/ip100.rs",
+        "fn trusted_proxy_hops() { let _ = TRUSTED_PROXY_IPS; }\n",
+        &proto_pallets,
+        "PROXY-RATELIMIT-CLIENT-IP-ISOLATION-001",
+    ) && probe_catches(
+        "unseen/hyg100.rs",
+        "pub async fn fetch_and_audit_crm_duplicates_with_store() { let _ = st.list_crm_index_companies(); }\n",
+        &ag_pallets,
+        "TWENTY-ACTIVE-ROW-PARITY-AND-PASS1-HYGIENE-001",
+    ) && probe_catches(
+        "unseen/ebpf100.rs",
+        "fn dispatch_ring_event() { tracing::warn!(\"MEMORY RECLAIM\"); }\n",
+        &srv_pallets,
+        "EBPF-KSWAPD-PGSTEAL-DELTA-AND-WARN-LOG-COOLDOWN-001",
+    ) && [
+        "ANCHOR-FINALITY-TIMEOUT-AND-NOMT-NETPOL-BIJECTION-001",
+        "PROXY-RATELIMIT-CLIENT-IP-ISOLATION-001",
+        "TWENTY-ACTIVE-ROW-PARITY-AND-PASS1-HYGIENE-001",
+        "EBPF-KSWAPD-PGSTEAL-DELTA-AND-WARN-LOG-COOLDOWN-001",
+    ]
+    .into_iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-170",
+        "AIS v10.0 Anchor GRANDPA Timeout & NOMT NetPol, Proxy CIDR Rate-Limit, Active Twenty Parity & eBPF pgsteal Watchman",
+        "Asserts all 4 Round-100 path-blind anchor/NOMT bijection, proxy CIDR rate-limit bucket isolation, active Twenty parity/pass-1 hygiene & eBPF pgsteal/alert cooldown rules",
+        pass,
+        "AIS v10.0 anchor/NOMT bijection, proxy CIDR rate-limit isolation, active Twenty parity/hygiene & eBPF pgsteal watchmen verified",
+        "One or more AIS v10.0 watchmen failed",
+    )
+}
