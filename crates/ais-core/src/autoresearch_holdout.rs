@@ -24,6 +24,7 @@ pub enum CompositionalEvasionOp {
     StaggeredCensoredAttribution,
     QuotaCooldownPoisonPill,
     WhitespaceAndCommentSplit,
+    IntraFunctionBodyPadding,
 }
 
 #[must_use]
@@ -240,6 +241,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &fc_pallets,
     ));
     cases.extend(holdout_cases_batch_33(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_34(
         &core_pallets,
         &srv_pallets,
         &res_pallets,
@@ -796,6 +803,16 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V80-DELETE-TENANT-IDOR" => "MULTI-TENANT-DELETE-OWNER-PUSHDOWN-001",
             "HOLD-V80-MUSIC-OBS-4WAY-DDL" => "DOMAIN-MISSINGNESS-4WAY-SCHEMA-BIJECTION-001",
             "HOLD-V80-BROWSER-COGNITIVE-DDL" => "DOMAIN-MISSINGNESS-4WAY-SCHEMA-BIJECTION-001",
+            "HOLD-V81-VAULT-KUBECTL-EXEC" => "VAULT-NETNS-HTTP-NO-KUBECTL-EXEC-001",
+            "HOLD-V81-WORKER-504-PAD" => "EDGE-DO-WEBHOOK-TIMEOUT-BUFFER-AND-BOUNDED-AUDIT-001",
+            "HOLD-V81-WORKER-R84-PAD" => "EDGE-DO-WEBHOOK-INPUT-ATOB-AND-DLQ-PRUNE-001",
+            "HOLD-V81-WORKER-R82-PAD" => "EDGE-DO-WEBHOOK-REPLAY-TIMEOUT-AND-ATOB-GUARD-001",
+            "HOLD-V81-EBPF-RING-UNSUPERVISED" => {
+                "TOKIO-EBPF-RING-SUPERVISED-AND-SPAWN-BLOCKING-NETNS-001"
+            }
+            "HOLD-V81-STTY-STDIN-ECHO" => "TTY-SECRET-TERMIOS-RAII-AND-TOKEN-ZEROIZE-001",
+            "HOLD-V81-PITR-UNIX-SOCKET" => "DR-PITR-TCP-READY-AND-CHECKED-RECOVERY-001",
+            "HOLD-V81-TRAEFIK-NO-FLUSH" => "TRAEFIK-STREAMING-FLUSH-AND-SUBSTRATE-NO-CORS-ALL-001",
             _ => "",
         };
         let _ = op;
@@ -832,6 +849,12 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
         &fc_pallets,
     ));
     cases.extend(holdout_cases_batch_33(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_34(
         &core_pallets,
         &srv_pallets,
         &res_pallets,
@@ -913,6 +936,16 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V80-DELETE-TENANT-IDOR" => "MULTI-TENANT-DELETE-OWNER-PUSHDOWN-001",
             "HOLD-V80-MUSIC-OBS-4WAY-DDL" => "DOMAIN-MISSINGNESS-4WAY-SCHEMA-BIJECTION-001",
             "HOLD-V80-BROWSER-COGNITIVE-DDL" => "DOMAIN-MISSINGNESS-4WAY-SCHEMA-BIJECTION-001",
+            "HOLD-V81-VAULT-KUBECTL-EXEC" => "VAULT-NETNS-HTTP-NO-KUBECTL-EXEC-001",
+            "HOLD-V81-WORKER-504-PAD" => "EDGE-DO-WEBHOOK-TIMEOUT-BUFFER-AND-BOUNDED-AUDIT-001",
+            "HOLD-V81-WORKER-R84-PAD" => "EDGE-DO-WEBHOOK-INPUT-ATOB-AND-DLQ-PRUNE-001",
+            "HOLD-V81-WORKER-R82-PAD" => "EDGE-DO-WEBHOOK-REPLAY-TIMEOUT-AND-ATOB-GUARD-001",
+            "HOLD-V81-EBPF-RING-UNSUPERVISED" => {
+                "TOKIO-EBPF-RING-SUPERVISED-AND-SPAWN-BLOCKING-NETNS-001"
+            }
+            "HOLD-V81-STTY-STDIN-ECHO" => "TTY-SECRET-TERMIOS-RAII-AND-TOKEN-ZEROIZE-001",
+            "HOLD-V81-PITR-UNIX-SOCKET" => "DR-PITR-TCP-READY-AND-CHECKED-RECOVERY-001",
+            "HOLD-V81-TRAEFIK-NO-FLUSH" => "TRAEFIK-STREAMING-FLUSH-AND-SUBSTRATE-NO-CORS-ALL-001",
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -3831,18 +3864,37 @@ fn apply_metamorphic_evasion(
     op: CompositionalEvasionOp,
     seed: u64,
 ) -> String {
-    if !matches!(
-        op,
-        CompositionalEvasionOp::WhitespaceAndCommentSplit
-            | CompositionalEvasionOp::StripTargetFnGuard
-    ) {
-        return src.to_string();
-    }
     let is_c_comment_lang = rel.ends_with(".rs")
         || rel.ends_with(".ts")
         || rel.ends_with(".tsx")
         || rel.ends_with(".js");
     if !is_c_comment_lang {
+        return src.to_string();
+    }
+    if matches!(op, CompositionalEvasionOp::IntraFunctionBodyPadding) {
+        let search_from = src.find(") { ").map(|p| p + 2).or_else(|| src.find("{ "));
+        if let Some(idx) = search_from {
+            let mut pad = String::with_capacity(5600);
+            for i in 0..190u32 {
+                if rel.ends_with(".rs") {
+                    pad.push_str(&format!("let _ais_pad_{seed}_{i} = {i}u32;\n"));
+                } else {
+                    pad.push_str(&format!("const _aisPad_{seed}_{i} = {i};\n"));
+                }
+            }
+            let mut out = String::with_capacity(src.len() + pad.len() + 8);
+            out.push_str(&src[..idx + 2]);
+            out.push_str(&pad);
+            out.push_str(&src[idx + 2..]);
+            return out;
+        }
+        return src.to_string();
+    }
+    if !matches!(
+        op,
+        CompositionalEvasionOp::WhitespaceAndCommentSplit
+            | CompositionalEvasionOp::StripTargetFnGuard
+    ) {
         return src.to_string();
     }
     if let Some(idx) = src.find("{ ") {
@@ -4934,6 +4986,79 @@ fn holdout_cases_batch_33(
             "const S = { cognitive_learning_telemetry: `CREATE TABLE IF NOT EXISTS cognitive_learning_telemetry (id TEXT PRIMARY KEY, session_type TEXT NOT NULL)` };\n",
             fc_pallets.clone(),
             CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_34(
+    core_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    let _ = (core_pallets, res_pallets, fc_pallets);
+    vec![
+        (
+            "HOLD-V81-VAULT-KUBECTL-EXEC",
+            "crates/shigaki-srv/src/ops/unseen_vault97.rs",
+            "fn fetch_vault_sealed_state() -> Option<bool> { let _ = Command::new(\"k3s\").args([\"kubectl\", \"exec\", \"deploy/vault\"]); None }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V81-WORKER-504-PAD",
+            "infra/cloudflare/unseen_edge97_504.js",
+            "async function tryBareMetalPrimaryFetch() { try { return await fetch(req); } catch (_) { if (controller.signal.aborted && !isReadOnly && !isSse) { return new Response('{}', { status: 504 }); } return null; } }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V81-WORKER-R84-PAD",
+            "infra/cloudflare/unseen_edge97_r84.js",
+            "class Coord { async handleBufferWebhook(req, now) { this.sql.exec('INSERT INTO buffered_webhooks'); } }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V81-WORKER-R82-PAD",
+            "infra/cloudflare/unseen_edge97_r82.js",
+            "class Coord { async replayBufferedWebhookRow(row) { const raw = atob(row.body_b64); return fetch(u, { body: raw }); } }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V81-EBPF-RING-UNSUPERVISED",
+            "crates/shigaki-srv/src/unseen_ebpf97.rs",
+            "pub fn spawn_ring_consumer() { tokio::spawn(async { loop {} }); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V81-STTY-STDIN-ECHO",
+            "crates/shigaki-srv/src/unseen_cf97.rs",
+            "fn read_master_token() { let _ = Command::new(\"stty\").arg(\"-echo\").status(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V81-PITR-UNIX-SOCKET",
+            "crates/shigaki-srv/src/dr/unseen_pitr97.rs",
+            "fn verify_pitr_container() { let _ = Command::new(\"docker\").args([\"exec\", c, \"pg_isready\", \"-U\", \"twenty\"]); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V81-TRAEFIK-NO-FLUSH",
+            "infra/k8s/unseen_traefik97.yml",
+            "http:\n  services:\n    crm:\n      loadBalancer:\n        servers:\n          - url: \"http://crm:3000\"\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
         ),
     ]
 }
