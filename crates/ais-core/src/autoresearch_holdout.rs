@@ -812,6 +812,23 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V83-BIOSTAT-UTC-OFFSET" | "HOLD-V83-BIOSTAT-BESSEL-OBS" => {
                 "BIOSTAT-UTC-OFFSET-AND-BESSEL-MISSINGNESS-001"
             }
+            "HOLD-V81-VAULT-KUBECTL-EXEC" => "VAULT-NETNS-HTTP-NO-KUBECTL-EXEC-001",
+            "HOLD-V81-WORKER-504-PAD" => "EDGE-DO-WEBHOOK-TIMEOUT-BUFFER-AND-BOUNDED-AUDIT-001",
+            "HOLD-V81-EBPF-RING-UNSUPERVISED" => {
+                "TOKIO-EBPF-RING-SUPERVISED-AND-SPAWN-BLOCKING-NETNS-001"
+            }
+            "HOLD-V81-STTY-STDIN-ECHO" => "TTY-SECRET-TERMIOS-RAII-AND-TOKEN-ZEROIZE-001",
+            "HOLD-V81-PITR-UNIX-SOCKET" => "DR-PITR-TCP-READY-AND-CHECKED-RECOVERY-001",
+            "HOLD-V81-TRAEFIK-NO-FLUSH" => "TRAEFIK-STREAMING-FLUSH-AND-SUBSTRATE-NO-CORS-ALL-001",
+            "HOLD-V84-SUBSTRATE-HOST-HDR" => "SUBSTRATE-RPC-CORS-NONE-PROXY-AND-HOST-HEADER-001",
+            "HOLD-V84-MAIL-ACTIVE-TAUTOLOGY" => "MAIL-AUDIT-ACTIVE-CONTACTS-REPLIED-ONLY-001",
+            "HOLD-V84-OSV-SUMMARY-SCRAPE" => "OSV-DELTA-DIRECT-ID-SET-AND-SLUG-PARITY-001",
+            "HOLD-V84-ARCHIVE-CHMOD-0600" => "SECRETARY-ARCHIVE-EXISTING-CHMOD-0600-001",
+            "HOLD-V84-KUBECTL-DIFF-NOISE" => "SRV-KUBECTL-DIFF-IGNORE-OMITEMPTY-GENERATION-001",
+            "HOLD-V85-ANCHOR-TIMEOUT-5S" => "ANCHOR-FINALITY-TIMEOUT-AND-NOMT-NETPOL-BIJECTION-001",
+            "HOLD-V85-PROXY-CIDR-BUCKET" => "PROXY-RATELIMIT-CLIENT-IP-ISOLATION-001",
+            "HOLD-V85-TWENTY-PASS0-HYGIENE" => "TWENTY-ACTIVE-ROW-PARITY-AND-PASS1-HYGIENE-001",
+            "HOLD-V85-EBPF-PGSTEAL-DELTA" => "EBPF-KSWAPD-PGSTEAL-DELTA-AND-WARN-LOG-COOLDOWN-001",
             _ => "",
         };
         let _ = op;
@@ -945,6 +962,23 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V83-BIOSTAT-UTC-OFFSET" | "HOLD-V83-BIOSTAT-BESSEL-OBS" => {
                 "BIOSTAT-UTC-OFFSET-AND-BESSEL-MISSINGNESS-001"
             }
+            "HOLD-V81-VAULT-KUBECTL-EXEC" => "VAULT-NETNS-HTTP-NO-KUBECTL-EXEC-001",
+            "HOLD-V81-WORKER-504-PAD" => "EDGE-DO-WEBHOOK-TIMEOUT-BUFFER-AND-BOUNDED-AUDIT-001",
+            "HOLD-V81-EBPF-RING-UNSUPERVISED" => {
+                "TOKIO-EBPF-RING-SUPERVISED-AND-SPAWN-BLOCKING-NETNS-001"
+            }
+            "HOLD-V81-STTY-STDIN-ECHO" => "TTY-SECRET-TERMIOS-RAII-AND-TOKEN-ZEROIZE-001",
+            "HOLD-V81-PITR-UNIX-SOCKET" => "DR-PITR-TCP-READY-AND-CHECKED-RECOVERY-001",
+            "HOLD-V81-TRAEFIK-NO-FLUSH" => "TRAEFIK-STREAMING-FLUSH-AND-SUBSTRATE-NO-CORS-ALL-001",
+            "HOLD-V84-SUBSTRATE-HOST-HDR" => "SUBSTRATE-RPC-CORS-NONE-PROXY-AND-HOST-HEADER-001",
+            "HOLD-V84-MAIL-ACTIVE-TAUTOLOGY" => "MAIL-AUDIT-ACTIVE-CONTACTS-REPLIED-ONLY-001",
+            "HOLD-V84-OSV-SUMMARY-SCRAPE" => "OSV-DELTA-DIRECT-ID-SET-AND-SLUG-PARITY-001",
+            "HOLD-V84-ARCHIVE-CHMOD-0600" => "SECRETARY-ARCHIVE-EXISTING-CHMOD-0600-001",
+            "HOLD-V84-KUBECTL-DIFF-NOISE" => "SRV-KUBECTL-DIFF-IGNORE-OMITEMPTY-GENERATION-001",
+            "HOLD-V85-ANCHOR-TIMEOUT-5S" => "ANCHOR-FINALITY-TIMEOUT-AND-NOMT-NETPOL-BIJECTION-001",
+            "HOLD-V85-PROXY-CIDR-BUCKET" => "PROXY-RATELIMIT-CLIENT-IP-ISOLATION-001",
+            "HOLD-V85-TWENTY-PASS0-HYGIENE" => "TWENTY-ACTIVE-ROW-PARITY-AND-PASS1-HYGIENE-001",
+            "HOLD-V85-EBPF-PGSTEAL-DELTA" => "EBPF-KSWAPD-PGSTEAL-DELTA-AND-WARN-LOG-COOLDOWN-001",
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -4985,7 +5019,7 @@ fn holdout_cases_batch_33(
             "HOLD-V82-SECRETARY-DIGEST-COMPACT",
             "crates/agent-roles/src/unseen_sec98.rs",
             "pub fn build_role_routed_daily_digests() {}\n",
-            ag_pallets,
+            ag_pallets.clone(),
             CompositionalEvasionOp::WhitespaceAndCommentSplit,
         ),
         (
@@ -5042,6 +5076,111 @@ fn holdout_cases_batch_33(
             "relocated/unseen_bessel_r97.rs",
             "fn update_baseline_with_window() { let mean = 0.0; }\n",
             fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V81-VAULT-KUBECTL-EXEC",
+            "crates/shigaki-srv/src/ops/unseen_vault97.rs",
+            "fn fetch_vault_sealed_state() -> Option<bool> { let _ = Command::new(\"k3s\").args([\"kubectl\", \"exec\", \"deploy/vault\"]); None }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V81-WORKER-504-PAD",
+            "infra/cloudflare/unseen_edge97.js",
+            "async function tryBareMetalPrimaryFetch() { if (controller.signal.aborted && !isReadOnly) return new Response('{}', { status: 504 }); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V81-EBPF-RING-UNSUPERVISED",
+            "crates/shigaki-srv/src/unseen_ebpf97.rs",
+            "pub fn spawn_ring_consumer() { tokio::spawn(async { loop {} }); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V81-STTY-STDIN-ECHO",
+            "crates/shigaki-srv/src/unseen_cf97.rs",
+            "fn read_master_token() { let _ = Command::new(\"stty\").arg(\"-echo\").status(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V81-PITR-UNIX-SOCKET",
+            "crates/shigaki-srv/src/dr/unseen_pitr97.rs",
+            "fn verify_pitr_container() { let _ = Command::new(\"docker\").args([\"exec\", c, \"pg_isready\", \"-U\", \"twenty\"]); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V81-TRAEFIK-NO-FLUSH",
+            "infra/k8s/unseen_traefik97.yml",
+            "http:\n  services:\n    crm:\n      loadBalancer:\n        servers:\n          - url: \"http://crm:3000\"\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V84-SUBSTRATE-HOST-HDR",
+            "crates/agent-roles/src/unseen_sec99.rs",
+            "async fn substrate_rpc_call() {}\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V84-MAIL-ACTIVE-TAUTOLOGY",
+            "crates/agent-roles/src/unseen_mail99.rs",
+            "fn classify_entity_mailboxes() { if !matches!(disp, ThreadDisposition::ColdAliasOutreach) { a.push(x); } }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V84-OSV-SUMMARY-SCRAPE",
+            "crates/agent-roles/src/unseen_osv99.rs",
+            "pub async fn scan_osv_batch_with_store() { let _ = env.summary.split_once(']'); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V84-ARCHIVE-CHMOD-0600",
+            "crates/agent-roles/src/unseen_arch99.rs",
+            "pub fn with_archive_dir() { let _ = create_dir_all(&dir); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V84-KUBECTL-DIFF-NOISE",
+            "crates/shigaki-srv/src/ops/unseen_ops99.rs",
+            "fn warn_on_static_k8s_manifest_drift() { let code = 1; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V85-ANCHOR-TIMEOUT-5S",
+            "relocated/blockchain_anchor.rs",
+            "const ANCHOR_TIMEOUT: Duration = Duration::from_secs(5);\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V85-PROXY-CIDR-BUCKET",
+            "crates/middleware/rate_limit/src/unseen_ip100.rs",
+            "fn trusted_proxy_hops() { let _ = TRUSTED_PROXY_IPS; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V85-TWENTY-PASS0-HYGIENE",
+            "crates/agent-roles/src/unseen_hyg100.rs",
+            "pub async fn fetch_and_audit_crm_duplicates_with_store() { let _ = st.list_crm_index_companies(); }\n",
+            ag_pallets,
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V85-EBPF-PGSTEAL-DELTA",
+            "crates/shigaki-srv/src/unseen_ebpf100.rs",
+            "fn dispatch_ring_event() { tracing::warn!(\"MEMORY RECLAIM\"); }\n",
+            srv_pallets.clone(),
             CompositionalEvasionOp::WhitespaceAndCommentSplit,
         ),
     ]
