@@ -56,6 +56,18 @@ fn check_oauth_protocol_and_lease_r92(file: &Path, prod: &str, findings: &mut Ve
             break;
         }
     }
+    for fn_body in extract_all_rust_fn_spans(prod, None, "legacy_oauth_env_and_url") {
+        if compact_ws(&fn_body).contains("auth.letsdeel.com") {
+            findings.push(make_finding(
+                "OAUTH-RFC6749-BASIC-WHOOP-LEASE-001",
+                Severity::Critical,
+                "legacy_oauth_env_and_url must use https://app.deel.com/oauth2/tokens for Deel",
+                file.to_path_buf(),
+                1,
+            ));
+            break;
+        }
+    }
     for fn_body in extract_all_rust_fn_spans(prod, None, "refresh_vault_oauth_source") {
         let c = compact_ws(&fn_body);
         if !c.contains("run_with_lease") {
