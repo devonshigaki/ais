@@ -803,6 +803,15 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             }
             "HOLD-V82-DOVECOT24-SIEVE" => "SRV-DOVECOT24-SIEVE-BEFORE-RUNTIME-VERIFY-001",
             "HOLD-V82-TWENTY-MULTI-ENTITY" => "SRV-TWENTY-MULTI-ENTITY-CHANNEL-NO-SILENT-SKIP-001",
+            "HOLD-V83-PLAID-REMOVE-DISCONNECT" | "HOLD-V83-GDPR-CRYPTO-SHRED" => {
+                "PLAID-UPSTREAM-REMOVE-AND-GDPR-SHRED-001"
+            }
+            "HOLD-V83-SYNC-NO-PHANTOM" | "HOLD-V83-STATELESS-ESTIMATOR" => {
+                "SYNC-NO-PHANTOM-FRESHNESS-AND-STATELESS-ESTIMATOR-001"
+            }
+            "HOLD-V83-BIOSTAT-UTC-OFFSET" | "HOLD-V83-BIOSTAT-BESSEL-OBS" => {
+                "BIOSTAT-UTC-OFFSET-AND-BESSEL-MISSINGNESS-001"
+            }
             _ => "",
         };
         let _ = op;
@@ -927,6 +936,15 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             }
             "HOLD-V82-DOVECOT24-SIEVE" => "SRV-DOVECOT24-SIEVE-BEFORE-RUNTIME-VERIFY-001",
             "HOLD-V82-TWENTY-MULTI-ENTITY" => "SRV-TWENTY-MULTI-ENTITY-CHANNEL-NO-SILENT-SKIP-001",
+            "HOLD-V83-PLAID-REMOVE-DISCONNECT" | "HOLD-V83-GDPR-CRYPTO-SHRED" => {
+                "PLAID-UPSTREAM-REMOVE-AND-GDPR-SHRED-001"
+            }
+            "HOLD-V83-SYNC-NO-PHANTOM" | "HOLD-V83-STATELESS-ESTIMATOR" => {
+                "SYNC-NO-PHANTOM-FRESHNESS-AND-STATELESS-ESTIMATOR-001"
+            }
+            "HOLD-V83-BIOSTAT-UTC-OFFSET" | "HOLD-V83-BIOSTAT-BESSEL-OBS" => {
+                "BIOSTAT-UTC-OFFSET-AND-BESSEL-MISSINGNESS-001"
+            }
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -4982,6 +5000,48 @@ fn holdout_cases_batch_33(
             "crates/shigaki-srv/src/verify/unseen_twenty98.rs",
             "fn check_twenty_crm_mail_channels() { let _ = \"freshcredit-com\"; }\n",
             srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V83-PLAID-REMOVE-DISCONNECT",
+            "relocated/unseen_plaid_disc_r97.rs",
+            "async fn connect_disconnect_plaid_item() { let _ = delete_item(uid, id); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V83-GDPR-CRYPTO-SHRED",
+            "relocated/unseen_gdpr_r97.rs",
+            "async fn execute_gdpr_user_erasure() { let _ = \"DELETE FROM plaid_items\"; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V83-SYNC-NO-PHANTOM",
+            "relocated/unseen_sync_r97.rs",
+            "async fn refresh_vault_oauth_source_inner() -> bool { Ok(true) }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V83-STATELESS-ESTIMATOR",
+            "relocated/unseen_est_r97.rs",
+            "pub fn seed_dual_estimators_in_memory() { if map.peek(user_id).is_none() { map.put(user_id, est); } }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V83-BIOSTAT-UTC-OFFSET",
+            "relocated/unseen_tz_r97.rs",
+            "fn debias_glucose_postprandial(ts: &str) { let _ = &ts[..ts.len().min(19)]; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V83-BIOSTAT-BESSEL-OBS",
+            "relocated/unseen_bessel_r97.rs",
+            "fn update_baseline_with_window() { let mean = 0.0; }\n",
+            fc_pallets.clone(),
             CompositionalEvasionOp::WhitespaceAndCommentSplit,
         ),
     ]
