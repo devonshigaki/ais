@@ -1145,6 +1145,12 @@ pub(super) fn check_dtc_fc_024(root: &Path) -> DiagnosticTroubleCode {
     )
 }
 
+fn r97_files_have_tokens(ws: &Path, checks: &[(&str, &[&str])]) -> bool {
+    checks.iter().all(|(rel, needles)| {
+        std::fs::read_to_string(ws.join(rel)).is_ok_and(|s| needles.iter().all(|n| s.contains(n)))
+    })
+}
+
 pub(super) fn check_dtc_fc_025(root: &Path) -> DiagnosticTroubleCode {
     let ws = crate::structure::find_workspace_root(root);
     let plaid_items_rel = ["crates/", "adapters/plaid/src/core/items.rs"].concat();
@@ -1171,35 +1177,37 @@ pub(super) fn check_dtc_fc_025(root: &Path) -> DiagnosticTroubleCode {
         "product/app/src/services/trust_score/persistence.rs",
     ]
     .concat();
-    let lock_rel = "Cargo.lock";
-
-    let plaid_ok = std::fs::read_to_string(ws.join(&plaid_items_rel))
-        .is_ok_and(|s| s.contains("/item/remove"))
-        && std::fs::read_to_string(ws.join(&fin_rel))
-            .is_ok_and(|s| s.contains("revoke_plaid_items_and_purge"));
-    let gdpr_ok = std::fs::read_to_string(ws.join(&del_rel)).is_ok_and(|s| {
-        s.contains("execute_gdpr_user_erasure") && s.contains("shred_user_vault_key")
-    });
-    let sync_ok = std::fs::read_to_string(ws.join(&sync_rel))
-        .is_ok_and(|s| s.contains("fetch_vendor_oauth_payload"))
-        && std::fs::read_to_string(ws.join(&ts_rel)).is_ok_and(|s| {
-            s.contains("save_dual_estimators_to_vault_scoped")
-                && !s.contains("peek(user_id).is_none()")
-                && s.contains("value <= 0.0")
-        });
-    let biostat_ok = std::fs::read_to_string(ws.join(&tl_rel)).is_ok_and(|s| {
-        s.contains("parse_utc_epoch_secs")
-            && s.contains("MAX_HRV_COUPLING_WINDOW_SECS")
-            && !s.contains("min(19)")
-    });
-    let lock_ok = std::fs::read_to_string(ws.join(lock_rel))
-        .is_ok_and(|s| !s.contains("name = \"serde_json\"\nversion = \"1.0.151\""));
+    let checks_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (&plaid_items_rel, &["/item/remove"]),
+            (&fin_rel, &["revoke_plaid_items_and_purge"]),
+            (
+                &del_rel,
+                &["execute_gdpr_user_erasure", "shred_user_vault_key"],
+            ),
+            (&sync_rel, &["fetch_vendor_oauth_payload"]),
+            (
+                &ts_rel,
+                &["save_dual_estimators_to_vault_scoped", "value <= 0.0"],
+            ),
+            (
+                &tl_rel,
+                &["parse_utc_epoch_secs", "MAX_HRV_COUPLING_WINDOW_SECS"],
+            ),
+        ],
+    );
+    let no_stale = std::fs::read_to_string(ws.join(&ts_rel))
+        .is_ok_and(|s| !s.contains("peek(user_id).is_none()"))
+        && std::fs::read_to_string(ws.join(&tl_rel)).is_ok_and(|s| !s.contains("min(19)"))
+        && std::fs::read_to_string(ws.join("Cargo.lock"))
+            .is_ok_and(|s| !s.contains("name = \"serde_json\"\nversion = \"1.0.151\""));
 
     DiagnosticTroubleCode::from_pass(
         "DTC-FC-025",
         "[freshcredit] Plaid /item/remove, GDPR Crypto-Shred, Honest Sync, Biostat UTC/Bessel & serde_json RUSTSEC Watchman",
         "Verifies Round-97 upstream Plaid /item/remove, GDPR crypto-shredding, honest OAuth sync freshness, stateless estimators, RFC3339/Bessel biostats, and serde_json >= 1.0.157",
-        plaid_ok && gdpr_ok && sync_ok && biostat_ok && lock_ok,
+        checks_ok && no_stale,
         "Round-97 Plaid /item/remove, GDPR shred, honest sync, RFC3339/Bessel biostats & serde_json >= 1.0.157 verified",
         "One or more Round-97 FreshCredit invariants missing",
     )

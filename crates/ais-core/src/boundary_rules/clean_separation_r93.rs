@@ -76,12 +76,15 @@ fn check_vault_credential_shred_aad_r92(file: &Path, prod: &str, findings: &mut 
         "persist_wearable_vault_credentials",
         "store_encrypted_plaid_credential",
         "persist_rotated_vault_oauth_tokens",
+        "encrypt_rotated_token_pair",
         "persist_vault_oauth_credentials_from_raw",
     ] {
         for fn_body in extract_all_rust_fn_spans(prod, None, fn_name) {
             let c = compact_ws(&fn_body);
             let calls_raw = c.contains("freshcredit_security::encrypt_token(");
-            if !c.contains("encrypt_vault_credential_token") || calls_raw {
+            let delegates_pair = fn_name == "persist_rotated_vault_oauth_tokens"
+                && c.contains("encrypt_rotated_token_pair");
+            if (!c.contains("encrypt_vault_credential_token") && !delegates_pair) || calls_raw {
                 findings.push(make_finding(
                     "VAULT-CREDENTIAL-SHRED-AAD-001",
                     Severity::Critical,

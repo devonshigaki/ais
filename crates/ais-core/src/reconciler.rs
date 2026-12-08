@@ -437,95 +437,253 @@ fn is_security_rule_b(rule_code: &str) -> bool {
         .any(|p| rule_code.starts_with(p))
 }
 
+const ZERO_CUSTODY_PREFIXES: &[&str] = &[
+    "ZERO",
+    "CHAIN",
+    "DP",
+    "FC-GINA",
+    "RES-CUSTODY",
+    "RES-PII",
+    "RES-SHRED",
+    "SEC-HPKE",
+    "SEC-PROMOTER",
+    "SEC-CONTAINER-PHI",
+    "SEC-VAULT-TAIL",
+    "SEC-VAULT-PATH",
+    "SEC-EDGE-CT",
+    "SEC-BOOT-CRYPT",
+    "AUTO-VAULT",
+    "CRYPTO-KDF-BOUND",
+    "CRYPTO-HPKE-AAD",
+    "CRYPTO-SHIGV2",
+    "CRYPTO-MULTICLOUD",
+    "CRYPTO-DEBUG-ASSERT",
+    "CRYPTO-PCS",
+    "VAULT-DEK-EXFIL",
+    "ARCHIVE-SECRET-HYGIENE",
+    "NOMT-SIDECAR-DURABLE-PII",
+    "HPKE-",
+    "OAUTH-STATE-SINGLE-USE",
+    "PII-ENTITY-AAD-V2",
+    "VOTE-SERVICE-SECURITY",
+    "EDGE-PROVENANCE",
+    "X402-",
+    "SENDGRID-ECDSA-",
+    "ENTITY-JURISDICTION-",
+    "SRV-ETC-",
+    "SRV-SECRET-DIR-",
+    "CRYPTO-SUBPROC-",
+    "SUBPROC-SECRET-",
+    "DEK-AND-VAULT-ACL-",
+    "DR-CHAOS-SANDBOX-",
+    "TLS-VERIFY-HOSTNAME-",
+    "VERIFY-STDIN-CHECKED-",
+    "OAUTH-RFC6749-",
+    "OAUTH-FENCED-",
+    "VAULT-CREDENTIAL-SHRED-",
+    "PLAID-UPSTREAM-REMOVE-",
+    "TTY-SECRET-TERMIOS-",
+];
+
+const DATA_INTEGRITY_PREFIXES: &[&str] = &[
+    "DDIA",
+    "MIGRATE",
+    "VAULT-OAUTH-DURABILITY-",
+    "NATIVE-BRIDGE-UNIT-PARITY-",
+    "USB-FILESYSTEM-PROVENANCE-",
+    "DATA-INGESTION-NO-SILENT-",
+    "DATAPLANE-SHARED-SCRUB-",
+    "INGEST-MISSINGNESS-UTC-",
+    "DOMAIN-MISSINGNESS-4WAY-",
+    "SYNC-NO-PHANTOM-FRESHNESS-",
+    "BIOSTAT-UTC-OFFSET-",
+    "SRV-DOVECOT24-",
+    "SRV-TWENTY-MULTI-ENTITY-",
+    "CRM-INDEX-PASS-",
+    "LEAD-DRAFT-ENTITY-",
+    "SECRETARY-DIGEST-COMPACT-",
+    "SERVER-TENANT-NEUTRALITY-",
+    "ENTITY-GOVERNANCE-",
+    "SECRETARY-MIME-DECODE-",
+    "SECRETARY-REMINDER-THROTTLE-",
+    "SECRETARY-REMINDER-ASSIGNEE-",
+    "SECRETARY-POST-SEND-COMMIT-",
+    "PROBE-DEGRADATION-SLUG-PARITY-",
+    "WEBHOOK-DIRECT-CRM-STAGE-",
+    "AI-GATEWAY-USAGE-NO-CACHED-",
+    "AI-GATEWAY-VIRTUAL-SLIDING-",
+    "AI-GATEWAY-TOOL-BUDGET-",
+    "TWENTY-CHAT-STALE-STREAM-",
+    "APOLLO-",
+    "LLAMA-BG-",
+    "MAIL-RSPAMD-",
+    "STRIPE-",
+    "CRM-",
+    "SIM-CATALOG-",
+    "TWENTY-",
+    "GPU1-P0-",
+    "SABLIER-CPU-",
+    "COLD-SATELLITE-",
+    "EOD-ROLLUP-",
+    "RESEARCH-",
+    "PROM-CADVISOR-",
+    "TWENTY-GRAPHQL-",
+    "DASHBOARD-",
+    "BACKGROUND-ORCHESTRATOR-",
+    "SOCIAL-",
+    "SUPPORT-",
+    "BILLING-",
+    "LEAD-",
+    "STAT-AB-",
+    "AB-UNIFIED-",
+    "STAT-BANDIT-",
+    "BANDIT-RESERVOIR-",
+    "TTL-",
+    "DOMAIN-CANONICAL-",
+    "TASK-CLAIM-",
+    "GPU-SLOT-",
+    "DB",
+    "DR-PREFIX",
+    "DR-HYDRATE",
+    "DR-DEGRADED",
+    "AUTO-CAND-SHA",
+    "AUTO-SUBPROC-TIMEOUT",
+    "AUTO-AST-CLEAN",
+    "AUTO-EVAL-DIR-PIN",
+    "AUTORESEARCH-EVALUATOR-PIN",
+    "SQL-",
+    "SERDE-WIRE",
+    "AST-NUM",
+    "NUM-",
+    "FLOAT-NAN",
+    "PANIC-",
+    "ASYNC-",
+    "ATOMIC-",
+    "BLOCKING-IO",
+    "DEADLOCK-",
+    "RES-CAUSAL",
+    "POT-FLOAT-LOOP",
+    "TEST-VACUITY",
+    "STAT-FDR-NAN",
+    "STAT-HYP-GUARD",
+    "STAT-SKIP-ATTRITION",
+    "STAT-CR1-RANK",
+    "RES-PGX-PGS",
+    "RES-POLICY-GATE",
+    "DB-SQLITE-MIGRATE",
+    "CI-YAML-DUPKEY",
+    "BIO-VCF-NORM",
+    "PG-ARCHIVE-",
+    "STAT-",
+    "ENTRA-",
+    "FEE-",
+    "USPTO-",
+    "AUTORESEARCH-CONTENT-",
+    "MEDIA-PROMPT-LOCK-",
+    "SLA-",
+    "DR-PITR-TCP-",
+];
+
+const PERFORMANCE_PREFIXES: &[&str] = &[
+    "AUTO-STAT",
+    "AUTO-SUPERIORITY",
+    "AUTO-WARMUP",
+    "AUTO-QUIESCE",
+    "AUTO-DRIFT",
+    "AUTO-WINDOW-PSI",
+    "AUTO-SPEND",
+    "AUTO-CONTEMP",
+    "AUTO-CARRYOVER",
+    "AUTO-ACTUATOR",
+    "AUTO-TSV",
+    "HW-RAT",
+    "HW-PACKAGE-",
+    "TCP-HTTP-SERVER-",
+    "HW-BOOT",
+    "HW-CGROUP-PSI",
+    "PERF",
+    "WASM",
+    "OPP-PERF",
+    "HW-ALIGN",
+    "NET-ALIGN",
+    "SRV-PERF",
+    "KV-",
+    "LLM-",
+    "BURST-",
+    "GPU-",
+    "GOV-",
+    "GOVERNOR-",
+    "SABLIER-",
+    "CGROUP-MEMORY-HIGH-",
+    "ASYNC-DAEMON-",
+    "TOKIO-ASYNC-",
+    "TOKIO-HEALER-",
+    "EBPF-RUST2018-",
+    "TRAEFIK-SSE-",
+    "EDGE-WORKER-SSE-",
+    "KV-CACHE-",
+    "AI-GATEWAY-EPHEMERAL-",
+    "AI-GATEWAY-PASSIVE-",
+    "AI-GATEWAY-P0-",
+    "KEPLER-GOVERNOR-",
+    "TOKIO-EBPF-RING-",
+    "TRAEFIK-STREAMING-",
+];
+
+const SECURITY_EXTRA_PREFIXES: &[&str] = &[
+    "SSRF-",
+    "WEBHOOK-",
+    "AI-CLAIM-",
+    "SRV-K8S-PROM-",
+    "SRV-HOST-NO-RETIRED-",
+    "SRV-PSI-",
+    "SRV-EBPF-PROBE-",
+    "SRV-SELF-DEPLOY-",
+    "SRV-NO-SHELL-",
+    "SRV-ZERO-SH-",
+    "SYSTEMD-ONESHOT-",
+    "SYSTEMD-ROOT-",
+    "SYSTEMD-TIMER-",
+    "SYSTEMD-NO-EXPLICIT-",
+    "K8S-OCI-IMAGE-VOLUME-",
+    "PROM-CRITICAL-",
+    "PROM-ONESHOT-",
+    "AI-GATEWAY-",
+    "K8S-CANONICAL-",
+    "DOCUMENSO-DRAFT-",
+    "PROMETHEUS-AND-GPU-",
+    "CRM-OUTBOUND-",
+    "GIT-STAGED-MOD-",
+    "CLI-UNKNOWN-",
+    "DR-SANDBOX-",
+    "SECRET-CONFIG-",
+    "EDGE-DO-WEBHOOK-INPUT-",
+    "DOCKER-MEET-",
+    "DOCKER-COMPOSE-",
+    "ZERO-DISALLOWED-TYPES-",
+    "WEB-ROUTES-NO-RAW-",
+    "PLAID-SYNC-SENTINEL-",
+    "MCP-HOSTED-HOSTS-",
+    "CRM-HTTP-SAFETY-",
+    "NO-PROTOCOL-AUTH-FALLBACK-",
+    "UNIFIED-CAPABILITY-AUTH-",
+    "DAO-ZERO-HUMAN-EYES-",
+    "MULTI-TENANT-DELETE-",
+    "ROSTER-MAILBOX-NO-PLACEHOLDER-",
+    "CALENDAR-REMINDER-JWT-HOST-ONLY-",
+    "AI-GATEWAY-SECURITY-POSTURE-",
+];
+
 pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
-    if rule_code.starts_with("ZERO")
-        || rule_code.starts_with("CHAIN")
-        || rule_code.starts_with("DP")
-        || rule_code.starts_with("FC-GINA")
-        || rule_code.starts_with("RES-CUSTODY")
-        || rule_code.starts_with("RES-PII")
-        || rule_code.starts_with("RES-SHRED")
-        || rule_code.starts_with("SEC-HPKE")
-        || rule_code.starts_with("SEC-PROMOTER")
-        || rule_code.starts_with("SEC-CONTAINER-PHI")
-        || rule_code.starts_with("SEC-VAULT-TAIL")
-        || rule_code.starts_with("SEC-VAULT-PATH")
-        || rule_code.starts_with("SEC-EDGE-CT")
-        || rule_code.starts_with("SEC-BOOT-CRYPT")
-        || rule_code.starts_with("AUTO-VAULT")
-        || rule_code.starts_with("CRYPTO-KDF-BOUND")
-        || rule_code.starts_with("CRYPTO-HPKE-AAD")
-        || rule_code.starts_with("CRYPTO-SHIGV2")
-        || rule_code.starts_with("CRYPTO-MULTICLOUD")
-        || rule_code.starts_with("CRYPTO-DEBUG-ASSERT")
-        || rule_code.starts_with("CRYPTO-PCS")
-        || rule_code.starts_with("VAULT-DEK-EXFIL")
-        || rule_code.starts_with("ARCHIVE-SECRET-HYGIENE")
-        || rule_code.starts_with("NOMT-SIDECAR-DURABLE-PII")
-        || rule_code.starts_with("HPKE-")
-        || rule_code.starts_with("OAUTH-STATE-SINGLE-USE")
-        || rule_code.starts_with("PII-ENTITY-AAD-V2")
-        || rule_code.starts_with("VOTE-SERVICE-SECURITY")
-        || rule_code.starts_with("EDGE-PROVENANCE")
+    if ZERO_CUSTODY_PREFIXES
+        .iter()
+        .any(|p| rule_code.starts_with(p))
         || rule_code.starts_with("X402-")
-        || rule_code.starts_with("SENDGRID-ECDSA-")
-        || rule_code.starts_with("ENTITY-JURISDICTION-")
-        || rule_code.starts_with("SRV-ETC-")
-        || rule_code.starts_with("SRV-SECRET-DIR-")
-        || rule_code.starts_with("CRYPTO-SUBPROC-")
-        || rule_code.starts_with("SUBPROC-SECRET-")
-        || rule_code.starts_with("DEK-AND-VAULT-ACL-")
-        || rule_code.starts_with("DR-CHAOS-SANDBOX-")
-        || rule_code.starts_with("TLS-VERIFY-HOSTNAME-")
-        || rule_code.starts_with("VERIFY-STDIN-CHECKED-")
-        || rule_code.starts_with("OAUTH-RFC6749-")
-        || rule_code.starts_with("OAUTH-FENCED-")
-        || rule_code.starts_with("VAULT-CREDENTIAL-SHRED-")
-        || rule_code.starts_with("PLAID-UPSTREAM-REMOVE-")
     {
         RulePriorityTier::ZeroCustodyCryptography
-    } else if rule_code.starts_with("AUTO-STAT")
-        || rule_code.starts_with("AUTO-SUPERIORITY")
-        || rule_code.starts_with("AUTO-WARMUP")
-        || rule_code.starts_with("AUTO-QUIESCE")
-        || rule_code.starts_with("AUTO-DRIFT")
-        || rule_code.starts_with("AUTO-WINDOW-PSI")
-        || rule_code.starts_with("AUTO-SPEND")
-        || rule_code.starts_with("AUTO-CONTEMP")
-        || rule_code.starts_with("AUTO-CARRYOVER")
-        || rule_code.starts_with("AUTO-ACTUATOR")
-        || rule_code.starts_with("AUTO-TSV")
-        || rule_code.starts_with("HW-RAT")
-        || rule_code.starts_with("HW-PACKAGE-")
-        || rule_code.starts_with("TCP-HTTP-SERVER-")
-        || rule_code.starts_with("HW-BOOT")
-        || rule_code.starts_with("HW-CGROUP-PSI")
-        || rule_code.starts_with("PERF")
-        || rule_code.starts_with("WASM")
-        || rule_code.starts_with("OPP-PERF")
-        || rule_code.starts_with("HW-ALIGN")
-        || rule_code.starts_with("NET-ALIGN")
-        || rule_code.starts_with("SRV-PERF")
-        || rule_code.starts_with("KV-")
-        || rule_code.starts_with("LLM-")
-        || rule_code.starts_with("BURST-")
-        || rule_code.starts_with("GPU-")
-        || rule_code.starts_with("GOV-")
-        || rule_code.starts_with("GOVERNOR-")
-        || rule_code.starts_with("SABLIER-")
-        || rule_code.starts_with("CGROUP-MEMORY-HIGH-")
-        || rule_code.starts_with("ASYNC-DAEMON-")
-        || rule_code.starts_with("TOKIO-ASYNC-")
-        || rule_code.starts_with("TOKIO-HEALER-")
-        || rule_code.starts_with("EBPF-RUST2018-")
-        || rule_code.starts_with("TCP-HTTP-SERVER-")
-        || rule_code.starts_with("TRAEFIK-SSE-")
-        || rule_code.starts_with("EDGE-WORKER-SSE-")
-        || rule_code.starts_with("KV-CACHE-")
-        || rule_code.starts_with("AI-GATEWAY-EPHEMERAL-")
-        || rule_code.starts_with("AI-GATEWAY-PASSIVE-")
-        || rule_code.starts_with("AI-GATEWAY-P0-")
-        || rule_code.starts_with("KEPLER-GOVERNOR-")
+    } else if PERFORMANCE_PREFIXES
+        .iter()
+        .any(|p| rule_code.starts_with(p))
         || rule_code == "AI-GATEWAY-LIVE-SSE-TOKEN-STREAM-001"
     {
         RulePriorityTier::PerformanceLatency
@@ -534,141 +692,14 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("SSRF-")
         || rule_code.starts_with("WEBHOOK-")
         || rule_code.starts_with("AI-CLAIM-")
-        || rule_code.starts_with("SRV-K8S-PROM-")
-        || rule_code.starts_with("SRV-HOST-NO-RETIRED-")
-        || rule_code.starts_with("SRV-PSI-")
-        || rule_code.starts_with("SRV-EBPF-PROBE-")
-        || rule_code.starts_with("SRV-SELF-DEPLOY-")
-        || rule_code.starts_with("SRV-NO-SHELL-")
-        || rule_code.starts_with("SRV-ZERO-SH-")
-        || rule_code.starts_with("SYSTEMD-ONESHOT-")
-        || rule_code.starts_with("SYSTEMD-ROOT-")
-        || rule_code.starts_with("SYSTEMD-TIMER-")
-        || rule_code.starts_with("SYSTEMD-NO-EXPLICIT-")
-        || rule_code.starts_with("K8S-OCI-IMAGE-VOLUME-")
-        || rule_code.starts_with("PROM-CRITICAL-")
-        || rule_code.starts_with("PROM-ONESHOT-")
-        || rule_code.starts_with("AI-GATEWAY-")
-        || rule_code.starts_with("K8S-CANONICAL-")
-        || rule_code.starts_with("DOCUMENSO-DRAFT-")
-        || rule_code.starts_with("PROMETHEUS-AND-GPU-")
-        || rule_code.starts_with("CRM-OUTBOUND-")
-        || rule_code.starts_with("GIT-STAGED-MOD-")
-        || rule_code.starts_with("CLI-UNKNOWN-")
-        || rule_code.starts_with("DR-SANDBOX-")
-        || rule_code.starts_with("SECRET-CONFIG-")
-        || rule_code.starts_with("EDGE-DO-WEBHOOK-INPUT-")
-        || rule_code.starts_with("DOCKER-MEET-")
-        || rule_code.starts_with("DOCKER-COMPOSE-")
-        || rule_code.starts_with("ZERO-DISALLOWED-TYPES-")
-        || rule_code.starts_with("WEB-ROUTES-NO-RAW-")
-        || rule_code.starts_with("PLAID-SYNC-SENTINEL-")
-        || rule_code.starts_with("MCP-HOSTED-HOSTS-")
-        || rule_code.starts_with("CRM-HTTP-SAFETY-")
-        || rule_code.starts_with("NO-PROTOCOL-AUTH-FALLBACK-")
-        || rule_code.starts_with("UNIFIED-CAPABILITY-AUTH-")
-        || rule_code.starts_with("DAO-ZERO-HUMAN-EYES-")
-        || rule_code.starts_with("MULTI-TENANT-DELETE-")
-        || rule_code.starts_with("ROSTER-MAILBOX-NO-PLACEHOLDER-")
-        || rule_code.starts_with("CALENDAR-REMINDER-JWT-HOST-ONLY-")
-        || rule_code.starts_with("AI-GATEWAY-SECURITY-POSTURE-")
+        || SECURITY_EXTRA_PREFIXES
+            .iter()
+            .any(|p| rule_code.starts_with(p))
     {
         RulePriorityTier::SecurityAndPrivacy
-    } else if rule_code.starts_with("DDIA")
-        || rule_code.starts_with("MIGRATE")
-        || rule_code.starts_with("VAULT-OAUTH-DURABILITY-")
-        || rule_code.starts_with("NATIVE-BRIDGE-UNIT-PARITY-")
-        || rule_code.starts_with("USB-FILESYSTEM-PROVENANCE-")
-        || rule_code.starts_with("DATA-INGESTION-NO-SILENT-")
-        || rule_code.starts_with("DATAPLANE-SHARED-SCRUB-")
-        || rule_code.starts_with("INGEST-MISSINGNESS-UTC-")
-        || rule_code.starts_with("DOMAIN-MISSINGNESS-4WAY-")
-        || rule_code.starts_with("SYNC-NO-PHANTOM-FRESHNESS-")
-        || rule_code.starts_with("BIOSTAT-UTC-OFFSET-")
-        || rule_code.starts_with("SRV-DOVECOT24-")
-        || rule_code.starts_with("SRV-TWENTY-MULTI-ENTITY-")
-        || rule_code.starts_with("CRM-INDEX-PASS-")
-        || rule_code.starts_with("LEAD-DRAFT-ENTITY-")
-        || rule_code.starts_with("SECRETARY-DIGEST-COMPACT-")
-        || rule_code.starts_with("SERVER-TENANT-NEUTRALITY-")
-        || rule_code.starts_with("ENTITY-GOVERNANCE-")
-        || rule_code.starts_with("SECRETARY-MIME-DECODE-")
-        || rule_code.starts_with("SECRETARY-REMINDER-THROTTLE-")
-        || rule_code.starts_with("SECRETARY-REMINDER-ASSIGNEE-")
-        || rule_code.starts_with("SECRETARY-POST-SEND-COMMIT-")
-        || rule_code.starts_with("PROBE-DEGRADATION-SLUG-PARITY-")
-        || rule_code.starts_with("WEBHOOK-DIRECT-CRM-STAGE-")
-        || rule_code.starts_with("AI-GATEWAY-USAGE-NO-CACHED-")
-        || rule_code.starts_with("AI-GATEWAY-VIRTUAL-SLIDING-")
-        || rule_code.starts_with("AI-GATEWAY-TOOL-BUDGET-")
-        || rule_code.starts_with("TWENTY-CHAT-STALE-STREAM-")
-        || rule_code.starts_with("APOLLO-")
-        || rule_code.starts_with("LLAMA-BG-")
-        || rule_code.starts_with("MAIL-RSPAMD-")
-        || rule_code.starts_with("STRIPE-")
-        || rule_code.starts_with("CRM-")
-        || rule_code.starts_with("SIM-CATALOG-")
-        || rule_code.starts_with("TWENTY-")
-        || rule_code.starts_with("GPU1-P0-")
-        || rule_code.starts_with("SABLIER-CPU-")
-        || rule_code.starts_with("COLD-SATELLITE-")
-        || rule_code.starts_with("EOD-ROLLUP-")
-        || rule_code.starts_with("RESEARCH-")
-        || rule_code.starts_with("PROM-CADVISOR-")
-        || rule_code.starts_with("TWENTY-GRAPHQL-")
-        || rule_code.starts_with("DASHBOARD-")
-        || rule_code.starts_with("BACKGROUND-ORCHESTRATOR-")
-        || rule_code.starts_with("SOCIAL-")
-        || rule_code.starts_with("SUPPORT-")
-        || rule_code.starts_with("BILLING-")
-        || rule_code.starts_with("LEAD-")
-        || rule_code.starts_with("STAT-AB-")
-        || rule_code.starts_with("AB-UNIFIED-")
-        || rule_code.starts_with("STAT-BANDIT-")
-        || rule_code.starts_with("BANDIT-RESERVOIR-")
-        || rule_code.starts_with("TTL-")
-        || rule_code.starts_with("DOMAIN-CANONICAL-")
-        || rule_code.starts_with("TASK-CLAIM-")
-        || rule_code.starts_with("GPU-SLOT-")
-        || rule_code.starts_with("DB")
-        || rule_code.starts_with("DR-PREFIX")
-        || rule_code.starts_with("DR-HYDRATE")
-        || rule_code.starts_with("DR-DEGRADED")
-        || rule_code.starts_with("AUTO-CAND-SHA")
-        || rule_code.starts_with("AUTO-SUBPROC-TIMEOUT")
-        || rule_code.starts_with("AUTO-AST-CLEAN")
-        || rule_code.starts_with("AUTO-EVAL-DIR-PIN")
-        || rule_code.starts_with("AUTORESEARCH-EVALUATOR-PIN")
-        || rule_code.starts_with("SQL-")
-        || rule_code.starts_with("SERDE-WIRE")
-        || rule_code.starts_with("AST-NUM")
-        || rule_code.starts_with("NUM-")
-        || rule_code.starts_with("FLOAT-NAN")
-        || rule_code.starts_with("PANIC-")
-        || rule_code.starts_with("ASYNC-")
-        || rule_code.starts_with("ATOMIC-")
-        || rule_code.starts_with("BLOCKING-IO")
-        || rule_code.starts_with("DEADLOCK-")
-        || rule_code.starts_with("RES-CAUSAL")
-        || rule_code.starts_with("POT-FLOAT-LOOP")
-        || rule_code.starts_with("TEST-VACUITY")
-        || rule_code.starts_with("STAT-FDR-NAN")
-        || rule_code.starts_with("STAT-HYP-GUARD")
-        || rule_code.starts_with("STAT-SKIP-ATTRITION")
-        || rule_code.starts_with("STAT-CR1-RANK")
-        || rule_code.starts_with("RES-PGX-PGS")
-        || rule_code.starts_with("RES-POLICY-GATE")
-        || rule_code.starts_with("DB-SQLITE-MIGRATE")
-        || rule_code.starts_with("CI-YAML-DUPKEY")
-        || rule_code.starts_with("BIO-VCF-NORM")
-        || rule_code.starts_with("PG-ARCHIVE-")
-        || rule_code.starts_with("STAT-")
-        || rule_code.starts_with("ENTRA-")
-        || rule_code.starts_with("FEE-")
-        || rule_code.starts_with("USPTO-")
-        || rule_code.starts_with("AUTORESEARCH-CONTENT-")
-        || rule_code.starts_with("MEDIA-PROMPT-LOCK-")
-        || rule_code.starts_with("SLA-")
+    } else if DATA_INTEGRITY_PREFIXES
+        .iter()
+        .any(|p| rule_code.starts_with(p))
     {
         RulePriorityTier::DataIntegrityAndDDIA
     } else if rule_code.starts_with("BEHAV")
@@ -677,37 +708,41 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("JOURNEY")
     {
         RulePriorityTier::UserPsychologyAndUX
-    } else if rule_code.starts_with("DDD")
-        || rule_code.starts_with("CLIPPY-")
-        || rule_code.starts_with("POT")
-        || rule_code.starts_with("ARCH")
-        || rule_code.starts_with("AST-CCN")
-        || rule_code.starts_with("METRIC-")
-        || rule_code.starts_with("SRV-INFRA")
-        || rule_code.starts_with("SRV-APP")
-        || rule_code.starts_with("SRV-CRON")
-        || rule_code.starts_with("RES-HERMETIC")
-        || rule_code.starts_with("RES-MANIFEST")
-        || rule_code.starts_with("RES-CARGO")
-        || rule_code.starts_with("RES-SEQUESTER")
-        || rule_code.starts_with("FC-PORTABLE")
-        || rule_code.starts_with("FC-MEDIA")
-        || rule_code.starts_with("PROTO-")
-        || rule_code.starts_with("FORMAL")
-        || rule_code.starts_with("LANG-RUST")
-        || rule_code.starts_with("RUST-FIRST")
-        || rule_code.starts_with("ROOT-")
-        || rule_code.starts_with("HYGIENE-")
-        || rule_code.starts_with("DISC-")
-        || rule_code.starts_with("PKG-")
-        || rule_code.starts_with("REPO-")
-        || rule_code.starts_with("WS-")
-        || rule_code.starts_with("BND-PALLET")
-        || rule_code.starts_with("BND-SUBWS-LOCK")
-        || rule_code.starts_with("BND-MIGRATE")
-        || rule_code.starts_with("BND-CLEAN-TREE")
-        || rule_code.starts_with("BND-ALLOWLIST-BIJ")
-        || rule_code.starts_with("BND-LINTER-SELF")
+    } else if [
+        "DDD",
+        "CLIPPY-",
+        "POT",
+        "ARCH",
+        "AST-CCN",
+        "METRIC-",
+        "SRV-INFRA",
+        "SRV-APP",
+        "SRV-CRON",
+        "RES-HERMETIC",
+        "RES-MANIFEST",
+        "RES-CARGO",
+        "RES-SEQUESTER",
+        "FC-PORTABLE",
+        "FC-MEDIA",
+        "PROTO-",
+        "FORMAL",
+        "LANG-RUST",
+        "RUST-FIRST",
+        "ROOT-",
+        "HYGIENE-",
+        "DISC-",
+        "PKG-",
+        "REPO-",
+        "WS-",
+        "BND-PALLET",
+        "BND-SUBWS-LOCK",
+        "BND-MIGRATE",
+        "BND-CLEAN-TREE",
+        "BND-ALLOWLIST-BIJ",
+        "BND-LINTER-SELF",
+    ]
+    .iter()
+    .any(|p| rule_code.starts_with(p))
     {
         RulePriorityTier::ArchitecturalPurity
     } else {
