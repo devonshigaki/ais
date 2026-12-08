@@ -839,6 +839,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
                 "K8S-BLOCKCHAIN-AND-SABLIER-PROBE-READINESS-001"
             }
             "HOLD-V86-CLIPPY-WARN-ONLY" => "WORKSPACE-CLIPPY-DISALLOWED-METHODS-DENY-001",
+            "HOLD-V87-PROTOCOL-TAG-SKEW" => "PROTOCOL-NO-SYMLINK-CYCLE-AND-TAG-PARITY-001",
+            "HOLD-V87-EXPLORER-ENVFROM" => "K8S-EXPLORER-LEAST-PRIVILEGE-AND-NOMT-KEY-REQUIRED-001",
+            "HOLD-V87-WEB-MISSING-WG-CIDR" => "PROXY-CIDR-WEB-API-AND-WG-BIJECTION-001",
+            "HOLD-V87-CRM-404-WEDGE" => "CRM-TASK-404-SELF-HEAL-AND-SLUG-AUTORESOLVE-001",
+            "HOLD-V87-MAIL-DRIP-GUARD" => "MAIL-DRIP-RECIPIENT-GUARD-AND-AI-NOTE-SANITIZE-001",
             _ => "",
         };
         let _ = op;
@@ -997,6 +1002,11 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
                 "K8S-BLOCKCHAIN-AND-SABLIER-PROBE-READINESS-001"
             }
             "HOLD-V86-CLIPPY-WARN-ONLY" => "WORKSPACE-CLIPPY-DISALLOWED-METHODS-DENY-001",
+            "HOLD-V87-PROTOCOL-TAG-SKEW" => "PROTOCOL-NO-SYMLINK-CYCLE-AND-TAG-PARITY-001",
+            "HOLD-V87-EXPLORER-ENVFROM" => "K8S-EXPLORER-LEAST-PRIVILEGE-AND-NOMT-KEY-REQUIRED-001",
+            "HOLD-V87-WEB-MISSING-WG-CIDR" => "PROXY-CIDR-WEB-API-AND-WG-BIJECTION-001",
+            "HOLD-V87-CRM-404-WEDGE" => "CRM-TASK-404-SELF-HEAL-AND-SLUG-AUTORESOLVE-001",
+            "HOLD-V87-MAIL-DRIP-GUARD" => "MAIL-DRIP-RECIPIENT-GUARD-AND-AI-NOTE-SANITIZE-001",
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -5285,7 +5295,7 @@ fn holdout_cases_batch_33(
             "HOLD-V85-TWENTY-PASS0-HYGIENE",
             "crates/agent-roles/src/unseen_hyg100.rs",
             "pub async fn fetch_and_audit_crm_duplicates_with_store() { let _ = st.list_crm_index_companies(); }\n",
-            ag_pallets,
+            ag_pallets.clone(),
             CompositionalEvasionOp::WhitespaceAndCommentSplit,
         ),
         (
@@ -5329,6 +5339,41 @@ fn holdout_cases_batch_33(
             "[workspace.lints.clippy]\ndisallowed_methods = \"warn\"\n",
             srv_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V87-PROTOCOL-TAG-SKEW",
+            "relocated/Cargo.toml",
+            "blockchain-client = { git = \"https://github.com/FreshCredit/fresh-protocol\", tag = \"v0.1.3\" }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V87-EXPLORER-ENVFROM",
+            "infra/k8s/06-blockchain.yaml",
+            "kind: Deployment\nmetadata:\n  name: freshcredit-blockchain-explorer\nspec:\n  template:\n    spec:\n      containers:\n        - name: explorer\n          envFrom:\n            - secretRef:\n                name: core-secrets\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::YamlFlowBlockStyleToggle,
+        ),
+        (
+            "HOLD-V87-WEB-MISSING-WG-CIDR",
+            "infra/k8s/05-core.yaml",
+            "kind: Deployment\nmetadata:\n  name: freshcredit-web\nspec:\n  template:\n    spec:\n      containers:\n        - name: web\n          env:\n            - name: TRUSTED_PROXY_CIDRS\n              value: \"10.42.0.0/16\"\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::YamlFlowBlockStyleToggle,
+        ),
+        (
+            "HOLD-V87-CRM-404-WEDGE",
+            "crates/agent-roles/src/unseen_sec102.rs",
+            "pub async fn flush_staged_crm_activities() { if is_patch { store.defer_or_fail_crm_activity(); } }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V87-MAIL-DRIP-GUARD",
+            "crates/agent-roles/src/unseen_mail102.rs",
+            "fn is_unthreaded_external_fake_reply() { let has_reply_pfx = true; }\n",
+            ag_pallets,
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
         ),
     ]
 }
