@@ -113,15 +113,21 @@ fn matches_r99_rule(c: &str, rule: &R99Rule) -> bool {
     let all_ok = rule.all_of.iter().all(|tok| c.contains(tok));
     let any_ok = rule.any_of.is_empty() || rule.any_of.iter().any(|tok| c.contains(tok));
     let none_ok = rule.none_of.iter().all(|tok| !c.contains(tok));
-    all_ok && any_ok && none_ok
+    [all_ok, any_ok, none_ok]
+        .into_iter()
+        .all(std::convert::identity)
 }
 
 pub(super) fn check_round101_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
-    if !ctx.pallets.contains(&PalletKind::FreshCredit)
-        || ctx.norm.contains("crates/ais-core/")
-        || ctx.norm.contains("crates/autoresearch-harness/")
-        || ctx.norm.contains("xtask/")
-    {
+    let skip = [
+        !ctx.pallets.contains(&PalletKind::FreshCredit),
+        ctx.norm.contains("crates/ais-core/"),
+        ctx.norm.contains("crates/autoresearch-harness/"),
+        ctx.norm.contains("xtask/"),
+    ]
+    .into_iter()
+    .any(std::convert::identity);
+    if skip {
         return;
     }
     let Some(prod) = ctx.rust_prod.as_deref() else {

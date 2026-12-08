@@ -1278,38 +1278,46 @@ pub(crate) fn check_dtc_170_v100_anchor_nomt_proxy_ip_twenty_active_and_kswapd(
 pub(crate) fn check_dtc_171_v101_1hop_helper_plaid_webhook_gdpr_closure_and_biostat(
 ) -> DiagnosticTroubleCode {
     let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
-    let pass = probe_catches(
-        "unseen/plaid_wh99.rs",
-        "async fn handle_plaid_webhook() { store_plaid_webhook_event(s, t, &id, &d).await; }\n",
-        &fc_pallets,
-        "PLAID-WEBHOOK-JWT-DEDUP-AND-REVOCATION-001",
-    ) && probe_catches(
-        "unseen/plaid_item99.rs",
-        "fn spawn_plaid_webhook_action() { spawn_item_helper(); }\nfn spawn_item_helper() { let _ = \"ERROR\"; }\n",
-        &fc_pallets,
-        "PLAID-WEBHOOK-JWT-DEDUP-AND-REVOCATION-001",
-    ) && probe_catches(
-        "unseen/gdpr_stage99.rs",
-        "async fn store_oauth_payload() { encrypt_pii_to_string_with_entity_aad(p, u, s); }\n",
-        &fc_pallets,
-        "GDPR-CRYPTO-ERASURE-CLOSURE-001",
-    ) && probe_catches(
-        "unseen/settings_del99.rs",
-        "pub async fn settings_delete() -> Redirect { Redirect::to(\"/consumer/settings?coming_soon=delete\") }\n",
-        &fc_pallets,
-        "GDPR-CRYPTO-ERASURE-CLOSURE-001",
-    ) && probe_catches(
-        "unseen/biostat99.rs",
-        "async fn build_gtt_snapshot_bundle() { let _ = PhysioWindow::population_neutral(); }\n",
-        &fc_pallets,
-        "BIOSTAT-OBSERVED-MODALITY-AND-UTC-HORIZON-001",
-    ) && [
-        "PLAID-WEBHOOK-JWT-DEDUP-AND-REVOCATION-001",
-        "GDPR-CRYPTO-ERASURE-CLOSURE-001",
-        "BIOSTAT-OBSERVED-MODALITY-AND-UTC-HORIZON-001",
-    ]
-    .into_iter()
-    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+    let probes = [
+        probe_catches(
+            "unseen/plaid_wh99.rs",
+            "async fn handle_plaid_webhook() { store_plaid_webhook_event(s, t, &id, &d).await; }\n",
+            &fc_pallets,
+            "PLAID-WEBHOOK-JWT-DEDUP-AND-REVOCATION-001",
+        ),
+        probe_catches(
+            "unseen/plaid_item99.rs",
+            "fn spawn_plaid_webhook_action() { spawn_item_helper(); }\nfn spawn_item_helper() { let _ = \"ERROR\"; }\n",
+            &fc_pallets,
+            "PLAID-WEBHOOK-JWT-DEDUP-AND-REVOCATION-001",
+        ),
+        probe_catches(
+            "unseen/gdpr_stage99.rs",
+            "async fn store_oauth_payload() { encrypt_pii_to_string_with_entity_aad(p, u, s); }\n",
+            &fc_pallets,
+            "GDPR-CRYPTO-ERASURE-CLOSURE-001",
+        ),
+        probe_catches(
+            "unseen/settings_del99.rs",
+            "pub async fn settings_delete() -> Redirect { Redirect::to(\"/consumer/settings?coming_soon=delete\") }\n",
+            &fc_pallets,
+            "GDPR-CRYPTO-ERASURE-CLOSURE-001",
+        ),
+        probe_catches(
+            "unseen/biostat99.rs",
+            "async fn build_gtt_snapshot_bundle() { let _ = PhysioWindow::population_neutral(); }\n",
+            &fc_pallets,
+            "BIOSTAT-OBSERVED-MODALITY-AND-UTC-HORIZON-001",
+        ),
+        [
+            "PLAID-WEBHOOK-JWT-DEDUP-AND-REVOCATION-001",
+            "GDPR-CRYPTO-ERASURE-CLOSURE-001",
+            "BIOSTAT-OBSERVED-MODALITY-AND-UTC-HORIZON-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    let pass = probes.into_iter().all(std::convert::identity);
 
     DiagnosticTroubleCode::from_pass(
         "DTC-AIS-171",

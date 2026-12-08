@@ -2368,22 +2368,22 @@ fn collect_rust_callee_idents(
     bytes: &[u8],
     out: &mut BTreeSet<String>,
 ) {
-    if node.kind() == "call_expression" {
-        if let Some(func) = node.child_by_field_name("function") {
-            let ident_node = if func.kind() == "scoped_identifier" {
-                func.child_by_field_name("name").unwrap_or(func)
-            } else if func.kind() == "field_expression" {
-                func.child_by_field_name("field").unwrap_or(func)
-            } else {
-                func
-            };
-            if let Ok(name) = ident_node.utf8_text(bytes) {
-                let clean = name.trim();
-                if !clean.is_empty() && clean.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-                {
-                    out.insert(clean.to_string());
-                }
-            }
+    let func_opt = (node.kind() == "call_expression")
+        .then(|| node.child_by_field_name("function"))
+        .flatten();
+    if let Some(func) = func_opt {
+        let ident_node = match func.kind() {
+            "scoped_identifier" => func.child_by_field_name("name").unwrap_or(func),
+            "field_expression" => func.child_by_field_name("field").unwrap_or(func),
+            _ => func,
+        };
+        if let Some(clean) = ident_node
+            .utf8_text(bytes)
+            .ok()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            out.insert(clean.to_string());
         }
     }
     let mut cursor = node.walk();
