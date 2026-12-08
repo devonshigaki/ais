@@ -47,7 +47,9 @@ fn check_rust_r84(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding
             && !span.contains("exit(2)");
         let has_raw_try_join_handle = span.contains("tokio::spawn(")
             && span.contains("tokio::try_join!")
-            && !span.contains("flatten_daemon_task");
+            && (!span.contains("flatten_daemon_task")
+                || (span.contains("gatekeeper,")
+                    && !span.contains("flatten_daemon_task(\"gatekeeper\"")));
         if has_cli_fallthrough || has_raw_try_join_handle {
             findings.push(make_finding(
                 "CLI-UNKNOWN-SUBCOMMAND-AND-TRY-JOIN-FLATTEN-001",

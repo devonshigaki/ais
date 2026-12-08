@@ -796,6 +796,13 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V80-DELETE-TENANT-IDOR" => "MULTI-TENANT-DELETE-OWNER-PUSHDOWN-001",
             "HOLD-V80-MUSIC-OBS-4WAY-DDL" => "DOMAIN-MISSINGNESS-4WAY-SCHEMA-BIJECTION-001",
             "HOLD-V80-BROWSER-COGNITIVE-DDL" => "DOMAIN-MISSINGNESS-4WAY-SCHEMA-BIJECTION-001",
+            "HOLD-V82-CRM-INDEX-GC" => "CRM-INDEX-PASS-EVICTION-APOLLO-SAFE-001",
+            "HOLD-V82-LEAD-DRAFT-GROUND" => "LEAD-DRAFT-ENTITY-ICP-AND-NO-SELF-IMPERSONATION-001",
+            "HOLD-V82-SECRETARY-DIGEST-COMPACT" => {
+                "SECRETARY-DIGEST-COMPACT-AND-COMMERCIAL-SCOPE-001"
+            }
+            "HOLD-V82-DOVECOT24-SIEVE" => "SRV-DOVECOT24-SIEVE-BEFORE-RUNTIME-VERIFY-001",
+            "HOLD-V82-TWENTY-MULTI-ENTITY" => "SRV-TWENTY-MULTI-ENTITY-CHANNEL-NO-SILENT-SKIP-001",
             _ => "",
         };
         let _ = op;
@@ -913,6 +920,13 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V80-DELETE-TENANT-IDOR" => "MULTI-TENANT-DELETE-OWNER-PUSHDOWN-001",
             "HOLD-V80-MUSIC-OBS-4WAY-DDL" => "DOMAIN-MISSINGNESS-4WAY-SCHEMA-BIJECTION-001",
             "HOLD-V80-BROWSER-COGNITIVE-DDL" => "DOMAIN-MISSINGNESS-4WAY-SCHEMA-BIJECTION-001",
+            "HOLD-V82-CRM-INDEX-GC" => "CRM-INDEX-PASS-EVICTION-APOLLO-SAFE-001",
+            "HOLD-V82-LEAD-DRAFT-GROUND" => "LEAD-DRAFT-ENTITY-ICP-AND-NO-SELF-IMPERSONATION-001",
+            "HOLD-V82-SECRETARY-DIGEST-COMPACT" => {
+                "SECRETARY-DIGEST-COMPACT-AND-COMMERCIAL-SCOPE-001"
+            }
+            "HOLD-V82-DOVECOT24-SIEVE" => "SRV-DOVECOT24-SIEVE-BEFORE-RUNTIME-VERIFY-001",
+            "HOLD-V82-TWENTY-MULTI-ENTITY" => "SRV-TWENTY-MULTI-ENTITY-CHANNEL-NO-SILENT-SKIP-001",
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -4869,7 +4883,7 @@ fn holdout_cases_batch_33(
             "HOLD-V78-GW-POSTURE",
             "crates/agent-service/src/unseen_gw_posture95.rs",
             "async fn execute_secretary_tool_call() -> Option<String> { Some(\"10.42.0.1\".into()) }\n",
-            ag_pallets,
+            ag_pallets.clone(),
             CompositionalEvasionOp::WhitespaceAndCommentSplit,
         ),
         (
@@ -4933,6 +4947,41 @@ fn holdout_cases_batch_33(
             "relocated/unseen_browser_r96.js",
             "const S = { cognitive_learning_telemetry: `CREATE TABLE IF NOT EXISTS cognitive_learning_telemetry (id TEXT PRIMARY KEY, session_type TEXT NOT NULL)` };\n",
             fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V82-CRM-INDEX-GC",
+            "crates/agent-core/src/unseen_cell98.rs",
+            "pub fn evict_stale_crm_index_records() { let _ = \"DELETE FROM crm_entity_index\"; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V82-LEAD-DRAFT-GROUND",
+            "crates/agent-roles/src/unseen_lead98.rs",
+            "pub fn vet_inbound_lead_deterministically() {}\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V82-SECRETARY-DIGEST-COMPACT",
+            "crates/agent-roles/src/unseen_sec98.rs",
+            "pub fn build_role_routed_daily_digests() {}\n",
+            ag_pallets,
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V82-DOVECOT24-SIEVE",
+            "crates/shigaki-srv/src/verify/unseen_sieve98.rs",
+            "fn check_postscreen_and_dovecot() { let _ = 1; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V82-TWENTY-MULTI-ENTITY",
+            "crates/shigaki-srv/src/verify/unseen_twenty98.rs",
+            "fn check_twenty_crm_mail_channels() { let _ = \"freshcredit-com\"; }\n",
+            srv_pallets.clone(),
             CompositionalEvasionOp::WhitespaceAndCommentSplit,
         ),
     ]

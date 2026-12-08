@@ -1131,3 +1131,52 @@ pub(crate) fn check_dtc_167_v97_plaid_remove_gdpr_shred_sync_honesty_and_biostat
         "One or more AIS v9.7 watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_168_v98_crm_gc_lead_grounding_digest_sieve_and_twenty_multi(
+) -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let pass = probe_catches(
+        "unseen/cell_store98.rs",
+        "pub fn evict_stale_crm_index_records() { let _ = \"DELETE FROM crm_entity_index\"; }\n",
+        &ag_pallets,
+        "CRM-INDEX-PASS-EVICTION-APOLLO-SAFE-001",
+    ) && probe_catches(
+        "unseen/crm_hygiene98.rs",
+        "pub fn vet_inbound_lead_deterministically() {}\n",
+        &ag_pallets,
+        "LEAD-DRAFT-ENTITY-ICP-AND-NO-SELF-IMPERSONATION-001",
+    ) && probe_catches(
+        "unseen/secretary_tunnel98.rs",
+        "pub fn build_role_routed_daily_digests() {}\n",
+        &ag_pallets,
+        "SECRETARY-DIGEST-COMPACT-AND-COMMERCIAL-SCOPE-001",
+    ) && probe_catches(
+        "unseen/mail98.rs",
+        "fn check_postscreen_and_dovecot() { let _ = 1; }\n",
+        &srv_pallets,
+        "SRV-DOVECOT24-SIEVE-BEFORE-RUNTIME-VERIFY-001",
+    ) && probe_catches(
+        "unseen/mail_twenty98.rs",
+        "fn check_twenty_crm_mail_channels() { let _ = \"freshcredit-com\"; }\n",
+        &srv_pallets,
+        "SRV-TWENTY-MULTI-ENTITY-CHANNEL-NO-SILENT-SKIP-001",
+    ) && [
+        "CRM-INDEX-PASS-EVICTION-APOLLO-SAFE-001",
+        "LEAD-DRAFT-ENTITY-ICP-AND-NO-SELF-IMPERSONATION-001",
+        "SECRETARY-DIGEST-COMPACT-AND-COMMERCIAL-SCOPE-001",
+        "SRV-DOVECOT24-SIEVE-BEFORE-RUNTIME-VERIFY-001",
+        "SRV-TWENTY-MULTI-ENTITY-CHANNEL-NO-SILENT-SKIP-001",
+    ]
+    .into_iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-168",
+        "AIS v9.8 Apollo-Safe CRM Index GC, Entity Lead Grounding, Digest Compaction, Dovecot 2.4 Sieve & Multi-Entity Twenty Audit Watchman",
+        "Asserts all 5 Round-98 path-blind CRM index eviction, lead identity grounding, digest compaction/scope, Dovecot 2.4 runtime Sieve & multi-entity Twenty channel rules",
+        pass,
+        "AIS v9.8 CRM index eviction, lead identity grounding, digest compaction/scope, Dovecot 2.4 runtime Sieve & multi-entity Twenty audit watchmen verified",
+        "One or more AIS v9.8 watchmen failed",
+    )
+}
