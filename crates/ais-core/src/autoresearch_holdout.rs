@@ -844,6 +844,15 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V87-WEB-MISSING-WG-CIDR" => "PROXY-CIDR-WEB-API-AND-WG-BIJECTION-001",
             "HOLD-V87-CRM-404-WEDGE" => "CRM-TASK-404-SELF-HEAL-AND-SLUG-AUTORESOLVE-001",
             "HOLD-V87-MAIL-DRIP-GUARD" => "MAIL-DRIP-RECIPIENT-GUARD-AND-AI-NOTE-SANITIZE-001",
+            "HOLD-V88-PLAID-WH-JWT-SPLIT" | "HOLD-V88-PLAID-ITEM-REVOKE-SPLIT" => {
+                "PLAID-WEBHOOK-JWT-DEDUP-AND-REVOCATION-001"
+            }
+            "HOLD-V88-GDPR-STAGED-OAUTH" | "HOLD-V88-SETTINGS-DELETE-STUB" => {
+                "GDPR-CRYPTO-ERASURE-CLOSURE-001"
+            }
+            "HOLD-V88-BIOSTAT-OBSERVED-PSI" | "HOLD-V88-BIOSTAT-UTC-GLUCOSE" => {
+                "BIOSTAT-OBSERVED-MODALITY-AND-UTC-HORIZON-001"
+            }
             _ => "",
         };
         let _ = op;
@@ -1007,6 +1016,15 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V87-WEB-MISSING-WG-CIDR" => "PROXY-CIDR-WEB-API-AND-WG-BIJECTION-001",
             "HOLD-V87-CRM-404-WEDGE" => "CRM-TASK-404-SELF-HEAL-AND-SLUG-AUTORESOLVE-001",
             "HOLD-V87-MAIL-DRIP-GUARD" => "MAIL-DRIP-RECIPIENT-GUARD-AND-AI-NOTE-SANITIZE-001",
+            "HOLD-V88-PLAID-WH-JWT-SPLIT" | "HOLD-V88-PLAID-ITEM-REVOKE-SPLIT" => {
+                "PLAID-WEBHOOK-JWT-DEDUP-AND-REVOCATION-001"
+            }
+            "HOLD-V88-GDPR-STAGED-OAUTH" | "HOLD-V88-SETTINGS-DELETE-STUB" => {
+                "GDPR-CRYPTO-ERASURE-CLOSURE-001"
+            }
+            "HOLD-V88-BIOSTAT-OBSERVED-PSI" | "HOLD-V88-BIOSTAT-UTC-GLUCOSE" => {
+                "BIOSTAT-OBSERVED-MODALITY-AND-UTC-HORIZON-001"
+            }
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -5374,6 +5392,48 @@ fn holdout_cases_batch_33(
             "fn is_unthreaded_external_fake_reply() { let has_reply_pfx = true; }\n",
             ag_pallets,
             CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V88-PLAID-WH-JWT-SPLIT",
+            "relocated/unseen_plaid_wh_r101.rs",
+            "async fn handle_plaid_webhook() { record_plaid_wh(); }\nfn record_plaid_wh() { store_plaid_webhook_event(s, t, &id, &d); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V88-PLAID-ITEM-REVOKE-SPLIT",
+            "relocated/unseen_plaid_item_r101.rs",
+            "fn spawn_plaid_webhook_action() { item_helper(); }\nfn item_helper() { let _ = \"ERROR\"; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V88-GDPR-STAGED-OAUTH",
+            "relocated/unseen_gdpr_stage_r101.rs",
+            "async fn store_oauth_payload() { encrypt_staged_helper(); }\nfn encrypt_staged_helper() { encrypt_pii_to_string_with_entity_aad(p, u, s); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V88-SETTINGS-DELETE-STUB",
+            "relocated/unseen_settings_del_r101.rs",
+            "pub async fn settings_delete() -> Redirect { coming_soon_helper() }\nfn coming_soon_helper() -> Redirect { Redirect::to(\"/consumer/settings?coming_soon=delete\") }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V88-BIOSTAT-OBSERVED-PSI",
+            "relocated/unseen_biostat_psi_r101.rs",
+            "async fn build_gtt_snapshot_bundle() { neutral_helper(); }\nfn neutral_helper() { let _ = PhysioWindow::population_neutral(); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V88-BIOSTAT-UTC-GLUCOSE",
+            "relocated/unseen_biostat_utc_r101.rs",
+            "async fn lookup_physiological_coupling() { string_cmp_helper(); }\nfn string_cmp_helper() { let _ = normalize_ts_key(ts) > norm_target; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
         ),
     ]
 }
