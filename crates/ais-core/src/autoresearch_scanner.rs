@@ -9124,6 +9124,12 @@ mod tests {
                 "removed-entity-pg",
                 "K8S-ADMISSION-POLICY-PARITY-001",
             ),
+            (
+                "infra/k8s/00-admission-policies.yaml",
+                "c.name == 'explorer'",
+                "c.name == 'disabled'",
+                "K8S-ADMISSION-POLICY-PARITY-001",
+            ),
         ];
         for (rel, needle, repl, expected_rule) in live_cases {
             let live_src =

@@ -227,6 +227,7 @@ fn check_workload_readiness_w19(ctx: &RoundScanCtx<'_>, prod: &str, findings: &m
 
 fn check_yaml_w19(ctx: &RoundScanCtx<'_>, raw: &str, findings: &mut Vec<Finding>) {
     if !raw.contains("freshcredit-beta-")
+        && !raw.contains("sovereign-pss-and-digest-policy")
         && !raw.contains("sovereign-pod-security-policy")
         && !raw.contains("sovereign-netpol-union-policy")
     {
@@ -250,7 +251,9 @@ fn check_yaml_w19(ctx: &RoundScanCtx<'_>, raw: &str, findings: &mut Vec<Finding>
         }
 
         if kind == "ValidatingAdmissionPolicy"
-            && (name == "sovereign-pod-security-policy" || name == "sovereign-netpol-union-policy")
+            && (name == "sovereign-pss-and-digest-policy"
+                || name == "sovereign-pod-security-policy"
+                || name == "sovereign-netpol-union-policy")
         {
             check_admission_policy_w19(ctx, name, &doc, findings);
         }
@@ -318,7 +321,7 @@ fn check_admission_policy_w19(
         }
     }
     let joined = exprs.join("\n");
-    if name == "sovereign-pod-security-policy" {
+    if name == "sovereign-pss-and-digest-policy" || name == "sovereign-pod-security-policy" {
         let allows_remote_gar = joined.contains("us-central1-docker.pkg.dev/freshcredit-app/");
         let has_sovereign_pin = joined.contains("@sha256:") && joined.contains(":sovereign");
         let has_explorer_cel =
