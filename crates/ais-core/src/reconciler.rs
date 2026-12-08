@@ -226,6 +226,11 @@ const SECURITY_RULE_PREFIXES_A: &[&str] = &[
     "PROTOCOL-NO-SYMLINK-CYCLE-",
     "K8S-EXPLORER-LEAST-PRIVILEGE-",
     "PROXY-CIDR-WEB-API-",
+    "SRV-PIPE-CONCURRENT-",
+    "SRV-FD-FSTAT-",
+    "SRV-MAIL-TLS-",
+    "K8S-WORKLOAD-READY-",
+    "K8S-ADMISSION-POLICY-",
 ];
 
 fn is_security_rule_a(rule_code: &str) -> bool {

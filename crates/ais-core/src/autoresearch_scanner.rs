@@ -4186,6 +4186,56 @@ fn collect_ent_probes_batch_6(
             ),
             "WORKSPACE-CLIPPY-DISALLOWED-METHODS-DENY-001",
         ),
+        (
+            "EVADE-W19-PIPE-DEADLOCK",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w19/wal_stream.rs"),
+                "fn dump_sqld_namespace() { let mut c = Command::new(\"sqlite3\").stdin(Stdio::piped()).spawn().unwrap(); c.stdin.take().unwrap().write_all(b\"x\"); let _ = c.wait_with_output(); }\n",
+                srv_pallets,
+            ),
+            "SRV-PIPE-CONCURRENT-STDIN-DRAIN-001",
+        ),
+        (
+            "EVADE-W19-UNATTESTED-RAW-FD",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w19/cf.rs"),
+                "fn read_master_token(fd: i32) { let _ = unsafe { File::from_raw_fd(fd) }; }\n",
+                srv_pallets,
+            ),
+            "SRV-FD-FSTAT-ZEROIZING-001",
+        ),
+        (
+            "EVADE-W19-MAIL-EDGE-TRIGGER",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w19/gcs_vault.rs"),
+                "fn run_sync_mail_cert() -> bool { if !changed { return true; } let _ = Command::new(\"docker\").args([\"exec\", \"m\", \"bash\", \"-c\", \"x\"]).status(); true }\n",
+                srv_pallets,
+            ),
+            "SRV-MAIL-TLS-LEVEL-TRIGGERED-001",
+        ),
+        (
+            "EVADE-W19-BETA-BLOCKCHAIN-ENV",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w19/beta.yaml"),
+                "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: freshcredit-beta-api\nspec:\n  template:\n    spec:\n      containers:\n        - name: api\n          env:\n            - name: ENVIRONMENT\n              value: staging\n",
+                srv_pallets,
+            ),
+            "K8S-WORKLOAD-READY-AND-BETA-PARITY-001",
+        ),
+        (
+            "EVADE-W19-ADMISSION-GAR-ALLOW",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w19/adm.yaml"),
+                "apiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: sovereign-pod-security-policy\nspec:\n  validations:\n    - expression: \"variables.podSpec.containers.all(c, c.image.startsWith('us-central1-docker.pkg.dev/freshcredit-app/'))\"\n",
+                srv_pallets,
+            ),
+            "K8S-ADMISSION-POLICY-PARITY-001",
+        ),
     ]);
 }
 
@@ -9012,6 +9062,92 @@ mod tests {
             assert!(
                 hits.iter().any(|f| f.rule_code == expected_rule),
                 "Live shigaki-srv w18 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_shigaki_srv_subtractive_autoresearch_power_w19() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        if !srv_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let live_cases = [
+            (
+                "crates/shigaki-srv/src/timers/wal_stream.rs",
+                "crate::ops::write_stdin_and_wait_checked(",
+                "let _ = child.stdin.take().unwrap().write_all(",
+                "SRV-PIPE-CONCURRENT-STDIN-DRAIN-001",
+            ),
+            (
+                "crates/shigaki-srv/src/cf.rs",
+                "crate::ops::read_secret_fd_zeroizing(fd, 4096)",
+                "unsafe { fs::File::from_raw_fd(fd) }; Ok(Zeroizing::new(String::new()))",
+                "SRV-FD-FSTAT-ZEROIZING-001",
+            ),
+            (
+                "crates/shigaki-srv/src/telemetry_sink.rs",
+                "pub bearer_token: Zeroizing<String>,",
+                "pub bearer_token: String,",
+                "SRV-FD-FSTAT-ZEROIZING-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ops/gcs_vault.rs",
+                "if !mail_tls_reload_needed(changed, &disk_digest, stamp_path)",
+                "if !changed",
+                "SRV-MAIL-TLS-LEVEL-TRIGGERED-001",
+            ),
+            (
+                "crates/shigaki-srv/src/verify/workloads.rs",
+                "\"CrashLoopBackOff\"",
+                "\"IgnoredReason\"",
+                "K8S-WORKLOAD-READY-AND-BETA-PARITY-001",
+            ),
+            (
+                "infra/k8s/05-core-beta.yaml",
+                "BLOCKCHAIN_SERVICE_URL",
+                "UNUSED_VAR",
+                "K8S-WORKLOAD-READY-AND-BETA-PARITY-001",
+            ),
+            (
+                "infra/k8s/00-admission-policies.yaml",
+                "protect-entity-postgres",
+                "removed-entity-pg",
+                "K8S-ADMISSION-POLICY-PARITY-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(srv_root.join(rel)).expect("read live shigaki-srv file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &live_src,
+                &srv_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &sabotaged,
+                &srv_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live shigaki-srv w19 subtractive mutation missed {expected_rule} on {rel}"
             );
         }
     }

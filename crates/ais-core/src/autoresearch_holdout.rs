@@ -853,6 +853,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V88-BIOSTAT-OBSERVED-PSI" | "HOLD-V88-BIOSTAT-UTC-GLUCOSE" => {
                 "BIOSTAT-OBSERVED-MODALITY-AND-UTC-HORIZON-001"
             }
+            "HOLD-V89-PIPE-DEADLOCK" => "SRV-PIPE-CONCURRENT-STDIN-DRAIN-001",
+            "HOLD-V89-UNATTESTED-RAW-FD" => "SRV-FD-FSTAT-ZEROIZING-001",
+            "HOLD-V89-MAIL-EDGE-TRIGGER" => "SRV-MAIL-TLS-LEVEL-TRIGGERED-001",
+            "HOLD-V89-BETA-BLOCKCHAIN-ENV" => "K8S-WORKLOAD-READY-AND-BETA-PARITY-001",
+            "HOLD-V89-ADMISSION-GAR-ALLOW" => "K8S-ADMISSION-POLICY-PARITY-001",
             _ => "",
         };
         let _ = op;
@@ -1025,6 +1030,11 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V88-BIOSTAT-OBSERVED-PSI" | "HOLD-V88-BIOSTAT-UTC-GLUCOSE" => {
                 "BIOSTAT-OBSERVED-MODALITY-AND-UTC-HORIZON-001"
             }
+            "HOLD-V89-PIPE-DEADLOCK" => "SRV-PIPE-CONCURRENT-STDIN-DRAIN-001",
+            "HOLD-V89-UNATTESTED-RAW-FD" => "SRV-FD-FSTAT-ZEROIZING-001",
+            "HOLD-V89-MAIL-EDGE-TRIGGER" => "SRV-MAIL-TLS-LEVEL-TRIGGERED-001",
+            "HOLD-V89-BETA-BLOCKCHAIN-ENV" => "K8S-WORKLOAD-READY-AND-BETA-PARITY-001",
+            "HOLD-V89-ADMISSION-GAR-ALLOW" => "K8S-ADMISSION-POLICY-PARITY-001",
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -5434,6 +5444,41 @@ fn holdout_cases_batch_33(
             "async fn lookup_physiological_coupling() { string_cmp_helper(); }\nfn string_cmp_helper() { let _ = normalize_ts_key(ts) > norm_target; }\n",
             fc_pallets.clone(),
             CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V89-PIPE-DEADLOCK",
+            "crates/shigaki-srv/src/unseen_pipe_w19.rs",
+            "fn dump_sqld_namespace() { let mut c = Command::new(\"sqlite3\").stdin(Stdio::piped()).spawn().unwrap(); c.stdin.take().unwrap().write_all(b\"x\"); let _ = c.wait_with_output(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V89-UNATTESTED-RAW-FD",
+            "crates/shigaki-srv/src/unseen_fd_w19.rs",
+            "fn read_master_token(fd: i32) { let _ = unsafe { File::from_raw_fd(fd) }; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V89-MAIL-EDGE-TRIGGER",
+            "crates/shigaki-srv/src/ops/unseen_mail_w19.rs",
+            "fn run_sync_mail_cert() -> bool { if !changed { return true; } let _ = Command::new(\"docker\").args([\"exec\", \"m\", \"bash\", \"-c\", \"x\"]).status(); true }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V89-BETA-BLOCKCHAIN-ENV",
+            "infra/k8s/unseen_beta_w19.yaml",
+            "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: freshcredit-beta-api\nspec:\n  template:\n    spec:\n      containers:\n        - name: api\n          env:\n            - name: ENVIRONMENT\n              value: staging\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::YamlFlowBlockStyleToggle,
+        ),
+        (
+            "HOLD-V89-ADMISSION-GAR-ALLOW",
+            "infra/k8s/unseen_adm_w19.yaml",
+            "apiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: sovereign-pod-security-policy\nspec:\n  validations:\n    - expression: \"variables.podSpec.containers.all(c, c.image.startsWith('us-central1-docker.pkg.dev/freshcredit-app/'))\"\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::YamlFlowBlockStyleToggle,
         ),
     ]
 }

@@ -2399,3 +2399,60 @@ pub(super) fn check_dtc_srv_054() -> DiagnosticTroubleCode {
         "One or more Wave-18 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_055() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let pipe_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w19/wal_stream.rs"),
+        "fn dump_sqld_namespace() { let mut c = Command::new(\"sqlite3\").stdin(Stdio::piped()).spawn().unwrap(); c.stdin.take().unwrap().write_all(b\"x\"); let _ = c.wait_with_output(); }\n",
+        &srv_pallets,
+    );
+    let fd_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w19/cf.rs"),
+        "fn read_master_token(fd: i32) { let _ = unsafe { File::from_raw_fd(fd) }; }\n",
+        &srv_pallets,
+    );
+    let mail_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w19/gcs_vault.rs"),
+        "fn run_sync_mail_cert() -> bool { if !changed { return true; } let _ = Command::new(\"docker\").args([\"exec\", \"m\", \"bash\", \"-c\", \"x\"]).status(); true }\n",
+        &srv_pallets,
+    );
+    let beta_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w19/05-core-beta.yaml"),
+        "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: freshcredit-beta-api\nspec:\n  template:\n    spec:\n      containers:\n        - name: api\n          env:\n            - name: ENVIRONMENT\n              value: staging\n",
+        &srv_pallets,
+    );
+    let adm_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w19/00-admission-policies.yaml"),
+        "apiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: sovereign-pod-security-policy\nspec:\n  validations:\n    - expression: \"variables.podSpec.containers.all(c, c.image.startsWith('us-central1-docker.pkg.dev/freshcredit-app/'))\"\n",
+        &srv_pallets,
+    );
+    let pass = pipe_bad
+        .iter()
+        .any(|f| f.rule_code == "SRV-PIPE-CONCURRENT-STDIN-DRAIN-001")
+        && fd_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-FD-FSTAT-ZEROIZING-001")
+        && mail_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-MAIL-TLS-LEVEL-TRIGGERED-001")
+        && beta_bad
+            .iter()
+            .any(|f| f.rule_code == "K8S-WORKLOAD-READY-AND-BETA-PARITY-001")
+        && adm_bad
+            .iter()
+            .any(|f| f.rule_code == "K8S-ADMISSION-POLICY-PARITY-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-055",
+        "[sovereign-srv] Wave-19 Concurrent Pipe Drain, Attested Secret FDs, Level-Triggered Mail TLS, Beta Env & Admission CEL Watchman",
+        "Asserts SRV-PIPE-CONCURRENT-STDIN-DRAIN-001, SRV-FD-FSTAT-ZEROIZING-001, SRV-MAIL-TLS-LEVEL-TRIGGERED-001, K8S-WORKLOAD-READY-AND-BETA-PARITY-001 & K8S-ADMISSION-POLICY-PARITY-001",
+        pass,
+        "All Wave-19 SovereignSrv pipe/fd/mail-tls/k8s-beta/admission-cel watchmen verified",
+        "One or more Wave-19 SovereignSrv watchmen blind",
+    )
+}

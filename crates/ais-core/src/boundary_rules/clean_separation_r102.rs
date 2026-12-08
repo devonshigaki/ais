@@ -118,26 +118,36 @@ fn check_cargo_tag_parity_r102(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Findin
     }
 }
 
-fn has_k8s_name(raw_doc: &str, name: &str) -> bool {
-    let cleaned: String = raw_doc
-        .chars()
-        .map(|c| match c {
-            ':' | '"' | '\'' | ',' | '{' | '}' | '[' | ']' => ' ',
-            _ => c,
-        })
-        .collect();
-    let toks: Vec<&str> = cleaned.split_whitespace().collect();
-    toks.windows(2).any(|w| w[0] == "name" && w[1] == name)
-}
-
 fn check_srv_yaml_r102(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
-    for raw_doc in ctx.raw.split("\n---") {
-        let compact: String = raw_doc
-            .chars()
-            .filter(|c| !c.is_whitespace() && *c != '"' && *c != '\'')
-            .collect();
-        if has_k8s_name(raw_doc, "freshcredit-blockchain-explorer")
-            && (compact.contains("envFrom:") || compact.contains("envFrom=["))
+    use serde::Deserialize;
+    let mut emitted_proxy = false;
+    for doc_de in serde_yaml::Deserializer::from_str(ctx.raw) {
+        let Ok(doc) = serde_yaml::Value::deserialize(doc_de) else {
+            break;
+        };
+        let kind = doc.get("kind").and_then(|v| v.as_str()).unwrap_or("");
+        let name = doc
+            .get("metadata")
+            .and_then(|m| m.get("name"))
+            .and_then(|n| n.as_str())
+            .unwrap_or("");
+        let containers = doc
+            .get("spec")
+            .and_then(|s| s.get("template"))
+            .and_then(|t| t.get("spec"))
+            .and_then(|s| s.get("containers"))
+            .and_then(|c| c.as_sequence())
+            .or_else(|| doc.get("containers").and_then(|c| c.as_sequence()));
+        let Some(containers) = containers else {
+            continue;
+        };
+
+        if name == "freshcredit-blockchain-explorer"
+            && containers.iter().any(|c| {
+                c.get("envFrom")
+                    .and_then(|ef| ef.as_sequence())
+                    .is_some_and(|seq| !seq.is_empty())
+            })
         {
             findings.push(make_finding(
                 "K8S-EXPLORER-LEAST-PRIVILEGE-AND-NOMT-KEY-REQUIRED-001",
@@ -147,39 +157,76 @@ fn check_srv_yaml_r102(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
                 1,
             ));
         }
-        if has_k8s_name(raw_doc, "nomt-sidecar")
-            && compact.contains("PEER_SYNC_ENABLED")
-            && (!compact.contains("NOMT_SIDECAR_API_KEY") || compact.contains("optional:true"))
-        {
-            findings.push(make_finding(
-                "K8S-EXPLORER-LEAST-PRIVILEGE-AND-NOMT-KEY-REQUIRED-001",
-                Severity::Critical,
-                "nomt-sidecar with PEER_SYNC_ENABLED must require non-optional NOMT_SIDECAR_API_KEY",
-                ctx.file.to_path_buf(),
-                1,
-            ));
+
+        if name == "nomt-sidecar" {
+            let mut has_peer_sync = false;
+            let mut has_required_key = false;
+            for ctr in containers {
+                if let Some(env_list) = ctr.get("env").and_then(|e| e.as_sequence()) {
+                    for ev in env_list {
+                        let ename = ev.get("name").and_then(|n| n.as_str()).unwrap_or("");
+                        if ename == "PEER_SYNC_ENABLED" {
+                            has_peer_sync = true;
+                        }
+                        if ename == "NOMT_SIDECAR_API_KEY" {
+                            let optional = ev
+                                .get("valueFrom")
+                                .and_then(|vf| vf.get("secretKeyRef"))
+                                .and_then(|sr| sr.get("optional"))
+                                .and_then(|o| o.as_bool())
+                                == Some(true);
+                            if !optional {
+                                has_required_key = true;
+                            }
+                        }
+                    }
+                }
+            }
+            if has_peer_sync && !has_required_key {
+                findings.push(make_finding(
+                    "K8S-EXPLORER-LEAST-PRIVILEGE-AND-NOMT-KEY-REQUIRED-001",
+                    Severity::Critical,
+                    "nomt-sidecar with PEER_SYNC_ENABLED must require non-optional NOMT_SIDECAR_API_KEY",
+                    ctx.file.to_path_buf(),
+                    1,
+                ));
+            }
         }
-        let is_top_deployment = compact.contains("kind:Deployment")
-            && (compact.contains("containers:") || compact.contains("containers=["));
-        let is_api_or_web = has_k8s_name(raw_doc, "freshcredit-api")
-            || has_k8s_name(raw_doc, "freshcredit-web")
-            || has_k8s_name(raw_doc, "freshcredit-beta-api")
-            || has_k8s_name(raw_doc, "freshcredit-beta-web");
-        if is_top_deployment
-            && is_api_or_web
-            && (!compact.contains("TRUST_PROXY_HEADERS")
-                || !compact.contains("TRUSTED_PROXY_CIDRS")
-                || !compact.contains("10.42.0.0/16")
-                || !compact.contains("10.100.0.0/24"))
-        {
-            findings.push(make_finding(
-                "PROXY-CIDR-WEB-API-AND-WG-BIJECTION-001",
-                Severity::High,
-                "Both freshcredit-api and freshcredit-web Deployments must set TRUST_PROXY_HEADERS and TRUSTED_PROXY_CIDRS covering pod (10.42.0.0/16) and WG edge (10.100.0.0/24)",
-                ctx.file.to_path_buf(),
-                1,
-            ));
-            break;
+
+        let is_api_or_web = matches!(
+            name,
+            "freshcredit-api" | "freshcredit-web" | "freshcredit-beta-api" | "freshcredit-beta-web"
+        );
+        if kind == "Deployment" && is_api_or_web && !emitted_proxy {
+            let mut has_trust_hdr = false;
+            let mut has_cidrs = false;
+            for ctr in containers {
+                if let Some(env_list) = ctr.get("env").and_then(|e| e.as_sequence()) {
+                    for ev in env_list {
+                        let ename = ev.get("name").and_then(|n| n.as_str()).unwrap_or("");
+                        let eval = ev.get("value").and_then(|v| v.as_str()).unwrap_or("");
+                        if ename == "TRUST_PROXY_HEADERS" {
+                            has_trust_hdr = true;
+                        }
+                        if ename == "TRUSTED_PROXY_CIDRS"
+                            && eval.contains("10.42.0.0/16")
+                            && eval.contains("10.100.0.0/24")
+                        {
+                            has_cidrs = true;
+                        }
+                    }
+                }
+            }
+            if !has_trust_hdr || !has_cidrs {
+                findings.push(make_finding(
+                    "PROXY-CIDR-WEB-API-AND-WG-BIJECTION-001",
+                    Severity::High,
+                    "Both freshcredit-api and freshcredit-web Deployments must set TRUST_PROXY_HEADERS and TRUSTED_PROXY_CIDRS covering pod (10.42.0.0/16) and WG edge (10.100.0.0/24)",
+                    ctx.file.to_path_buf(),
+                    1,
+                ));
+                emitted_proxy = true;
+            }
         }
     }
 }
