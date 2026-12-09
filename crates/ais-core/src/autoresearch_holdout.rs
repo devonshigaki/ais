@@ -1018,6 +1018,24 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
                 "DISK-HEALER-SSD-PROBE-STREAK-AND-UPS-BOUNDED-001"
             }
             "HOLD-V108-CF-UNTIMED-NODE" => "CF-DEPLOY-WORKER-BOUNDED-NODE-TEST-001",
+            "HOLD-V109-TLS-KEY-UNZEROIZED"
+            | "HOLD-V109-IMDS-TOKEN-PLAIN"
+            | "HOLD-V109-SASL-PLAIN-VEC" => "CRYPTO-PRIVATE-KEY-AND-IMDS-TOKEN-ZEROIZE-001",
+            "HOLD-V109-DOCKER-SECRET-ARGV" => "PROC-NO-SECRET-ENV-IN-DOCKER-ARGV-001",
+            "HOLD-V109-GPU-SMI-UNTIMED" | "HOLD-V109-GPU-TOKEN-PLAIN" => {
+                "GPU-GOVERNOR-SMI-TIMEOUT-AND-TOKEN-ZEROIZE-001"
+            }
+            "HOLD-V109-HOST-OPS-UNTIMED" | "HOLD-V109-PROM-RELOAD-UNCHECKED" => {
+                "HOST-OPS-BOUNDED-KUBECTL-AND-CHECKED-RELOAD-001"
+            }
+            "HOLD-V110-OTP-ZERO-FALLBACK" => "CRYPTO-NO-ZERO-KEY-FALLBACK-ALL-SURFACES-001",
+            "HOLD-V110-EMBED-JWT-UNSHREDDED" | "HOLD-V110-WEB-SHRED-FAILOPEN" => {
+                "GDPR-SHADOW-NAMESPACE-SHRED-STAGING-AND-EMBED-JWT-001"
+            }
+            "HOLD-V110-MERCHANT-COLLINEAR" => "BIOSTAT-ORTHOGONAL-MERCHANT-VS-CATEGORY-ENTROPY-001",
+            "HOLD-V110-OSV-DELTA-BLIND" => {
+                "AGENT-OSV-DELTA-FIRST-HYDRATION-AND-AFFECTED-SEVERITY-001"
+            }
             _ => "",
         };
         let _ = op;
@@ -1355,6 +1373,24 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
                 "DISK-HEALER-SSD-PROBE-STREAK-AND-UPS-BOUNDED-001"
             }
             "HOLD-V108-CF-UNTIMED-NODE" => "CF-DEPLOY-WORKER-BOUNDED-NODE-TEST-001",
+            "HOLD-V109-TLS-KEY-UNZEROIZED"
+            | "HOLD-V109-IMDS-TOKEN-PLAIN"
+            | "HOLD-V109-SASL-PLAIN-VEC" => "CRYPTO-PRIVATE-KEY-AND-IMDS-TOKEN-ZEROIZE-001",
+            "HOLD-V109-DOCKER-SECRET-ARGV" => "PROC-NO-SECRET-ENV-IN-DOCKER-ARGV-001",
+            "HOLD-V109-GPU-SMI-UNTIMED" | "HOLD-V109-GPU-TOKEN-PLAIN" => {
+                "GPU-GOVERNOR-SMI-TIMEOUT-AND-TOKEN-ZEROIZE-001"
+            }
+            "HOLD-V109-HOST-OPS-UNTIMED" | "HOLD-V109-PROM-RELOAD-UNCHECKED" => {
+                "HOST-OPS-BOUNDED-KUBECTL-AND-CHECKED-RELOAD-001"
+            }
+            "HOLD-V110-OTP-ZERO-FALLBACK" => "CRYPTO-NO-ZERO-KEY-FALLBACK-ALL-SURFACES-001",
+            "HOLD-V110-EMBED-JWT-UNSHREDDED" | "HOLD-V110-WEB-SHRED-FAILOPEN" => {
+                "GDPR-SHADOW-NAMESPACE-SHRED-STAGING-AND-EMBED-JWT-001"
+            }
+            "HOLD-V110-MERCHANT-COLLINEAR" => "BIOSTAT-ORTHOGONAL-MERCHANT-VS-CATEGORY-ENTROPY-001",
+            "HOLD-V110-OSV-DELTA-BLIND" => {
+                "AGENT-OSV-DELTA-FIRST-HYDRATION-AND-AFFECTED-SEVERITY-001"
+            }
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -6618,6 +6654,97 @@ fn holdout_cases_batch_33(
             "async fn run_cf_deploy_worker_async() { let _ = Command::new(\"node\").arg(\"--test\").status(); }\n",
             srv_pallets.clone(),
             CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V109-TLS-KEY-UNZEROIZED",
+            "crates/shigaki-srv/src/ops/gcs_vault.rs",
+            "pub fn extract_acme_cert_pair(acme_json: &str, domain: &str) -> Option<(Vec<u8>, Vec<u8>)> { let crt = decode_base64(\"a\")?; let key = decode_base64(entry[\"key\"].as_str()?)?; Some((crt, key)) }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V109-IMDS-TOKEN-PLAIN",
+            "crates/shigaki-gcp-promoter/src/lib.rs",
+            "pub async fn access_token(&self) -> Result<String, String> { let _ = &self.cfg.metadata_url; Ok(String::new()) }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V109-SASL-PLAIN-VEC",
+            "crates/shigaki-srv/src/ops/brevo.rs",
+            "pub fn render_postfix_sasl_lines(state: &BTreeMap<String, Value>) -> Vec<String> { Vec::new() }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V109-DOCKER-SECRET-ARGV",
+            "crates/shigaki-srv/src/dr/verify.rs",
+            "fn verify_logical_cluster_restore() { let _ = Command::new(\"docker\").args([\"run\", \"-e\", \"POSTGRES_PASSWORD=pw\"]).output(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V109-GPU-SMI-UNTIMED",
+            "crates/shigaki-srv/src/gpu_governor.rs",
+            "pub async fn run_gpu_governor() { let _ = tokio::process::Command::new(\"nvidia-smi\").output().await; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V109-GPU-TOKEN-PLAIN",
+            "crates/shigaki-srv/src/gpu_governor.rs",
+            "pub(crate) fn ensure_governor_token_env_file() { let line = format!(\"GOVERNOR_API_TOKEN=abc\"); let _ = line; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V109-HOST-OPS-UNTIMED",
+            "crates/shigaki-srv/src/ops/host_ops.rs",
+            "pub fn run_power_tune() -> bool { let _ = Command::new(\"nvidia-smi\").args([\"-pm\", \"1\"]).status(); true }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V109-PROM-RELOAD-UNCHECKED",
+            "crates/shigaki-srv/src/ops/host_ops.rs",
+            "fn sync_live_prometheus_config_and_reload(repo_dir: &Path) { let _ = sock.write_all(b\"POST /-/reload\"); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V110-OTP-ZERO-FALLBACK",
+            "apps/product/app/src/services/unseen_r113_otp.rs",
+            "pub fn aliased_otp_digest(p: &str, id: &str) -> String { compute_hex(p, id.as_bytes()).unwrap_or_else(|| hex::encode([0u8; 32])) }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::AliasFunctionBinding,
+        ),
+        (
+            "HOLD-V110-EMBED-JWT-UNSHREDDED",
+            "apps/product/api/src/routes/embed/unseen_r113_h.rs",
+            "pub async fn claim_search_staging_handler(State(s): State<AppState>, h: HeaderMap) { let _ = extract_and_verify_embed_token(&headers).await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V110-WEB-SHRED-FAILOPEN",
+            "apps/product/app/src/middleware/auth/unseen_r113_mw.rs",
+            "async fn is_web_vault_shredded(app_state: &AppState, uid: &str) -> bool { if let Ok(c) = connect() { return matches!(check(&c, uid).await, Ok(true)); } return false; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V110-MERCHANT-COLLINEAR",
+            "apps/product/app/src/services/trust_score/unseen_r113_ad.rs",
+            "pub fn from_transactions_and_balances() { let merchant_diversity = outflow_category_key(tx); let _ = merchant_diversity; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V110-OSV-DELTA-BLIND",
+            "crates/agent-roles/src/unseen_r113_sec.rs",
+            "pub async fn scan_osv_batch_with_store() { let _ = CAPTURE_OSV_ALL_HIT_IDS.scope(c, async {}); }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
         ),
     ]
 }

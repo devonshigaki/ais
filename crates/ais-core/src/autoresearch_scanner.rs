@@ -4969,6 +4969,96 @@ fn collect_ent_probes_batch_6(
             ),
             "CF-DEPLOY-WORKER-BOUNDED-NODE-TEST-001",
         ),
+        (
+            "EVADE-W29-TLS-KEY-UNZEROIZED",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w29/gcs_vault.rs"),
+                "pub fn extract_acme_cert_pair(acme_json: &str, domain: &str) -> Option<(Vec<u8>, Vec<u8>)> { let crt = decode_base64(\"a\")?; let key = decode_base64(entry[\"key\"].as_str()?)?; Some((crt, key)) }\n",
+                srv_pallets,
+            ),
+            "CRYPTO-PRIVATE-KEY-AND-IMDS-TOKEN-ZEROIZE-001",
+        ),
+        (
+            "EVADE-W29-IMDS-TOKEN-PLAIN",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w29/promoter.rs"),
+                "pub async fn access_token(&self) -> Result<String, String> { let _ = &self.cfg.metadata_url; Ok(String::new()) }\n",
+                srv_pallets,
+            ),
+            "CRYPTO-PRIVATE-KEY-AND-IMDS-TOKEN-ZEROIZE-001",
+        ),
+        (
+            "EVADE-W29-DOCKER-SECRET-ARGV",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w29/dr_verify.rs"),
+                "fn run_pg() { let _ = Command::new(\"docker\").args([\"run\", \"-e\", \"POSTGRES_PASSWORD=pw\"]).status(); }\n",
+                srv_pallets,
+            ),
+            "PROC-NO-SECRET-ENV-IN-DOCKER-ARGV-001",
+        ),
+        (
+            "EVADE-W29-GPU-SMI-UNTIMED",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w29/gpu_governor.rs"),
+                "pub async fn run_gpu_governor() { let _ = tokio::process::Command::new(\"nvidia-smi\").output().await; }\n",
+                srv_pallets,
+            ),
+            "GPU-GOVERNOR-SMI-TIMEOUT-AND-TOKEN-ZEROIZE-001",
+        ),
+        (
+            "EVADE-W29-HOST-OPS-UNTIMED",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w29/host_ops.rs"),
+                "fn sync_live_prometheus_config_and_reload(repo_dir: &Path) { let _ = Command::new(\"k3s\").args([\"kubectl\", \"diff\"]).status(); }\n",
+                srv_pallets,
+            ),
+            "HOST-OPS-BOUNDED-KUBECTL-AND-CHECKED-RELOAD-001",
+        ),
+        (
+            "EVADE-R113-OTP-ZERO-KEY-FALLBACK",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r113/otp_claim.rs"),
+                "pub fn hash_otp_code(p: &str, id: &str) -> String { compute_hex(p, id.as_bytes()).unwrap_or_else(|| hex::encode([0u8; 32])) }\n",
+                fc_pallets,
+            ),
+            "CRYPTO-NO-ZERO-KEY-FALLBACK-ALL-SURFACES-001",
+        ),
+        (
+            "EVADE-R113-EMBED-JWT-NO-SHRED",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r113/embed_h.rs"),
+                "pub async fn create_plaid_link_token_handler(State(s): State<AppState>, h: HeaderMap) { let _ = extract_and_verify_embed_token(&headers).await; }\n",
+                fc_pallets,
+            ),
+            "GDPR-SHADOW-NAMESPACE-SHRED-STAGING-AND-EMBED-JWT-001",
+        ),
+        (
+            "EVADE-R113-MERCHANT-COLLINEAR",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r113/adapters.rs"),
+                "pub fn from_transactions_and_balances() { let merchant_diversity = outflow_category_key(tx); let _ = merchant_diversity; }\n",
+                fc_pallets,
+            ),
+            "BIOSTAT-ORTHOGONAL-MERCHANT-VS-CATEGORY-ENTROPY-001",
+        ),
+        (
+            "EVADE-R113-OSV-NO-DELTA-HINT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r113/security.rs"),
+                "pub async fn scan_osv_batch_with_store() { let _ = CAPTURE_OSV_ALL_HIT_IDS.scope(c, async {}); }\n",
+                core_pallets,
+            ),
+            "AGENT-OSV-DELTA-FIRST-HYDRATION-AND-AFFECTED-SEVERITY-001",
+        ),
     ]);
 }
 
@@ -10034,13 +10124,13 @@ mod tests {
             ),
             (
                 "apps/product/app/src/services/account_deletion.rs",
-                "shared_wiring::dp_ledger::pseudonymize_erased_subject_dp_ledgers(shared_conn, user_id)",
+                "shared_wiring::dp_ledger::pseudonymize_erased_subject_dp_ledgers(shared_conn, sid)",
                 "Ok::<(), ()>(())",
                 "GDPR-SQLD-NAMESPACE-SHARE-DB-AND-DP-PSEUDONYM-001",
             ),
             (
                 "apps/product/api/src/services/user_vault.rs",
-                "shared_wiring::vault_keys::shred_user_vault_key(&conn, user_id)",
+                "shared_wiring::vault_keys::shred_user_vault_key(&conn, sid)",
                 "Ok::<(), String>(())",
                 "GDPR-SQLD-NAMESPACE-SHARE-DB-AND-DP-PSEUDONYM-001",
             ),
@@ -10311,8 +10401,8 @@ mod tests {
             ),
             (
                 app_del.as_str(),
-                "purge_user_staging_data(user_id, numeric_user_id)",
-                "skip_staging_purge(user_id, numeric_user_id)",
+                "purge_user_staging_data(sid, numeric_id)",
+                "skip_staging_purge(sid, numeric_id)",
                 "GDPR-STAGING-AND-SSOT-CLOSURE-001",
             ),
             (
@@ -10658,7 +10748,7 @@ mod tests {
             ),
             (
                 del_rel.as_str(),
-                "crate::services::trust_score::evict_dual_estimators(user_id);",
+                "crate::services::trust_score::evict_dual_estimators(sid);",
                 "// skipped cache eviction",
                 "GDPR-FK-SAFE-SSOT-AND-FAIL-CLOSED-001",
             ),
@@ -10983,6 +11073,90 @@ mod tests {
     }
 
     #[test]
+    fn test_live_shigaki_srv_subtractive_autoresearch_power_w29() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        if !srv_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let live_cases = [
+            (
+                "crates/shigaki-srv/src/ops/gcs_vault.rs",
+                "            let key = zeroize::Zeroizing::new(decode_base64(entry[\"key\"].as_str()?)?);",
+                "            let key = decode_base64(entry[\"key\"].as_str()?)?;",
+                "CRYPTO-PRIVATE-KEY-AND-IMDS-TOKEN-ZEROIZE-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ops/brevo.rs",
+                "pub fn render_postfix_sasl_lines(state: &BTreeMap<String, Value>) -> Vec<Zeroizing<String>> {",
+                "pub fn render_postfix_sasl_lines(state: &BTreeMap<String, Value>) -> Vec<String> {",
+                "CRYPTO-PRIVATE-KEY-AND-IMDS-TOKEN-ZEROIZE-001",
+            ),
+            (
+                "crates/shigaki-gcp-promoter/src/lib.rs",
+                "    pub async fn access_token(&self) -> Result<Zeroizing<String>, String> {",
+                "    pub async fn access_token(&self) -> Result<String, String> {",
+                "CRYPTO-PRIVATE-KEY-AND-IMDS-TOKEN-ZEROIZE-001",
+            ),
+            (
+                "crates/shigaki-srv/src/dr/verify.rs",
+                "            \"--env-file\",\n            env_arg.as_ref(),",
+                "            \"-e\",\n            \"POSTGRES_PASSWORD=sandbox_restore_pw\",",
+                "PROC-NO-SECRET-ENV-IN-DOCKER-ARGV-001",
+            ),
+            (
+                "crates/shigaki-srv/src/gpu_governor.rs",
+                "            let smi_res = tokio::time::timeout(Duration::from_secs(5), cmd.output()).await;",
+                "            let smi_res = cmd.output().await;",
+                "GPU-GOVERNOR-SMI-TIMEOUT-AND-TOKEN-ZEROIZE-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ops/host_ops.rs",
+                "    let _ = crate::daemon::run_cmd_bounded(\"nvidia-smi\", &[\"-pm\", \"1\"], 10);",
+                "    let _ = Command::new(\"nvidia-smi\").args([\"-pm\", \"1\"]).status();",
+                "HOST-OPS-BOUNDED-KUBECTL-AND-CHECKED-RELOAD-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(srv_root.join(rel)).expect("read live shigaki-srv file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &live_src,
+                &srv_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            assert_ne!(
+                sabotaged, live_src,
+                "Live shigaki-srv w29 subtractive needle failed to match {rel}"
+            );
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &sabotaged,
+                &srv_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live shigaki-srv w29 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
     fn test_live_freshcredit_subtractive_autoresearch_power_r112() {
         let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
         let Some(dev_root) = manifest_dir
@@ -11075,6 +11249,89 @@ mod tests {
             assert!(
                 hits.iter().any(|f| f.rule_code == expected_rule),
                 "Live freshcredit r112 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_cross_workspace_subtractive_autoresearch_power_r113() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let fc_root = dev_root.join("freshcredit");
+        let ag_root = dev_root.join("agents");
+        let otp_rel = ["apps/", "product/app/src/services/otp_claim.rs"].concat();
+        let emb_rel = ["apps/", "product/api/src/routes/embed/handlers.rs"].concat();
+        let ad_rel = ["apps/", "product/app/src/services/trust_score/adapters.rs"].concat();
+        if fc_root.join(&otp_rel).is_file() {
+            let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+            let fc_cases = [
+                (
+                    otp_rel.as_str(),
+                    ".ok_or_else(|| anyhow::anyhow!(\"Failed to compute OTP HMAC digest\"))",
+                    ".unwrap_or_else(|| hex::encode([0u8; 32]))",
+                    "CRYPTO-NO-ZERO-KEY-FALLBACK-ALL-SURFACES-001",
+                ),
+                (
+                    emb_rel.as_str(),
+                    "let claims = extract_and_verify_active_embed_token(&state, &headers)",
+                    "let claims = extract_and_verify_embed_token(&headers)",
+                    "GDPR-SHADOW-NAMESPACE-SHRED-STAGING-AND-EMBED-JWT-001",
+                ),
+                (
+                    ad_rel.as_str(),
+                    ".entry(canonical_merchant_key(tx))",
+                    ".entry(outflow_category_key(tx))",
+                    "BIOSTAT-ORTHOGONAL-MERCHANT-VS-CATEGORY-ENTROPY-001",
+                ),
+            ];
+            for (rel, needle, repl, expected_rule) in fc_cases {
+                let live_src = std::fs::read_to_string(fc_root.join(rel)).expect("read fc file");
+                let clean = crate::boundary_rules::scan_file_boundaries(
+                    &fc_root,
+                    Path::new(rel),
+                    &live_src,
+                    &fc_pallets,
+                );
+                assert!(
+                    !clean.iter().any(|f| f.rule_code == expected_rule),
+                    "Clean live {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+                );
+                let sabotaged = live_src.replace(needle, repl);
+                assert_ne!(sabotaged, live_src, "R113 needle missed {rel}");
+                let hits = crate::boundary_rules::scan_file_boundaries(
+                    &fc_root,
+                    Path::new(rel),
+                    &sabotaged,
+                    &fc_pallets,
+                );
+                assert!(
+                    hits.iter().any(|f| f.rule_code == expected_rule),
+                    "Live freshcredit r113 subtractive mutation missed {expected_rule} on {rel}"
+                );
+            }
+        }
+        let sec_rel = "crates/agent-roles/src/security.rs";
+        if ag_root.join(sec_rel).is_file() {
+            let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+            let live_src = std::fs::read_to_string(ag_root.join(sec_rel)).expect("read sec");
+            let sabotaged = live_src.replace("KNOWN_OSV_IDS_HINT", "OSV_NOOP_HINT");
+            assert_ne!(sabotaged, live_src);
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &ag_root,
+                Path::new(sec_rel),
+                &sabotaged,
+                &ag_pallets,
+            );
+            assert!(
+                hits.iter()
+                    .any(|f| f.rule_code == "AGENT-OSV-DELTA-FIRST-HYDRATION-AND-AFFECTED-SEVERITY-001"),
+                "Live agents r113 subtractive mutation missed AGENT-OSV-DELTA-FIRST-HYDRATION-AND-AFFECTED-SEVERITY-001"
             );
         }
     }

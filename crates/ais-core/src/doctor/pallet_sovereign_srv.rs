@@ -3089,3 +3089,60 @@ pub(super) fn check_dtc_srv_067() -> DiagnosticTroubleCode {
         "One or more Wave-28 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_068() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let tls_key_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w29/gcs_vault.rs"),
+        "pub fn extract_acme_cert_pair(s: &str, d: &str) -> Option<(Vec<u8>, Vec<u8>)> { let crt = decode_base64(\"a\")?; let key = decode_base64(entry[\"key\"].as_str()?)?; Some((crt, key)) }\n",
+        &srv_pallets,
+    );
+    let imds_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w29/promoter.rs"),
+        "pub async fn access_token(&self) -> Result<String, String> { let _ = &self.cfg.metadata_url; Ok(String::new()) }\n",
+        &srv_pallets,
+    );
+    let docker_argv_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w29/dr_verify.rs"),
+        "fn run_pg() { let _ = Command::new(\"docker\").args([\"run\", \"-e\", \"POSTGRES_PASSWORD=pw\"]).status(); }\n",
+        &srv_pallets,
+    );
+    let gpu_smi_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w29/gpu_governor.rs"),
+        "pub async fn run_gpu_governor() { let _ = tokio::process::Command::new(\"nvidia-smi\").output().await; }\n",
+        &srv_pallets,
+    );
+    let host_ops_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w29/host_ops.rs"),
+        "fn sync_live_prometheus_config_and_reload(repo_dir: &Path) { let _ = Command::new(\"k3s\").args([\"kubectl\", \"diff\"]).status(); }\n",
+        &srv_pallets,
+    );
+    let pass = tls_key_bad
+        .iter()
+        .any(|f| f.rule_code == "CRYPTO-PRIVATE-KEY-AND-IMDS-TOKEN-ZEROIZE-001")
+        && imds_bad
+            .iter()
+            .any(|f| f.rule_code == "CRYPTO-PRIVATE-KEY-AND-IMDS-TOKEN-ZEROIZE-001")
+        && docker_argv_bad
+            .iter()
+            .any(|f| f.rule_code == "PROC-NO-SECRET-ENV-IN-DOCKER-ARGV-001")
+        && gpu_smi_bad
+            .iter()
+            .any(|f| f.rule_code == "GPU-GOVERNOR-SMI-TIMEOUT-AND-TOKEN-ZEROIZE-001")
+        && host_ops_bad
+            .iter()
+            .any(|f| f.rule_code == "HOST-OPS-BOUNDED-KUBECTL-AND-CHECKED-RELOAD-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-068",
+        "[sovereign-srv] Wave-29 TLS/SASL/IMDS Zeroizing, Zero Docker Argv Secret Env, GPU nvidia-smi Timeout Watchdog & Bounded Host-Ops/Prom Reload Watchman",
+        "Asserts CRYPTO-PRIVATE-KEY-AND-IMDS-TOKEN-ZEROIZE-001, PROC-NO-SECRET-ENV-IN-DOCKER-ARGV-001, GPU-GOVERNOR-SMI-TIMEOUT-AND-TOKEN-ZEROIZE-001 & HOST-OPS-BOUNDED-KUBECTL-AND-CHECKED-RELOAD-001",
+        pass,
+        "All Wave-29 SovereignSrv crypto-zeroize/docker-env-file/gpu-smi-watchdog/host-ops-reload watchmen verified",
+        "One or more Wave-29 SovereignSrv watchmen blind",
+    )
+}

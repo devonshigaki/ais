@@ -2001,3 +2001,60 @@ pub fn check_dtc_182_v112_atomic_gdpr_shred_jwt_clearsitedata_docas_strict_and_m
         "One or more AIS v11.2 watchmen failed",
     )
 }
+
+pub fn check_dtc_183_v113_zero_key_shadow_gdpr_embed_jwt_osv_delta_and_orthogonal_diversity(
+) -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let probes = [
+        probe_catches(
+            "apps/product/app/src/services/unseen113_otp.rs",
+            "pub fn hash_otp_code(p: &str, id: &str) -> String { compute_hex(p, id.as_bytes()).unwrap_or_else(|| hex::encode([0u8; 32])) }\n",
+            &fc_pallets,
+            "CRYPTO-NO-ZERO-KEY-FALLBACK-ALL-SURFACES-001",
+        ),
+        probe_catches(
+            "apps/product/api/src/routes/embed/unseen113_h.rs",
+            "pub async fn create_plaid_link_token_handler(State(s): State<AppState>, h: HeaderMap) { let _ = extract_and_verify_embed_token(&headers).await; }\n",
+            &fc_pallets,
+            "GDPR-SHADOW-NAMESPACE-SHRED-STAGING-AND-EMBED-JWT-001",
+        ),
+        probe_catches(
+            "apps/product/app/src/services/trust_score/unseen113_ad.rs",
+            "pub fn from_transactions_and_balances() { let merchant_diversity = outflow_category_key(tx); let _ = merchant_diversity; }\n",
+            &fc_pallets,
+            "BIOSTAT-ORTHOGONAL-MERCHANT-VS-CATEGORY-ENTROPY-001",
+        ),
+        probe_catches(
+            "crates/agent-roles/src/unseen113_sec.rs",
+            "pub async fn scan_osv_batch_with_store() { let _ = CAPTURE_OSV_ALL_HIT_IDS.scope(c, async {}); }\n",
+            &ag_pallets,
+            "AGENT-OSV-DELTA-FIRST-HYDRATION-AND-AFFECTED-SEVERITY-001",
+        ),
+        probe_catches(
+            "apps/service/crm/src/logic-functions/package-lock.json",
+            "{}\n",
+            &fc_pallets,
+            "BIOSTAT-MERCHANT-DIVERSITY-OUTFLOW-MM-AND-SINGLE-LOCKFILE-001",
+        ),
+        [
+            "CRYPTO-NO-ZERO-KEY-FALLBACK-ALL-SURFACES-001",
+            "GDPR-SHADOW-NAMESPACE-SHRED-STAGING-AND-EMBED-JWT-001",
+            "AGENT-OSV-DELTA-FIRST-HYDRATION-AND-AFFECTED-SEVERITY-001",
+            "BIOSTAT-ORTHOGONAL-MERCHANT-VS-CATEGORY-ENTROPY-001",
+            "CLEAN-SEP-SINGLE-JS-LOCKFILE-ALL-DIRS-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    let pass = probes.into_iter().all(std::convert::identity);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-183",
+        "AIS v11.3 Zero-Key Elimination, Shadow/Embed GDPR, OSV Delta-First Hydration & Orthogonal Merchant Diversity Watchman",
+        "Asserts Round-113 zero [0u8; 32] fallbacks, shadow/embed GDPR shred & namespace closure, OSV delta-first hydration + ecosystem severity, and orthogonal merchant_diversity",
+        pass,
+        "AIS v11.3 zero-key/shadow-embed-GDPR/OSV-delta/orthogonal-diversity watchmen verified",
+        "One or more AIS v11.3 watchmen failed",
+    )
+}

@@ -1780,3 +1780,55 @@ pub(super) fn check_dtc_fc_034(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-112 FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_035(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let ssot_rel = ["crates/shared", "-wiring/src/gdpr_erasure.rs"].concat();
+    if !ws.join(&ssot_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-035",
+            "[freshcredit] Round-113 Zero-Key Elimination, Shadow-Namespace GDPR, Embed-JWT Shred & Orthogonal Merchant Diversity Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-113 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let otp_rel = ["apps/", "product/app/src/services/otp_claim.rs"].concat();
+    let can_rel = ["crates/shared", "-wiring/src/canonicalize.rs"].concat();
+    let web_mw_rel = ["apps/", "product/app/src/middleware/auth/impls.rs"].concat();
+    let emb_rel = ["apps/", "product/api/src/routes/embed/handlers.rs"].concat();
+    let ad_rel = ["apps/", "product/app/src/services/trust_score/adapters.rs"].concat();
+    let tokens_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                &ssot_rel,
+                &[
+                    "resolve_erasure_subject_ids",
+                    "trim_end_matches(\".db\")",
+                    "user_database_name",
+                ],
+            ),
+            (
+                &can_rel,
+                &["try_derive_shadow_user_id", "try_derive_blind_index"],
+            ),
+            (&otp_rel, &["pub fn hash_otp_code(", "-> Result<String>"]),
+            (&web_mw_rel, &["is_web_vault_shredded", "!matches!("]),
+            (&emb_rel, &["extract_and_verify_active_embed_token"]),
+            (&ad_rel, &["canonical_merchant_key(tx)"]),
+        ],
+    );
+    let no_zero_fallbacks = [otp_rel, can_rel]
+        .iter()
+        .all(|rel| std::fs::read_to_string(ws.join(rel)).is_ok_and(|s| !s.contains("[0u8; 32]")));
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-035",
+        "[freshcredit] Round-113 Zero-Key Elimination, Shadow-Namespace GDPR, Embed-JWT Shred & Orthogonal Merchant Diversity Watchman",
+        "Verifies zero [0u8; 32] HMAC/OTP fallbacks, shadow namespace & multi-ID GDPR closure, fail-closed Web/Embed JWT shred gates, and orthogonal merchant_diversity",
+        tokens_ok && no_zero_fallbacks,
+        "Round-113 FreshCredit zero-key/shadow-GDPR/embed-JWT/merchant-diversity watchmen verified",
+        "One or more Round-113 FreshCredit invariants missing",
+    )
+}
