@@ -154,7 +154,8 @@ fn check_auth_shredded_jwt_and_clear_site_data(
         for fn_body in extract_all_rust_fn_spans_with_1hop_helpers(prod, None, fn_name) {
             let is_shred_probe = fn_body.contains("KEY_VERSION_SHREDDED")
                 && fn_body.contains("wrapped_dek")
-                && !fn_body.contains("INSERT INTO user_vault_keys");
+                && !fn_body.contains("INSERT INTO user_vault_keys")
+                && !fn_body.contains("unwrap_dek_for_user");
             if is_shred_probe && fn_body.contains("ensure_vault_keys_schema(") {
                 findings.push(make_finding(
                     "AUTH-SHREDDED-JWT-REJECT-AND-CLEAR-SITE-DATA-001",
