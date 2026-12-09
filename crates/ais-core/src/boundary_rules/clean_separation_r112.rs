@@ -115,6 +115,9 @@ fn check_gdpr_atomic_fk_and_pseudonym_cert(
         }
     }
 
+    if !prod.contains("\"all_user_data\"") {
+        return;
+    }
     for (fn_name, _) in iter_rust_fn_spans(prod) {
         for fn_body in extract_all_rust_fn_spans_with_1hop_helpers(prod, None, fn_name) {
             if fn_body.contains("\"all_user_data\"")
@@ -140,6 +143,13 @@ fn check_auth_shredded_jwt_and_clear_site_data(
     prod: &str,
     findings: &mut Vec<Finding>,
 ) {
+    if !prod.contains("KEY_VERSION_SHREDDED")
+        && !prod.contains("validate_token_full(")
+        && !prod.contains("execute_api_gdpr_erasure")
+        && !prod.contains("execute_full_account_deletion")
+    {
+        return;
+    }
     for (fn_name, _) in iter_rust_fn_spans(prod) {
         for fn_body in extract_all_rust_fn_spans_with_1hop_helpers(prod, None, fn_name) {
             let is_shred_probe = fn_body.contains("KEY_VERSION_SHREDDED")
@@ -209,6 +219,11 @@ fn check_biostat_docas_and_category_precedence(
     prod: &str,
     findings: &mut Vec<Finding>,
 ) {
+    if !prod.contains("docas_expectation_validation(")
+        && !prod.contains("personal_finance_category_primary")
+    {
+        return;
+    }
     for (fn_name, body) in iter_rust_fn_spans(prod) {
         let c = compact_ws(body);
         if c.contains("docas_expectation_validation(")
@@ -243,6 +258,9 @@ fn check_hotpath_strict_ddl_and_optimistic_reads(
     prod: &str,
     findings: &mut Vec<Finding>,
 ) {
+    if !prod.contains("gtt_") {
+        return;
+    }
     for (fn_name, body) in iter_rust_fn_spans(prod) {
         let c = compact_ws(body);
         if (c.contains("gtt_fin_estimator_state(") || c.contains("gtt_physio_estimator_state("))
