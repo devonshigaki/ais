@@ -1036,6 +1036,25 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V110-OSV-DELTA-BLIND" => {
                 "AGENT-OSV-DELTA-FIRST-HYDRATION-AND-AFFECTED-SEVERITY-001"
             }
+            "HOLD-V111-UDEV-0666" | "HOLD-V111-UDEV-NO-TRIGGER" => {
+                "UDEV-ZERO-WORLD-WRITABLE-DEVICE-MODE-001"
+            }
+            "HOLD-V111-HTTP-WIRE-SECRET" | "HOLD-V111-CAPSULE-PLAIN-READ" => {
+                "CRYPTO-HTTP-SECRET-WIRE-ZEROIZE-001"
+            }
+            "HOLD-V111-K3S-SECRET-JSON" => "SRV-SECRET-SINK-ZEROIZING-TOTALITY-001",
+            "HOLD-V111-SQLITE-WRAPPER" => "SQLITE-CLI-ISOLATED-HOME-AND-BATCH-001",
+            "HOLD-V111-SUBPROC-UDEVADM" | "HOLD-V111-DR-HELPERS-UNTIMED" => {
+                "SUBPROC-CRITICAL-OPS-AND-DR-BOUNDED-001"
+            }
+            "HOLD-V111-PITR-WAL-NO-0700" => "DR-PITR-WAL-STAGE-0700-AND-RAII-GUARD-001",
+            "HOLD-V112-GDPR-ALIAS-GAP" => "GDPR-PROFILE-EQUIV-CLASS-CLOSURE-001",
+            "HOLD-V112-MCP-SHRED-BYPASS" | "HOLD-V112-MCP-TWO-TX-DP" => {
+                "MCP-SHREDDED-VAULT-REJECT-AND-SINGLE-TX-DP-001"
+            }
+            "HOLD-V112-SECRET-SLICE-CTEQ" => "CRYPTO-FIXED-DIGEST-SECRET-COMPARE-001",
+            "HOLD-V112-CAUSAL-GCOMP-VAR" => "BIOSTAT-CAUSAL-BACKDOOR-AND-GCOMP-TOTAL-VAR-001",
+            "HOLD-V112-SIM-APP-BRAND" => "CLEAN-SEP-SIM-APP-MANIFEST-AND-AIS-PRECOMMIT-001",
             _ => "",
         };
         let _ = op;
@@ -1391,6 +1410,25 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V110-OSV-DELTA-BLIND" => {
                 "AGENT-OSV-DELTA-FIRST-HYDRATION-AND-AFFECTED-SEVERITY-001"
             }
+            "HOLD-V111-UDEV-0666" | "HOLD-V111-UDEV-NO-TRIGGER" => {
+                "UDEV-ZERO-WORLD-WRITABLE-DEVICE-MODE-001"
+            }
+            "HOLD-V111-HTTP-WIRE-SECRET" | "HOLD-V111-CAPSULE-PLAIN-READ" => {
+                "CRYPTO-HTTP-SECRET-WIRE-ZEROIZE-001"
+            }
+            "HOLD-V111-K3S-SECRET-JSON" => "SRV-SECRET-SINK-ZEROIZING-TOTALITY-001",
+            "HOLD-V111-SQLITE-WRAPPER" => "SQLITE-CLI-ISOLATED-HOME-AND-BATCH-001",
+            "HOLD-V111-SUBPROC-UDEVADM" | "HOLD-V111-DR-HELPERS-UNTIMED" => {
+                "SUBPROC-CRITICAL-OPS-AND-DR-BOUNDED-001"
+            }
+            "HOLD-V111-PITR-WAL-NO-0700" => "DR-PITR-WAL-STAGE-0700-AND-RAII-GUARD-001",
+            "HOLD-V112-GDPR-ALIAS-GAP" => "GDPR-PROFILE-EQUIV-CLASS-CLOSURE-001",
+            "HOLD-V112-MCP-SHRED-BYPASS" | "HOLD-V112-MCP-TWO-TX-DP" => {
+                "MCP-SHREDDED-VAULT-REJECT-AND-SINGLE-TX-DP-001"
+            }
+            "HOLD-V112-SECRET-SLICE-CTEQ" => "CRYPTO-FIXED-DIGEST-SECRET-COMPARE-001",
+            "HOLD-V112-CAUSAL-GCOMP-VAR" => "BIOSTAT-CAUSAL-BACKDOOR-AND-GCOMP-TOTAL-VAR-001",
+            "HOLD-V112-SIM-APP-BRAND" => "CLEAN-SEP-SIM-APP-MANIFEST-AND-AIS-PRECOMMIT-001",
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -6744,6 +6782,111 @@ fn holdout_cases_batch_33(
             "crates/agent-roles/src/unseen_r113_sec.rs",
             "pub async fn scan_osv_batch_with_store() { let _ = CAPTURE_OSV_ALL_HIT_IDS.scope(c, async {}); }\n",
             core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V111-UDEV-0666",
+            "infra/udev/unseen_w30_flipper.rules",
+            "KERNEL==\"hidraw*\", MODE=\"0666\"\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V111-UDEV-NO-TRIGGER",
+            "crates/shigaki-srv/src/ops/beta_deploy.rs",
+            "fn sync_live_udev_rules(repo_dir: &Path, udev_dst: &Path) { let _ = run_cmd_bounded(\"udevadm\", &[\"control\", \"--reload-rules\"], 10); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V111-HTTP-WIRE-SECRET",
+            "crates/shigaki-gcp-promoter/src/azure.rs",
+            "pub async fn az_kv_unwrap_dek() -> Result<Zeroizing<Vec<u8>>, String> { let v = crate::read_bounded_json(resp, 1024).await?; let _ = v[\"value\"].as_str(); Ok(Zeroizing::new(vec![])) }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V111-CAPSULE-PLAIN-READ",
+            "crates/shigaki-srv/src/cold_capsule.rs",
+            "pub fn collect_entries_from_specs(specs: &[String]) { let bytes = Zeroizing::new(fs::read(src).unwrap()); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V111-K3S-SECRET-JSON",
+            "crates/shigaki-srv/src/ops/verify_cli.rs",
+            "pub fn run_verify_keys() -> bool { let _ = run_cmd_bounded(\"k3s\", &[\"kubectl\", \"get\", \"secret\", \"core-secrets\", \"-o\", \"json\"], 15); true }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V111-SQLITE-WRAPPER",
+            "crates/shigaki-srv/src/dr/backup.rs",
+            "fn backup_k3s_and_vault() { let _ = run_cmd_checked(\"sqlite3\", &[\"-batch\", \"s.db\", \".backup x\"], \"k3s\"); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V111-SUBPROC-UDEVADM",
+            "crates/shigaki-srv/src/flipper.rs",
+            "fn read_flipper_usb_id_path() -> Option<String> { let _ = Command::new(\"udevadm\").arg(\"info\").output().ok()?; None }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V111-DR-HELPERS-UNTIMED",
+            "crates/shigaki-srv/src/dr/helpers.rs",
+            "pub fn run_cmd_checked(program: &str, args: &[&str], label: &str) { let _ = Command::new(program).args(args).output(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V111-PITR-WAL-NO-0700",
+            "crates/shigaki-srv/src/dr/pitr.rs",
+            "pub fn run_pitr_sandbox() { let pitr_wal = stage.join(\"pitr_wal\"); let wal_dec_tmp = stage.join(\"wal_dec_tmp\"); let _ = Command::new(\"docker\").arg(\"rm\").output(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V112-GDPR-ALIAS-GAP",
+            "crates/shared-wiring/src/unseen_r114_gdpr.rs",
+            "pub const SHARED_USER_ERASE_SQL: &[(&str, &str)] = &[(\"user_profile\", \"DELETE FROM user_profile\")]; pub async fn resolve_erasure_subject_ids() -> Vec<String> { vec![] }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V112-MCP-SHRED-BYPASS",
+            "relocated/r114/unseen_mcp_auth.rs",
+            "pub async fn mcp_auth_middleware(req: Request, next: Next) -> Response { if agent_did_header.starts_with(\"did:\") {} next.run(req).await }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V112-MCP-TWO-TX-DP",
+            "relocated/r114/unseen_mcp_dp.rs",
+            "async fn run_dp_aggregate_and_noise() { let _ = canonical_cohort_count(c).await; reserve_privacy_budget_no_query_increment_with_preflight(); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V112-SECRET-SLICE-CTEQ",
+            "relocated/r114/unseen_embed_h.rs",
+            "fn aliased_partner_check(provided: &str, expected_key: &str) -> bool { constant_time_eq::constant_time_eq(provided.as_bytes(), expected_key.as_bytes()) }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::AliasFunctionBinding,
+        ),
+        (
+            "HOLD-V112-CAUSAL-GCOMP-VAR",
+            "crates/sim-core/src/research/unseen_r114_causal.rs",
+            "pub fn estimate_causal_effect_adjusted(&self) -> f32 { let total_var = s2 * quad; total_var as f32 }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V112-SIM-APP-BRAND",
+            "apps/simulator/Cargo.toml",
+            "[package]\nname = \"simulator\"\nauthors = [\"FreshCredit Team\"]\n",
+            res_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]
