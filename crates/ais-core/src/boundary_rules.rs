@@ -724,20 +724,30 @@ fn check_toolchain_parity_and_split_brain(
                 1,
             ));
         }
-        let vendored_ais_clean_sep =
-            root.join("crates/ais-core/src/boundary_rules/clean_separation.rs");
-        if pallets.contains(&PalletKind::FreshCredit)
-            && vendored_ais_clean_sep.is_file()
-            && fs::read_to_string(&vendored_ais_clean_sep)
-                .is_ok_and(|s| !s.contains("clean_separation_r108"))
-        {
-            findings.push(make_finding(
-                "AIS-FOUNDATION-SRC-BIJECTION-001",
-                Severity::High,
-                "Vendored crates/ais-core must stay in 100% source bijection with canonical ais (missing clean_separation_r108; run scripts/sync-foundations.sh)",
-                vendored_ais_clean_sep,
-                1,
-            ));
+        if pallets.contains(&PalletKind::FreshCredit) {
+            if let Some(parent) = root.parent() {
+                let ais_repo = parent.join("ais");
+                if ais_repo.join("crates/ais-core/src").is_dir() {
+                    let ais_pairs = [
+                        ("crates/ais-core/src", "crates/ais-core/src"),
+                        ("crates/ais-cli/src", "crates/ais-cli/src"),
+                    ];
+                    let drift = find_first_sim_bijection_drift(root, &ais_repo, &ais_pairs)
+                        .or_else(|| find_first_sim_bijection_drift(&ais_repo, root, &ais_pairs));
+                    if let Some(drift_path) = drift {
+                        findings.push(make_finding(
+                            "AIS-FOUNDATION-SRC-BIJECTION-001",
+                            Severity::High,
+                            format!(
+                                "Vendored crates/ais-{{core,cli}}/src drift against ../ais ({}); run scripts/sync-foundations.sh",
+                                drift_path.display()
+                            ),
+                            drift_path,
+                            1,
+                        ));
+                    }
+                }
+            }
         }
         if pallets.contains(&PalletKind::FreshCredit) {
             if let Some(parent) = root.parent() {

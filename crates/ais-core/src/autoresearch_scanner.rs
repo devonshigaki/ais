@@ -4799,6 +4799,56 @@ fn collect_ent_probes_batch_6(
             ),
             "SRV-CT-EQ-FIXED-DIGEST-001",
         ),
+        (
+            "EVADE-R111-DID-ZERO-KEY-FALLBACK",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r111/identity.rs"),
+                "pub fn derive_did_keypair(id: &str, p: &str) -> (SigningKey, VerifyingKey) { let s = compute_raw(p, id.as_bytes()).unwrap_or([0u8; 32]); let sk = SigningKey::from_bytes(&s); (sk, sk.verifying_key()) }\n",
+                fc_pallets,
+            ),
+            "CRYPTO-DERIVE-DID-KEYPAIR-FAIL-CLOSED-ZEROIZE-001",
+        ),
+        (
+            "EVADE-R111-GDPR-SHADOW-MISSING",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r111/gdpr.rs"),
+                "pub const SHARED_USER_ERASE_SQL: &[(&str, &str)] = &[(\"user_profile\", \"DELETE FROM user_profile WHERE id = ?1\")];\n",
+                fc_pallets,
+            ),
+            "GDPR-MIGRATION-SHARED-TABLE-CLOSURE-AND-SHADOW-VAULT-001",
+        ),
+        (
+            "EVADE-R111-MERCHANT-DIVERSITY-RAW",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r111/adapters.rs"),
+                "pub fn from_transactions_and_balances() { let merchant_diversity = shannon_entropy(&counts); let _ = merchant_diversity; }\n",
+                fc_pallets,
+            ),
+            "BIOSTAT-MERCHANT-DIVERSITY-OUTFLOW-MM-AND-SINGLE-LOCKFILE-001",
+        ),
+        (
+            "EVADE-R111-OSV-TRUNCATED-WATERMARK",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r111/security.rs"),
+                "pub async fn scan_osv_batch_with_store() { let _ = CAPTURE_OSV_IDS.with(|s| s.borrow().clone()); }\n",
+                core_pallets,
+            ),
+            "AGENT-OSV-UNTRUNCATED-WATERMARK-TOTAL-ORDER-AND-FULL-SBOM-001",
+        ),
+        (
+            "EVADE-R111-SBOM-PREFILTER-TAKE3000",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r111/sweeps.rs"),
+                "fn load_dependency_sbom_filtered(allowed_repos: Option<&[&str]>) { for item in arr.into_iter().take(3000) {} }\n",
+                core_pallets,
+            ),
+            "AGENT-OSV-UNTRUNCATED-WATERMARK-TOTAL-ORDER-AND-FULL-SBOM-001",
+        ),
     ]);
 }
 
@@ -10622,6 +10672,103 @@ mod tests {
             assert!(
                 hits.iter().any(|f| f.rule_code == expected_rule),
                 "Live shigaki-srv w26 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_freshcredit_subtractive_autoresearch_power_r112() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let fc_root = dev_root.join("freshcredit");
+        let ssot_rel = ["crates/shared", "-wiring/src/gdpr_erasure.rs"].concat();
+        if !fc_root.join(&ssot_rel).is_file() {
+            return;
+        }
+        let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+        let api_mw_rel = ["apps/", "product/api/src/middleware/auth/middleware.rs"].concat();
+        let set_rel = [
+            "apps/",
+            "product/app/src/routes/consumer/actions/settings.rs",
+        ]
+        .concat();
+        let math_rel = ["apps/", "product/app/src/services/trust_score/math.rs"].concat();
+        let pers_rel = [
+            "apps/",
+            "product/app/src/services/trust_score/persistence.rs",
+        ]
+        .concat();
+        let live_cases = [
+            (
+                ssot_rel.as_str(),
+                "tx.commit().await?;",
+                "// skipped tx.commit",
+                "GDPR-ATOMIC-TX-FK-CLOSURE-AND-PSEUDONYM-CERT-001",
+            ),
+            (
+                api_mw_rel.as_str(),
+                "reject_if_vault_shredded(&app_state, &claims.sub).await?;",
+                "// bypassed shred check",
+                "AUTH-SHREDDED-JWT-REJECT-AND-CLEAR-SITE-DATA-001",
+            ),
+            (
+                set_rel.as_str(),
+                "\"clear-site-data\"",
+                "\"x-noop-header\"",
+                "AUTH-SHREDDED-JWT-REJECT-AND-CLEAR-SITE-DATA-001",
+            ),
+            (
+                math_rel.as_str(),
+                "pfc.or(cat).or(desc).unwrap_or(\"OTHER\").to_string()",
+                "pfc.or(desc).or(cat).unwrap_or(\"OTHER\").to_string()",
+                "BIOSTAT-DOCAS-INNOVATION-AND-CATEGORY-PRECEDENCE-001",
+            ),
+            (
+                pers_rel.as_str(),
+                "updated_at TEXT NOT NULL) STRICT",
+                "updated_at TEXT NOT NULL)",
+                "HOTPATH-STRICT-DDL-AND-CACHED-SCHEMA-ENSURE-001",
+            ),
+            (
+                "crates/sim-core/Cargo.toml",
+                "authors = [\"Agent Society Simulator Contributors\"]",
+                "authors = [\"FreshCredit Simulation Team\"]",
+                "CLEAN-SEP-ALL-FOUNDATIONS-MANIFEST-AND-SRC-BIJECTION-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(fc_root.join(rel)).expect("read live freshcredit file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &fc_root,
+                Path::new(rel),
+                &live_src,
+                &fc_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            assert_ne!(
+                sabotaged, live_src,
+                "Live freshcredit r112 subtractive needle failed to match {rel}"
+            );
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &fc_root,
+                Path::new(rel),
+                &sabotaged,
+                &fc_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live freshcredit r112 subtractive mutation missed {expected_rule} on {rel}"
             );
         }
     }

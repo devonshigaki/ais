@@ -1663,3 +1663,120 @@ pub(super) fn check_dtc_fc_032(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-110 FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_033(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let ssot_rel = ["crates/shared", "-wiring/src/gdpr_erasure.rs"].concat();
+    let mig_dir = ws.join("migrations/versioned");
+    if !ws.join(&ssot_rel).is_file() || !mig_dir.is_dir() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-033",
+            "[freshcredit] Round-111 DID Keypair Zeroize, Migration-to-GDPR Table Closure & Merchant Diversity MM Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-111 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let id_rel = ["apps/", "product/api/src/routes/embed/identity.rs"].concat();
+    let del_rel = ["apps/", "product/app/src/services/account_deletion.rs"].concat();
+    let uv_rel = ["apps/", "product/api/src/services/user_vault.rs"].concat();
+    let ad_rel = ["apps/", "product/app/src/services/trust_score/adapters.rs"].concat();
+    let stale_lock_absent = !ws
+        .join("apps/service/crm/src/logic-functions/package-lock.json")
+        .exists();
+    let tokens_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                &id_rel,
+                &["Zeroizing", "-> Result<(SigningKey, VerifyingKey)>"],
+            ),
+            (
+                &ssot_rel,
+                &[
+                    "shadow_profiles",
+                    "identity_blind_index",
+                    "native_handoff_nonces",
+                    "device_attestation_keys",
+                    "financial_trust_ledger",
+                    "collect_erasure_auxiliary_db_names",
+                ],
+            ),
+            (&del_rel, &["collect_erasure_auxiliary_db_names"]),
+            (&uv_rel, &["collect_erasure_auxiliary_db_names"]),
+            (&ad_rel, &["shannon_entropy_mm(&counts"]),
+        ],
+    );
+    let no_zero_key_fallback = std::fs::read_to_string(ws.join(&id_rel))
+        .is_ok_and(|s| !s.contains(".unwrap_or([0u8; 32])"));
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-033",
+        "[freshcredit] Round-111 DID Keypair Zeroize, Migration-to-GDPR Table Closure & Merchant Diversity MM Watchman",
+        "Verifies fail-closed Zeroizing DID keypair derivation, shadow/migration GDPR SSOT closure across Web & API, bounded MM merchant_diversity, and single pnpm lockfile",
+        tokens_ok && no_zero_key_fallback && stale_lock_absent,
+        "Round-111 FreshCredit DID/GDPR-migration/merchant-diversity watchmen verified",
+        "One or more Round-111 FreshCredit invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_034(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let ssot_rel = ["crates/shared", "-wiring/src/gdpr_erasure.rs"].concat();
+    if !ws.join(&ssot_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-034",
+            "[freshcredit] Round-112 Atomic GDPR Tx, Shredded-JWT, Clear-Site-Data, DOCAS EWMA & All-Foundation Manifest Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-112 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let vk_rel = ["crates/shared", "-wiring/src/vault_keys.rs"].concat();
+    let api_mw_rel = ["apps/", "product/api/src/middleware/auth/middleware.rs"].concat();
+    let web_mw_rel = ["apps/", "product/app/src/middleware/auth/impls.rs"].concat();
+    let set_rel = [
+        "apps/",
+        "product/app/src/routes/consumer/actions/settings.rs",
+    ]
+    .concat();
+    let math_rel = ["apps/", "product/app/src/services/trust_score/math.rs"].concat();
+    let pers_rel = [
+        "apps/",
+        "product/app/src/services/trust_score/persistence.rs",
+    ]
+    .concat();
+    let tokens_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                &ssot_rel,
+                &[
+                    "TransactionBehavior::Immediate",
+                    "user_offer_engagements",
+                    "apple_music_profiles",
+                    "data_exports",
+                    "scim_users",
+                ],
+            ),
+            (&vk_rel, &["is_user_vault_shredded_cached"]),
+            (&api_mw_rel, &["is_user_vault_shredded_cached"]),
+            (&web_mw_rel, &["is_user_vault_shredded_cached"]),
+            (&set_rel, &["clear-site-data"]),
+            (
+                &math_rel,
+                &["docas_ewma_expected_psi", "pfc.or(cat).or(desc)"],
+            ),
+            (&pers_rel, &["docas_ewma_expected_psi", ") STRICT"]),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-034",
+        "[freshcredit] Round-112 Atomic GDPR Tx, Shredded-JWT, Clear-Site-Data, DOCAS EWMA & All-Foundation Manifest Watchman",
+        "Verifies atomic IMMEDIATE GDPR erasure closure, shredded-JWT rejection, Clear-Site-Data OPFS wipe, non-canceling DOCAS EWMA, and STRICT DDL",
+        tokens_ok,
+        "Round-112 FreshCredit atomic-GDPR/shred-JWT/Clear-Site-Data/DOCAS watchmen verified",
+        "One or more Round-112 FreshCredit invariants missing",
+    )
+}

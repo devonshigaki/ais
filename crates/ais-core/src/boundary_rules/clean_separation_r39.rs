@@ -266,21 +266,37 @@ fn check_sbom_lockfile_parity(
         return;
     }
     if let Some(ws_root) = lock_path.parent().and_then(Path::parent) {
-        for sib in ["ais", "freshcredit", "freshprotocol", "shigaki-srv"] {
-            let sib_lock = ws_root.join(sib).join("Cargo.lock");
-            if !sib_lock.is_file() {
+        let sib_specs: &[(&str, &[&str])] = &[
+            ("ais", &["ais/Cargo.lock"]),
+            ("freshcredit", &["freshcredit/Cargo.lock"]),
+            ("freshprotocol", &["freshprotocol/Cargo.lock"]),
+            ("shigaki-srv", &["shigaki-srv/Cargo.lock"]),
+            (
+                "research",
+                &[
+                    "research/Cargo.lock",
+                    "research/code/empirical/genomics_panel/ephemeral_compute/Cargo.lock",
+                    "research/code/simulations/repair_era/gtt_field_emergence/Cargo.lock",
+                ],
+            ),
+            ("simulator", &["research/simulator/Cargo.lock"]),
+        ];
+        for (sib, rel_locks) in sib_specs {
+            let existing_locks: Vec<std::path::PathBuf> = rel_locks
+                .iter()
+                .map(|r| ws_root.join(r))
+                .filter(|p| p.is_file())
+                .collect();
+            if existing_locks.is_empty() {
                 continue;
             }
-            let Ok(sib_txt) = std::fs::read_to_string(&sib_lock) else {
-                continue;
-            };
             let sib_sbom: std::collections::HashSet<(String, String)> = arr
                 .iter()
                 .filter(|item| {
                     item["ecosystem"].as_str() == Some("crates.io")
                         && item["repos"]
                             .as_array()
-                            .is_some_and(|rs| rs.iter().any(|r| r.as_str() == Some(sib)))
+                            .is_some_and(|rs| rs.iter().any(|r| r.as_str() == Some(*sib)))
                 })
                 .filter_map(|item| {
                     Some((
@@ -293,22 +309,27 @@ fn check_sbom_lockfile_parity(
                 continue;
             }
             let mut sib_actual = std::collections::HashSet::new();
-            for blk in sib_txt.split("[[package]]").skip(1) {
-                if !blk.contains("crates.io-index") {
+            for sib_lock in existing_locks {
+                let Ok(sib_txt) = std::fs::read_to_string(&sib_lock) else {
                     continue;
-                }
-                let mut n = None;
-                let mut v = None;
-                for l in blk.lines() {
-                    let t = l.trim();
-                    if let Some(r) = t.strip_prefix("name = \"") {
-                        n = r.strip_suffix('"').map(str::to_string);
-                    } else if let Some(r) = t.strip_prefix("version = \"") {
-                        v = r.strip_suffix('"').map(str::to_string);
+                };
+                for blk in sib_txt.split("[[package]]").skip(1) {
+                    if !blk.contains("crates.io-index") {
+                        continue;
                     }
-                }
-                if let (Some(name), Some(ver)) = (n, v) {
-                    sib_actual.insert((name, ver));
+                    let mut n = None;
+                    let mut v = None;
+                    for l in blk.lines() {
+                        let t = l.trim();
+                        if let Some(r) = t.strip_prefix("name = \"") {
+                            n = r.strip_suffix('"').map(str::to_string);
+                        } else if let Some(r) = t.strip_prefix("version = \"") {
+                            v = r.strip_suffix('"').map(str::to_string);
+                        }
+                    }
+                    if let (Some(name), Some(ver)) = (n, v) {
+                        sib_actual.insert((name, ver));
+                    }
                 }
             }
             let m = sib_actual.difference(&sib_sbom).count();

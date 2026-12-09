@@ -1889,3 +1889,115 @@ pub fn check_dtc_180_v110_gdpr_fk_failclosed_hotpath_ddl_biostat_bessel_and_mani
         "One or more AIS v11.0 watchmen failed",
     )
 }
+
+pub fn check_dtc_181_v111_did_keypair_shadow_gdpr_merchant_diversity_and_osv_monotonicity(
+) -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let probes = [
+        probe_catches(
+            "apps/product/api/src/routes/embed/unseen111_id.rs",
+            "pub fn derive_did_keypair(id: &str, p: &str) -> (SigningKey, VerifyingKey) { let s = compute_raw(p, id.as_bytes()).unwrap_or([0u8; 32]); let sk = SigningKey::from_bytes(&s); (sk, sk.verifying_key()) }\n",
+            &fc_pallets,
+            "CRYPTO-DERIVE-DID-KEYPAIR-FAIL-CLOSED-ZEROIZE-001",
+        ),
+        probe_catches(
+            "crates/shared-wiring/src/unseen111_gdpr.rs",
+            "pub const SHARED_USER_ERASE_SQL: &[(&str, &str)] = &[(\"user_profile\", \"DELETE FROM user_profile WHERE id = ?1\")];\n",
+            &fc_pallets,
+            "GDPR-MIGRATION-SHARED-TABLE-CLOSURE-AND-SHADOW-VAULT-001",
+        ),
+        probe_catches(
+            "apps/product/app/src/services/trust_score/unseen111_ad.rs",
+            "pub fn from_transactions_and_balances() { let merchant_diversity = shannon_entropy(&counts); let _ = merchant_diversity; }\n",
+            &fc_pallets,
+            "BIOSTAT-MERCHANT-DIVERSITY-OUTFLOW-MM-AND-SINGLE-LOCKFILE-001",
+        ),
+        probe_catches(
+            "crates/agent-roles/src/unseen111_sec.rs",
+            "pub async fn scan_osv_batch_with_store() { let _ = CAPTURE_OSV_IDS.with(|s| s.borrow().clone()); }\n",
+            &ag_pallets,
+            "AGENT-OSV-UNTRUNCATED-WATERMARK-TOTAL-ORDER-AND-FULL-SBOM-001",
+        ),
+        [
+            "CRYPTO-DERIVE-DID-KEYPAIR-FAIL-CLOSED-ZEROIZE-001",
+            "GDPR-MIGRATION-SHARED-TABLE-CLOSURE-AND-SHADOW-VAULT-001",
+            "BIOSTAT-MERCHANT-DIVERSITY-OUTFLOW-MM-AND-SINGLE-LOCKFILE-001",
+            "AGENT-OSV-UNTRUNCATED-WATERMARK-TOTAL-ORDER-AND-FULL-SBOM-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    let pass = probes.into_iter().all(std::convert::identity);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-181",
+        "AIS v11.1 DID Keypair Zeroize, Shadow/Migration GDPR Closure, Merchant Diversity MM & OSV Monotonicity Watchman",
+        "Asserts Round-111 DID fail-closed Zeroizing key derivation, shadow/migration GDPR SSOT closure, bounded MM merchant_diversity, and un-truncated OSV watermark + 9-repo SBOM coverage",
+        pass,
+        "AIS v11.1 DID/GDPR-shadow/merchant-diversity/OSV watchmen verified",
+        "One or more AIS v11.1 watchmen failed",
+    )
+}
+
+pub fn check_dtc_182_v112_atomic_gdpr_shred_jwt_clearsitedata_docas_strict_and_manifests(
+) -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let probes = [
+        probe_catches(
+            "crates/shared-wiring/src/unseen112_gdpr.rs",
+            "pub const SHARED_USER_ERASE_SQL: &[(&str, &str)] = &[(\"ucp_orders\", \"DELETE FROM ucp_orders WHERE user_id = ?1\")]; pub async fn purge(conn: &Connection) { let _ = conn.execute(\"DELETE FROM user_profile\", ()).await; }\n",
+            &fc_pallets,
+            "GDPR-ATOMIC-TX-FK-CLOSURE-AND-PSEUDONYM-CERT-001",
+        ),
+        probe_catches(
+            "apps/product/api/src/middleware/auth/unseen112_mw.rs",
+            "pub async fn guard_renamed(State(s): State<AppState>, req: axum::extract::Request, next: Next) -> Result<Response, Response> { let _ = s.jwt_manager.validate_token_full(&tok); Ok(next.run(req).await) }\n",
+            &fc_pallets,
+            "AUTH-SHREDDED-JWT-REJECT-AND-CLEAR-SITE-DATA-001",
+        ),
+        probe_catches(
+            "apps/product/app/src/routes/consumer/unseen112_set.rs",
+            "pub async fn del_renamed(State(s): State<AppState>) -> Response { let _ = execute_full_account_deletion(&s, u, t).await; let h = build_cleared_auth_cookies_headers(); (h, Redirect::to(\"/login\")).into_response() }\n",
+            &fc_pallets,
+            "AUTH-SHREDDED-JWT-REJECT-AND-CLEAR-SITE-DATA-001",
+        ),
+        probe_catches(
+            "apps/product/app/src/services/trust_score/unseen112_pers.rs",
+            "fn finalize_renamed(prior_snapshot: Option<&S>, s: S) -> S { let prior_psi_trust = prior_snapshot.map(|x| x.psi_trust); let (e, v) = docas_expectation_validation(s.psi_trust, prior_psi_trust, &[]); s.lambda_est = fit_lambda(0.1, e, v); s }\n",
+            &fc_pallets,
+            "BIOSTAT-DOCAS-INNOVATION-AND-CATEGORY-PRECEDENCE-001",
+        ),
+        probe_catches(
+            "apps/product/app/src/services/trust_score/unseen112_ddl.rs",
+            "async fn save_renamed(conn: &Connection) { let _ = conn.execute(\"CREATE TABLE IF NOT EXISTS gtt_fin_estimator_state (user_id TEXT PRIMARY KEY)\", ()).await; }\n",
+            &fc_pallets,
+            "HOTPATH-STRICT-DDL-AND-CACHED-SCHEMA-ENSURE-001",
+        ),
+        probe_catches(
+            "crates/sim-core/Cargo.toml",
+            "[package]\nname = \"sim-core\"\nauthors = [\"FreshCredit Simulation Team\"]\n",
+            &fc_pallets,
+            "CLEAN-SEP-ALL-FOUNDATIONS-MANIFEST-AND-SRC-BIJECTION-001",
+        ),
+        [
+            "GDPR-ATOMIC-TX-FK-CLOSURE-AND-PSEUDONYM-CERT-001",
+            "AUTH-SHREDDED-JWT-REJECT-AND-CLEAR-SITE-DATA-001",
+            "BIOSTAT-DOCAS-INNOVATION-AND-CATEGORY-PRECEDENCE-001",
+            "HOTPATH-STRICT-DDL-AND-CACHED-SCHEMA-ENSURE-001",
+            "CLEAN-SEP-ALL-FOUNDATIONS-MANIFEST-AND-SRC-BIJECTION-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    let pass = probes.into_iter().all(std::convert::identity);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-182",
+        "AIS v11.2 Atomic GDPR FK-Closure, Shredded-JWT, Clear-Site-Data, DOCAS Innovation, STRICT DDL & All-Foundation Manifest Watchman",
+        "Asserts Round-112 atomic IMMEDIATE GDPR tx + offer_engagements/apple_music/p2p/chat/exports/scim_users closure, shredded-JWT rejection, Clear-Site-Data, non-canceling DOCAS EWMA innovation, STRICT DDL, and sim-* manifest purity",
+        pass,
+        "AIS v11.2 atomic-GDPR/shred-JWT/Clear-Site-Data/DOCAS/STRICT/manifest watchmen verified",
+        "One or more AIS v11.2 watchmen failed",
+    )
+}
