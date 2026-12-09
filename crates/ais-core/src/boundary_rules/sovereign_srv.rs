@@ -818,9 +818,16 @@ fn check_round10_cni_vap(file: &Path, rel_str: &str, content: &str, findings: &m
         ));
     }
     if rel_str.ends_with("infra/k8s/02-network-policies.yaml") {
-        for doc in content.split("\n---") {
-            if doc.contains("name: protect-sovereign-agent")
-                && doc.contains("kind: NetworkPolicy")
+        for val in super::clean_separation::parse_yaml_docs(content) {
+            let kind = val.get("kind").and_then(|v| v.as_str()).unwrap_or("");
+            let name = val
+                .get("metadata")
+                .and_then(|m| m.get("name"))
+                .and_then(|n| n.as_str())
+                .unwrap_or("");
+            let doc = serde_yaml::to_string(&val).unwrap_or_default();
+            if name == "protect-sovereign-agent"
+                && kind == "NetworkPolicy"
                 && (!doc.contains("10.42.0.1/32")
                     || doc.contains("10.42.0.0/16")
                     || doc.contains("10.43.0.0/16"))
@@ -1145,9 +1152,16 @@ fn check_v14_srv_mail_gpu_sablier_deploy(
         }
     }
     if rel_str.ends_with("infra/k8s/02-network-policies.yaml") {
-        for doc in content.split("\n---") {
-            if doc.contains("name: protect-sovereign-agent")
-                && doc.contains("kind: NetworkPolicy")
+        for val in super::clean_separation::parse_yaml_docs(content) {
+            let kind = val.get("kind").and_then(|v| v.as_str()).unwrap_or("");
+            let name = val
+                .get("metadata")
+                .and_then(|m| m.get("name"))
+                .and_then(|n| n.as_str())
+                .unwrap_or("");
+            let doc = serde_yaml::to_string(&val).unwrap_or_default();
+            if name == "protect-sovereign-agent"
+                && kind == "NetworkPolicy"
                 && (doc.contains("freshcredit-beta-api")
                     || doc.contains("freshcredit-beta-web")
                     || doc.contains("freshcredit-beta-libsql"))

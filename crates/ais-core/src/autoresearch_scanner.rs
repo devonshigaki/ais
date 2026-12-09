@@ -4236,6 +4236,56 @@ fn collect_ent_probes_batch_6(
             ),
             "K8S-ADMISSION-POLICY-PARITY-001",
         ),
+        (
+            "EVADE-W20-VAULT-EXEC-VERIFIER",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w20/security.rs"),
+                "fn check_vault_acl() { let _ = Command::new(\"k3s\").args([\"kubectl\", \"exec\", \"deploy/vault\", \"--\", \"sh\", \"-c\", \"vault token capabilities sys/policies/acl\"]); }\n",
+                srv_pallets,
+            ),
+            "VAULT-NETNS-HTTP-NO-KUBECTL-EXEC-001",
+        ),
+        (
+            "EVADE-W20-ZEROIZING-WRAP-LEAK",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w20/telemetry.rs"),
+                "fn load_edge() { let r = Zeroizing::new(fs::read_to_string(\"/etc/freshcredit/edge_coordinator.env\").unwrap()); }\n",
+                srv_pallets,
+            ),
+            "SECRET-FILE-PREALLOC-ZEROIZING-AND-TRANSIT-TAKE-001",
+        ),
+        (
+            "EVADE-W20-BIDIR-PIPE-WAIT-OUTPUT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w20/chassis.rs"),
+                "fn run_enc() { crate::ops::write_child_stdin_checked(&mut child, b\"x\", \"openssl\"); let _ = child.wait_with_output(); }\n",
+                srv_pallets,
+            ),
+            "SRV-PIPE-CONCURRENT-STDIN-DRAIN-001",
+        ),
+        (
+            "EVADE-W20-VAP-TYPECHECK-REPLICAS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w20/adm.yaml"),
+                "apiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: sovereign-pss-and-digest-policy\nspec:\n  matchConstraints:\n    resourceRules:\n      - resources: [\"pods\", \"replicasets\"]\n  validations:\n    - expression: \"has(object.spec.replicas) && object.spec.replicas == 0\"\n",
+                srv_pallets,
+            ),
+            "K8S-VAP-TYPECHECK-CLEAN-AND-SABLIER-STARTED-001",
+        ),
+        (
+            "EVADE-W20-SASL-WORLD-READABLE-RACE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w20/brevo.rs"),
+                "fn sync_postfix_brevo_relay() { let _ = \"cat > /etc/postfix/sasl_passwd && chmod 0600 /etc/postfix/sasl_passwd\"; }\n",
+                srv_pallets,
+            ),
+            "POSTFIX-SASL-UMASK077-ATOMIC-POSTMAP-001",
+        ),
     ]);
 }
 
@@ -8635,9 +8685,9 @@ mod tests {
                 "TLS-VERIFY-HOSTNAME-AND-NO-SHELL-PIPE-001",
             ),
             (
-                "crates/shigaki-srv/src/verify/security.rs",
-                "match crate::ops::write_child_stdin_checked(\n                    &mut child,\n                    tok_line.as_bytes(),\n                    \"vault token lookup\",\n                )",
-                "if write_child_stdin_checked(&mut child, tok_line.as_bytes(), \"vault token lookup\").is_ok() {",
+                "crates/shigaki-srv/src/verify/mod.rs",
+                "crate::ops::write_stdin_and_wait_checked(x509_child, &sc_out.stdout, \"openssl x509\")\n        .map_err(|_| format!(\"TLS cert expired or <{min_valid_secs}s for {host}\"))?;",
+                "if crate::ops::write_stdin_and_wait_checked(x509_child, &sc_out.stdout, \"openssl x509\").is_ok() {}",
                 "VERIFY-STDIN-CHECKED-FAIL-CLOSED-001",
             ),
             (
@@ -9154,6 +9204,92 @@ mod tests {
             assert!(
                 hits.iter().any(|f| f.rule_code == expected_rule),
                 "Live shigaki-srv w19 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_shigaki_srv_subtractive_autoresearch_power_w20() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        if !srv_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let live_cases = [
+            (
+                "crates/shigaki-srv/src/verify/security.rs",
+                "check_vault_kms_token_via_netns(errs, false);",
+                "let _ = Command::new(\"k3s\").args([\"kubectl\", \"exec\", \"deploy/vault\", \"--\", \"sh\", \"-c\", \"vault token lookup\"]);",
+                "VAULT-NETNS-HTTP-NO-KUBECTL-EXEC-001",
+            ),
+            (
+                "crates/shigaki-srv/src/verify/telemetry.rs",
+                "crate::ops::read_secret_file_zeroizing(\n        Path::new(\"/etc/freshcredit/edge_coordinator.env\"),\n        16_384,\n    )",
+                "zeroize::Zeroizing::new(std::fs::read_to_string(\"/etc/freshcredit/edge_coordinator.env\"))",
+                "SECRET-FILE-PREALLOC-ZEROIZING-AND-TRANSIT-TAKE-001",
+            ),
+            (
+                "crates/shigaki-srv/src/cf.rs",
+                "let _ = crate::ops::write_stdin_and_wait_checked(\n        child,\n        manifest.as_bytes(),\n        \"k3s kubectl apply traefik-cloudflare-acme\",\n    )?;",
+                "crate::ops::write_child_stdin_checked(&mut child, manifest.as_bytes(), \"k3s\")?; let _ = child.wait_with_output();",
+                "SRV-PIPE-CONCURRENT-STDIN-DRAIN-001",
+            ),
+            (
+                "crates/shigaki-srv/src/verify/workloads.rs",
+                "cs[\"started\"].as_bool()",
+                "cs[\"ignored\"].as_bool()",
+                "K8S-VAP-TYPECHECK-CLEAN-AND-SABLIER-STARTED-001",
+            ),
+            (
+                "infra/k8s/00-admission-policies.yaml",
+                "variables.isZeroReplicaSetUpdate",
+                "has(object.spec.replicas) && object.spec.replicas == 0",
+                "K8S-VAP-TYPECHECK-CLEAN-AND-SABLIER-STARTED-001",
+            ),
+            (
+                "infra/k8s/00-namespace.yaml",
+                "automountServiceAccountToken: false",
+                "automountServiceAccountToken: true",
+                "K8S-VAP-TYPECHECK-CLEAN-AND-SABLIER-STARTED-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ops/brevo.rs",
+                "umask 077 && cat > /etc/postfix/sasl_passwd.tmp && mv -f /etc/postfix/sasl_passwd.tmp /etc/postfix/sasl_passwd && postmap /etc/postfix/sasl_passwd && postfix reload",
+                "cat > /etc/postfix/sasl_passwd && chmod 0600 /etc/postfix/sasl_passwd && postfix reload",
+                "POSTFIX-SASL-UMASK077-ATOMIC-POSTMAP-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(srv_root.join(rel)).expect("read live shigaki-srv file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &live_src,
+                &srv_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &sabotaged,
+                &srv_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live shigaki-srv w20 subtractive mutation missed {expected_rule} on {rel}"
             );
         }
     }

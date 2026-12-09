@@ -231,6 +231,8 @@ const SECURITY_RULE_PREFIXES_A: &[&str] = &[
     "SRV-MAIL-TLS-",
     "K8S-WORKLOAD-READY-",
     "K8S-ADMISSION-POLICY-",
+    "K8S-VAP-TYPECHECK-",
+    "POSTFIX-SASL-",
 ];
 
 fn is_security_rule_a(rule_code: &str) -> bool {

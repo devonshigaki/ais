@@ -113,6 +113,58 @@ fn check_secret_file_reads_w18(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mu
             }
         }
     }
+    let compact: String = prod.chars().filter(|c| !c.is_whitespace()).collect();
+    if compact.contains("Zeroizing::new(fs::read_to_string(")
+        || compact.contains("Zeroizing::new(std::fs::read_to_string(")
+    {
+        findings.push(make_finding(
+            "SECRET-FILE-PREALLOC-ZEROIZING-AND-TRANSIT-TAKE-001",
+            Severity::High,
+            "Secret files must be read via read_secret_file_zeroizing (pre-allocated Zeroizing<String>) instead of wrapping an unzeroized fs::read_to_string intermediate",
+            ctx.file.to_path_buf(),
+            1,
+        ));
+    }
+    for secret_needle in [
+        "VAULT_TOKEN_FILE",
+        "SCOPED_ENV_PATH",
+        "vault_kms_token",
+        "unseal_gate.env",
+        "edge_coordinator.env",
+        "cf_dns_jvb_token.env",
+        "acme.json",
+        "/run/sovereign-vault/",
+    ] {
+        let leaked_stmt = prod.split(';').any(|stmt| {
+            stmt.contains(secret_needle)
+                && stmt.contains("read_to_string(")
+                && !stmt.contains("read_secret_file_zeroizing")
+        });
+        if leaked_stmt {
+            findings.push(make_finding(
+                "SECRET-FILE-PREALLOC-ZEROIZING-AND-TRANSIT-TAKE-001",
+                Severity::High,
+                format!(
+                    "Secret path `{secret_needle}` must be read via read_secret_file_zeroizing"
+                ),
+                ctx.file.to_path_buf(),
+                1,
+            ));
+            break;
+        }
+    }
+    for span in extract_all_rust_fn_spans(prod, None, "run_apply_sqld_migrations") {
+        if span.contains("TURSO_AUTH_TOKEN") && !span.contains("Zeroizing") {
+            findings.push(make_finding(
+                "SECRET-FILE-PREALLOC-ZEROIZING-AND-TRANSIT-TAKE-001",
+                Severity::High,
+                "run_apply_sqld_migrations must wrap TURSO_AUTH_TOKEN buffers inside zeroize::Zeroizing",
+                ctx.file.to_path_buf(),
+                1,
+            ));
+            break;
+        }
+    }
     let reader_spans = extract_all_rust_fn_spans(prod, None, "read_secret_reader_zeroizing");
     for span in extract_all_rust_fn_spans(prod, None, "read_secret_file_zeroizing") {
         let mut combined = span.clone();

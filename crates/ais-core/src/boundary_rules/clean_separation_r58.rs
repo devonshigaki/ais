@@ -44,7 +44,8 @@ pub(super) fn check_round58_rules(
 }
 
 fn check_k8s_yaml_r58(file: &Path, content: &str, findings: &mut Vec<Finding>) {
-    for doc in content.split("\n---") {
+    for val in super::parse_yaml_docs(content) {
+        let doc = serde_yaml::to_string(&val).unwrap_or_default();
         for line in doc.lines() {
             let t = line.trim();
             if t.contains("archive_command=")
@@ -64,33 +65,55 @@ fn check_k8s_yaml_r58(file: &Path, content: &str, findings: &mut Vec<Finding>) {
                 return;
             }
         }
-        let is_pod_workload = doc.contains("kind: Deployment") || doc.contains("kind: StatefulSet");
-        if !is_pod_workload {
+        let kind = val.get("kind").and_then(|v| v.as_str()).unwrap_or("");
+        if kind != "Deployment" && kind != "StatefulSet" {
             continue;
         }
-        let has_redis = doc.contains("image: redis@sha256:") || doc.contains("image: redis:");
-        if has_redis && !doc.contains("mountPath: /data") {
-            findings.push(make_finding(
-                "K8S-DOCKER-CRI-IMAGE-VOLUME-EMPTYDIR-001",
-                Severity::High,
-                "Redis container under Docker CRI must mount explicit PVC or emptyDir at /data",
-                file.to_path_buf(),
-                1,
-            ));
-            return;
-        }
-        let has_vault_server = doc.contains("image: hashicorp/vault")
-            && doc.contains("vault")
-            && doc.contains("server");
-        if has_vault_server && !doc.contains("mountPath: /vault/logs") {
-            findings.push(make_finding(
-                "K8S-DOCKER-CRI-IMAGE-VOLUME-EMPTYDIR-001",
-                Severity::High,
-                "Vault container under Docker CRI must mount explicit emptyDir at /vault/logs",
-                file.to_path_buf(),
-                1,
-            ));
-            return;
+        let containers = val
+            .get("spec")
+            .and_then(|s| s.get("template"))
+            .and_then(|t| t.get("spec"))
+            .and_then(|s| s.get("containers"))
+            .and_then(|c| c.as_sequence())
+            .or_else(|| val.get("containers").and_then(|c| c.as_sequence()));
+        let Some(containers) = containers else {
+            continue;
+        };
+        for ctr in containers {
+            let img = ctr.get("image").and_then(|v| v.as_str()).unwrap_or("");
+            let has_mount = |target: &str| {
+                ctr.get("volumeMounts")
+                    .and_then(|vm| vm.as_sequence())
+                    .is_some_and(|seq| {
+                        seq.iter()
+                            .any(|m| m.get("mountPath").and_then(|p| p.as_str()) == Some(target))
+                    })
+            };
+            if (img.starts_with("redis@sha256:") || img.starts_with("redis:"))
+                && !has_mount("/data")
+            {
+                findings.push(make_finding(
+                    "K8S-DOCKER-CRI-IMAGE-VOLUME-EMPTYDIR-001",
+                    Severity::High,
+                    "Redis container under Docker CRI must mount explicit PVC or emptyDir at /data",
+                    file.to_path_buf(),
+                    1,
+                ));
+                return;
+            }
+            if img.starts_with("hashicorp/vault")
+                && doc.contains("server")
+                && !has_mount("/vault/logs")
+            {
+                findings.push(make_finding(
+                    "K8S-DOCKER-CRI-IMAGE-VOLUME-EMPTYDIR-001",
+                    Severity::High,
+                    "Vault container under Docker CRI must mount explicit emptyDir at /vault/logs",
+                    file.to_path_buf(),
+                    1,
+                ));
+                return;
+            }
         }
     }
 }

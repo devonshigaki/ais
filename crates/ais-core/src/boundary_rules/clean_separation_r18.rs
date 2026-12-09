@@ -329,10 +329,12 @@ fn check_k8s_and_docker_r18(
     findings: &mut Vec<Finding>,
 ) {
     if rel_str.ends_with("07-marketing.yaml") {
-        for doc in content.split("\n---") {
-            if doc.contains("kind: Deployment")
-                && doc.contains("SOVEREIGN_AGENT_FEED_URL")
-                && !doc.contains("SOVEREIGN_AGENT_FORM_URL")
+        for doc in super::parse_yaml_docs(content) {
+            let kind = doc.get("kind").and_then(|v| v.as_str()).unwrap_or("");
+            let rendered = serde_yaml::to_string(&doc).unwrap_or_default();
+            if kind == "Deployment"
+                && rendered.contains("SOVEREIGN_AGENT_FEED_URL")
+                && !rendered.contains("SOVEREIGN_AGENT_FORM_URL")
             {
                 findings.push(make_finding(
                     "WEB-ENTITY-FORM-PARITY-001",
@@ -346,10 +348,19 @@ fn check_k8s_and_docker_r18(
         }
     }
     if rel_str.ends_with("04-satellites.yaml") || rel_str.ends_with("04-entity-satellites.yaml") {
-        for doc in content.split("\n---") {
-            if (doc.contains("kind: Deployment") || doc.contains("kind: StatefulSet"))
-                && doc.contains("sablierapp.dev/enable: \"true\"")
-                && doc.contains("replicas: 1")
+        for doc in super::parse_yaml_docs(content) {
+            let kind = doc.get("kind").and_then(|v| v.as_str()).unwrap_or("");
+            let is_sablier = doc
+                .get("metadata")
+                .and_then(|m| m.get("labels"))
+                .and_then(|l| l.get("sablierapp.dev/enable"))
+                .and_then(|v| v.as_str())
+                == Some("true");
+            let replicas = doc
+                .get("spec")
+                .and_then(|s| s.get("replicas"))
+                .and_then(|r| r.as_u64());
+            if (kind == "Deployment" || kind == "StatefulSet") && is_sablier && replicas == Some(1)
             {
                 findings.push(make_finding(
                     "K8S-SABLIER-ZERO-REPLICA-SPEC-001",

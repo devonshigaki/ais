@@ -368,7 +368,8 @@ fn check_srv_k8s_beta_and_storage(
         ));
     }
     if rel_str.ends_with("infra/k8s/02-network-policies.yaml") {
-        for doc in content.split("\n---") {
+        for val in crate::boundary_rules::clean_separation::parse_yaml_docs(content) {
+            let doc = serde_yaml::to_string(&val).unwrap_or_default();
             if doc.contains("name: restrict-lan-egress")
                 && doc.contains("freshcredit-beta-api")
                 && !doc.contains("freshcredit-beta-web")
@@ -403,8 +404,9 @@ fn check_srv_k8s_netpol_and_edge(
     content: &str,
     findings: &mut Vec<Finding>,
 ) {
-    for doc in content.split("\n---") {
-        check_srv_k8s_doc_isolation(file, doc, findings);
+    for val in crate::boundary_rules::clean_separation::parse_yaml_docs(content) {
+        let doc = serde_yaml::to_string(&val).unwrap_or_default();
+        check_srv_k8s_doc_isolation(file, &doc, findings);
     }
     check_srv_workloads_edge_and_beta(file, rel_str, content, findings);
 }

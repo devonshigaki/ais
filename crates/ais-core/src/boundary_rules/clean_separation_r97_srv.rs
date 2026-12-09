@@ -168,7 +168,10 @@ fn check_tty_and_token_zeroize_r97(
         ));
     }
     for span in extract_all_rust_fn_spans(prod, None, "backup_k3s_and_vault") {
-        if span.contains("VAULT_TOKEN_FILE") && !span.contains("Zeroizing") {
+        if span.contains("VAULT_TOKEN_FILE")
+            && !span.contains("Zeroizing")
+            && !span.contains("read_secret_file_zeroizing")
+        {
             findings.push(make_finding(
                 "TTY-SECRET-TERMIOS-RAII-AND-TOKEN-ZEROIZE-001",
                 Severity::High,
@@ -276,6 +279,19 @@ fn check_vault_netns_and_zeroize_r97(
             ));
             break;
         }
+    }
+    if prod.contains("kubectl")
+        && prod.contains("\"exec\"")
+        && prod.contains("deploy/vault")
+        && (prod.contains("vault token") || prod.contains("\"operator\""))
+    {
+        findings.push(make_finding(
+            "VAULT-NETNS-HTTP-NO-KUBECTL-EXEC-001",
+            Severity::Critical,
+            "Vault token/operator calls must use attested PodNetnsHandle vault_http instead of kubectl exec",
+            ctx.file.to_path_buf(),
+            1,
+        ));
     }
 }
 

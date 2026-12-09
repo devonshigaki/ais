@@ -912,38 +912,57 @@ fn check_srv_nonroot_build_udev_and_probes(
         ));
     }
     if rel_str.ends_with("infra/k8s/04-entity-satellites.yaml") {
-        for doc in content.split("\n---") {
-            if !doc.contains("kind: Deployment") {
+        for val in crate::boundary_rules::clean_separation::parse_yaml_docs(content) {
+            if val.get("kind").and_then(|v| v.as_str()) != Some("Deployment") {
                 continue;
             }
-            if doc.contains("name: cal-")
-                && doc.contains("startupProbe:")
-                && doc.contains("path: /,")
-            {
-                findings.push(make_finding(
-                    "K8S-PROBE-TIMEOUT-EXPLICIT-001",
-                    Severity::High,
-                    "04-entity-satellites.yaml cal-* startupProbe must target /api/auth/csrf instead of multi-hop redirect /",
-                    file.to_path_buf(),
-                    1,
-                ));
-                break;
-            }
-            for probe in ["startupProbe:", "readinessProbe:"] {
-                if let Some(pos) = doc.find(probe) {
-                    let snippet: String = doc[pos..].chars().take(160).collect();
-                    let line = snippet.lines().next().unwrap_or("");
-                    if !line.contains("timeoutSeconds:") && !snippet.contains("timeoutSeconds:") {
-                        findings.push(make_finding(
-                            "K8S-PROBE-TIMEOUT-EXPLICIT-001",
-                            Severity::High,
-                            format!(
-                                "04-entity-satellites.yaml {probe} omits explicit timeoutSeconds (defaults to 1s under Kubelet)"
-                            ),
-                            file.to_path_buf(),
-                            1,
-                        ));
-                        return;
+            let name = val
+                .get("metadata")
+                .and_then(|m| m.get("name"))
+                .and_then(|n| n.as_str())
+                .unwrap_or("");
+            let containers = val
+                .get("spec")
+                .and_then(|s| s.get("template"))
+                .and_then(|t| t.get("spec"))
+                .and_then(|s| s.get("containers"))
+                .and_then(|c| c.as_sequence())
+                .or_else(|| val.get("containers").and_then(|c| c.as_sequence()));
+            let Some(containers) = containers else {
+                continue;
+            };
+            for ctr in containers {
+                if name.starts_with("cal-")
+                    && ctr
+                        .get("startupProbe")
+                        .and_then(|p| p.get("httpGet"))
+                        .and_then(|h| h.get("path"))
+                        .and_then(|p| p.as_str())
+                        == Some("/")
+                {
+                    findings.push(make_finding(
+                        "K8S-PROBE-TIMEOUT-EXPLICIT-001",
+                        Severity::High,
+                        "04-entity-satellites.yaml cal-* startupProbe must target /api/auth/csrf instead of multi-hop redirect /",
+                        file.to_path_buf(),
+                        1,
+                    ));
+                    break;
+                }
+                for probe in ["startupProbe", "readinessProbe"] {
+                    if let Some(p) = ctr.get(probe) {
+                        if p.get("timeoutSeconds").is_none() {
+                            findings.push(make_finding(
+                                "K8S-PROBE-TIMEOUT-EXPLICIT-001",
+                                Severity::High,
+                                format!(
+                                    "04-entity-satellites.yaml {probe}: omits explicit timeoutSeconds (defaults to 1s under Kubelet)"
+                                ),
+                                file.to_path_buf(),
+                                1,
+                            ));
+                            return;
+                        }
                     }
                 }
             }

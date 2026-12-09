@@ -65,6 +65,19 @@ fn check_pipe_stdin_drain_w19(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut
         }
     }
 
+    if prod.contains("write_child_stdin_checked(")
+        && prod.contains("wait_with_output(")
+        && !prod.contains("write_stdin_and_wait_checked(")
+    {
+        findings.push(make_finding(
+            "SRV-PIPE-CONCURRENT-STDIN-DRAIN-001",
+            Severity::High,
+            "Bi-directional piped child (stdin + wait_with_output) must use write_stdin_and_wait_checked instead of sequential write_child_stdin_checked",
+            ctx.file.to_path_buf(),
+            1,
+        ));
+    }
+
     if prod.contains("child.stdin.take()")
         && (prod.contains("write_all(") || prod.contains("std::io::copy("))
         && prod.contains("wait_with_output(")
@@ -205,7 +218,12 @@ fn check_mail_tls_and_control_plane_w19(
 }
 
 fn check_workload_readiness_w19(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding>) {
-    let helper_spans = extract_all_rust_fn_spans(prod, None, "evaluate_ns_pods_status");
+    let mut helper_spans = extract_all_rust_fn_spans(prod, None, "evaluate_ns_pods_status");
+    helper_spans.extend(extract_all_rust_fn_spans(
+        prod,
+        None,
+        "evaluate_ns_pods_status_with_starting",
+    ));
     for span in extract_all_rust_fn_spans(prod, None, "count_ns_pods_phase") {
         let mut combined = span.clone();
         for hs in &helper_spans {

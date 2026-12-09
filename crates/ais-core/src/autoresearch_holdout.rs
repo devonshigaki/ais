@@ -858,6 +858,13 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V89-MAIL-EDGE-TRIGGER" => "SRV-MAIL-TLS-LEVEL-TRIGGERED-001",
             "HOLD-V89-BETA-BLOCKCHAIN-ENV" => "K8S-WORKLOAD-READY-AND-BETA-PARITY-001",
             "HOLD-V89-ADMISSION-GAR-ALLOW" => "K8S-ADMISSION-POLICY-PARITY-001",
+            "HOLD-V90-VAULT-EXEC-VERIFIER" => "VAULT-NETNS-HTTP-NO-KUBECTL-EXEC-001",
+            "HOLD-V90-ZEROIZING-WRAP-LEAK" => "SECRET-FILE-PREALLOC-ZEROIZING-AND-TRANSIT-TAKE-001",
+            "HOLD-V90-BIDIR-PIPE-WAIT-OUTPUT" => "SRV-PIPE-CONCURRENT-STDIN-DRAIN-001",
+            "HOLD-V90-DEFAULT-NS-PSA-AUTOMOUNT" => {
+                "K8S-VAP-TYPECHECK-CLEAN-AND-SABLIER-STARTED-001"
+            }
+            "HOLD-V90-SASL-WORLD-READABLE-RACE" => "POSTFIX-SASL-UMASK077-ATOMIC-POSTMAP-001",
             _ => "",
         };
         let _ = op;
@@ -1035,6 +1042,13 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V89-MAIL-EDGE-TRIGGER" => "SRV-MAIL-TLS-LEVEL-TRIGGERED-001",
             "HOLD-V89-BETA-BLOCKCHAIN-ENV" => "K8S-WORKLOAD-READY-AND-BETA-PARITY-001",
             "HOLD-V89-ADMISSION-GAR-ALLOW" => "K8S-ADMISSION-POLICY-PARITY-001",
+            "HOLD-V90-VAULT-EXEC-VERIFIER" => "VAULT-NETNS-HTTP-NO-KUBECTL-EXEC-001",
+            "HOLD-V90-ZEROIZING-WRAP-LEAK" => "SECRET-FILE-PREALLOC-ZEROIZING-AND-TRANSIT-TAKE-001",
+            "HOLD-V90-BIDIR-PIPE-WAIT-OUTPUT" => "SRV-PIPE-CONCURRENT-STDIN-DRAIN-001",
+            "HOLD-V90-DEFAULT-NS-PSA-AUTOMOUNT" => {
+                "K8S-VAP-TYPECHECK-CLEAN-AND-SABLIER-STARTED-001"
+            }
+            "HOLD-V90-SASL-WORLD-READABLE-RACE" => "POSTFIX-SASL-UMASK077-ATOMIC-POSTMAP-001",
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -5479,6 +5493,41 @@ fn holdout_cases_batch_33(
             "apiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: sovereign-pod-security-policy\nspec:\n  validations:\n    - expression: \"variables.podSpec.containers.all(c, c.image.startsWith('us-central1-docker.pkg.dev/freshcredit-app/'))\"\n",
             srv_pallets.clone(),
             CompositionalEvasionOp::YamlFlowBlockStyleToggle,
+        ),
+        (
+            "HOLD-V90-VAULT-EXEC-VERIFIER",
+            "crates/shigaki-srv/src/verify/unseen_vault_w20.rs",
+            "fn check_vault_acl() { let _ = Command::new(\"k3s\").args([\"kubectl\", \"exec\", \"deploy/vault\", \"--\", \"sh\", \"-c\", \"vault token capabilities sys/policies/acl\"]); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V90-ZEROIZING-WRAP-LEAK",
+            "crates/shigaki-srv/src/unseen_zeroize_w20.rs",
+            "fn load_edge() { let r = Zeroizing::new(fs::read_to_string(\"/etc/freshcredit/edge_coordinator.env\").unwrap()); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V90-BIDIR-PIPE-WAIT-OUTPUT",
+            "crates/shigaki-srv/src/unseen_bidir_w20.rs",
+            "fn run_enc() { crate::ops::write_child_stdin_checked(&mut child, b\"x\", \"openssl\"); let _ = child.wait_with_output(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V90-DEFAULT-NS-PSA-AUTOMOUNT",
+            "infra/k8s/unseen_ns_w20.yaml",
+            "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: freshcredit-com\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::YamlFlowBlockStyleToggle,
+        ),
+        (
+            "HOLD-V90-SASL-WORLD-READABLE-RACE",
+            "crates/shigaki-srv/src/ops/unseen_brevo_w20.rs",
+            "fn sync_postfix_brevo_relay() { let _ = \"cat > /etc/postfix/sasl_passwd && chmod 0600 /etc/postfix/sasl_passwd\"; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
         ),
     ]
 }

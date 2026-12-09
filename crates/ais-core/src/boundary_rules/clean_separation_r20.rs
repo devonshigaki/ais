@@ -69,13 +69,15 @@ fn check_r20_edge_and_infra(
         ));
     }
     if rel_str.ends_with("07-marketing.yaml") {
-        for doc in content.split("\n---") {
-            if doc.contains("kind: Deployment")
-                && doc.contains("SOVEREIGN_AGENT_FEED_URL")
-                && (doc.contains("runAsUser: 1000")
-                    || doc.contains("gcr.io/")
-                    || doc.contains("us-central1-docker.pkg.dev/")
-                    || !doc.contains("name: PORT"))
+        for doc in super::parse_yaml_docs(content) {
+            let kind = doc.get("kind").and_then(|v| v.as_str()).unwrap_or("");
+            let rendered = serde_yaml::to_string(&doc).unwrap_or_default();
+            if kind == "Deployment"
+                && rendered.contains("SOVEREIGN_AGENT_FEED_URL")
+                && (rendered.contains("runAsUser: 1000")
+                    || rendered.contains("gcr.io/")
+                    || rendered.contains("us-central1-docker.pkg.dev/")
+                    || !rendered.contains("name: PORT"))
             {
                 findings.push(make_finding(
                     "K8S-MARKETING-PORT-UID-BIJECTION-001",

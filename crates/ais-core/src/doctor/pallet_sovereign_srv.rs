@@ -2456,3 +2456,60 @@ pub(super) fn check_dtc_srv_055() -> DiagnosticTroubleCode {
         "One or more Wave-19 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_056() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let vault_exec_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w20/security.rs"),
+        "fn check_vault() { let _ = Command::new(\"k3s\").args([\"kubectl\", \"exec\", \"deploy/vault\", \"--\", \"sh\", \"-c\", \"vault token lookup\"]); }\n",
+        &srv_pallets,
+    );
+    let zeroize_wrap_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w20/telemetry.rs"),
+        "fn read_env() { let raw = Zeroizing::new(fs::read_to_string(\"/etc/freshcredit/edge_coordinator.env\").unwrap()); }\n",
+        &srv_pallets,
+    );
+    let bidir_pipe_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w20/chassis.rs"),
+        "fn enc() { crate::ops::write_child_stdin_checked(&mut c, b\"x\", \"openssl\"); let _ = c.wait_with_output(); }\n",
+        &srv_pallets,
+    );
+    let vap_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w20/00-admission-policies.yaml"),
+        "apiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: sovereign-pss-and-digest-policy\nspec:\n  matchConstraints:\n    resourceRules:\n      - resources: [\"pods\", \"replicasets\"]\n  validations:\n    - expression: \"has(object.spec.replicas) && object.spec.replicas == 0\"\n",
+        &srv_pallets,
+    );
+    let sasl_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w20/brevo.rs"),
+        "fn sync_postfix_brevo_relay() { let _ = \"cat > /etc/postfix/sasl_passwd && chmod 0600 /etc/postfix/sasl_passwd\"; }\n",
+        &srv_pallets,
+    );
+    let pass = vault_exec_bad
+        .iter()
+        .any(|f| f.rule_code == "VAULT-NETNS-HTTP-NO-KUBECTL-EXEC-001")
+        && zeroize_wrap_bad
+            .iter()
+            .any(|f| f.rule_code == "SECRET-FILE-PREALLOC-ZEROIZING-AND-TRANSIT-TAKE-001")
+        && bidir_pipe_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-PIPE-CONCURRENT-STDIN-DRAIN-001")
+        && vap_bad
+            .iter()
+            .any(|f| f.rule_code == "K8S-VAP-TYPECHECK-CLEAN-AND-SABLIER-STARTED-001")
+        && sasl_bad
+            .iter()
+            .any(|f| f.rule_code == "POSTFIX-SASL-UMASK077-ATOMIC-POSTMAP-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-056",
+        "[sovereign-srv] Wave-20 Generalized Vault Netns, Zeroizing-Wrap Leak, Bi-Dir Pipe Unification, VAP TypeCheck & Atomic Postfix SASL Watchman",
+        "Asserts VAULT-NETNS-HTTP-NO-KUBECTL-EXEC-001, SECRET-FILE-PREALLOC-ZEROIZING-AND-TRANSIT-TAKE-001, SRV-PIPE-CONCURRENT-STDIN-DRAIN-001, K8S-VAP-TYPECHECK-CLEAN-AND-SABLIER-STARTED-001 & POSTFIX-SASL-UMASK077-ATOMIC-POSTMAP-001",
+        pass,
+        "All Wave-20 SovereignSrv generalized vault/zeroize/pipe/vap/sasl watchmen verified",
+        "One or more Wave-20 SovereignSrv watchmen blind",
+    )
+}

@@ -186,6 +186,8 @@ mod clean_separation_r99;
 mod clean_separation_srv_w18;
 #[path = "clean_separation_srv_w19.rs"]
 mod clean_separation_srv_w19;
+#[path = "clean_separation_srv_w20.rs"]
+mod clean_separation_srv_w20;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -292,6 +294,18 @@ pub(super) fn contains_raw_fetch_call_js(ts_clean: &str) -> bool {
         i = abs + needle.len();
     }
     false
+}
+
+pub(in crate::boundary_rules) fn parse_yaml_docs(raw: &str) -> Vec<serde_yaml::Value> {
+    use serde::Deserialize;
+    let mut docs = Vec::new();
+    for doc_de in serde_yaml::Deserializer::from_str(raw) {
+        let Ok(doc) = serde_yaml::Value::deserialize(doc_de) else {
+            break;
+        };
+        docs.push(doc);
+    }
+    docs
 }
 
 pub(super) fn check_all(
@@ -431,6 +445,7 @@ pub(super) fn check_all(
         clean_separation_r102::check_round102_rules(&ctx, findings);
         clean_separation_srv_w18::check_srv_w18_rules(&ctx, findings);
         clean_separation_srv_w19::check_srv_w19_rules(&ctx, findings);
+        clean_separation_srv_w20::check_srv_w20_rules(&ctx, findings);
     }
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
@@ -448,6 +463,7 @@ fn is_r78_or_later_rule_file(rel_str: &str) -> bool {
         "clean_separation_r97_srv.rs"
             | "clean_separation_srv_w18.rs"
             | "clean_separation_srv_w19.rs"
+            | "clean_separation_srv_w20.rs"
     ) {
         return true;
     }
