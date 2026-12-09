@@ -2609,3 +2609,60 @@ pub(super) fn check_dtc_srv_058() -> DiagnosticTroubleCode {
         "One or more Wave-21 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_059() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let k8s_sec_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w22/brevo.rs"),
+        "fn fetch_tok() { let out = Command::new(\"k3s\").args([\"kubectl\", \"get\", \"secret\", \"-o\", \"jsonpath={.data.CF_DNS_API_TOKEN}\"]).output(); }\n",
+        &srv_pallets,
+    );
+    let sibling_pipe_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w22/pipe.rs"),
+        "fn ok_fn() { let _ = write_stdin_and_wait_checked(c, b\"a\", \"x\"); }\nfn bad_fn() { crate::ops::write_child_stdin_checked(&mut child, b\"b\", \"y\"); let _ = child.wait_with_output(); }\n",
+        &srv_pallets,
+    );
+    let tmp_create_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w22/hydrate.rs"),
+        "fn commit_epoch() { let tmp_epoch = target.join(\".epoch.tmp\"); let mut f = File::create(&tmp_epoch).unwrap(); }\n",
+        &srv_pallets,
+    );
+    let sablier_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w22/04-satellites.yaml"),
+        "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: sign-org\n  labels:\n    sablierapp.dev/enable: \"true\"\nspec:\n  replicas: 1\n",
+        &srv_pallets,
+    );
+    let gsd_taut_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w22/ai_gsd.rs"),
+        "pub fn parse_explain_total_cost(raw: &str) { let _ = raw.contains(\"_gsd_probe_idx\"); }\n",
+        &srv_pallets,
+    );
+    let pass = k8s_sec_bad
+        .iter()
+        .any(|f| f.rule_code == "SRV-SECRET-SINK-ZEROIZING-TOTALITY-001")
+        && sibling_pipe_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-PIPE-PER-FN-NO-SIBLING-MASK-001")
+        && tmp_create_bad
+            .iter()
+            .any(|f| f.rule_code == "FS-ATOMIC-TMP-NO-FILE-CREATE-OR-FS-WRITE-001")
+        && sablier_bad
+            .iter()
+            .any(|f| f.rule_code == "K8S-SABLIER-LABEL-AND-NETPOL-EXPLICIT-PORTS-001")
+        && gsd_taut_bad
+            .iter()
+            .any(|f| f.rule_code == "AI-GSD-NO-TAUTOLOGICAL-DB-VERIFY-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-059",
+        "[sovereign-srv] Wave-22 K8s Secret Zeroizing, Per-Fn Pipe Isolation, File::create Tmp, Sablier Label & AI-GSD Tautology Watchman",
+        "Asserts SRV-SECRET-SINK-ZEROIZING-TOTALITY-001, SRV-PIPE-PER-FN-NO-SIBLING-MASK-001, FS-ATOMIC-TMP-NO-FILE-CREATE-OR-FS-WRITE-001, K8S-SABLIER-LABEL-AND-NETPOL-EXPLICIT-PORTS-001 & AI-GSD-NO-TAUTOLOGICAL-DB-VERIFY-001",
+        pass,
+        "All Wave-22 SovereignSrv secret/pipe/tmp/sablier/ai-gsd watchmen verified",
+        "One or more Wave-22 SovereignSrv watchmen blind",
+    )
+}

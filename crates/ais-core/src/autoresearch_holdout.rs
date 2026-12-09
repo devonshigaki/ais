@@ -900,6 +900,13 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             }
             "HOLD-V94-HOTPATH-BLIND-ALTER" => "NO-RUNTIME-HOTPATH-BLIND-ALTER-TABLE-001",
             "HOLD-V94-YANKED-SERDE-229" => "CARGO-LOCK-NO-YANKED-SERDE-229-001",
+            "HOLD-V95-K8S-SECRET-UNZEROIZED" => "SRV-SECRET-SINK-ZEROIZING-TOTALITY-001",
+            "HOLD-V95-SIBLING-MASKED-PIPE" => "SRV-PIPE-PER-FN-NO-SIBLING-MASK-001",
+            "HOLD-V95-FILE-CREATE-TMP" => "FS-ATOMIC-TMP-NO-FILE-CREATE-OR-FS-WRITE-001",
+            "HOLD-V95-SABLIER-REPLICAS-1" | "HOLD-V95-NETPOL-OMIT-PORTS-VAP" => {
+                "K8S-SABLIER-LABEL-AND-NETPOL-EXPLICIT-PORTS-001"
+            }
+            "HOLD-V95-AI-GSD-TAUTOLOGY" => "AI-GSD-NO-TAUTOLOGICAL-DB-VERIFY-001",
             _ => "",
         };
         let _ = op;
@@ -1119,6 +1126,13 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             }
             "HOLD-V94-HOTPATH-BLIND-ALTER" => "NO-RUNTIME-HOTPATH-BLIND-ALTER-TABLE-001",
             "HOLD-V94-YANKED-SERDE-229" => "CARGO-LOCK-NO-YANKED-SERDE-229-001",
+            "HOLD-V95-K8S-SECRET-UNZEROIZED" => "SRV-SECRET-SINK-ZEROIZING-TOTALITY-001",
+            "HOLD-V95-SIBLING-MASKED-PIPE" => "SRV-PIPE-PER-FN-NO-SIBLING-MASK-001",
+            "HOLD-V95-FILE-CREATE-TMP" => "FS-ATOMIC-TMP-NO-FILE-CREATE-OR-FS-WRITE-001",
+            "HOLD-V95-SABLIER-REPLICAS-1" | "HOLD-V95-NETPOL-OMIT-PORTS-VAP" => {
+                "K8S-SABLIER-LABEL-AND-NETPOL-EXPLICIT-PORTS-001"
+            }
+            "HOLD-V95-AI-GSD-TAUTOLOGY" => "AI-GSD-NO-TAUTOLOGICAL-DB-VERIFY-001",
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -5745,6 +5759,48 @@ fn holdout_cases_batch_33(
             "[[package]]\nname = \"serde_core\"\nversion = \"1.0.229\"\n",
             core_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V95-K8S-SECRET-UNZEROIZED",
+            "crates/shigaki-srv/src/unseen_k8s_sec_w22.rs",
+            "fn pull_secret_token() { let out = Command::new(\"k3s\").args([\"kubectl\", \"get\", \"secret\", \"-o\", \"jsonpath={.data.CF_DNS_API_TOKEN}\"]).output(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V95-SIBLING-MASKED-PIPE",
+            "crates/shigaki-srv/src/unseen_pipe_w22.rs",
+            "fn good_pipe() { let _ = write_stdin_and_wait_checked(c, b\"1\", \"ok\"); }\nfn bad_pipe() { crate::ops::write_child_stdin_checked(&mut child, b\"2\", \"bad\"); let _ = child.wait_with_output(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V95-FILE-CREATE-TMP",
+            "crates/shigaki-gcp-promoter/src/bin/unseen_hyd_w22.rs",
+            "fn commit_epoch() { let tmp_epoch = target.join(\".epoch.tmp\"); let mut f = File::create(&tmp_epoch).unwrap(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V95-SABLIER-REPLICAS-1",
+            "infra/k8s/unseen_sablier_w22.yaml",
+            "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: crm-org\n  labels:\n    sablierapp.dev/enable: \"true\"\nspec:\n  replicas: 1\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::YamlFlowBlockStyleToggle,
+        ),
+        (
+            "HOLD-V95-NETPOL-OMIT-PORTS-VAP",
+            "infra/k8s/unseen_vap_w22.yaml",
+            "apiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: sovereign-netpol-union-policy\nspec:\n  validations:\n    - expression: \"!has(object.spec.egress) || object.spec.egress.all(e, !e.to.exists(t, t.ipBlock.cidr in ['192.168.0.3/32']) || !e.ports.exists(p, p.port == 22) || object.metadata.name == 'allow-cloudflared-traefik-egress')\"\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::YamlFlowBlockStyleToggle,
+        ),
+        (
+            "HOLD-V95-AI-GSD-TAUTOLOGY",
+            "crates/shigaki-srv/src/unseen_gsd_w22.rs",
+            "pub fn parse_explain_total_cost(raw: &str) { let _ = raw.contains(\"_gsd_probe_idx\"); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
         ),
     ]
 }

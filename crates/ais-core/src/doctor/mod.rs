@@ -353,6 +353,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_sovereign_srv::check_dtc_srv_056(),
             pallet_sovereign_srv::check_dtc_srv_057(),
             pallet_sovereign_srv::check_dtc_srv_058(),
+            pallet_sovereign_srv::check_dtc_srv_059(),
         ] {
             report.record(dtc);
         }
@@ -460,6 +461,6 @@ mod tests {
             report.dtcs
         );
         assert_eq!(report.passed_tests, report.total_tests);
-        assert!(report.total_tests >= 181);
+        assert!(report.total_tests >= 182);
     }
 }

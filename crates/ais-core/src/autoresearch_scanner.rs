@@ -4344,6 +4344,56 @@ fn collect_ent_probes_batch_6(
             ),
             "AI-GSD-VERIFIED-METRIC-HONESTY-AND-NOVEL-GATE-001",
         ),
+        (
+            "EVADE-W22-K8S-SECRET-UNZEROIZED",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w22/brevo.rs"),
+                "fn renamed_secret_pull() { let out = Command::new(\"k3s\").args([\"kubectl\", \"get\", \"secret\", \"-o\", \"jsonpath={.data.CF_DNS_API_TOKEN}\"]).output(); }\n",
+                srv_pallets,
+            ),
+            "SRV-SECRET-SINK-ZEROIZING-TOTALITY-001",
+        ),
+        (
+            "EVADE-W22-SIBLING-MASKED-PIPE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w22/pipe.rs"),
+                "fn ok_sibling() { let _ = write_stdin_and_wait_checked(c, b\"a\", \"x\"); }\nfn bad_sibling() { crate::ops::write_child_stdin_checked(&mut child, b\"b\", \"y\"); let _ = child.wait_with_output(); }\n",
+                srv_pallets,
+            ),
+            "SRV-PIPE-PER-FN-NO-SIBLING-MASK-001",
+        ),
+        (
+            "EVADE-W22-FILE-CREATE-TMP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w22/hydrate.rs"),
+                "fn commit_epoch() { let tmp_epoch = target.join(\".epoch.tmp\"); let mut f = File::create(&tmp_epoch).unwrap(); }\n",
+                srv_pallets,
+            ),
+            "FS-ATOMIC-TMP-NO-FILE-CREATE-OR-FS-WRITE-001",
+        ),
+        (
+            "EVADE-W22-NETPOL-OMIT-PORTS-VAP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w22/00-admission-policies.yaml"),
+                "apiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: sovereign-netpol-union-policy\nspec:\n  validations:\n    - expression: \"!has(object.spec.egress) || object.spec.egress.all(e, !e.to.exists(t, t.ipBlock.cidr in ['192.168.0.3/32']) || !e.ports.exists(p, p.port == 22) || object.metadata.name == 'allow-cloudflared-traefik-egress')\"\n",
+                srv_pallets,
+            ),
+            "K8S-SABLIER-LABEL-AND-NETPOL-EXPLICIT-PORTS-001",
+        ),
+        (
+            "EVADE-W22-AI-GSD-TAUTOLOGY",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w22/ai_gsd.rs"),
+                "pub fn parse_explain_total_cost(raw: &str) { let _ = raw.contains(\"_gsd_probe_idx\"); }\n",
+                srv_pallets,
+            ),
+            "AI-GSD-NO-TAUTOLOGICAL-DB-VERIFY-001",
+        ),
     ]);
 }
 
@@ -9559,6 +9609,86 @@ mod tests {
             assert!(
                 hits.iter().any(|f| f.rule_code == expected_rule),
                 "Live shigaki-srv w21 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_shigaki_srv_subtractive_autoresearch_power_w22() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        if !srv_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let live_cases = [
+            (
+                "crates/shigaki-srv/src/verify/parity.rs",
+                "crate::ops::read_k8s_secret_data_zeroizing(",
+                "Command::new(\"k3s\").args([\"kubectl\",\"get\",\"secret\",\"-o\",\"jsonpath={.data.signing-cert\\\\.p12}\"]).output();//",
+                "SRV-SECRET-SINK-ZEROIZING-TOTALITY-001",
+            ),
+            (
+                "crates/shigaki-gcp-promoter/src/bin/hydrate_sqld.rs",
+                "let _ = fs::remove_file(&tmp_epoch);\n    let mut epoch_opts = OpenOptions::new();\n    epoch_opts.write(true).create_new(true);\n    #[cfg(unix)]\n    {\n        use std::os::unix::fs::OpenOptionsExt;\n        epoch_opts.mode(0o600);\n    }\n    let mut ef = epoch_opts\n        .open(&tmp_epoch)",
+                "let mut ef = File::create(&tmp_epoch)",
+                "FS-ATOMIC-TMP-NO-FILE-CREATE-OR-FS-WRITE-001",
+            ),
+            (
+                "crates/shigaki-srv/src/verify/workloads.rs",
+                "if sablier_managed && !deploy_has_ready_replicas(ns, deploy)",
+                "if false && sablier_managed",
+                "K8S-SABLIER-LABEL-AND-NETPOL-EXPLICIT-PORTS-001",
+            ),
+            (
+                "infra/k8s/00-admission-policies.yaml",
+                "has(e.ports) && e.ports.size() > 0 && ",
+                "",
+                "K8S-SABLIER-LABEL-AND-NETPOL-EXPLICIT-PORTS-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ai_gsd.rs",
+                "let selective = n_distinct >= 16.0 || n_distinct <= -0.05;",
+                "let selective = n_distinct == 0.0 || n_distinct >= 16.0 || n_distinct <= -0.05;",
+                "AI-GSD-NO-TAUTOLOGICAL-DB-VERIFY-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ops/gcs_vault.rs",
+                "try_consume_sql_trivia(",
+                "inline_trivia_disabled(",
+                "CLEAN-SEP-SRV-MAX-CCN-CAP-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(srv_root.join(rel)).expect("read live shigaki-srv file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &live_src,
+                &srv_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &sabotaged,
+                &srv_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live shigaki-srv w22 subtractive mutation missed {expected_rule} on {rel}"
             );
         }
     }
