@@ -1002,6 +1002,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V106-SIM-BRAND-BLEED" => {
                 "CLEAN-SEP-ALL-FOUNDATIONS-MANIFEST-AND-SRC-BIJECTION-001"
             }
+            "HOLD-V107-CONST-SECRET-READ" => "SRV-SECRET-SINK-ZEROIZING-TOTALITY-001",
+            "HOLD-V107-ALERT-CRIT-FLOOD" => "ALERT-BRIDGE-CRIT-DEDUP-0600-AND-BOUNDED-STEWARD-001",
+            "HOLD-V107-SQLITE-NO-BATCH" => "SQLITE-CLI-ISOLATED-HOME-AND-BATCH-001",
+            "HOLD-V107-SMART-ID5-BLIND" => "HW-RELIABILITY-SMART-REALLOC-AND-UNCORRECT-001",
+            "HOLD-V107-WORM-SIZE-SKIP" => "DR-CLOUD-WORM-RESPONSE-INTEGRITY-001",
+            "HOLD-V107-VERIFY-FAIL-OPEN" => "VERIFY-NO-FAIL-OPEN-RAW-COMMAND-001",
             _ => "",
         };
         let _ = op;
@@ -1323,6 +1329,12 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V106-SIM-BRAND-BLEED" => {
                 "CLEAN-SEP-ALL-FOUNDATIONS-MANIFEST-AND-SRC-BIJECTION-001"
             }
+            "HOLD-V107-CONST-SECRET-READ" => "SRV-SECRET-SINK-ZEROIZING-TOTALITY-001",
+            "HOLD-V107-ALERT-CRIT-FLOOD" => "ALERT-BRIDGE-CRIT-DEDUP-0600-AND-BOUNDED-STEWARD-001",
+            "HOLD-V107-SQLITE-NO-BATCH" => "SQLITE-CLI-ISOLATED-HOME-AND-BATCH-001",
+            "HOLD-V107-SMART-ID5-BLIND" => "HW-RELIABILITY-SMART-REALLOC-AND-UNCORRECT-001",
+            "HOLD-V107-WORM-SIZE-SKIP" => "DR-CLOUD-WORM-RESPONSE-INTEGRITY-001",
+            "HOLD-V107-VERIFY-FAIL-OPEN" => "VERIFY-NO-FAIL-OPEN-RAW-COMMAND-001",
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -6488,6 +6500,48 @@ fn holdout_cases_batch_33(
             "[package]\nname = \"sim-report\"\ndescription = \"Report generation for FreshCredit Agent Society Simulator\"\n",
             fc_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V107-CONST-SECRET-READ",
+            "crates/shigaki-srv/src/dr/azure_push.rs",
+            "const AZURE_CREDS_PATH: &str = \"/etc/freshcredit/azure-dr-uploader.json\";\npub fn run_push() { let _ = fs::read_to_string(AZURE_CREDS_PATH); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V107-ALERT-CRIT-FLOOD",
+            "crates/shigaki-srv/src/ops/alerts.rs",
+            "pub fn should_log_alert_payload(critical: &[String]) -> bool { if !critical.is_empty() { return true; } false }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V107-SQLITE-NO-BATCH",
+            "crates/shigaki-srv/src/timers/wal_stream.rs",
+            "fn snap(p: &str) { let _ = Command::new(\"sqlite3\").arg(p).output(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V107-SMART-ID5-BLIND",
+            "crates/shigaki-srv/src/hw_reliability.rs",
+            "pub fn compute_component_risk(inp: &ComponentRiskInput) -> ComponentRiskOutput { let _ = inp.pending_sectors; todo!() }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V107-WORM-SIZE-SKIP",
+            "crates/shigaki-srv/src/dr/azure_push.rs",
+            "async fn azure_upload_worm() -> Result<(), String> { let resp = client.put(&url).send().await.unwrap(); Ok(()) }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V107-VERIFY-FAIL-OPEN",
+            "crates/shigaki-srv/src/verify/security.rs",
+            "fn check_ufw(errs: &mut Vec<String>) { if let Ok(o) = Command::new(\"ufw\").arg(\"status\").output() { let _ = o; } }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
         ),
     ]
 }

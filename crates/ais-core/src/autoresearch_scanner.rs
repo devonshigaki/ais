@@ -4849,6 +4849,66 @@ fn collect_ent_probes_batch_6(
             ),
             "AGENT-OSV-UNTRUNCATED-WATERMARK-TOTAL-ORDER-AND-FULL-SBOM-001",
         ),
+        (
+            "EVADE-W27-CONST-SECRET-READ",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w27/chassis.rs"),
+                "pub const CHASSIS_K_LOCAL_PATH: &str = \"/etc/freshcredit/chassis_k_local.bin\";\nfn unlock() { let _ = fs::read(CHASSIS_K_LOCAL_PATH); }\n",
+                srv_pallets,
+            ),
+            "SRV-SECRET-SINK-ZEROIZING-TOTALITY-001",
+        ),
+        (
+            "EVADE-W27-ALERT-CRIT-SHORTCIRCUIT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w27/alerts.rs"),
+                "fn should_log_alert_payload(critical: &[String]) -> bool { if !critical.is_empty() { return true; } false }\n",
+                srv_pallets,
+            ),
+            "ALERT-BRIDGE-CRIT-DEDUP-0600-AND-BOUNDED-STEWARD-001",
+        ),
+        (
+            "EVADE-W27-SQLITE-NO-BATCH",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w27/ai_gsd.rs"),
+                "fn exec() { let _ = Command::new(\"sqlite3\").args([\"x.db\"]).spawn(); }\n",
+                srv_pallets,
+            ),
+            "SQLITE-CLI-ISOLATED-HOME-AND-BATCH-001",
+        ),
+        (
+            "EVADE-W27-SMART-MISSING-ID5",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w27/hw_reliability.rs"),
+                "fn compute_component_risk(inp: &I) -> O { let _ = inp.pending_sectors; O }\n",
+                srv_pallets,
+            ),
+            "HW-RELIABILITY-SMART-REALLOC-AND-UNCORRECT-001",
+        ),
+        (
+            "EVADE-W27-GCS-NO-SIZE-CHECK",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w27/gcs_push.rs"),
+                "async fn gcs_upload_append_only() { let _ = client.post(&url).send().await; }\n",
+                srv_pallets,
+            ),
+            "DR-CLOUD-WORM-RESPONSE-INTEGRITY-001",
+        ),
+        (
+            "EVADE-W27-VERIFY-FAIL-OPEN-CMD",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w27/verify_telemetry.rs"),
+                "fn chk(errs: &mut Vec<String>) { if let Ok(o) = Command::new(\"curl\").output() { let _ = o; } }\n",
+                srv_pallets,
+            ),
+            "VERIFY-NO-FAIL-OPEN-RAW-COMMAND-001",
+        ),
     ]);
 }
 
@@ -10672,6 +10732,102 @@ mod tests {
             assert!(
                 hits.iter().any(|f| f.rule_code == expected_rule),
                 "Live shigaki-srv w26 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_shigaki_srv_subtractive_autoresearch_power_w27() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        if !srv_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let live_cases = [
+            (
+                "crates/shigaki-srv/src/dr/azure_push.rs",
+                "let raw = crate::ops::read_secret_file_zeroizing(path, 32_768)?;",
+                "let raw = fs::read_to_string(AZURE_CREDS_PATH).unwrap_or_default();",
+                "SRV-SECRET-SINK-ZEROIZING-TOTALITY-001",
+            ),
+            (
+                "crates/shigaki-srv/src/chassis_vault.rs",
+                "crate::ops::read_secret_bytes_zeroizing(Path::new(CHASSIS_K_LOCAL_PATH), 4096)",
+                "fs::read(CHASSIS_K_LOCAL_PATH)",
+                "SRV-SECRET-SINK-ZEROIZING-TOTALITY-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ops/alerts.rs",
+                "let effective_ttl = if critical.is_empty() {",
+                "if !critical.is_empty() { return true; }\n    let effective_ttl = if critical.is_empty() {",
+                "ALERT-BRIDGE-CRIT-DEDUP-0600-AND-BOUNDED-STEWARD-001",
+            ),
+            (
+                "crates/shigaki-srv/src/timers/wal_stream.rs",
+                "        .arg(\"-batch\")\n        .arg(out_db)",
+                "        .arg(out_db)",
+                "SQLITE-CLI-ISOLATED-HOME-AND-BATCH-001",
+            ),
+            (
+                "crates/shigaki-srv/src/hw_reliability.rs",
+                "    if inp.reallocated_sectors > 0 {\n        let log_scaled = 1.0 + 0.5 * (1.0 + (inp.reallocated_sectors as f64).ln());\n        mult *= log_scaled.clamp(1.0, 4.0);\n    }",
+                "    // removed reallocated_sectors hazard scaling",
+                "HW-RELIABILITY-SMART-REALLOC-AND-UNCORRECT-001",
+            ),
+            (
+                "crates/shigaki-srv/src/dr/gcs_push.rs",
+                "verify_gcs_insert_response_size(&body, expected_len, obj_name)?;",
+                "// skipped gcs size verification",
+                "DR-CLOUD-WORM-RESPONSE-INTEGRITY-001",
+            ),
+            (
+                "crates/shigaki-srv/src/dr/azure_push.rs",
+                "verify_azure_put_blob_headers(resp.headers())?;",
+                "// skipped azure put header verification",
+                "DR-CLOUD-WORM-RESPONSE-INTEGRITY-001",
+            ),
+            (
+                "crates/shigaki-srv/src/verify/security.rs",
+                "if let Some(o) = super::run_verify_cmd_checked(\"ufw\", &[\"status\"], 10, \"ufw status\", errs)",
+                "if let Ok(o) = std::process::Command::new(\"ufw\").arg(\"status\").output()",
+                "VERIFY-NO-FAIL-OPEN-RAW-COMMAND-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(srv_root.join(rel)).expect("read live shigaki-srv file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &live_src,
+                &srv_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            assert_ne!(
+                sabotaged, live_src,
+                "Live shigaki-srv w27 subtractive needle failed to match {rel}"
+            );
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &sabotaged,
+                &srv_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live shigaki-srv w27 subtractive mutation missed {expected_rule} on {rel}"
             );
         }
     }

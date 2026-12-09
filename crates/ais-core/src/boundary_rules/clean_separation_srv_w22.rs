@@ -22,13 +22,68 @@ pub(super) fn check_srv_w22_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fin
     }
 }
 
+fn collect_const_secret_idents(prod: &str) -> Vec<String> {
+    let mut idents = Vec::new();
+    for line in prod.lines() {
+        let t = line.trim();
+        let Some(after_const) = t
+            .strip_prefix("pub const ")
+            .or_else(|| t.strip_prefix("pub(crate) const "))
+            .or_else(|| t.strip_prefix("const "))
+        else {
+            continue;
+        };
+        let Some((lhs, rhs)) = after_const.split_once('=') else {
+            continue;
+        };
+        let Some(ident) = lhs
+            .split(':')
+            .next()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        else {
+            continue;
+        };
+        let val = rhs.trim().trim_end_matches(';').trim().trim_matches('"');
+        let is_public_or_cfg = val.ends_with("_pub.pem")
+            || val.ends_with("_cert.pem")
+            || val.ends_with("_ca.pem")
+            || val.ends_with(".yml")
+            || val.ends_with(".yaml")
+            || val.ends_with("mail-relay-entities.json")
+            || val.ends_with(".kms");
+        let is_secret_path = !is_public_or_cfg
+            && (val.starts_with("/etc/freshcredit/")
+                || val.starts_with("/run/sovereign-vault/")
+                || val.starts_with("/root/.sovereign_vault_escrow/")
+                || val.starts_with("/etc/hue_token")
+                || [
+                    "_token",
+                    "_secret",
+                    "_wif_key",
+                    "sasl_passwd",
+                    "k_local",
+                    "uploader.json",
+                ]
+                .iter()
+                .any(|p| val.contains(p)));
+        if is_secret_path {
+            idents.push(ident.to_string());
+        }
+    }
+    idents
+}
+
 fn check_rust_w22(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding>) {
+    let const_secret_idents = collect_const_secret_idents(prod);
     for (fn_name, body) in iter_rust_fn_spans(prod) {
         if !matches!(
             fn_name,
             "read_k8s_secret_data_zeroizing"
                 | "read_secret_file_zeroizing"
+                | "read_secret_bytes_zeroizing"
                 | "read_secret_reader_zeroizing"
+                | "open_secret_regular_file"
         ) {
             if body.contains("kubectl")
                 && body.contains("jsonpath={.data.")
@@ -43,7 +98,7 @@ fn check_rust_w22(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding
                 ));
                 break;
             }
-            let secret_read = body.contains("read_to_string(")
+            let literal_secret_read = body.contains("read_to_string(")
                 && !body.contains("read_secret_file_zeroizing")
                 && !body.contains("Zeroizing")
                 && [
@@ -56,11 +111,21 @@ fn check_rust_w22(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding
                 ]
                 .iter()
                 .any(|p| body.contains(p));
-            if secret_read {
+            let compact_body: String = body.chars().filter(|c| !c.is_whitespace()).collect();
+            let const_secret_read = !body.contains("read_secret_file_zeroizing")
+                && !body.contains("read_secret_bytes_zeroizing")
+                && !body.contains("Zeroizing")
+                && const_secret_idents.iter().any(|ident| {
+                    compact_body.contains(&format!("read_to_string({ident})"))
+                        || compact_body.contains(&format!("read_to_string(&{ident})"))
+                        || compact_body.contains(&format!("fs::read({ident})"))
+                        || compact_body.contains(&format!("fs::read(&{ident})"))
+                });
+            if literal_secret_read || const_secret_read {
                 findings.push(make_finding(
                     "SRV-SECRET-SINK-ZEROIZING-TOTALITY-001",
                     Severity::High,
-                    format!("{fn_name} must read secret paths via ops::read_secret_file_zeroizing"),
+                    format!("{fn_name} must read secret paths via ops::read_secret_file_zeroizing / read_secret_bytes_zeroizing"),
                     ctx.file.to_path_buf(),
                     1,
                 ));

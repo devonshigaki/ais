@@ -2957,3 +2957,69 @@ pub(super) fn check_dtc_srv_065() -> DiagnosticTroubleCode {
         "One or more Wave-26 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_066() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let const_secret_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w27/azure_push.rs"),
+        "const AZURE_CREDS_PATH: &str = \"/etc/freshcredit/azure-dr-uploader.json\";\nfn push() { let _ = fs::read_to_string(AZURE_CREDS_PATH); }\n",
+        &srv_pallets,
+    );
+    let alerts_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w27/alerts.rs"),
+        "fn should_log_alert_payload(critical: &[String]) -> bool { if !critical.is_empty() { return true; } false }\n",
+        &srv_pallets,
+    );
+    let sqlite_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w27/wal_stream.rs"),
+        "fn snap() { let _ = Command::new(\"sqlite3\").arg(\"db\").output(); }\n",
+        &srv_pallets,
+    );
+    let smart_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w27/hw_reliability.rs"),
+        "fn compute_component_risk(i: &I) -> O { let _ = i.pending_sectors; O }\n",
+        &srv_pallets,
+    );
+    let worm_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w27/gcs_push.rs"),
+        "async fn gcs_upload_append_only() { let _ = client.post(&url).send().await; }\n",
+        &srv_pallets,
+    );
+    let verify_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w27/verify_security.rs"),
+        "fn chk(errs: &mut Vec<String>) { if let Ok(o) = Command::new(\"ufw\").output() { let _ = o; } }\n",
+        &srv_pallets,
+    );
+    let pass = const_secret_bad
+        .iter()
+        .any(|f| f.rule_code == "SRV-SECRET-SINK-ZEROIZING-TOTALITY-001")
+        && alerts_bad
+            .iter()
+            .any(|f| f.rule_code == "ALERT-BRIDGE-CRIT-DEDUP-0600-AND-BOUNDED-STEWARD-001")
+        && sqlite_bad
+            .iter()
+            .any(|f| f.rule_code == "SQLITE-CLI-ISOLATED-HOME-AND-BATCH-001")
+        && smart_bad
+            .iter()
+            .any(|f| f.rule_code == "HW-RELIABILITY-SMART-REALLOC-AND-UNCORRECT-001")
+        && worm_bad
+            .iter()
+            .any(|f| f.rule_code == "DR-CLOUD-WORM-RESPONSE-INTEGRITY-001")
+        && verify_bad
+            .iter()
+            .any(|f| f.rule_code == "VERIFY-NO-FAIL-OPEN-RAW-COMMAND-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-066",
+        "[sovereign-srv] Wave-27 Const-Secret Zeroize, Alert Dedup/0600, Isolated SQLite CLI, SMART ID5/187, WORM Integrity & Fail-Closed Verify Watchman",
+        "Asserts SRV-SECRET-SINK-ZEROIZING-TOTALITY-001 (const-indirected), ALERT-BRIDGE-CRIT-DEDUP-0600-AND-BOUNDED-STEWARD-001, SQLITE-CLI-ISOLATED-HOME-AND-BATCH-001, HW-RELIABILITY-SMART-REALLOC-AND-UNCORRECT-001, DR-CLOUD-WORM-RESPONSE-INTEGRITY-001 & VERIFY-NO-FAIL-OPEN-RAW-COMMAND-001",
+        pass,
+        "All Wave-27 SovereignSrv secret/alert/sqlite/smart/worm/verify watchmen verified",
+        "One or more Wave-27 SovereignSrv watchmen blind",
+    )
+}
