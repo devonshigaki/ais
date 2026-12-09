@@ -126,5 +126,20 @@ fn real_fn() {
         assert_eq!(spans.len(), 1);
         assert_eq!(spans[0].0, "real_fn");
         assert!(spans[0].1.contains("marker_after_braces"));
+
+        let srv_pallets =
+            std::collections::BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        if let Some(ctx) = RoundScanCtx::new(
+            std::path::Path::new("relocated/w26/failover-worker.js"),
+            "relocated/w26/failover-worker.js",
+            "class C { async maybeVerifyCloudUnwrap() {} async replayBufferedWebhookRow() {} }",
+            &srv_pallets,
+        ) {
+            let mut f = Vec::new();
+            check_srv_w26_rules(&ctx, &mut f);
+            assert!(f
+                .iter()
+                .any(|h| h.rule_code == "EDGE-DO-FETCH-REENTRANCY-GUARD-001"));
+        }
     }
 }

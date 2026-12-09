@@ -256,5 +256,18 @@ mod tests {
         assert!(bad_sqlite
             .iter()
             .any(|f| f.rule_code == "SQLITE-CLI-ISOLATED-HOME-AND-BATCH-001"));
+
+        if let Some(ctx) = RoundScanCtx::new(
+            Path::new("relocated/w27/wal_stream.rs"),
+            "relocated/w27/wal_stream.rs",
+            "fn snap() { let _ = Command::new(\"sqlite3\").arg(\"x.db\").output(); }\n",
+            &srv_pallets,
+        ) {
+            let mut f = Vec::new();
+            check_srv_w27_rules(&ctx, &mut f);
+            assert!(f
+                .iter()
+                .any(|h| h.rule_code == "SQLITE-CLI-ISOLATED-HOME-AND-BATCH-001"));
+        }
     }
 }
