@@ -106,6 +106,7 @@ fn check_sqlite_cli_isolation_w27(ctx: &RoundScanCtx<'_>, prod: &str, findings: 
     }
 
     for (fn_name, body) in iter_rust_fn_spans(prod) {
+        let compact_body: String = body.chars().filter(|c| !c.is_whitespace()).collect();
         let raw_sqlite_bad = body
             .split("Command::new(\"sqlite3\")")
             .skip(1)
@@ -118,10 +119,14 @@ fn check_sqlite_cli_isolation_w27(ctx: &RoundScanCtx<'_>, prod: &str, findings: 
                 let stmt = &chain[..end];
                 !stmt.contains("\"-batch\"") || !stmt.contains("\"HOME\"")
             });
+        let wrapper_sqlite_bad = compact_body.contains("run_cmd_checked(\"sqlite3\",")
+            || compact_body.contains("run_cmd_checked_bounded(\"sqlite3\",")
+            || compact_body.contains("run_cmd_bounded(\"sqlite3\",")
+            || compact_body.contains("stream_cmd_to_gzip(\"sqlite3\",");
         let has_setpriv_sqlite = body.contains("setpriv") && body.contains("sqlite3");
         let setpriv_bad =
             has_setpriv_sqlite && (!body.contains("sqlite3 -batch") || !body.contains("HOME="));
-        if raw_sqlite_bad || setpriv_bad {
+        if raw_sqlite_bad || wrapper_sqlite_bad || setpriv_bad {
             findings.push(make_finding(
                 "SQLITE-CLI-ISOLATED-HOME-AND-BATCH-001",
                 Severity::High,

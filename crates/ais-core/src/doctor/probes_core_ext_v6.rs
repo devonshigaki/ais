@@ -2058,3 +2058,70 @@ pub fn check_dtc_183_v113_zero_key_shadow_gdpr_embed_jwt_osv_delta_and_orthogona
         "One or more AIS v11.3 watchmen failed",
     )
 }
+
+pub fn check_dtc_184_v114_gdpr_alias_mcp_shred_secret_digest_causal_backdoor_and_manifests(
+) -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let sim_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+    let emb_unseen = ["apps/", "product/api/src/routes/embed/unseen114.rs"].concat();
+    let mcp_unseen = ["apps/", "product/mcp/src/unseen114_auth.rs"].concat();
+    let mcp_dp_unseen = ["apps/", "product/mcp/src/tools/unseen114_dp.rs"].concat();
+    let gdpr_unseen = ["crates/shared", "-wiring/src/unseen114_gdpr.rs"].concat();
+    let probes = [
+        probe_catches(
+            &gdpr_unseen,
+            "pub const SHARED_USER_ERASE_SQL: &[(&str, &str)] = &[(\"user_profile\", \"DELETE FROM user_profile\")]; pub async fn resolve_erasure_subject_ids() -> Vec<String> { vec![] }\n",
+            &fc_pallets,
+            "GDPR-PROFILE-EQUIV-CLASS-CLOSURE-001",
+        ),
+        probe_catches(
+            &mcp_unseen,
+            "pub async fn mcp_auth_middleware(req: Request, next: Next) -> Response { if agent_did_header.starts_with(\"did:\") {} next.run(req).await }\n",
+            &fc_pallets,
+            "MCP-SHREDDED-VAULT-REJECT-AND-SINGLE-TX-DP-001",
+        ),
+        probe_catches(
+            &mcp_dp_unseen,
+            "async fn run_dp_aggregate_and_noise() { let _ = canonical_cohort_count(c).await; reserve_privacy_budget_no_query_increment_with_preflight(); }\n",
+            &fc_pallets,
+            "MCP-SHREDDED-VAULT-REJECT-AND-SINGLE-TX-DP-001",
+        ),
+        probe_catches(
+            &emb_unseen,
+            "fn verify_partner_credentials_with(provided: &str, expected_key: &str) -> bool { constant_time_eq::constant_time_eq(provided.as_bytes(), expected_key.as_bytes()) }\n",
+            &fc_pallets,
+            "CRYPTO-FIXED-DIGEST-SECRET-COMPARE-001",
+        ),
+        probe_catches(
+            "crates/sim-core/src/research/unseen114_causal.rs",
+            "pub fn identify_confounders(&self, x: &str, y: &str) -> Vec<String> { if !self.graph.edges.is_empty() && self.is_directed_descendant(x, c) { return vec![]; } vec![] }\n",
+            &sim_pallets,
+            "BIOSTAT-CAUSAL-BACKDOOR-AND-GCOMP-TOTAL-VAR-001",
+        ),
+        probe_catches(
+            "apps/simulator/Cargo.toml",
+            "[package]\nname = \"simulator\"\nauthors = [\"FreshCredit Team\"]\n",
+            &sim_pallets,
+            "CLEAN-SEP-SIM-APP-MANIFEST-AND-AIS-PRECOMMIT-001",
+        ),
+        [
+            "GDPR-PROFILE-EQUIV-CLASS-CLOSURE-001",
+            "MCP-SHREDDED-VAULT-REJECT-AND-SINGLE-TX-DP-001",
+            "CRYPTO-FIXED-DIGEST-SECRET-COMPARE-001",
+            "BIOSTAT-CAUSAL-BACKDOOR-AND-GCOMP-TOTAL-VAR-001",
+            "CLEAN-SEP-SIM-APP-MANIFEST-AND-AIS-PRECOMMIT-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    let pass = probes.into_iter().all(std::convert::identity);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-184",
+        "AIS v11.4 GDPR Alias Closure, MCP Shred/Single-TX DP, Fixed-Digest Secret Compare, Causal Backdoor/G-Comp Variance & Manifest Watchman",
+        "Asserts Round-114 user_profile alias equivalence GDPR erasure, MCP shredded-vault/DID/single-TX DP, SHA-256 fixed-digest secret comparison, Pearl backdoor/G-comp total variance, and sim/AIS manifest purity",
+        pass,
+        "AIS v11.4 GDPR-alias/MCP-shred/secret-digest/causal-Gcomp/manifest watchmen verified",
+        "One or more AIS v11.4 watchmen failed",
+    )
+}

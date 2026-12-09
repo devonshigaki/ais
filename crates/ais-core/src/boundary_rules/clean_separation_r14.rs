@@ -286,7 +286,8 @@ fn check_round14_downstream_confluence(
     if rel_str.ends_with("mcp/src/tools/dataplane.rs")
         && (prod.contains("if canonical_humans < 5")
             || !prod.contains("split_mcp_dp_epsilons")
-            || !prod.contains("reserve_privacy_budget_no_query_increment_with_preflight"))
+            || (!prod.contains("reserve_privacy_budget(")
+                && !prod.contains("reserve_privacy_budget_no_query_increment_with_preflight")))
     {
         findings.push(make_finding(
             "DP-MCP-PUBLIC-BOUND-001",

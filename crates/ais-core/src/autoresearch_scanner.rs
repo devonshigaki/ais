@@ -5059,6 +5059,96 @@ fn collect_ent_probes_batch_6(
             ),
             "AGENT-OSV-DELTA-FIRST-HYDRATION-AND-AFFECTED-SEVERITY-001",
         ),
+        (
+            "EVADE-W30-UDEV-0666",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/udev/unseen_w30.rules"),
+                "KERNEL==\"hidraw*\", MODE=\"0666\"\n",
+                srv_pallets,
+            ),
+            "UDEV-ZERO-WORLD-WRITABLE-DEVICE-MODE-001",
+        ),
+        (
+            "EVADE-W30-HTTP-WIRE-SECRET",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w30/azure.rs"),
+                "pub async fn az_kv_unwrap_dek() { let v = crate::read_bounded_json(resp, 1024).await.unwrap(); let _ = v[\"value\"].as_str(); }\n",
+                srv_pallets,
+            ),
+            "CRYPTO-HTTP-SECRET-WIRE-ZEROIZE-001",
+        ),
+        (
+            "EVADE-W30-SUBPROC-UDEVADM",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w30/flipper.rs"),
+                "fn read_id() { let _ = Command::new(\"udevadm\").arg(\"info\").output(); }\n",
+                srv_pallets,
+            ),
+            "SUBPROC-CRITICAL-OPS-AND-DR-BOUNDED-001",
+        ),
+        (
+            "EVADE-W30-PITR-STAGE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w30/pitr.rs"),
+                "pub fn run_pitr_sandbox() { let pitr_wal = stage.join(\"pitr_wal\"); let _ = Command::new(\"docker\").arg(\"rm\").output(); }\n",
+                srv_pallets,
+            ),
+            "DR-PITR-WAL-STAGE-0700-AND-RAII-GUARD-001",
+        ),
+        (
+            "EVADE-R114-GDPR-ALIAS-GAP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r114/gdpr.rs"),
+                "pub const SHARED_USER_ERASE_SQL: &[(&str, &str)] = &[(\"user_profile\", \"DELETE\")]; pub async fn resolve_erasure_subject_ids() -> Vec<String> { vec![] }\n",
+                fc_pallets,
+            ),
+            "GDPR-PROFILE-EQUIV-CLASS-CLOSURE-001",
+        ),
+        (
+            "EVADE-R114-MCP-SHRED-BYPASS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r114/mcp_auth.rs"),
+                "pub async fn mcp_auth_middleware(req: Request, next: Next) -> Response { if agent_did_header.starts_with(\"did:\") {} next.run(req).await }\n",
+                fc_pallets,
+            ),
+            "MCP-SHREDDED-VAULT-REJECT-AND-SINGLE-TX-DP-001",
+        ),
+        (
+            "EVADE-R114-SECRET-SLICE-CTEQ",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r114/embed_h.rs"),
+                "fn verify_partner_credentials_with(provided: &str, expected_key: &str) -> bool { constant_time_eq::constant_time_eq(provided.as_bytes(), expected_key.as_bytes()) }\n",
+                fc_pallets,
+            ),
+            "CRYPTO-FIXED-DIGEST-SECRET-COMPARE-001",
+        ),
+        (
+            "EVADE-R114-CAUSAL-Y-COLLIDER",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r114/causal.rs"),
+                "pub fn identify_confounders(&self, x: &str, y: &str) -> Vec<String> { if !self.graph.edges.is_empty() && self.is_directed_descendant(x, c) { return vec![]; } vec![] }\n",
+                fc_pallets,
+            ),
+            "BIOSTAT-CAUSAL-BACKDOOR-AND-GCOMP-TOTAL-VAR-001",
+        ),
+        (
+            "EVADE-R114-SIM-APP-BRAND",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("apps/simulator/Cargo.toml"),
+                "[package]\nname = \"simulator\"\nauthors = [\"FreshCredit Team\"]\n",
+                fc_pallets,
+            ),
+            "CLEAN-SEP-SIM-APP-MANIFEST-AND-AIS-PRECOMMIT-001",
+        ),
     ]);
 }
 
@@ -11157,6 +11247,96 @@ mod tests {
     }
 
     #[test]
+    fn test_live_shigaki_srv_subtractive_autoresearch_power_w30() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        if !srv_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let live_cases = [
+            (
+                "infra/udev/99-flipper-presence.rules",
+                "MODE=\"0660\"",
+                "MODE=\"0666\"",
+                "UDEV-ZERO-WORLD-WRITABLE-DEVICE-MODE-001",
+            ),
+            (
+                "crates/shigaki-srv/src/timers/vault_unseal.rs",
+                "        Ok(r) => crate::ops::read_secret_bounded_json_zeroizing(r, 64 * 1024)",
+                "        Ok(r) => crate::ops::read_bounded_text(r, 64 * 1024).await.ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(Value::Null)",
+                "CRYPTO-HTTP-SECRET-WIRE-ZEROIZE-001",
+            ),
+            (
+                "crates/shigaki-gcp-promoter/src/azure.rs",
+                "    let v = crate::read_secret_bounded_json_zeroizing(resp, 1_048_576)",
+                "    let v = crate::read_bounded_json(resp, 1_048_576)",
+                "CRYPTO-HTTP-SECRET-WIRE-ZEROIZE-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ops/verify_cli.rs",
+                "            \"go-template={{len .data}}\",",
+                "            \"json\",",
+                "SRV-SECRET-SINK-ZEROIZING-TOTALITY-001",
+            ),
+            (
+                "crates/shigaki-srv/src/dr/backup.rs",
+                "        super::helpers::run_sqlite3_isolated(state_db, &dot_cmd, 60, \"k3s state.db backup\")?;",
+                "        run_cmd_checked(\"sqlite3\", &[\"-batch\", state_db.to_string_lossy().as_ref(), &dot_cmd], \"k3s state.db backup\")?;",
+                "SQLITE-CLI-ISOLATED-HOME-AND-BATCH-001",
+            ),
+            (
+                "crates/shigaki-srv/src/flipper.rs",
+                "    let out = run_cmd_bounded(\n        \"udevadm\",\n        &[\"info\", \"-q\", \"property\", \"-n\", \"/dev/flipper_present\"],\n        5,\n    )?;",
+                "    let out = Command::new(\"udevadm\").args([\"info\", \"-q\", \"property\", \"-n\", \"/dev/flipper_present\"]).output().ok()?;",
+                "SUBPROC-CRITICAL-OPS-AND-DR-BOUNDED-001",
+            ),
+            (
+                "crates/shigaki-srv/src/dr/pitr.rs",
+                "    let _pitr_guard = PitrContainerGuard(cname.to_string());",
+                "    // removed RAII guard",
+                "DR-PITR-WAL-STAGE-0700-AND-RAII-GUARD-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(srv_root.join(rel)).expect("read live shigaki-srv file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &live_src,
+                &srv_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            assert_ne!(
+                sabotaged, live_src,
+                "Live shigaki-srv w30 subtractive needle failed to match {rel}"
+            );
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &sabotaged,
+                &srv_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live shigaki-srv w30 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
     fn test_live_freshcredit_subtractive_autoresearch_power_r112() {
         let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
         let Some(dev_root) = manifest_dir
@@ -11332,6 +11512,110 @@ mod tests {
                 hits.iter()
                     .any(|f| f.rule_code == "AGENT-OSV-DELTA-FIRST-HYDRATION-AND-AFFECTED-SEVERITY-001"),
                 "Live agents r113 subtractive mutation missed AGENT-OSV-DELTA-FIRST-HYDRATION-AND-AFFECTED-SEVERITY-001"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_cross_workspace_subtractive_autoresearch_power_r114() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let fc_root = dev_root.join("freshcredit");
+        let sim_root = dev_root.join("research/simulator");
+        let gdpr_rel = ["crates/shared", "-wiring/src/gdpr_erasure.rs"].concat();
+        let mcp_auth_rel = ["apps/", "product/mcp/src/auth.rs"].concat();
+        let mcp_dp_rel = ["apps/", "product/mcp/src/tools/dataplane.rs"].concat();
+        let emb_rel = ["apps/", "product/api/src/routes/embed/handlers.rs"].concat();
+        let causal_rel = "crates/sim-core/src/research/causal.rs";
+        if fc_root.join(&gdpr_rel).is_file() {
+            let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+            let fc_cases = [
+                (
+                    gdpr_rel.as_str(),
+                    "LOWER(TRIM(user_email))",
+                    "LOWER(TRIM(user_id))",
+                    "GDPR-PROFILE-EQUIV-CLASS-CLOSURE-001",
+                ),
+                (
+                    mcp_auth_rel.as_str(),
+                    "is_valid_mcp_agent_did(agent_did_header)",
+                    "if agent_did_header.starts_with(\"did:\") { true } else { false }",
+                    "MCP-SHREDDED-VAULT-REJECT-AND-SINGLE-TX-DP-001",
+                ),
+                (
+                    mcp_dp_rel.as_str(),
+                    ".reserve_privacy_budget(subject_id, dedup_cohort, eps, PRIVACY_BUDGET_CAP)",
+                    ".reserve_privacy_budget_no_query_increment_with_preflight(subject_id, dedup_cohort, eps, eps, PRIVACY_BUDGET_CAP)",
+                    "MCP-SHREDDED-VAULT-REJECT-AND-SINGLE-TX-DP-001",
+                ),
+                (
+                    emb_rel.as_str(),
+                    "encryption::constant_time_compare_secret_digests(",
+                    "constant_time_eq::constant_time_eq(",
+                    "CRYPTO-FIXED-DIGEST-SECRET-COMPARE-001",
+                ),
+            ];
+            for (rel, needle, repl, expected_rule) in fc_cases {
+                let live_src = std::fs::read_to_string(fc_root.join(rel)).expect("read fc file");
+                let clean = crate::boundary_rules::scan_file_boundaries(
+                    &fc_root,
+                    Path::new(rel),
+                    &live_src,
+                    &fc_pallets,
+                );
+                assert!(
+                    !clean.iter().any(|f| f.rule_code == expected_rule),
+                    "Clean live {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+                );
+                let sabotaged = live_src.replace(needle, repl);
+                assert_ne!(sabotaged, live_src, "R114 needle missed {rel}");
+                let hits = crate::boundary_rules::scan_file_boundaries(
+                    &fc_root,
+                    Path::new(rel),
+                    &sabotaged,
+                    &fc_pallets,
+                );
+                assert!(
+                    hits.iter().any(|f| f.rule_code == expected_rule),
+                    "Live freshcredit r114 subtractive mutation missed {expected_rule} on {rel}"
+                );
+            }
+        }
+        if sim_root.join(causal_rel).is_file() {
+            let sim_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+            let live_src = std::fs::read_to_string(sim_root.join(causal_rel)).expect("read causal");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &sim_root,
+                Path::new(causal_rel),
+                &live_src,
+                &sim_pallets,
+            );
+            assert!(
+                !clean
+                    .iter()
+                    .any(|f| f.rule_code == "BIOSTAT-CAUSAL-BACKDOOR-AND-GCOMP-TOTAL-VAR-001"),
+                "Clean live causal.rs unexpectedly triggered R114: {clean:?}"
+            );
+            let sabotaged = live_src
+                .replace("|| self.is_directed_descendant(y, candidate)", "")
+                .replace("var_z_mean", "unused_z_var");
+            assert_ne!(sabotaged, live_src);
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &sim_root,
+                Path::new(causal_rel),
+                &sabotaged,
+                &sim_pallets,
+            );
+            assert!(
+                hits.iter()
+                    .any(|f| f.rule_code == "BIOSTAT-CAUSAL-BACKDOOR-AND-GCOMP-TOTAL-VAR-001"),
+                "Live simulator r114 subtractive mutation missed BIOSTAT-CAUSAL-BACKDOOR-AND-GCOMP-TOTAL-VAR-001"
             );
         }
     }

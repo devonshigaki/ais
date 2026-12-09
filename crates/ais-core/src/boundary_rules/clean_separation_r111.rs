@@ -130,7 +130,9 @@ fn check_fc_merchant_diversity_r111(
 ) {
     for (fn_name, body) in iter_rust_fn_spans(prod) {
         if body.contains("let merchant_diversity =")
-            && (body.contains("shannon_entropy(&counts)") || !body.contains("shannon_entropy_mm("))
+            && (!body.contains("shannon_entropy_mm(")
+                || (body.contains("shannon_entropy(&counts)")
+                    && !body.contains("total_outflows > k_merchants")))
         {
             findings.push(make_finding(
                 "BIOSTAT-MERCHANT-DIVERSITY-OUTFLOW-MM-AND-SINGLE-LOCKFILE-001",

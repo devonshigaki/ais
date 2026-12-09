@@ -3146,3 +3146,60 @@ pub(super) fn check_dtc_srv_068() -> DiagnosticTroubleCode {
         "One or more Wave-29 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_069() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let udev_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/udev/99-flipper-presence.rules"),
+        "KERNEL==\"hidraw*\", MODE=\"0666\"\n",
+        &srv_pallets,
+    );
+    let wire_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w30/vault_unseal.rs"),
+        "async fn try_hybrid_unseal() { let s = read_bounded_text(r, 1024).await.unwrap(); let v: Value = serde_json::from_str(&s).unwrap(); let _ = v[\"share\"].as_str(); }\n",
+        &srv_pallets,
+    );
+    let subproc_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w30/flipper.rs"),
+        "fn read_id() { let _ = Command::new(\"udevadm\").arg(\"info\").output(); }\n",
+        &srv_pallets,
+    );
+    let pitr_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w30/pitr.rs"),
+        "pub fn run_pitr_sandbox() { let pitr_wal = s.join(\"pitr_wal\"); let _ = Command::new(\"docker\").arg(\"rm\").output(); }\n",
+        &srv_pallets,
+    );
+    let sqlite_wrap_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/dr/backup.rs"),
+        "fn bk(p: &Path) { let _ = run_cmd_checked(\"sqlite3\", &[\"-batch\", \"x\", \"y\"], \"b\"); }\n",
+        &srv_pallets,
+    );
+    let pass = udev_bad
+        .iter()
+        .any(|f| f.rule_code == "UDEV-ZERO-WORLD-WRITABLE-DEVICE-MODE-001")
+        && wire_bad
+            .iter()
+            .any(|f| f.rule_code == "CRYPTO-HTTP-SECRET-WIRE-ZEROIZE-001")
+        && subproc_bad
+            .iter()
+            .any(|f| f.rule_code == "SUBPROC-CRITICAL-OPS-AND-DR-BOUNDED-001")
+        && pitr_bad
+            .iter()
+            .any(|f| f.rule_code == "DR-PITR-WAL-STAGE-0700-AND-RAII-GUARD-001")
+        && sqlite_wrap_bad
+            .iter()
+            .any(|f| f.rule_code == "SQLITE-CLI-ISOLATED-HOME-AND-BATCH-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-069",
+        "[sovereign-srv] Wave-30 Zero 0666 Udev Devices, ZeroizingJson Secret HTTP Wire, Bounded Ops/DR Subprocs & 0700/RAII PITR Watchman",
+        "Asserts UDEV-ZERO-WORLD-WRITABLE-DEVICE-MODE-001, CRYPTO-HTTP-SECRET-WIRE-ZEROIZE-001, SUBPROC-CRITICAL-OPS-AND-DR-BOUNDED-001, DR-PITR-WAL-STAGE-0700-AND-RAII-GUARD-001 & wrapper-indirected SQLITE-CLI-ISOLATED-HOME-AND-BATCH-001",
+        pass,
+        "All Wave-30 SovereignSrv udev-0660/http-secret-wire/subproc-bounds/pitr-0700/sqlite-wrapper watchmen verified",
+        "One or more Wave-30 SovereignSrv watchmen blind",
+    )
+}

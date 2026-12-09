@@ -88,7 +88,9 @@ fn check_dp_cross_surface_sybil_preflight(file: &Path, prod: &str, findings: &mu
     }
     for fn_body in extract_all_rust_fn_spans_containing(prod, "canonical_cohort_count") {
         if fn_body.contains("reserve_privacy_budget") {
-            let pre_idx = fn_body.find("reserve_privacy_budget_no_query_increment_with_preflight");
+            let pre_idx = fn_body.find("reserve_privacy_budget(").or_else(|| {
+                fn_body.find("reserve_privacy_budget_no_query_increment_with_preflight")
+            });
             let canon_idx = fn_body.find(".canonical_cohort_count(");
             if !matches!((pre_idx, canon_idx), (Some(p), Some(c)) if p < c) {
                 findings.push(make_finding(

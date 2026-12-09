@@ -145,13 +145,23 @@ fn check_rust_w22(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding
                 | "open_secret_regular_file"
         ) {
             if body.contains("kubectl")
-                && body.contains("jsonpath={.data.")
-                && !body.contains("read_k8s_secret_data_zeroizing")
+                && body.contains("\"get\"")
+                && body.contains("\"secret\"")
+                && ((body.contains("jsonpath={.data.")
+                    && !body.contains("read_k8s_secret_data_zeroizing"))
+                    || body.contains("jsonpath={.data}")
+                    || ((body.contains("\"-o\"")
+                        || body.contains("\"-o=json\"")
+                        || body.contains("\"-o=yaml\""))
+                        && (body.contains("\"json\"")
+                            || body.contains("\"yaml\"")
+                            || body.contains("\"-o=json\"")
+                            || body.contains("\"-o=yaml\""))))
             {
                 findings.push(make_finding(
                     "SRV-SECRET-SINK-ZEROIZING-TOTALITY-001",
                     Severity::High,
-                    format!("{fn_name} must read K8s secret .data.* fields via ops::read_k8s_secret_data_zeroizing instead of unzeroized kubectl .output()"),
+                    format!("{fn_name} must read K8s secret .data.* fields via ops::read_k8s_secret_data_zeroizing (never -o json/yaml or unzeroized jsonpath)"),
                     ctx.file.to_path_buf(),
                     1,
                 ));

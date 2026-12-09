@@ -1832,3 +1832,56 @@ pub(super) fn check_dtc_fc_035(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-113 FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_036(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let ssot_rel = ["crates/shared", "-wiring/src/gdpr_erasure.rs"].concat();
+    if !ws.join(&ssot_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-036",
+            "[freshcredit] Round-114 GDPR Profile Alias Closure, MCP Shred/Atomic DP, Fixed-Digest Secret Compare & Causal G-Comp Variance Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-114 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let mcp_auth_rel = ["apps/", "product/mcp/src/auth.rs"].concat();
+    let mcp_dp_rel = ["apps/", "product/mcp/src/tools/dataplane.rs"].concat();
+    let emb_rel = ["apps/", "product/api/src/routes/embed/handlers.rs"].concat();
+    let causal_rel = "crates/sim-core/src/research/causal.rs";
+    let sim_toml_rel = ["apps/", "product/simulator/Cargo.toml"].concat();
+    let tokens_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                &ssot_rel,
+                &["collect_user_profile_aliases_tx", "LOWER(TRIM(user_email))"],
+            ),
+            (
+                &mcp_auth_rel,
+                &["is_user_vault_shredded_cached", "is_valid_mcp_agent_did"],
+            ),
+            (&mcp_dp_rel, &["reserve_privacy_budget("]),
+            (&emb_rel, &["constant_time_compare_secret_digests"]),
+            (
+                causal_rel,
+                &[
+                    "has_bidirected_conflict",
+                    "is_directed_descendant(y,",
+                    "var_z_mean",
+                ],
+            ),
+        ],
+    );
+    let sim_toml_clean =
+        std::fs::read_to_string(ws.join(&sim_toml_rel)).is_ok_and(|s| !s.contains("FreshCredit"));
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-036",
+        "[freshcredit] Round-114 GDPR Profile Alias Closure, MCP Shred/Atomic DP, Fixed-Digest Secret Compare & Causal G-Comp Variance Watchman",
+        "Verifies user_profile equivalence-class GDPR erasure, MCP shredded-vault/DID/single-TX DP, fixed-digest secret comparisons, Pearl backdoor/G-comp total variance, and simulator app manifest purity",
+        tokens_ok && sim_toml_clean,
+        "Round-114 FreshCredit GDPR-alias/MCP/secret-digest/causal/manifest watchmen verified",
+        "One or more Round-114 FreshCredit invariants missing",
+    )
+}
