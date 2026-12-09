@@ -256,6 +256,8 @@ const SECURITY_RULE_PREFIXES_A: &[&str] = &[
     "NO-RUNTIME-HOTPATH-BLIND-ALTER-",
     "AIS-FOUNDATION-SRC-BIJECTION-",
     "CARGO-LOCK-NO-YANKED-SERDE-",
+    "GDPR-STAGING-",
+    "BIOSTAT-PENDING-",
 ];
 
 fn is_security_rule_a(rule_code: &str) -> bool {

@@ -9692,4 +9692,121 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn test_live_freshcredit_subtractive_autoresearch_power_r106() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let fc_root = dev_root.join("freshcredit");
+        if !fc_root
+            .join("crates/db/libsql/staging/src/staging/sweep.rs")
+            .is_file()
+        {
+            return;
+        }
+        let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+        let app_del = ["apps/", "product/app/src/services/account_deletion.rs"].concat();
+        let api_uv = ["apps/", "product/api/src/services/user_vault.rs"].concat();
+        let turso_p = ["apps/", "product/app/src/services/turso_platform.rs"].concat();
+        let plaid_r = [
+            "apps/",
+            "product/app/src/routes/consumer/actions/reports/plaid.rs",
+        ]
+        .concat();
+        let ts_ad = ["apps/", "product/app/src/services/trust_score/adapters.rs"].concat();
+        let est_p = ["packages/", "native-core/src/estimators/mod.rs"].concat();
+        let snap_p = [
+            "apps/",
+            "product/app/src/services/report_persistence/snapshot.rs",
+        ]
+        .concat();
+        let ps_p = ["apps/", "product/app/src/services/plaid_sync.rs"].concat();
+        let live_cases = [
+            (
+                "crates/db/libsql/staging/src/staging/sweep.rs",
+                "STAGING_USER_SCOPED_DELETE_SQL",
+                "DYNAMIC_TABLES_REMOVED",
+                "GDPR-STAGING-AND-SSOT-CLOSURE-001",
+            ),
+            (
+                app_del.as_str(),
+                "purge_user_staging_data(user_id, numeric_user_id)",
+                "skip_staging_purge(user_id, numeric_user_id)",
+                "GDPR-STAGING-AND-SSOT-CLOSURE-001",
+            ),
+            (
+                api_uv.as_str(),
+                "shared_wiring::gdpr_erasure::purge_shared_user_tables_ssot(&conn, user_id)",
+                "noop_ssot_purge(&conn, user_id)",
+                "GDPR-STAGING-AND-SSOT-CLOSURE-001",
+            ),
+            (
+                turso_p.as_str(),
+                "self.invalidate_database_tokens(db_name).await?;",
+                "if let Err(e) = self.invalidate_database_tokens(db_name).await { warn!(\"Turso token rotation before DB delete failed\"); }",
+                "GDPR-STAGING-AND-SSOT-CLOSURE-001",
+            ),
+            (
+                plaid_r.as_str(),
+                "pending: tx\n            .get(\"pending\")",
+                "pending_omitted: tx.get(\"x\")",
+                "BIOSTAT-PENDING-NAN-AND-ENTROPY-COHERENCE-001",
+            ),
+            (
+                ts_ad.as_str(),
+                "!t.pending && t.date <= as_of",
+                "t.date <= as_of",
+                "BIOSTAT-PENDING-NAN-AND-ENTROPY-COHERENCE-001",
+            ),
+            (
+                est_p.as_str(),
+                "sws_ratio_baseline.is_finite()",
+                "false",
+                "BIOSTAT-PENDING-NAN-AND-ENTROPY-COHERENCE-001",
+            ),
+            (
+                snap_p.as_str(),
+                "let history = fin_entropies;",
+                "let history: Vec<f64> = prior_rows.iter().map(|(_, s)| s.delta_h).collect();",
+                "BIOSTAT-PENDING-NAN-AND-ENTROPY-COHERENCE-001",
+            ),
+            (
+                ps_p.as_str(),
+                ".chain(page.modified.iter())",
+                "",
+                "BIOSTAT-PENDING-NAN-AND-ENTROPY-COHERENCE-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(fc_root.join(rel)).expect("read live freshcredit file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &fc_root,
+                Path::new(rel),
+                &live_src,
+                &fc_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &fc_root,
+                Path::new(rel),
+                &sabotaged,
+                &fc_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live freshcredit r106 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
 }

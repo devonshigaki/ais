@@ -1388,3 +1388,73 @@ pub(super) fn check_dtc_fc_027(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-103 FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_028(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let sweep_rel = "crates/db/libsql/staging/src/staging/sweep.rs";
+    if !ws.join(sweep_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-028",
+            "[freshcredit] Round-106 GDPR Staging/SSOT/Rotate & Biostat Pending/NaN/Entropy Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-106 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let ssot_rel = "crates/shared-wiring/src/gdpr_erasure.rs";
+    let del_rel = ["apps/", "product/app/src/services/account_deletion.rs"].concat();
+    let uv_rel = ["apps/", "product/api/src/services/user_vault.rs"].concat();
+    let turso_rel = ["apps/", "product/app/src/services/turso_platform.rs"].concat();
+    let plaid_rel = [
+        "apps/",
+        "product/app/src/routes/consumer/actions/reports/plaid.rs",
+    ]
+    .concat();
+    let adapters_rel = ["apps/", "product/app/src/services/trust_score/adapters.rs"].concat();
+    let est_rel = ["packages/", "native-core/src/estimators/mod.rs"].concat();
+    let snap_rel = [
+        "apps/",
+        "product/app/src/services/report_persistence/snapshot.rs",
+    ]
+    .concat();
+    let ps_rel = ["apps/", "product/app/src/services/plaid_sync.rs"].concat();
+
+    let checks_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                sweep_rel,
+                &["STAGING_USER_SCOPED_DELETE_SQL", "purge_user_staging_data"],
+            ),
+            (ssot_rel, &["purge_shared_user_tables_ssot"]),
+            (
+                &del_rel,
+                &["purge_user_staging_data", "purge_shared_user_tables_ssot"],
+            ),
+            (
+                &uv_rel,
+                &[
+                    "purge_shared_user_tables_ssot",
+                    "purge_user_staging_data",
+                    "rotate_resp.status()",
+                ],
+            ),
+            (&turso_rel, &["invalidate_database_tokens(db_name).await?"]),
+            (&plaid_rel, &["pending: tx"]),
+            (&adapters_rel, &["!t.pending"]),
+            (&est_rel, &["sws_ratio_baseline.is_finite()", "raw_sws"]),
+            (&snap_rel, &["let history = fin_entropies;"]),
+            (&ps_rel, &["page.modified"]),
+        ],
+    );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-028",
+        "[freshcredit] Round-106 GDPR Staging/SSOT/Rotate & Biostat Pending/NaN/Entropy Watchman",
+        "Verifies StagingClient allowlist purge, Web/API GDPR SSOT, fail-closed Turso /auth/rotate, Plaid pending propagation, PhysiologicalEstimator NaN/SWS scale invariance, and entropy level coherence",
+        checks_ok,
+        "Round-106 GDPR staging/SSOT/rotate & biostat pending/NaN/entropy watchmen verified",
+        "One or more Round-106 FreshCredit invariants missing",
+    )
+}

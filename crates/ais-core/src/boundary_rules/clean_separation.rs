@@ -12,6 +12,8 @@ mod clean_separation_r103;
 mod clean_separation_r104;
 #[path = "clean_separation_r105.rs"]
 mod clean_separation_r105;
+#[path = "clean_separation_r106.rs"]
+mod clean_separation_r106;
 #[path = "clean_separation_r13.rs"]
 mod clean_separation_r13;
 #[path = "clean_separation_r14.rs"]
@@ -456,6 +458,7 @@ pub(super) fn check_all(
         clean_separation_r103::check_round103_rules(&ctx, findings);
         clean_separation_r104::check_round104_rules(&ctx, findings);
         clean_separation_r105::check_round105_rules(&ctx, findings);
+        clean_separation_r106::check_round106_rules(&ctx, findings);
         clean_separation_srv_w18::check_srv_w18_rules(&ctx, findings);
         clean_separation_srv_w19::check_srv_w19_rules(&ctx, findings);
         clean_separation_srv_w20::check_srv_w20_rules(&ctx, findings);
@@ -1613,85 +1616,86 @@ fn check_v1_2_agent_and_separation_rules(
     check_v1_3_web_and_cookie_rules(file, rel_str, content, findings);
 }
 
-fn check_v1_2_rust_rules(file: &Path, rel_str: &str, content: &str, findings: &mut Vec<Finding>) {
-    let prod = strip_rust_line_comments_quote_aware(content);
-
+fn check_v1_2_webhook_auth(file: &Path, rel_str: &str, prod: &str, findings: &mut Vec<Finding>) {
     let is_rbac_admin_surface = (rel_str.contains("routes/admin/")
         || rel_str.ends_with("routes/webhooks/status.rs"))
         && (prod.contains("RoleExtractor") || prod.contains("require_role"));
     let is_rbac_admin_webhook = prod.contains(".route(\"/webhooks/")
         && !prod.contains("async fn webhook_")
         && prod.contains("require_role");
-    if !is_rbac_admin_surface
-        && !is_rbac_admin_webhook
-        && (prod.contains(".route(\"/webhooks/") || prod.contains("async fn webhook_"))
+    if is_rbac_admin_surface
+        || is_rbac_admin_webhook
+        || !(prod.contains(".route(\"/webhooks/") || prod.contains("async fn webhook_"))
     {
-        let missing_body_limit =
-            prod.contains(".route(\"/webhooks/") && !prod.contains("DefaultBodyLimit::max(");
-        let has_fail_open_env = prod.contains("if let Ok(") && prod.contains("WEBHOOK_SECRET");
-        let has_raw_cmp = prod.contains("got != expected") || prod.contains("expected != got");
-        let mut missing_per_fn_auth = false;
-        let decls =
-            crate::ast::extract_named_declarations(&prod, crate::ast::SupportedLanguage::Rust);
-        let prod_lines: Vec<&str> = prod.lines().collect();
-        let mut webhook_fns = 0usize;
-        for d in &decls {
-            if matches!(d.kind, crate::ast::NodeKind::Function)
-                && d.name.as_deref().is_some_and(|n| {
-                    n.starts_with("webhook_")
-                        && n != "webhook_health_check"
-                        && n != "webhook_dashboard"
-                })
-            {
-                webhook_fns += 1;
-                let s_idx = d.start_line.saturating_sub(1);
-                let e_idx = d.end_line.min(prod_lines.len());
-                let span = prod_lines[s_idx..e_idx].join("\n");
-                let apollo_inner_attested = span.contains("webhook_apollo_phone_inner")
-                    && prod.contains("fn webhook_apollo_phone_inner")
-                    && prod.contains("constant_time_compare_secrets")
-                    && prod.contains("claim_immutable_nonce");
-                let has_auth = span.contains("verify_twenty_webhook")
-                    || span.contains("verify_forms_webhook")
-                    || span.contains("verify_agreements_webhook")
-                    || span.contains("verify_documenso_webhook")
-                    || span.contains("verify_github_webhook_with_replay")
-                    || span.contains("verify_cal_webhook")
-                    || span.contains("verify_twilio_webhook_signature")
-                    || (span.contains("ReplayGuard") && span.contains("verify_"))
-                    || apollo_inner_attested;
-                if !has_auth {
-                    missing_per_fn_auth = true;
-                }
+        return;
+    }
+    let missing_body_limit =
+        prod.contains(".route(\"/webhooks/") && !prod.contains("DefaultBodyLimit::max(");
+    let has_fail_open_env = prod.contains("if let Ok(") && prod.contains("WEBHOOK_SECRET");
+    let has_raw_cmp = prod.contains("got != expected") || prod.contains("expected != got");
+    let mut missing_per_fn_auth = false;
+    let decls = crate::ast::extract_named_declarations(prod, crate::ast::SupportedLanguage::Rust);
+    let prod_lines: Vec<&str> = prod.lines().collect();
+    let mut webhook_fns = 0usize;
+    for d in &decls {
+        if matches!(d.kind, crate::ast::NodeKind::Function)
+            && d.name.as_deref().is_some_and(|n| {
+                n.starts_with("webhook_") && n != "webhook_health_check" && n != "webhook_dashboard"
+            })
+        {
+            webhook_fns += 1;
+            let s_idx = d.start_line.saturating_sub(1);
+            let e_idx = d.end_line.min(prod_lines.len());
+            let span = prod_lines[s_idx..e_idx].join("\n");
+            let apollo_inner_attested = span.contains("webhook_apollo_phone_inner")
+                && prod.contains("fn webhook_apollo_phone_inner")
+                && prod.contains("constant_time_compare_secrets")
+                && prod.contains("claim_immutable_nonce");
+            let has_auth = span.contains("verify_twenty_webhook")
+                || span.contains("verify_forms_webhook")
+                || span.contains("verify_agreements_webhook")
+                || span.contains("verify_documenso_webhook")
+                || span.contains("verify_github_webhook_with_replay")
+                || span.contains("verify_cal_webhook")
+                || span.contains("verify_twilio_webhook_signature")
+                || (span.contains("ReplayGuard") && span.contains("verify_"))
+                || apollo_inner_attested;
+            if !has_auth {
+                missing_per_fn_auth = true;
             }
         }
-        let has_non_exempt_webhook_fn = prod.lines().any(|l| {
-            let t = l.trim();
-            t.contains("async fn webhook_")
-                && !t.contains("webhook_health_check")
-                && !t.contains("webhook_dashboard")
-        });
-        let missing_replay = (webhook_fns == 0
-            && has_non_exempt_webhook_fn
-            && !prod.contains("ReplayGuard")
-            && !prod.contains("verify_twenty_webhook")
-            && !prod.contains("verify_forms_webhook")
-            && !prod.contains("verify_agreements_webhook")
-            && !prod.contains("verify_documenso_webhook")
-            && !prod.contains("verify_github_webhook_with_replay")
-            && !prod.contains("verify_cal_webhook")
-            && !prod.contains("verify_twilio_webhook_signature"))
-            || missing_per_fn_auth;
-        if missing_body_limit || has_fail_open_env || has_raw_cmp || missing_replay {
-            findings.push(make_finding(
-                "SEC-WEBHOOK-AUTH-UNIVERSAL-001",
-                Severity::Critical,
-                "Every webhook_* handler must individually verify HMAC/secret + ReplayGuard, fail closed, and enforce DefaultBodyLimit::max",
-                file.to_path_buf(),
-                1,
-            ));
-        }
     }
+    let has_non_exempt_webhook_fn = prod.lines().any(|l| {
+        let t = l.trim();
+        t.contains("async fn webhook_")
+            && !t.contains("webhook_health_check")
+            && !t.contains("webhook_dashboard")
+    });
+    let missing_replay = (webhook_fns == 0
+        && has_non_exempt_webhook_fn
+        && !prod.contains("ReplayGuard")
+        && !prod.contains("verify_twenty_webhook")
+        && !prod.contains("verify_forms_webhook")
+        && !prod.contains("verify_agreements_webhook")
+        && !prod.contains("verify_documenso_webhook")
+        && !prod.contains("verify_github_webhook_with_replay")
+        && !prod.contains("verify_cal_webhook")
+        && !prod.contains("verify_twilio_webhook_signature"))
+        || missing_per_fn_auth;
+    if missing_body_limit || has_fail_open_env || has_raw_cmp || missing_replay {
+        findings.push(make_finding(
+            "SEC-WEBHOOK-AUTH-UNIVERSAL-001",
+            Severity::Critical,
+            "Every webhook_* handler must individually verify HMAC/secret + ReplayGuard, fail closed, and enforce DefaultBodyLimit::max",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+}
+
+fn check_v1_2_rust_rules(file: &Path, rel_str: &str, content: &str, findings: &mut Vec<Finding>) {
+    let prod = strip_rust_line_comments_quote_aware(content);
+    check_v1_2_webhook_auth(file, rel_str, &prod, findings);
 
     if prod.contains("execute_approved_outbox_job") && prod.contains("FreshcreditOrg") {
         let has_optional_skip = prod.contains("if let Some(upstream_slug)")

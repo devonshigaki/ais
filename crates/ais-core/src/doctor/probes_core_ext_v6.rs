@@ -1569,3 +1569,79 @@ pub(crate) fn check_dtc_175_v105_hrana_error_classifier_hotpath_alter_and_yanked
         "One or more AIS v10.5 watchmen failed",
     )
 }
+
+pub fn check_dtc_176_v106_gdpr_staging_ssot_and_biostat_pending_entropy() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let probes = [
+        probe_catches(
+            "crates/db/libsql/staging/src/staging/unseen106.rs",
+            "impl StagingClient { pub async fn purge_user_staging_data(&self, user_id: &str) { let sql = format!(\"DELETE FROM {t} WHERE user_id = ?1\"); } }\n",
+            &fc_pallets,
+            "GDPR-STAGING-AND-SSOT-CLOSURE-001",
+        ),
+        probe_catches(
+            "apps/product/app/src/services/unseen106_del.rs",
+            "pub async fn execute_full_account_deletion(state: &AppState, user_id: &str) { let _ = execute_gdpr_user_erasure(&c, user_id, \"t\", None).await; }\n",
+            &fc_pallets,
+            "GDPR-STAGING-AND-SSOT-CLOSURE-001",
+        ),
+        probe_catches(
+            "apps/product/api/src/services/unseen106_uv.rs",
+            "impl UserVaultWriter { pub async fn execute_api_gdpr_erasure(&self, user_id: &str) { shred_user_vault_key(&c, user_id).await; } }\n",
+            &fc_pallets,
+            "GDPR-STAGING-AND-SSOT-CLOSURE-001",
+        ),
+        probe_catches(
+            "apps/product/app/src/services/unseen106_turso.rs",
+            "impl TursoPlatformClient { pub async fn delete_database_named(&self, db_name: &str) { if let Err(e) = self.invalidate_database_tokens(db_name).await { warn!(\"Turso token rotation before DB delete failed\"); } } }\n",
+            &fc_pallets,
+            "GDPR-STAGING-AND-SSOT-CLOSURE-001",
+        ),
+        probe_catches(
+            "apps/product/app/src/routes/consumer/unseen106_plaid.rs",
+            "pub(crate) fn plaid_transaction_to_domain_json(tx: &Value) { let d = Transaction { id: \"1\".into() }; }\n",
+            &fc_pallets,
+            "BIOSTAT-PENDING-NAN-AND-ENTROPY-COHERENCE-001",
+        ),
+        probe_catches(
+            "apps/product/app/src/services/trust_score/unseen106_ad.rs",
+            "impl FinWindow { pub fn from_transactions_and_balances(txs: &[Transaction], as_of: DateTime<Utc>) { let _ = (cashflow_window(txs, as_of, 30), spending_entropy(txs, as_of, 90)); } }\n",
+            &fc_pallets,
+            "BIOSTAT-PENDING-NAN-AND-ENTROPY-COHERENCE-001",
+        ),
+        probe_catches(
+            "packages/native-core/src/estimators/unseen106.rs",
+            "impl PhysiologicalEstimator { fn infer_tuple_scale(raw_sleep: f64, scale: RatioScale) -> RatioScale { match scale { RatioScale::Auto if raw_sleep > 1.0 => RatioScale::Percent, _ => RatioScale::Fraction } } }\n",
+            &fc_pallets,
+            "BIOSTAT-PENDING-NAN-AND-ENTROPY-COHERENCE-001",
+        ),
+        probe_catches(
+            "apps/product/app/src/services/report_persistence/unseen106_snap.rs",
+            "async fn load_entropy_context(conn: &Connection, txn_count: usize) { let h = recent_fin_entropies(conn); let hist: Vec<f64> = prior_rows.iter().map(|(_, s)| s.delta_h).collect(); let cur = shannon_entropy(&[txn_count as u64, 1]); }\n",
+            &fc_pallets,
+            "BIOSTAT-PENDING-NAN-AND-ENTROPY-COHERENCE-001",
+        ),
+        probe_catches(
+            "apps/product/app/src/services/unseen106_ps.rs",
+            "async fn sync_item_transactions_leased() { maybe_record_pilot_trust_ledger_conn(&c, v, u, &page.added, &page.removed).await; }\n",
+            &fc_pallets,
+            "BIOSTAT-PENDING-NAN-AND-ENTROPY-COHERENCE-001",
+        ),
+        [
+            "GDPR-STAGING-AND-SSOT-CLOSURE-001",
+            "BIOSTAT-PENDING-NAN-AND-ENTROPY-COHERENCE-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    let pass = probes.into_iter().all(std::convert::identity);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-176",
+        "AIS v10.6 GDPR Staging/SSOT/Rotate-FailClosed & Biostat Pending/NaN/Entropy Coherence Watchman",
+        "Asserts Round-106 staging allowlist purge, API/Web SSOT erasure, fail-closed Turso /auth/rotate, Plaid pending propagation, PhysiologicalEstimator NaN/SWS scale invariance, and entropy level coherence",
+        pass,
+        "AIS v10.6 GDPR staging/SSOT/rotate & biostat pending/NaN/entropy watchmen verified",
+        "One or more AIS v10.6 watchmen failed",
+    )
+}
