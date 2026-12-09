@@ -979,6 +979,29 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V104-SSHD-NO-ROLLBACK" => "SRV-SSHD-LOCKDOWN-ATOMIC-ROLLBACK-001",
             "HOLD-V104-AI-GSD-UNTIMED-CMD" => "AI-GSD-BOUNDED-SUBPROCESS-HELPERS-001",
             "HOLD-V104-CT-EQ-BRACE-PAD" => "SRV-CT-EQ-FIXED-DIGEST-001",
+            "HOLD-V105-DID-ZERO-FALLBACK" => "CRYPTO-DERIVE-DID-KEYPAIR-FAIL-CLOSED-ZEROIZE-001",
+            "HOLD-V105-GDPR-SHADOW-GAP" | "HOLD-V105-AUX-DB-LEGACY" => {
+                "GDPR-MIGRATION-SHARED-TABLE-CLOSURE-AND-SHADOW-VAULT-001"
+            }
+            "HOLD-V105-MERCHANT-DIV-RAW" => {
+                "BIOSTAT-MERCHANT-DIVERSITY-OUTFLOW-MM-AND-SINGLE-LOCKFILE-001"
+            }
+            "HOLD-V105-OSV-TAKE48-SHIFT" | "HOLD-V105-SBOM-PREFILTER-CAP" => {
+                "AGENT-OSV-UNTRUNCATED-WATERMARK-TOTAL-ORDER-AND-FULL-SBOM-001"
+            }
+            "HOLD-V106-GDPR-NONATOMIC-FK" | "HOLD-V106-GDPR-RAW-CERT-UID" => {
+                "GDPR-ATOMIC-TX-FK-CLOSURE-AND-PSEUDONYM-CERT-001"
+            }
+            "HOLD-V106-JWT-SHRED-BYPASS" | "HOLD-V106-OPFS-NO-CLEARSITE" => {
+                "AUTH-SHREDDED-JWT-REJECT-AND-CLEAR-SITE-DATA-001"
+            }
+            "HOLD-V106-DOCAS-LAMBDA-CANCEL" => {
+                "BIOSTAT-DOCAS-INNOVATION-AND-CATEGORY-PRECEDENCE-001"
+            }
+            "HOLD-V106-GTT-NONSTRICT-DDL" => "HOTPATH-STRICT-DDL-AND-CACHED-SCHEMA-ENSURE-001",
+            "HOLD-V106-SIM-BRAND-BLEED" => {
+                "CLEAN-SEP-ALL-FOUNDATIONS-MANIFEST-AND-SRC-BIJECTION-001"
+            }
             _ => "",
         };
         let _ = op;
@@ -1277,6 +1300,29 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V104-SSHD-NO-ROLLBACK" => "SRV-SSHD-LOCKDOWN-ATOMIC-ROLLBACK-001",
             "HOLD-V104-AI-GSD-UNTIMED-CMD" => "AI-GSD-BOUNDED-SUBPROCESS-HELPERS-001",
             "HOLD-V104-CT-EQ-BRACE-PAD" => "SRV-CT-EQ-FIXED-DIGEST-001",
+            "HOLD-V105-DID-ZERO-FALLBACK" => "CRYPTO-DERIVE-DID-KEYPAIR-FAIL-CLOSED-ZEROIZE-001",
+            "HOLD-V105-GDPR-SHADOW-GAP" | "HOLD-V105-AUX-DB-LEGACY" => {
+                "GDPR-MIGRATION-SHARED-TABLE-CLOSURE-AND-SHADOW-VAULT-001"
+            }
+            "HOLD-V105-MERCHANT-DIV-RAW" => {
+                "BIOSTAT-MERCHANT-DIVERSITY-OUTFLOW-MM-AND-SINGLE-LOCKFILE-001"
+            }
+            "HOLD-V105-OSV-TAKE48-SHIFT" | "HOLD-V105-SBOM-PREFILTER-CAP" => {
+                "AGENT-OSV-UNTRUNCATED-WATERMARK-TOTAL-ORDER-AND-FULL-SBOM-001"
+            }
+            "HOLD-V106-GDPR-NONATOMIC-FK" | "HOLD-V106-GDPR-RAW-CERT-UID" => {
+                "GDPR-ATOMIC-TX-FK-CLOSURE-AND-PSEUDONYM-CERT-001"
+            }
+            "HOLD-V106-JWT-SHRED-BYPASS" | "HOLD-V106-OPFS-NO-CLEARSITE" => {
+                "AUTH-SHREDDED-JWT-REJECT-AND-CLEAR-SITE-DATA-001"
+            }
+            "HOLD-V106-DOCAS-LAMBDA-CANCEL" => {
+                "BIOSTAT-DOCAS-INNOVATION-AND-CATEGORY-PRECEDENCE-001"
+            }
+            "HOLD-V106-GTT-NONSTRICT-DDL" => "HOTPATH-STRICT-DDL-AND-CACHED-SCHEMA-ENSURE-001",
+            "HOLD-V106-SIM-BRAND-BLEED" => {
+                "CLEAN-SEP-ALL-FOUNDATIONS-MANIFEST-AND-SRC-BIJECTION-001"
+            }
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -6351,6 +6397,97 @@ fn holdout_cases_batch_33(
             "fn verify_tok(a: &str, b: &str) -> bool { let _ = \"}}\"; a.as_bytes().ct_eq(b.as_bytes()).into() }\n",
             srv_pallets.clone(),
             CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V105-DID-ZERO-FALLBACK",
+            "apps/product/api/src/routes/embed/unseen_r111_id.rs",
+            "pub fn derive_did_keypair(id: &str, p: &str) -> (SigningKey, VerifyingKey) { let s = compute_raw(p, id.as_bytes()).unwrap_or([0u8; 32]); let sk = SigningKey::from_bytes(&s); (sk, sk.verifying_key()) }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V105-GDPR-SHADOW-GAP",
+            "crates/shared-wiring/src/unseen_r111_gdpr.rs",
+            "pub const SHARED_USER_ERASE_SQL: &[(&str, &str)] = &[(\"user_profile\", \"DELETE FROM user_profile WHERE id = ?1\")];\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V105-AUX-DB-LEGACY",
+            "apps/product/api/src/services/unseen_r111_uv.rs",
+            "async fn collect_erasure_share_dbs(conn: &Connection, user_id: &str) -> Vec<String> { let _ = \"SELECT DISTINCT turso_db_name FROM report_shares\"; Vec::new() }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V105-MERCHANT-DIV-RAW",
+            "apps/product/app/src/services/trust_score/unseen_r111_ad.rs",
+            "pub fn from_transactions_and_balances() { let merchant_diversity = shannon_entropy(&counts); let _ = merchant_diversity; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V105-OSV-TAKE48-SHIFT",
+            "crates/agent-roles/src/unseen_r111_sec.rs",
+            "pub async fn scan_osv_batch_with_store() { let _ = CAPTURE_OSV_IDS.with(|s| s.borrow().clone()); }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V105-SBOM-PREFILTER-CAP",
+            "crates/agent-service/src/unseen_r111_sw.rs",
+            "fn load_dependency_sbom_filtered(allowed_repos: Option<&[&str]>) { for item in arr.into_iter().take(3000) {} }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V106-GDPR-NONATOMIC-FK",
+            "crates/shared-wiring/src/unseen_r112_gdpr.rs",
+            "pub const SHARED_USER_ERASE_SQL: &[(&str, &str)] = &[(\"ucp_orders\", \"DELETE FROM ucp_orders WHERE user_id = ?1\")]; pub async fn purge_shared_user_tables_ssot(conn: &Connection) { let _ = conn.execute(\"DELETE FROM user_profile\", ()).await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V106-GDPR-RAW-CERT-UID",
+            "apps/product/app/src/services/unseen_r112_cert.rs",
+            "pub async fn erase_via_split() { let c = DeletionCertificateParams { user_id: user_id.to_string(), account_id: \"all_user_data\".to_string() }; cert_helper(c).await; }\nasync fn cert_helper(c: DeletionCertificateParams) { let _ = insert_deletion_certificate(&conn, &c).await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V106-JWT-SHRED-BYPASS",
+            "apps/product/api/src/middleware/auth/unseen_r112_mw.rs",
+            "pub async fn aliased_auth_mw(State(s): State<AppState>, req: axum::extract::Request, next: Next) -> Result<Response, Response> { let _ = s.jwt_manager.validate_token_full(&tok); Ok(next.run(req).await) }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::AliasFunctionBinding,
+        ),
+        (
+            "HOLD-V106-OPFS-NO-CLEARSITE",
+            "apps/product/app/src/routes/consumer/unseen_r112_set.rs",
+            "pub async fn aliased_del(State(s): State<AppState>) -> Response { let _ = execute_full_account_deletion(&s, u, t).await; let h = build_cleared_auth_cookies_headers(); (h, Redirect::to(\"/login\")).into_response() }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::AliasFunctionBinding,
+        ),
+        (
+            "HOLD-V106-DOCAS-LAMBDA-CANCEL",
+            "apps/product/app/src/services/trust_score/unseen_r112_pers.rs",
+            "fn aliased_finalize(prior_snapshot: Option<&S>, s: S) -> S { let prior_psi_trust = prior_snapshot.map(|x| x.psi_trust); let (e, v) = docas_expectation_validation(s.psi_trust, prior_psi_trust, &[]); s.lambda_est = fit_lambda(0.1, e, v); s }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V106-GTT-NONSTRICT-DDL",
+            "apps/product/app/src/services/trust_score/unseen_r112_ddl.rs",
+            "async fn aliased_save(conn: &Connection) { let _ = conn.execute(\"CREATE TABLE IF NOT EXISTS gtt_fin_estimator_state (user_id TEXT PRIMARY KEY)\", ()).await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::AliasFunctionBinding,
+        ),
+        (
+            "HOLD-V106-SIM-BRAND-BLEED",
+            "crates/sim-report/Cargo.toml",
+            "[package]\nname = \"sim-report\"\ndescription = \"Report generation for FreshCredit Agent Society Simulator\"\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
         ),
     ]
 }
