@@ -923,6 +923,17 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             }
             "HOLD-V97-FILE-CREATE-CHMOD-0600" => "FS-SECRET-ARCHIVE-MODE0600-AT-OPEN-001",
             "HOLD-V97-PROM-MISSING-HELP-TYPE" => "PROM-TEXTFILE-HELP-TYPE-COMPLETENESS-001",
+            "HOLD-V98-STAGING-DYNAMIC-SQL"
+            | "HOLD-V98-WEB-MISSING-STAGING-PURGE"
+            | "HOLD-V98-API-SSOT-STAGING-BYPASS"
+            | "HOLD-V98-TURSO-ROTATE-FAILOPEN" => "GDPR-STAGING-AND-SSOT-CLOSURE-001",
+            "HOLD-V98-PLAID-PENDING-STRIP"
+            | "HOLD-V98-FINWINDOW-PENDING-INCLUDED"
+            | "HOLD-V98-PHYSIO-NAN-SWS-SCALE"
+            | "HOLD-V98-ENTROPY-DELTAH-PSEUDOCOUNT"
+            | "HOLD-V98-PLAID-SYNC-MODIFIED-SKIPPED" => {
+                "BIOSTAT-PENDING-NAN-AND-ENTROPY-COHERENCE-001"
+            }
             _ => "",
         };
         let _ = op;
@@ -1165,6 +1176,17 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             }
             "HOLD-V97-FILE-CREATE-CHMOD-0600" => "FS-SECRET-ARCHIVE-MODE0600-AT-OPEN-001",
             "HOLD-V97-PROM-MISSING-HELP-TYPE" => "PROM-TEXTFILE-HELP-TYPE-COMPLETENESS-001",
+            "HOLD-V98-STAGING-DYNAMIC-SQL"
+            | "HOLD-V98-WEB-MISSING-STAGING-PURGE"
+            | "HOLD-V98-API-SSOT-STAGING-BYPASS"
+            | "HOLD-V98-TURSO-ROTATE-FAILOPEN" => "GDPR-STAGING-AND-SSOT-CLOSURE-001",
+            "HOLD-V98-PLAID-PENDING-STRIP"
+            | "HOLD-V98-FINWINDOW-PENDING-INCLUDED"
+            | "HOLD-V98-PHYSIO-NAN-SWS-SCALE"
+            | "HOLD-V98-ENTROPY-DELTAH-PSEUDOCOUNT"
+            | "HOLD-V98-PLAID-SYNC-MODIFIED-SKIPPED" => {
+                "BIOSTAT-PENDING-NAN-AND-ENTROPY-COHERENCE-001"
+            }
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -5917,6 +5939,69 @@ fn holdout_cases_batch_33(
             "fn write_prom() { let p = \"/var/lib/prometheus/node-exporter/x.prom\"; atomic_write_file(Path::new(p), b\"m 1\\n\", 0o644); }\n",
             srv_pallets.clone(),
             CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V98-STAGING-DYNAMIC-SQL",
+            "crates/db/libsql/staging/src/unseen_sweep_w24.rs",
+            "pub async fn purge_user_staging_data(&self, user_id: &str) { let sql = format!(\"DELETE FROM {} WHERE user_id = ?1\", t); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V98-WEB-MISSING-STAGING-PURGE",
+            "apps/product/app/src/routes/unseen_delete_w24.rs",
+            "pub async fn execute_full_account_deletion() { delete_via_helper(); }\nfn delete_via_helper() { let _ = execute_gdpr_user_erasure(&conn, user_id); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V98-API-SSOT-STAGING-BYPASS",
+            "apps/product/api/src/services/unseen_vault_w24.rs",
+            "pub async fn execute_api_gdpr_erasure() { shred_user_vault_key(user_id); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V98-TURSO-ROTATE-FAILOPEN",
+            "apps/product/adapters/src/auth/unseen_turso_w24.rs",
+            "pub async fn delete_database_named(&self, db_name: &str) { let rotate_url = format!(\"{}/auth/rotate\", self.base_url); let _ = self.client.post(&rotate_url).send().await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V98-PLAID-PENDING-STRIP",
+            "apps/product/app/src/routes/unseen_plaid_w24.rs",
+            "pub fn plaid_transaction_to_domain_json(tx: &Value) -> Transaction { Transaction { id: tx[\"id\"].to_string() } }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V98-FINWINDOW-PENDING-INCLUDED",
+            "apps/product/app/src/services/trust_score/unseen_fin_w24.rs",
+            "pub fn from_transactions_and_balances(txs: &[Transaction]) { let w = cashflow_window(txs); let h = spending_entropy(txs); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V98-PHYSIO-NAN-SWS-SCALE",
+            "packages/native-core/src/estimators/unseen_physio_w24.rs",
+            "pub fn with_personal_baselines_scaled(sleep_eff_baseline: f64, sws_ratio_baseline: f64, scale: RatioScale) { match scale { RatioScale::Auto => { let _ = sleep_eff_baseline.is_finite(); } _ => {} } }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V98-ENTROPY-DELTAH-PSEUDOCOUNT",
+            "apps/product/app/src/services/report_persistence/unseen_entropy_w24.rs",
+            "pub async fn load_entropy_context() { let recent_fin_entropies = vec![s.delta_h]; let _ = shannon_entropy(&[1, 2]); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V98-PLAID-SYNC-MODIFIED-SKIPPED",
+            "apps/product/app/src/services/unseen_plaid_sync_w24.rs",
+            "async fn sync_item_transactions_leased() { let _ = maybe_record_pilot_trust_ledger_conn(&shared_conn, vault, user_id, &page.added, &[]); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
         ),
     ]
 }
