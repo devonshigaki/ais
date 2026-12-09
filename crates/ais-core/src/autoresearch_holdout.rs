@@ -954,6 +954,26 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V101-PSI-CMD-INVERSION" => "PSI-ASYNC-SHEDDER-NO-BLOCKING-CMD-INVERSION-001",
             "HOLD-V101-UDEV-START-NOOP" => "SRV-UDEV-PARITY-AND-NUT-RESTART-001",
             "HOLD-V101-PROM-VALIDATOR-SKIP" => "PROM-COMMON-VALIDATOR-WIRED-001",
+            "HOLD-V102-SRV-BLIND-ALTER" | "HOLD-V102-AGENT-BLIND-ALTER" => {
+                "SQLITE-NO-UNGUARDED-ALTER-TABLE-ALL-PALLETS-001"
+            }
+            "HOLD-V102-CRM-CLEANUP-ORPHAN" | "HOLD-V102-CRM-PATCH-400" => {
+                "AGENT-CRM-PATCH-STALE-ID-AND-LINKED-CLEANUP-001"
+            }
+            "HOLD-V102-IMAP-ROLE-BYPASS" | "HOLD-V102-IMAP-UNDELETED-SKIP" => {
+                "AGENT-IMAP-RFC3501-ANSWERED-UNDELETED-AND-ROLE-SCOPE-001"
+            }
+            "HOLD-V102-LOCK-SERDE-JSON-154" => {
+                "CARGO-LOCK-MIN-SAFE-SERDE-AND-SBOM-SIBLING-BIJECTION-001"
+            }
+            "HOLD-V103-DP-PEPPER-FALLBACK"
+            | "HOLD-V103-SSOT-FK-SKIP-ERROR"
+            | "HOLD-V103-CERT-BEFORE-STAGING" => "GDPR-FK-SAFE-SSOT-AND-FAIL-CLOSED-001",
+            "HOLD-V103-HOTPATH-SYNC-DDL" => "HOTPATH-UNCACHED-DDL-001",
+            "HOLD-V103-BESSEL-BIASED-POP" | "HOLD-V103-ENTROPY-BITS-IN-DOCAS" => {
+                "BIOSTAT-DIMENSIONAL-BESSEL-AND-MM-ENTROPY-001"
+            }
+            "HOLD-V103-CARGO-AIS-BRAND-BLEED" => "CLEAN-SEP-CARGO-MANIFEST-AND-TEST-ISOLATION-001",
             _ => "",
         };
         let _ = op;
@@ -1227,6 +1247,26 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V101-PSI-CMD-INVERSION" => "PSI-ASYNC-SHEDDER-NO-BLOCKING-CMD-INVERSION-001",
             "HOLD-V101-UDEV-START-NOOP" => "SRV-UDEV-PARITY-AND-NUT-RESTART-001",
             "HOLD-V101-PROM-VALIDATOR-SKIP" => "PROM-COMMON-VALIDATOR-WIRED-001",
+            "HOLD-V102-SRV-BLIND-ALTER" | "HOLD-V102-AGENT-BLIND-ALTER" => {
+                "SQLITE-NO-UNGUARDED-ALTER-TABLE-ALL-PALLETS-001"
+            }
+            "HOLD-V102-CRM-CLEANUP-ORPHAN" | "HOLD-V102-CRM-PATCH-400" => {
+                "AGENT-CRM-PATCH-STALE-ID-AND-LINKED-CLEANUP-001"
+            }
+            "HOLD-V102-IMAP-ROLE-BYPASS" | "HOLD-V102-IMAP-UNDELETED-SKIP" => {
+                "AGENT-IMAP-RFC3501-ANSWERED-UNDELETED-AND-ROLE-SCOPE-001"
+            }
+            "HOLD-V102-LOCK-SERDE-JSON-154" => {
+                "CARGO-LOCK-MIN-SAFE-SERDE-AND-SBOM-SIBLING-BIJECTION-001"
+            }
+            "HOLD-V103-DP-PEPPER-FALLBACK"
+            | "HOLD-V103-SSOT-FK-SKIP-ERROR"
+            | "HOLD-V103-CERT-BEFORE-STAGING" => "GDPR-FK-SAFE-SSOT-AND-FAIL-CLOSED-001",
+            "HOLD-V103-HOTPATH-SYNC-DDL" => "HOTPATH-UNCACHED-DDL-001",
+            "HOLD-V103-BESSEL-BIASED-POP" | "HOLD-V103-ENTROPY-BITS-IN-DOCAS" => {
+                "BIOSTAT-DIMENSIONAL-BESSEL-AND-MM-ENTROPY-001"
+            }
+            "HOLD-V103-CARGO-AIS-BRAND-BLEED" => "CLEAN-SEP-CARGO-MANIFEST-AND-TEST-ISOLATION-001",
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -6168,6 +6208,104 @@ fn holdout_cases_batch_33(
             "fn check_baton_and_node_exporter() { let _ = \"/var/lib/prometheus/node-exporter\"; }\n",
             srv_pallets.clone(),
             CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V102-SRV-BLIND-ALTER",
+            "crates/shigaki-srv/src/unseen_r109_gsd.rs",
+            "fn init_db() { let _ = sqlite_exec(\"ALTER TABLE doc_vectors ADD COLUMN vec_blob BLOB;\"); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V102-AGENT-BLIND-ALTER",
+            "crates/agent-core/src/unseen_r109_outbox.rs",
+            "fn open_cell(conn: &Connection) { let _ = conn.execute(\"ALTER TABLE bandit_decisions ADD COLUMN entity TEXT\", []); }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V102-CRM-CLEANUP-ORPHAN",
+            "crates/agent-roles/src/unseen_r109_hyg.rs",
+            "async fn reconcile_crm_self_cleanup() { let _ = cleanup_crm_tasks_and_reports_with_cap(); }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V102-CRM-PATCH-400",
+            "crates/agent-roles/src/unseen_r109_sec.rs",
+            "async fn flush_staged_crm_activities() { if is_patch && resp.status().as_u16() == 404 { let _ = store.clear_crm_activity_record_id(&k, 1); } }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V102-IMAP-ROLE-BYPASS",
+            "crates/agent-roles/src/unseen_r109_mail.rs",
+            "pub fn is_unthreaded_fake_reply_to_role(msg: &ImapHeaderMessage, d: &str) -> bool { is_unthreaded_external_fake_reply(msg, d, &HashSet::new()) }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V102-IMAP-UNDELETED-SKIP",
+            "crates/agent-roles/src/unseen_r109_imap.rs",
+            "async fn examine_and_peek_folder() { let q = \"UID SEARCH SINCE 01-Jan-2026\"; }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V102-LOCK-SERDE-JSON-154",
+            "relocated/r109/Cargo.lock",
+            "[[package]]\nname = \"serde_json\"\nversion = \"1.0.154\"\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V103-DP-PEPPER-FALLBACK",
+            "crates/shared-wiring/src/unseen_dp_r110.rs",
+            "pub fn aliased_pseudonym(a: &str) -> String { let p = resolve_identity_pepper().unwrap_or_else(|_| \"fallback\".to_string()); p }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::AliasFunctionBinding,
+        ),
+        (
+            "HOLD-V103-SSOT-FK-SKIP-ERROR",
+            "crates/shared-wiring/src/unseen_gdpr_r110.rs",
+            "pub const SHARED_USER_ERASE_SQL: &[&str] = &[\"DELETE FROM user_profile WHERE id = ?1\"]; pub async fn purge() { let _ = \"Optional SSOT GDPR table purge skipped\"; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V103-CERT-BEFORE-STAGING",
+            "apps/product/app/src/services/unseen_del_r110.rs",
+            "pub async fn erase_via_split() { let _ = execute_gdpr_user_erasure(&c, u, t, None).await; run_staging_helper().await; }\nasync fn run_staging_helper() { let _ = purge_user_staging_data(u, 1).await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V103-HOTPATH-SYNC-DDL",
+            "apps/product/app/src/services/unseen_sync_r110.rs",
+            "async fn aliased_sync_path(state: &AppState) { let conn = state.user_db_service.connect_shared_hardened().await?; ensure_sync_table(&conn).await?; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::AliasFunctionBinding,
+        ),
+        (
+            "HOLD-V103-BESSEL-BIASED-POP",
+            "apps/product/app/src/services/trust_score/unseen_math_r110.rs",
+            "pub fn aliased_norm(v: f64, population: &[f64]) -> f64 { let mean = population.iter().sum::<f64>() / population.len() as f64; let var = population.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / population.len() as f64; (v - mean) / var.sqrt() }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::AliasFunctionBinding,
+        ),
+        (
+            "HOLD-V103-ENTROPY-BITS-IN-DOCAS",
+            "apps/product/app/src/services/trust_score/unseen_pers_r110.rs",
+            "fn resolve_history<'a>(prior: Option<&'a S>, entropy_history: &'a [f64], buf: &'a mut [f64; 1]) -> &'a [f64] { match prior { Some(s) => { buf[0] = s.psi_trust; buf } None => entropy_history } }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V103-CARGO-AIS-BRAND-BLEED",
+            "crates/ais-core/Cargo.toml",
+            "[package]\ndescription = \"FreshCredit AIS\"\n[dependencies]\nchrono = { workspace = true }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
         ),
     ]
 }
