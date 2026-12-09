@@ -534,6 +534,16 @@ fn eval_clean_corpus() -> (usize, usize) {
             "export async function POST(req: NextRequest) { const p = await readBoundedJson(req); const w = await forwardSovereignFormWebhook(p); const u = requireLeadSinkDelivered({ crmConfigured: true, webhookDelivered: w }); if (u) return u; return jsonNoStore({ ok: true }); }\n",
             &all_pallets,
         ),
+        (
+            "crates/sim-service/src/api/batch.rs",
+            "pub async fn start(executor: &BatchExecutor, batch_id: String, tasks: Vec<Task>) { let handle = executor.execute_batch(batch_id.clone(), tasks).await; }\n",
+            &all_pallets,
+        ),
+        (
+            "apps/product/app/src/services/provider_settlement.rs",
+            "pub async fn ensure_settlement_tables(conn: &libsql::Connection) { let _ = conn.query(\"PRAGMA table_info('provider_settlement_accounts')\", ()).await; let _ = conn.execute(\"ALTER TABLE provider_settlement_accounts ADD COLUMN charges_enabled INTEGER\", ()).await; }\n",
+            &all_pallets,
+        ),
     ];
 
     let mut false_positives = 0usize;
@@ -4393,6 +4403,66 @@ fn collect_ent_probes_batch_6(
                 srv_pallets,
             ),
             "AI-GSD-NO-TAUTOLOGICAL-DB-VERIFY-001",
+        ),
+        (
+            "EVADE-R107-MCP-EXEC-BATCH",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r107/mcp/src/db/budget.rs"),
+                "impl Db { pub async fn ensure_privacy_budget_schema(&self) -> anyhow::Result<()> { let c = self.hardened_conn().await?; c.execute_batch(\"CREATE TABLE t (id TEXT);\").await?; Ok(()) } }\n",
+                fc_pallets,
+            ),
+            "HRANA-NO-EXECUTE-BATCH-AND-TRIGGER-SAFE-DDL-002",
+        ),
+        (
+            "EVADE-R107-GLOBAL-STATIC-CONN",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r107/app/src/services/settlement.rs"),
+                "pub async fn ensure_settlement_tables(conn: &libsql::Connection) { static READY: OnceLock<bool> = OnceLock::new(); let _ = conn.execute(\"CREATE TABLE IF NOT EXISTS x (id TEXT)\", ()).await; }\n",
+                fc_pallets,
+            ),
+            "NO-RUNTIME-HOTPATH-BLIND-ALTER-TABLE-002",
+        ),
+        (
+            "EVADE-R107-PROTOCOL-V017",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("Cargo.toml"),
+                "fresh-protocol = { git = \"https://github.com/FreshCredit/fresh-protocol\", tag = \"v0.1.7\" }\n",
+                fc_pallets,
+            ),
+            "CLEAN-SEP-PROTOCOL-LOCK-AND-NO-BARE-BATCH-001",
+        ),
+        (
+            "EVADE-R107-UPS-NO-FD-CHECK",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r107/ups.rs"),
+                "pub fn run_ups_metrics() -> bool { query_upsd_vars(\"apc\", \"localhost\").is_ok() }\n",
+                srv_pallets,
+            ),
+            "SRV-UPS-FD-ATTESTATION-AND-NOSWAP-001",
+        ),
+        (
+            "EVADE-R107-AGENT-UNSORTED-DUP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r107/crm.rs"),
+                "pub fn find_crm_duplicate_candidates() { let m: HashMap<String, Vec<String>> = HashMap::new(); }\n",
+                core_pallets,
+            ),
+            "AGENT-DETERMINISTIC-HASH-AND-SABLIER-QUIET-001",
+        ),
+        (
+            "EVADE-R107-YANKED-SERDE-PKG",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("sub/Cargo.lock"),
+                "[[package]]\nname = \"serde\"\nversion = \"1.0.229\"\n",
+                core_pallets,
+            ),
+            "CARGO-LOCK-NO-YANKED-SERDE-229-001",
         ),
     ]);
 }

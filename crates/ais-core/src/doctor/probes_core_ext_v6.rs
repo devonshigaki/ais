@@ -1645,3 +1645,67 @@ pub fn check_dtc_176_v106_gdpr_staging_ssot_and_biostat_pending_entropy() -> Dia
         "One or more AIS v10.6 watchmen failed",
     )
 }
+
+pub fn check_dtc_177_v107_hrana_total_per_db_sim_ups_and_agent_determinism() -> DiagnosticTroubleCode
+{
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let core_pallets = BTreeSet::from([PalletKind::Core]);
+    let probes = [
+        probe_catches(
+            "apps/product/mcp/src/db/unseen107.rs",
+            "impl Db { pub async fn ensure_privacy_budget_schema(&self) -> anyhow::Result<()> { let c = self.hardened_conn().await?; c.execute_batch(\"CREATE TABLE t (x INT);\").await?; Ok(()) } }\n",
+            &fc_pallets,
+            "HRANA-NO-EXECUTE-BATCH-AND-TRIGGER-SAFE-DDL-002",
+        ),
+        probe_catches(
+            "apps/product/adapters/src/db/unseen107_kilt.rs",
+            "impl Repo { async fn ensure_user_id_column(&self) { let _ = conn.execute(\"ALTER TABLE kilt_dids ADD COLUMN user_id TEXT\", ()).await; } }\n",
+            &fc_pallets,
+            "NO-RUNTIME-HOTPATH-BLIND-ALTER-TABLE-002",
+        ),
+        probe_catches(
+            "apps/product/app/src/services/unseen107_ps.rs",
+            "pub async fn ensure_settlement_tables(conn: &libsql::Connection) { static READY: OnceLock<bool> = OnceLock::new(); let _ = conn.execute(\"CREATE TABLE IF NOT EXISTS x (id INT)\", ()).await; }\n",
+            &fc_pallets,
+            "NO-RUNTIME-HOTPATH-BLIND-ALTER-TABLE-002",
+        ),
+        probe_catches(
+            "Cargo.toml",
+            "fresh-protocol = { git = \"https://github.com/FreshCredit/fresh-protocol\", tag = \"v0.1.7\" }\n",
+            &fc_pallets,
+            "CLEAN-SEP-PROTOCOL-LOCK-AND-NO-BARE-BATCH-001",
+        ),
+        probe_catches(
+            "crates/shigaki-srv/src/timers/unseen107_ups.rs",
+            "pub fn run_ups_metrics() -> bool { query_upsd_vars(\"apc\", \"localhost\").is_ok() }\n",
+            &srv_pallets,
+            "SRV-UPS-FD-ATTESTATION-AND-NOSWAP-001",
+        ),
+        probe_catches(
+            "crates/agent-roles/src/unseen107_crm.rs",
+            "pub fn find_crm_duplicate_candidates() { let m: HashMap<String, Vec<String>> = HashMap::new(); }\npub fn stage_crm_activity() { let _ = \"crm_activity_links\"; }\n",
+            &core_pallets,
+            "AGENT-DETERMINISTIC-HASH-AND-SABLIER-QUIET-001",
+        ),
+        [
+            "HRANA-NO-EXECUTE-BATCH-AND-TRIGGER-SAFE-DDL-002",
+            "NO-RUNTIME-HOTPATH-BLIND-ALTER-TABLE-002",
+            "SIM-FOUNDATION-SRC-BIJECTION-001",
+            "SRV-UPS-FD-ATTESTATION-AND-NOSWAP-001",
+            "AGENT-DETERMINISTIC-HASH-AND-SABLIER-QUIET-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    let pass = probes.into_iter().all(std::convert::identity);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-177",
+        "AIS v10.7 Total Hrana execute_batch Ban, Per-DB Schema Guard, UPS USB-FD Attestation & Agent Sablier-Quiet Determinism Watchman",
+        "Asserts Round-107 total libsql execute_batch ban, v0.1.8 protocol floor, multi-tenant-safe schema guard, UPS /proc USB FD attestation, and Agent deterministic hashing + Sablier quietness",
+        pass,
+        "AIS v10.7 Hrana/per-DB-guard/UPS/Agent-determinism watchmen verified",
+        "One or more AIS v10.7 watchmen failed",
+    )
+}

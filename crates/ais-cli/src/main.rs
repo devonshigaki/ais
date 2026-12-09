@@ -76,6 +76,9 @@ enum Commands {
         json: bool,
         #[arg(long)]
         sync_docs: bool,
+        /// Skip external xtask Cargo invocation (instant AST/boundary/taint/entity/bleed gates)
+        #[arg(long)]
+        fast: bool,
     },
     /// Contextual Risk Scoring (CRS) & RICE debt triage
     Risk {
@@ -187,7 +190,11 @@ fn main() -> ExitCode {
             }
         }
         Commands::Telemetry { log } => run_telemetry(&log),
-        Commands::Scan { json, sync_docs } => run_scan(&root, json, sync_docs),
+        Commands::Scan {
+            json,
+            sync_docs,
+            fast,
+        } => run_scan(&root, json, sync_docs, fast),
         Commands::Risk { json } => run_risk(&root, json),
         Commands::Churn { days, json } => run_churn(&root, days, json),
         Commands::Mutate { json } => run_mutate(&root, json),
@@ -712,7 +719,7 @@ fn collect_standalone_ast_findings(root: &Path) -> Vec<Finding> {
     ast_findings
 }
 
-fn run_scan(root: &Path, json: bool, sync_docs: bool) -> ExitCode {
+fn run_scan(root: &Path, json: bool, sync_docs: bool, fast: bool) -> ExitCode {
     let report = scan_codebase_metrics(root);
     let manifest_res = ais_core::pallets::load_manifest_checked(root);
     let manifest_err = manifest_res.as_ref().err().cloned();
@@ -857,7 +864,7 @@ fn run_scan(root: &Path, json: bool, sync_docs: bool) -> ExitCode {
     println!("Average Maintainability:{:.1} / 100", report.avg_mi);
 
     println!("\n🔍 Running AIS Code Quality & Compliance Gates...");
-    let has_xtask = root.join("xtask/Cargo.toml").exists();
+    let has_xtask = !fast && root.join("xtask/Cargo.toml").exists();
 
     // Check 1: Code Formatting (only when Cargo.toml exists)
     let fmt_ok = if root.join("Cargo.toml").exists() {

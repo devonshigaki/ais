@@ -1458,3 +1458,56 @@ pub(super) fn check_dtc_fc_028(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-106 FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_029(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let settle_rel = ["apps/", "product/app/src/services/provider_settlement.rs"].concat();
+    if !ws.join(&settle_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-029",
+            "[freshcredit] Round-107 Total Hrana Single-Stmt DDL, Per-DB Schema Guards & Simulator Bijection Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-107 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let webauthn_rel = ["apps/", "product/adapters/src/webauthn/repository.rs"].concat();
+    let outbox_rel = ["apps/", "product/adapters/src/db/outbox/mod.rs"].concat();
+    let vote_rel = ["apps/", "product/adapters/src/db/governance/vote.rs"].concat();
+    let mcp_budget_rel = ["apps/", "product/mcp/src/db/budget.rs"].concat();
+    let kilt_rel = ["apps/", "product/adapters/src/db/kilt.rs"].concat();
+    let mfa_rel = ["apps/", "product/adapters/src/auth/turso_mfa.rs"].concat();
+    let dp_rel = [
+        "apps/",
+        "product/engine/src/repositories/scores_dp_ledger.rs",
+    ]
+    .concat();
+
+    let no_exec_batch = [&webauthn_rel, &outbox_rel, &vote_rel, &mcp_budget_rel]
+        .into_iter()
+        .all(|rel| {
+            std::fs::read_to_string(ws.join(rel))
+                .map(|s| crate::ast::strip_cfg_test_blocks(&s))
+                .is_ok_and(|prod| !prod.contains(".execute_batch("))
+        });
+    let guarded = r97_files_have_tokens(
+        &ws,
+        &[
+            (&settle_rel, &["PRAGMA table_info"]),
+            (&outbox_rel, &["PRAGMA table_info", "schema_ready"]),
+            (&kilt_rel, &["PRAGMA table_info", "user_id_col_ready"]),
+            (&mfa_rel, &["PRAGMA table_info"]),
+            (&dp_rel, &["PRAGMA table_info"]),
+        ],
+    );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-029",
+        "[freshcredit] Round-107 Total Hrana Single-Stmt DDL, Per-DB Schema Guards & Simulator Bijection Watchman",
+        "Verifies zero production libsql execute_batch in adapters/mcp and pragma_table_info + instance-scoped schema readiness across settlement, outbox, kilt, mfa, and scores_dp_ledger",
+        no_exec_batch && guarded,
+        "Round-107 FreshCredit Hrana single-stmt & per-DB schema guards verified",
+        "One or more Round-107 FreshCredit invariants missing",
+    )
+}

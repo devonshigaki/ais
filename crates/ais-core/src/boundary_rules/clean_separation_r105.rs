@@ -11,9 +11,10 @@ pub(super) fn check_round105_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fi
     }
 
     if ctx.norm == "Cargo.lock" || ctx.norm.ends_with("/Cargo.lock") {
-        if ctx
-            .raw
-            .contains("name = \"serde_core\"\nversion = \"1.0.229\"")
+        if ctx.raw.contains("name = \"serde\"\nversion = \"1.0.229\"")
+            || ctx
+                .raw
+                .contains("name = \"serde_core\"\nversion = \"1.0.229\"")
             || ctx
                 .raw
                 .contains("name = \"serde_derive\"\nversion = \"1.0.229\"")

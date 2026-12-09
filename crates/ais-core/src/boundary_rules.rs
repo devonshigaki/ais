@@ -729,15 +729,46 @@ fn check_toolchain_parity_and_split_brain(
         if pallets.contains(&PalletKind::FreshCredit)
             && vendored_ais_clean_sep.is_file()
             && fs::read_to_string(&vendored_ais_clean_sep)
-                .is_ok_and(|s| !s.contains("clean_separation_r105"))
+                .is_ok_and(|s| !s.contains("clean_separation_r107"))
         {
             findings.push(make_finding(
                 "AIS-FOUNDATION-SRC-BIJECTION-001",
                 Severity::High,
-                "Vendored crates/ais-core must stay in 100% source bijection with canonical ais (missing clean_separation_r105; run scripts/sync-foundations.sh)",
+                "Vendored crates/ais-core must stay in 100% source bijection with canonical ais (missing clean_separation_r107; run scripts/sync-foundations.sh)",
                 vendored_ais_clean_sep,
                 1,
             ));
+        }
+        if pallets.contains(&PalletKind::FreshCredit) {
+            if let Some(parent) = root.parent() {
+                let sim_repo = parent.join("research/simulator");
+                if sim_repo.join("crates/sim-core/src").is_dir() {
+                    let app_sim_rel = ["apps/", "product/simulator"].concat();
+                    let pairs = [
+                        ("crates/sim-core", "crates/sim-core"),
+                        ("crates/sim-artifacts", "crates/sim-artifacts"),
+                        ("crates/sim-report", "crates/sim-report"),
+                        ("crates/sim-runner", "crates/sim-runner"),
+                        ("crates/sim-service", "crates/sim-service"),
+                        ("crates/testnet-agent-bridge", "crates/testnet-agent-bridge"),
+                        (app_sim_rel.as_str(), "apps/simulator"),
+                    ];
+                    if let Some(drift_path) =
+                        find_first_sim_bijection_drift(root, &sim_repo, &pairs)
+                    {
+                        findings.push(make_finding(
+                            "SIM-FOUNDATION-SRC-BIJECTION-001",
+                            Severity::High,
+                            format!(
+                                "Simulator foundation drift against ../research/simulator ({}); run scripts/sync-foundations.sh --push-sim",
+                                drift_path.display()
+                            ),
+                            drift_path,
+                            1,
+                        ));
+                    }
+                }
+            }
         }
         if let Some(parent) = root.parent() {
             let auth_dir = parent.join("_archive/socialmedia-agent/auth");
@@ -765,6 +796,56 @@ fn check_toolchain_parity_and_split_brain(
             }
         }
     }
+}
+
+fn find_first_sim_bijection_drift(
+    fc_root: &Path,
+    sim_root: &Path,
+    pairs: &[(&str, &str)],
+) -> Option<PathBuf> {
+    fn walk_dir_diff(lhs_dir: &Path, rhs_dir: &Path) -> Option<PathBuf> {
+        let entries = fs::read_dir(lhs_dir).ok()?;
+        let mut names: Vec<_> = entries.flatten().map(|e| e.file_name()).collect();
+        names.sort();
+        for fname in names {
+            let s = fname.to_string_lossy();
+            if matches!(
+                s.as_ref(),
+                "target" | "output" | ".git" | ".freshcredit" | ".ais" | ".DS_Store" | "Cargo.toml"
+            ) || s.ends_with(".lock")
+                || s.ends_with(".log")
+            {
+                continue;
+            }
+            let lhs = lhs_dir.join(&fname);
+            let rhs = rhs_dir.join(&fname);
+            if lhs.is_dir() {
+                if !rhs.is_dir() {
+                    return Some(lhs);
+                }
+                if let Some(d) = walk_dir_diff(&lhs, &rhs) {
+                    return Some(d);
+                }
+            } else if lhs.is_file() {
+                let lb = fs::read(&lhs).ok();
+                let rb = fs::read(&rhs).ok();
+                if lb != rb {
+                    return Some(lhs);
+                }
+            }
+        }
+        None
+    }
+    for (fc_rel, sim_rel) in pairs {
+        let lhs = fc_root.join(fc_rel);
+        let rhs = sim_root.join(sim_rel);
+        if lhs.is_dir() && rhs.is_dir() {
+            if let Some(drift) = walk_dir_diff(&lhs, &rhs) {
+                return Some(drift);
+            }
+        }
+    }
+    None
 }
 
 fn check_tlc_formal_file(file: &Path, rel_str: &str, content: &str, findings: &mut Vec<Finding>) {

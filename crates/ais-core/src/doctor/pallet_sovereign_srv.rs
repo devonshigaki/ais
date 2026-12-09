@@ -2666,3 +2666,45 @@ pub(super) fn check_dtc_srv_059() -> DiagnosticTroubleCode {
         "One or more Wave-22 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_060() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let ups_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w23/ups.rs"),
+        "pub fn run_ups_metrics() -> bool { query_upsd_vars(\"apc\", \"localhost\").is_ok() }\n",
+        &srv_pallets,
+    );
+    let hw_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w23/hardware.rs"),
+        "fn check_systemd_daemons() { let _ = [\"sovereign-epoch-heartbeat\"]; }\n",
+        &srv_pallets,
+    );
+    let noswap_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w23/nut-noswap.conf"),
+        "[Service]\nMemorySwapMax=0\nMemoryHigh=32M\n",
+        &srv_pallets,
+    );
+    let gsd_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w23/ai_gsd.rs"),
+        "fn init_db() { let _ = \"CREATE TABLE IF NOT EXISTS gsd_units (id TEXT PRIMARY KEY)\"; }\n",
+        &srv_pallets,
+    );
+    let pass = [ups_bad, hw_bad, noswap_bad, gsd_bad]
+        .into_iter()
+        .all(|hits| {
+            hits.iter()
+                .any(|f| f.rule_code == "SRV-UPS-FD-ATTESTATION-AND-NOSWAP-001")
+        });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-060",
+        "[sovereign-srv] Wave-23 UPS USB-FD Attestation, NUT MemorySwapMax=0 Drop-In & AI-GSD Unit Allowlist Watchman",
+        "Asserts SRV-UPS-FD-ATTESTATION-AND-NOSWAP-001 across timers/ups.rs, verify/hardware.rs, nut-noswap.conf, and ai_gsd.rs",
+        pass,
+        "All Wave-23 SovereignSrv UPS/NUT/AI-GSD watchmen verified",
+        "One or more Wave-23 SovereignSrv watchmen blind",
+    )
+}

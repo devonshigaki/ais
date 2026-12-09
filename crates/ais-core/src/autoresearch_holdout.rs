@@ -907,6 +907,14 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
                 "K8S-SABLIER-LABEL-AND-NETPOL-EXPLICIT-PORTS-001"
             }
             "HOLD-V95-AI-GSD-TAUTOLOGY" => "AI-GSD-NO-TAUTOLOGICAL-DB-VERIFY-001",
+            "HOLD-V96-MCP-EXEC-BATCH" | "HOLD-V96-ADAPTERS-EXEC-BATCH" => {
+                "HRANA-NO-EXECUTE-BATCH-AND-TRIGGER-SAFE-DDL-002"
+            }
+            "HOLD-V96-GLOBAL-STATIC-CONN" | "HOLD-V96-BLIND-ALTER-KILT" => {
+                "NO-RUNTIME-HOTPATH-BLIND-ALTER-TABLE-002"
+            }
+            "HOLD-V96-UPS-NO-FD-CHECK" => "SRV-UPS-FD-ATTESTATION-AND-NOSWAP-001",
+            "HOLD-V96-AGENT-SABLIER-WAKE" => "AGENT-DETERMINISTIC-HASH-AND-SABLIER-QUIET-001",
             _ => "",
         };
         let _ = op;
@@ -1133,6 +1141,14 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
                 "K8S-SABLIER-LABEL-AND-NETPOL-EXPLICIT-PORTS-001"
             }
             "HOLD-V95-AI-GSD-TAUTOLOGY" => "AI-GSD-NO-TAUTOLOGICAL-DB-VERIFY-001",
+            "HOLD-V96-MCP-EXEC-BATCH" | "HOLD-V96-ADAPTERS-EXEC-BATCH" => {
+                "HRANA-NO-EXECUTE-BATCH-AND-TRIGGER-SAFE-DDL-002"
+            }
+            "HOLD-V96-GLOBAL-STATIC-CONN" | "HOLD-V96-BLIND-ALTER-KILT" => {
+                "NO-RUNTIME-HOTPATH-BLIND-ALTER-TABLE-002"
+            }
+            "HOLD-V96-UPS-NO-FD-CHECK" => "SRV-UPS-FD-ATTESTATION-AND-NOSWAP-001",
+            "HOLD-V96-AGENT-SABLIER-WAKE" => "AGENT-DETERMINISTIC-HASH-AND-SABLIER-QUIET-001",
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -5801,6 +5817,48 @@ fn holdout_cases_batch_33(
             "pub fn parse_explain_total_cost(raw: &str) { let _ = raw.contains(\"_gsd_probe_idx\"); }\n",
             srv_pallets.clone(),
             CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V96-MCP-EXEC-BATCH",
+            "apps/product/mcp/src/db/unseen_budget.rs",
+            "impl Db { pub async fn ensure_privacy_budget_schema(&self) -> anyhow::Result<()> { let c = self.hardened_conn().await?; c.execute_batch(\"CREATE TABLE t (id TEXT);\").await?; Ok(()) } }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V96-ADAPTERS-EXEC-BATCH",
+            "apps/product/adapters/src/db/unseen_outbox.rs",
+            "impl Repo { pub async fn ensure_schema(&self) -> anyhow::Result<()> { conn.execute_batch(\"CREATE TABLE outbox (id TEXT);\").await?; Ok(()) } }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V96-GLOBAL-STATIC-CONN",
+            "apps/product/app/src/services/unseen_settlement.rs",
+            "pub async fn ensure_settlement_tables(conn: &libsql::Connection) { static READY: OnceLock<bool> = OnceLock::new(); let _ = conn.execute(\"CREATE TABLE IF NOT EXISTS x (id TEXT)\", ()).await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V96-BLIND-ALTER-KILT",
+            "apps/product/adapters/src/db/unseen_kilt.rs",
+            "impl Repo { async fn ensure_user_id_column(&self) { let _ = conn.execute(\"ALTER TABLE kilt_dids ADD COLUMN user_id TEXT\", ()).await; } }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V96-UPS-NO-FD-CHECK",
+            "crates/shigaki-srv/src/timers/unseen_ups.rs",
+            "pub fn run_ups_metrics() -> bool { query_upsd_vars(\"apc\", \"localhost\").is_ok() }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V96-AGENT-SABLIER-WAKE",
+            "crates/agent-roles/src/unseen_sec_crm.rs",
+            "pub fn flush_staged_crm_activities() { let h = sha256_hex(link.payload_json.as_bytes()); store.mark_crm_activity_synced(&k, &id, &h, 1); }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
         ),
     ]
 }
