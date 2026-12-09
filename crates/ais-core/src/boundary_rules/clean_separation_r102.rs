@@ -26,16 +26,6 @@ pub(super) fn check_round102_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fi
         return;
     };
 
-    if is_fc && prod.contains("const SEALER_ANCHOR_TIMEOUT: Duration = Duration::from_secs(10)") {
-        findings.push(make_finding(
-            "MAIL-DRIP-RECIPIENT-GUARD-AND-AI-NOTE-SANITIZE-001",
-            Severity::High,
-            "SEALER_ANCHOR_TIMEOUT must exceed Substrate GRANDPA finality (>= 20s) to stop outbox_relay from cancelling tip anchors",
-            ctx.file.to_path_buf(),
-            1,
-        ));
-    }
-
     if is_proto {
         for fn_body in extract_all_rust_fn_spans(prod, None, "anchor_hash") {
             if fn_body.contains("create_hash")

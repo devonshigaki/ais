@@ -1378,3 +1378,139 @@ pub(crate) fn check_dtc_172_v102_protocol_parity_k8s_least_priv_proxy_wg_and_crm
         "One or more AIS v10.2 watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_173_v103_plaid_query_gdpr_sqld_dp_and_biostat_roundtrip(
+) -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let probes = [
+        probe_catches(
+            "unseen/plaid_tok103.rs",
+            "pub async fn resolve_access_token(query_token: Option<String>, user_id: &str, state: &AppState) { let _ = query_token.unwrap_or_default(); let _ = state.plaid_tokens.get_access_token(user_id); }\n",
+            &fc_pallets,
+            "PLAID-API-NO-QUERY-TOKEN-AND-NO-FAKE-FCRA-USER-001",
+        ),
+        probe_catches(
+            "unseen/plaid_fcra103.rs",
+            "pub async fn create_user_token(&self, id: &str) { let u = format!(\"{}/user/create\", base); let _ = serde_json::json!({\"consumer_report_user_identity\":{\"first_name\":\"Test\"}}); }\n",
+            &fc_pallets,
+            "PLAID-API-NO-QUERY-TOKEN-AND-NO-FAKE-FCRA-USER-001",
+        ),
+        probe_catches(
+            "unseen/sqld_del103.rs",
+            "pub async fn delete_database_named(&self, db_name: &str) { let u = format!(\"{}/organizations/{}/databases/{}\", self.api_base(), self.organization, db_name); }\n",
+            &fc_pallets,
+            "GDPR-SQLD-NAMESPACE-SHARE-DB-AND-DP-PSEUDONYM-001",
+        ),
+        probe_catches(
+            "unseen/dp_erase103.rs",
+            "pub async fn execute_gdpr_user_erasure(c: &Connection, u: &str) { let _ = \"DELETE FROM kilt_dids\"; }\n",
+            &fc_pallets,
+            "GDPR-SQLD-NAMESPACE-SHARE-DB-AND-DP-PSEUDONYM-001",
+        ),
+        probe_catches(
+            "unseen/pseudo103.rs",
+            "async fn persist_physio_if_present(c: &Connection, bundle: &GttSnapshotBundle) { if let Some(p) = bundle.physio.as_ref() { let _ = p; } }\n",
+            &fc_pallets,
+            "BIOSTAT-NO-PSEUDOREPLICATION-MASK-ROUNDTRIP-AND-SETTLED-LEDGER-001",
+        ),
+        probe_catches(
+            "unseen/pending103.rs",
+            "async fn insert_trust_ledger_entry(c: &Connection, txn: &PlaidTransaction) { let _ = txn.amount; }\n",
+            &fc_pallets,
+            "BIOSTAT-NO-PSEUDOREPLICATION-MASK-ROUNDTRIP-AND-SETTLED-LEDGER-001",
+        ),
+        [
+            "CLEAN-SEP-WORKSPACE-CLIPPY-AND-GITIGNORE-001",
+            "PLAID-API-NO-QUERY-TOKEN-AND-NO-FAKE-FCRA-USER-001",
+            "GDPR-SQLD-NAMESPACE-SHARE-DB-AND-DP-PSEUDONYM-001",
+            "BIOSTAT-NO-PSEUDOREPLICATION-MASK-ROUNDTRIP-AND-SETTLED-LEDGER-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    let pass = probes.into_iter().all(std::convert::identity);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-173",
+        "AIS v10.3 Plaid Query-Token/FCRA Gate, GDPR sqld Namespace/Share-DB/DP Pseudonym & Biostat Mask/Settled-Ledger Watchman",
+        "Asserts Round-103 path-blind Plaid query-token & FCRA gates, GDPR sqld namespace/token-rotation/share-DB/DP-pseudonym rules, and biostat no-pseudoreplication/mask-roundtrip/settled-ledger rules",
+        pass,
+        "AIS v10.3 Plaid query-token/FCRA, GDPR sqld/share-DB/DP-pseudonym & biostat roundtrip/settled-ledger watchmen verified",
+        "One or more AIS v10.3 watchmen failed",
+    )
+}
+
+pub(crate) fn check_dtc_174_v104_hrana_anchor_sqld_ledger_traefik_v3_and_endpointslice(
+) -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let probes = [
+        probe_catches(
+            "apps/product/api/src/services/unseen_sso104.rs",
+            "pub async fn consume_sso_link_nonce(c: &Connection) { let _ = c.execute_batch(\"CREATE TABLE t (id TEXT);\").await; }\n",
+            &fc_pallets,
+            "HRANA-NO-EXECUTE-BATCH-AND-TRIGGER-SAFE-DDL-001",
+        ),
+        probe_catches(
+            "unseen/mig104.rs",
+            "async fn apply_migration(&self) { for s in up_sql.split(';') {} }\n",
+            &fc_pallets,
+            "HRANA-NO-EXECUTE-BATCH-AND-TRIGGER-SAFE-DDL-001",
+        ),
+        probe_catches(
+            "unseen/hash104.rs",
+            "pub async fn create_hash(&self) { let tx = anchor_report_hash(id, h, rt); }\n",
+            &fc_pallets,
+            "ANCHOR-IDEMPOTENT-ALREADY-ANCHORED-AND-HTTP-SEMANTICS-001",
+        ),
+        probe_catches(
+            "unseen/rpc104.rs",
+            "async fn anchor_hash() -> impl IntoResponse { create_hash(); (StatusCode::OK, Json(json!({\"success\":false}))).into_response() }\n",
+            &fc_pallets,
+            "ANCHOR-IDEMPOTENT-ALREADY-ANCHORED-AND-HTTP-SEMANTICS-001",
+        ),
+        probe_catches(
+            "unseen/Cargo.toml",
+            "blockchain-client = { git = \"https://github.com/FreshCredit/fresh-protocol\", tag = \"v0.1.6\" }\n",
+            &fc_pallets,
+            "CLEAN-SEP-PROTOCOL-LOCK-AND-NO-BARE-BATCH-001",
+        ),
+        probe_catches(
+            "crates/shigaki-srv/src/ops/unseen_sqld104.rs",
+            "pub fn apply_sqld_migrations_to(repo_dir: &str) -> bool { let p = \"migrations/versioned\"; true }\n",
+            &srv_pallets,
+            "SQLD-MIGRATION-LEDGER-AND-IDEMPOTENT-ALTER-001",
+        ),
+        probe_catches(
+            "infra/k8s/dynamic-k8s.yml",
+            "http:\n  routers:\n    core-web-sse-https:\n      rule: \"Host(`app.freshcredit.com`) && HeadersRegexp(`Accept`, `(?i)text/event-stream`)\"\n",
+            &srv_pallets,
+            "TRAEFIK-V3-DIRECTORY-WATCH-HEADERREGEXP-SAN-AND-ENDPOINTSLICE-001",
+        ),
+        probe_catches(
+            "infra/k8s/06-blockchain.yaml",
+            "apiVersion: v1\nkind: Endpoints\nmetadata:\n  name: nomt-gcp-peer\n",
+            &srv_pallets,
+            "TRAEFIK-V3-DIRECTORY-WATCH-HEADERREGEXP-SAN-AND-ENDPOINTSLICE-001",
+        ),
+        [
+            "HRANA-NO-EXECUTE-BATCH-AND-TRIGGER-SAFE-DDL-001",
+            "ANCHOR-IDEMPOTENT-ALREADY-ANCHORED-AND-HTTP-SEMANTICS-001",
+            "SQLD-MIGRATION-LEDGER-AND-IDEMPOTENT-ALTER-001",
+            "TRAEFIK-V3-DIRECTORY-WATCH-HEADERREGEXP-SAN-AND-ENDPOINTSLICE-001",
+            "CLEAN-SEP-PROTOCOL-LOCK-AND-NO-BARE-BATCH-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    let pass = probes.into_iter().all(std::convert::identity);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-174",
+        "AIS v10.4 Hrana DDL/Trigger-Safe Split, Idempotent Anchoring, SQLd Migration Ledger, Traefik v3 Directory/HeaderRegexp & EndpointSlice Watchman",
+        "Asserts Round-104 Hrana single-statement/trigger-safe rules, idempotent create_hash/anchor_hash codes, SQLd schema_migrations ledger, and Traefik v3 / EndpointSlice invariants",
+        pass,
+        "AIS v10.4 Hrana, anchoring, SQLd ledger, Traefik v3 & EndpointSlice watchmen verified",
+        "One or more AIS v10.4 watchmen failed",
+    )
+}

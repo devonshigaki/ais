@@ -2513,3 +2513,51 @@ pub(super) fn check_dtc_srv_056() -> DiagnosticTroubleCode {
         "One or more Wave-20 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_057() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let sqld_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/r104/gcs_vault.rs"),
+        "pub fn apply_sqld_migrations_to() { let _ = \"migrations/versioned\"; }\nfn split_sql_statements(s: &str) -> Vec<String> { s.split(';').map(String::from).collect() }\n",
+        &srv_pallets,
+    );
+    let ing_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/08-ingress.yaml"),
+        "args:\n  - \"--providers.file.filename=/letsencrypt/dynamic-k8s.yml\"\n",
+        &srv_pallets,
+    );
+    let dyn_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/dynamic-k8s.yml"),
+        "http:\n  routers:\n    r:\n      rule: \"Host(`blockchain.freshcredit.com`) && HeadersRegexp(`Accept`, `x`)\"\n      tls:\n        domains:\n          - main: \"beta-blockchain.freshcredit.com\"\n",
+        &srv_pallets,
+    );
+    let ep_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/06-blockchain.yaml"),
+        "apiVersion: v1\nkind: Endpoints\nmetadata:\n  name: nomt-gcp-peer\n",
+        &srv_pallets,
+    );
+    let pass = sqld_bad
+        .iter()
+        .any(|f| f.rule_code == "SQLD-MIGRATION-LEDGER-AND-IDEMPOTENT-ALTER-001")
+        && ing_bad.iter().any(|f| {
+            f.rule_code == "TRAEFIK-V3-DIRECTORY-WATCH-HEADERREGEXP-SAN-AND-ENDPOINTSLICE-001"
+        })
+        && dyn_bad.iter().any(|f| {
+            f.rule_code == "TRAEFIK-V3-DIRECTORY-WATCH-HEADERREGEXP-SAN-AND-ENDPOINTSLICE-001"
+        })
+        && ep_bad.iter().any(|f| {
+            f.rule_code == "TRAEFIK-V3-DIRECTORY-WATCH-HEADERREGEXP-SAN-AND-ENDPOINTSLICE-001"
+        });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-057",
+        "[sovereign-srv] Round-104 SQLd Ledger/Trigger-Safe Split, Traefik v3 Directory/HeaderRegexp/SAN & EndpointSlice Watchman",
+        "Asserts SQLD-MIGRATION-LEDGER-AND-IDEMPOTENT-ALTER-001 and TRAEFIK-V3-DIRECTORY-WATCH-HEADERREGEXP-SAN-AND-ENDPOINTSLICE-001",
+        pass,
+        "All Round-104 SovereignSrv SQLd/Traefik/EndpointSlice watchmen verified",
+        "One or more Round-104 SovereignSrv watchmen blind",
+    )
+}
