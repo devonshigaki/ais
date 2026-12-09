@@ -1,29 +1,18 @@
-use super::{extract_all_rust_fn_spans, make_finding, RoundScanCtx};
+use super::{extract_all_rust_fn_spans, make_finding};
 use crate::findings::{Finding, Severity};
-use crate::pallets::PalletKind;
 use std::path::Path;
 
 fn compact_ws(s: &str) -> String {
     s.chars().filter(|c| !c.is_whitespace()).collect()
 }
 
-pub(super) fn check_round97_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
-    if !ctx.pallets.contains(&PalletKind::FreshCredit)
-        || ctx.norm.contains("crates/ais-core/")
-        || ctx.norm.contains("crates/autoresearch-harness/")
-        || ctx.norm.contains("xtask/")
-    {
-        return;
-    }
-    let Some(prod) = ctx.rust_prod.as_deref() else {
-        return;
-    };
-    check_plaid_remove_r97(ctx.file, prod, findings);
-    check_gdpr_shred_r97(ctx.file, prod, findings);
-    check_sync_honesty_r97(ctx.file, prod, findings);
-    check_stateless_estimator_r97(ctx.file, prod, findings);
-    check_biostat_utc_r97(ctx.file, prod, findings);
-    check_biostat_bessel_r97(ctx.file, prod, findings);
+pub(super) fn check_round97_rules(file: &Path, prod: &str, findings: &mut Vec<Finding>) {
+    check_plaid_remove_r97(file, prod, findings);
+    check_gdpr_shred_r97(file, prod, findings);
+    check_sync_honesty_r97(file, prod, findings);
+    check_stateless_estimator_r97(file, prod, findings);
+    check_biostat_utc_r97(file, prod, findings);
+    check_biostat_bessel_r97(file, prod, findings);
 }
 
 fn check_plaid_remove_r97(file: &Path, prod: &str, findings: &mut Vec<Finding>) {

@@ -18,6 +18,10 @@ mod clean_separation_r106;
 mod clean_separation_r107;
 #[path = "clean_separation_r108.rs"]
 mod clean_separation_r108;
+#[path = "clean_separation_r109.rs"]
+mod clean_separation_r109;
+#[path = "clean_separation_r110.rs"]
+mod clean_separation_r110;
 #[path = "clean_separation_r13.rs"]
 mod clean_separation_r13;
 #[path = "clean_separation_r14.rs"]
@@ -457,8 +461,21 @@ pub(super) fn check_all(
         clean_separation_r93::check_round93_rules(&ctx, findings);
         clean_separation_r94::check_round94_rules(&ctx, findings);
         clean_separation_r95::check_round95_rules(&ctx, findings);
-        clean_separation_r96::check_round96_rules(&ctx, findings);
-        clean_separation_r97::check_round97_rules(&ctx, findings);
+        if ctx.pallets.contains(&PalletKind::FreshCredit)
+            && !ctx.norm.contains("crates/ais-core/")
+            && !ctx.norm.contains("crates/autoresearch-harness/")
+            && !ctx.norm.contains("xtask/")
+        {
+            clean_separation_r96::check_round96_rules(
+                ctx.file,
+                ctx.rust_prod.as_deref(),
+                ctx.js_prod.as_deref(),
+                findings,
+            );
+            if let Some(prod) = ctx.rust_prod.as_deref() {
+                clean_separation_r97::check_round97_rules(ctx.file, prod, findings);
+            }
+        }
         clean_separation_r97_srv::check_round97_srv_rules(&ctx, findings);
         clean_separation_r98::check_round98_rules(&ctx, findings);
         clean_separation_r99::check_round99_rules(&ctx, findings);
@@ -471,6 +488,8 @@ pub(super) fn check_all(
         clean_separation_r106::check_round106_rules(&ctx, findings);
         clean_separation_r107::check_round107_rules(&ctx, findings);
         clean_separation_r108::check_round108_rules(&ctx, findings);
+        clean_separation_r109::check_round109_rules(&ctx, findings);
+        clean_separation_r110::check_round110_rules(&ctx, findings);
         clean_separation_srv_w18::check_srv_w18_rules(&ctx, findings);
         clean_separation_srv_w19::check_srv_w19_rules(&ctx, findings);
         clean_separation_srv_w20::check_srv_w20_rules(&ctx, findings);

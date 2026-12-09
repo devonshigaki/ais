@@ -1,26 +1,23 @@
-use super::{extract_all_rust_fn_spans, make_finding, RoundScanCtx};
+use super::{extract_all_rust_fn_spans, make_finding};
 use crate::findings::{Finding, Severity};
-use crate::pallets::PalletKind;
 use std::path::Path;
 
 fn compact_ws(s: &str) -> String {
     s.chars().filter(|c| !c.is_whitespace()).collect()
 }
 
-pub(super) fn check_round96_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
-    if !ctx.pallets.contains(&PalletKind::FreshCredit)
-        || ctx.norm.contains("crates/ais-core/")
-        || ctx.norm.contains("crates/autoresearch-harness/")
-        || ctx.norm.contains("xtask/")
-    {
-        return;
-    }
-    if let Some(prod) = ctx.rust_prod.as_deref() {
-        check_oauth_fenced_cas_and_revoke_r94(ctx.file, prod, findings);
-        check_multi_tenant_delete_pushdown_r94(ctx.file, prod, findings);
-        check_domain_missingness_and_purge_r94(ctx.file, prod, findings);
-    } else if let Some(js_clean) = ctx.js_prod.as_deref() {
-        check_js_domain_schema_bijection_r94(ctx.file, js_clean, findings);
+pub(super) fn check_round96_rules(
+    file: &Path,
+    rust_prod: Option<&str>,
+    js_prod: Option<&str>,
+    findings: &mut Vec<Finding>,
+) {
+    if let Some(prod) = rust_prod {
+        check_oauth_fenced_cas_and_revoke_r94(file, prod, findings);
+        check_multi_tenant_delete_pushdown_r94(file, prod, findings);
+        check_domain_missingness_and_purge_r94(file, prod, findings);
+    } else if let Some(js_clean) = js_prod {
+        check_js_domain_schema_bijection_r94(file, js_clean, findings);
     }
 }
 

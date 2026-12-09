@@ -113,7 +113,7 @@ const R106_RULES: &[R106Rule] = &[
         rule_code: "BIOSTAT-PENDING-NAN-AND-ENTROPY-COHERENCE-001",
         severity: Severity::High,
         message: "sync_item_transactions_leased must forward page.modified alongside page.added into maybe_record_pilot_trust_ledger_conn",
-        when_any: &["maybe_record_pilot_trust_ledger_conn"],
+        when_any: &["maybe_record_pilot_trust_ledger_conn", "maybe_record_pilot_trust_ledger_with_service"],
         all_of: &["page.added"],
         any_of: &["chain(page.modified", "extend(page.modified"],
         none_of: &["maybe_record_pilot_trust_ledger_conn(&shared_conn,vault,user_id,&page.added,"],

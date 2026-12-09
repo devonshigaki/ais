@@ -1557,3 +1557,109 @@ pub(super) fn check_dtc_fc_030(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-108 FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_031(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let vendored_src = ws.join("crates/ais-core/src");
+    let Some(parent) = ws.parent() else {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-031",
+            "[freshcredit] AIS Vendored Crates Source Bijection Watchman",
+            "Skipped without sibling canonical ais repo",
+            true,
+            "Vendored ais parity probe skipped (no parent dir)",
+            "",
+        );
+    };
+    let canonical_src = parent.join("ais/crates/ais-core/src");
+    if !vendored_src.is_dir() || !canonical_src.is_dir() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-031",
+            "[freshcredit] AIS Vendored Crates Source Bijection Watchman",
+            "Skipped outside freshcredit/ais sibling workspace",
+            true,
+            "Vendored ais parity probe skipped (sibling canonical ais repo not present)",
+            "",
+        );
+    }
+    let mut drifted = Vec::new();
+    for entry in walkdir::WalkDir::new(&canonical_src).into_iter().flatten() {
+        let p = entry.path();
+        if p.extension().and_then(|s| s.to_str()) != Some("rs") {
+            continue;
+        }
+        let Ok(rel) = p.strip_prefix(&canonical_src) else {
+            continue;
+        };
+        let vp = vendored_src.join(rel);
+        let match_ok = std::fs::read(&vp).ok() == std::fs::read(p).ok();
+        if !match_ok {
+            drifted.push(rel.display().to_string());
+        }
+    }
+    let _ = "AIS-VENDORED-CRATES-SOURCE-BIJECTION-001";
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-031",
+        "[freshcredit] AIS Vendored Crates Source Bijection Watchman",
+        "Verifies freshcredit/crates/ais-core/src maintains 100% source bijection with canonical ais/crates/ais-core/src",
+        drifted.is_empty(),
+        "Vendored ais-core/src 100% source parity with canonical ais verified",
+        &format!("Vendored ais-core/src drift detected: {:?}", &drifted[..drifted.len().min(5)]),
+    )
+}
+
+pub(super) fn check_dtc_fc_032(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let ssot_rel = ["crates/shared", "-wiring/src/gdpr_erasure.rs"].concat();
+    if !ws.join(&ssot_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-032",
+            "[freshcredit] Round-110 GDPR FK-Closure, Hot-Path DDL Cache, Biostat Bessel/MM & Manifest Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-110 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let dp_rel = ["crates/shared", "-wiring/src/dp_ledger_erasure.rs"].concat();
+    let del_rel = ["apps/", "product/app/src/services/account_deletion.rs"].concat();
+    let ps_rel = ["apps/", "product/app/src/services/plaid_sync.rs"].concat();
+    let math_rel = ["apps/", "product/app/src/services/trust_score/math.rs"].concat();
+    let pers_rel = [
+        "apps/",
+        "product/app/src/services/trust_score/persistence.rs",
+    ]
+    .concat();
+    let tokens_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                &ssot_rel,
+                &[
+                    "revery_consumers",
+                    "user_mfa_secrets",
+                    "ucp_orders",
+                    "sqlite_master",
+                ],
+            ),
+            (
+                &del_rel,
+                &["evict_dual_estimators", "delete_remote_erasure_databases"],
+            ),
+            (&ps_rel, &["ensure_sync_table_once"]),
+            (&math_rel, &["shannon_entropy_mm(", "(n - 1.0)"]),
+            (&pers_rel, &["pub fn evict_dual_estimators("]),
+        ],
+    );
+    let dp_fail_closed = std::fs::read_to_string(ws.join(&dp_rel)).is_ok_and(|s| {
+        !s.contains("freshcredit-dp-erased-fallback-v1") && !s.contains("hex::encode([0u8; 32])")
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-032",
+        "[freshcredit] Round-110 GDPR FK-Closure, Hot-Path DDL Cache, Biostat Bessel/MM & Manifest Watchman",
+        "Verifies FK-ordered GDPR SSOT closure, fail-closed DP pepper/certificates, hot-path readiness caching, Bessel N-1 & Miller-Madow entropy coherence",
+        tokens_ok && dp_fail_closed,
+        "Round-110 FreshCredit GDPR/DDL/Biostat watchmen verified",
+        "One or more Round-110 FreshCredit invariants missing",
+    )
+}

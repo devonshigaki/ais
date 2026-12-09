@@ -1771,3 +1771,121 @@ pub fn check_dtc_178_v108_fn_agnostic_alter_tx_nonconst_sablier_and_nut_pollonly
         "One or more AIS v10.8 watchmen failed",
     )
 }
+
+pub fn check_dtc_179_v109_cross_pallet_alter_crm_recovery_imap_and_lockfile_serde(
+) -> DiagnosticTroubleCode {
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let core_pallets = BTreeSet::from([PalletKind::Core]);
+    let probes = [
+        probe_catches(
+            "crates/shigaki-srv/src/unseen109_gsd.rs",
+            "fn init_db() { let _ = sqlite_exec(\"ALTER TABLE doc_vectors ADD COLUMN vec_blob BLOB;\"); }\n",
+            &srv_pallets,
+            "SQLITE-NO-UNGUARDED-ALTER-TABLE-ALL-PALLETS-001",
+        ),
+        probe_catches(
+            "crates/agent-core/src/unseen109_outbox.rs",
+            "fn open_db(conn: &Connection) { let _ = conn.execute(\"ALTER TABLE bandit_decisions ADD COLUMN entity TEXT\", []); }\n",
+            &ag_pallets,
+            "SQLITE-NO-UNGUARDED-ALTER-TABLE-ALL-PALLETS-001",
+        ),
+        probe_catches(
+            "crates/agent-roles/src/unseen109_crm.rs",
+            "async fn flush_staged_crm_activities() { if is_patch && resp.status().as_u16() == 404 { let _ = store.clear_crm_activity_record_id(&k, 1); } }\n",
+            &ag_pallets,
+            "AGENT-CRM-PATCH-STALE-ID-AND-LINKED-CLEANUP-001",
+        ),
+        probe_catches(
+            "crates/agent-roles/src/unseen109_mail.rs",
+            "pub fn is_unthreaded_fake_reply_to_role(msg: &ImapHeaderMessage, d: &str) -> bool { is_unthreaded_external_fake_reply(msg, d, &HashSet::new()) }\n",
+            &ag_pallets,
+            "AGENT-IMAP-RFC3501-ANSWERED-UNDELETED-AND-ROLE-SCOPE-001",
+        ),
+        probe_catches(
+            "Cargo.lock",
+            "[[package]]\nname = \"serde_json\"\nversion = \"1.0.154\"\n",
+            &core_pallets,
+            "CARGO-LOCK-MIN-SAFE-SERDE-AND-SBOM-SIBLING-BIJECTION-001",
+        ),
+        [
+            "SQLITE-NO-UNGUARDED-ALTER-TABLE-ALL-PALLETS-001",
+            "AGENT-CRM-PATCH-STALE-ID-AND-LINKED-CLEANUP-001",
+            "AGENT-IMAP-RFC3501-ANSWERED-UNDELETED-AND-ROLE-SCOPE-001",
+            "CARGO-LOCK-MIN-SAFE-SERDE-AND-SBOM-SIBLING-BIJECTION-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    let pass = probes.into_iter().all(std::convert::identity);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-179",
+        "AIS v10.9 Cross-Pallet ALTER Guard, CRM 400/Cleanup Recovery, RFC3501 IMAP Flags & Safe serde_json Watchman",
+        "Asserts Round-109 cross-pallet SQLite ALTER guard, CRM PATCH 400/protected-ID recovery, IMAP RFC3501 \\Answered/UNDELETED/role-scoping, and serde_json >= 1.0.157 lockfile floor",
+        pass,
+        "AIS v10.9 cross-pallet ALTER, CRM recovery, RFC3501 IMAP & serde_json watchmen verified",
+        "One or more AIS v10.9 watchmen failed",
+    )
+}
+
+pub fn check_dtc_180_v110_gdpr_fk_failclosed_hotpath_ddl_biostat_bessel_and_manifest(
+) -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let probes = [
+        probe_catches(
+            "crates/shared-wiring/src/unseen110_dp.rs",
+            "pub fn alias_pseudonym(id: &str) -> String { let p = resolve_identity_pepper().unwrap_or_else(|_| \"fallback\".to_string()); p }\n",
+            &fc_pallets,
+            "GDPR-FK-SAFE-SSOT-AND-FAIL-CLOSED-001",
+        ),
+        probe_catches(
+            "crates/shared-wiring/src/unseen110_ssot.rs",
+            "pub const SHARED_USER_ERASE_SQL: &[&str] = &[\"DELETE FROM user_profile WHERE id = ?1\"]; pub async fn purge() { let _ = \"Optional SSOT GDPR table purge skipped\"; }\n",
+            &fc_pallets,
+            "GDPR-FK-SAFE-SSOT-AND-FAIL-CLOSED-001",
+        ),
+        probe_catches(
+            "apps/product/app/src/services/unseen110_del.rs",
+            "pub async fn delete_renamed(s: &AppState) { execute_gdpr_user_erasure(&c, u, t, None).await; let _ = purge_user_staging_data(u, 1).await; }\n",
+            &fc_pallets,
+            "GDPR-FK-SAFE-SSOT-AND-FAIL-CLOSED-001",
+        ),
+        probe_catches(
+            "apps/product/app/src/services/unseen110_sync.rs",
+            "async fn sync_renamed(state: &AppState) { let c = state.user_db_service.connect_shared_hardened().await?; ensure_sync_table(&c).await?; }\n",
+            &fc_pallets,
+            "HOTPATH-UNCACHED-DDL-001",
+        ),
+        probe_catches(
+            "apps/product/app/src/services/trust_score/unseen110_math.rs",
+            "pub fn norm_renamed(val: f64, population: &[f64]) -> f64 { let mean = population.iter().sum::<f64>() / population.len() as f64; let v = population.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / population.len() as f64; (val - mean) / v.sqrt() }\n",
+            &fc_pallets,
+            "BIOSTAT-DIMENSIONAL-BESSEL-AND-MM-ENTROPY-001",
+        ),
+        probe_catches(
+            "crates/ais-core/Cargo.toml",
+            "[package]\ndescription = \"FreshCredit AIS\"\n[dependencies]\nchrono = { workspace = true }\n",
+            &fc_pallets,
+            "CLEAN-SEP-CARGO-MANIFEST-AND-TEST-ISOLATION-001",
+        ),
+        [
+            "GDPR-FK-SAFE-SSOT-AND-FAIL-CLOSED-001",
+            "HOTPATH-UNCACHED-DDL-001",
+            "BIOSTAT-DIMENSIONAL-BESSEL-AND-MM-ENTROPY-001",
+            "CLEAN-SEP-CARGO-MANIFEST-AND-TEST-ISOLATION-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    let pass = probes.into_iter().all(std::convert::identity);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-180",
+        "AIS v11.0 GDPR FK-Safe Fail-Closed, Hot-Path Cached DDL, Biostat Bessel/MM & Manifest Parity Watchman",
+        "Asserts Round-110 GDPR FK-safe SSOT closure, fail-closed pepper/certificate ordering, hot-path DDL caching, Bessel (N-1) / Miller-Madow entropy coherence, and foundation Cargo.toml parity",
+        pass,
+        "AIS v11.0 GDPR/DDL/Biostat/Manifest watchmen verified",
+        "One or more AIS v11.0 watchmen failed",
+    )
+}

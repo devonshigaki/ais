@@ -263,5 +263,66 @@ fn check_sbom_lockfile_parity(
             file.to_path_buf(),
             1,
         ));
+        return;
+    }
+    if let Some(ws_root) = lock_path.parent().and_then(Path::parent) {
+        for sib in ["ais", "freshcredit", "freshprotocol", "shigaki-srv"] {
+            let sib_lock = ws_root.join(sib).join("Cargo.lock");
+            if !sib_lock.is_file() {
+                continue;
+            }
+            let Ok(sib_txt) = std::fs::read_to_string(&sib_lock) else {
+                continue;
+            };
+            let sib_sbom: std::collections::HashSet<(String, String)> = arr
+                .iter()
+                .filter(|item| {
+                    item["ecosystem"].as_str() == Some("crates.io")
+                        && item["repos"]
+                            .as_array()
+                            .is_some_and(|rs| rs.iter().any(|r| r.as_str() == Some(sib)))
+                })
+                .filter_map(|item| {
+                    Some((
+                        item["name"].as_str()?.to_string(),
+                        item["version"].as_str()?.to_string(),
+                    ))
+                })
+                .collect();
+            if sib_sbom.is_empty() {
+                continue;
+            }
+            let mut sib_actual = std::collections::HashSet::new();
+            for blk in sib_txt.split("[[package]]").skip(1) {
+                if !blk.contains("crates.io-index") {
+                    continue;
+                }
+                let mut n = None;
+                let mut v = None;
+                for l in blk.lines() {
+                    let t = l.trim();
+                    if let Some(r) = t.strip_prefix("name = \"") {
+                        n = r.strip_suffix('"').map(str::to_string);
+                    } else if let Some(r) = t.strip_prefix("version = \"") {
+                        v = r.strip_suffix('"').map(str::to_string);
+                    }
+                }
+                if let (Some(name), Some(ver)) = (n, v) {
+                    sib_actual.insert((name, ver));
+                }
+            }
+            let m = sib_actual.difference(&sib_sbom).count();
+            let s = sib_sbom.difference(&sib_actual).count();
+            if m > 0 || s > 0 {
+                findings.push(make_finding(
+                    "SBOM-CARGO-LOCK-PARITY-001",
+                    Severity::High,
+                    format!("agents/data/dependency_sbom.json sibling drift for {sib}: missing={m}, stale={s}"),
+                    file.to_path_buf(),
+                    1,
+                ));
+                return;
+            }
+        }
     }
 }

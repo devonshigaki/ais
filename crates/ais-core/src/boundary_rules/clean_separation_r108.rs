@@ -67,7 +67,7 @@ fn iter_all_rust_fn_names(prod: &str) -> Vec<&str> {
     names
 }
 
-fn has_per_stmt_nonconst_add_column(prod: &str) -> bool {
+pub(super) fn has_per_stmt_nonconst_add_column(prod: &str) -> bool {
     let mut pos = 0usize;
     while let Some(rel) = prod[pos..].find("ALTER TABLE ") {
         let abs = pos + rel;

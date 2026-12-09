@@ -4689,6 +4689,66 @@ fn collect_ent_probes_batch_6(
             ),
             "PROM-COMMON-VALIDATOR-WIRED-001",
         ),
+        (
+            "EVADE-R109-SRV-BLIND-ALTER",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r109/ai_gsd.rs"),
+                "fn renamed_init_db() { let _ = sqlite_exec(\"ALTER TABLE doc_vectors ADD COLUMN vec_blob BLOB;\"); }\n",
+                srv_pallets,
+            ),
+            "SQLITE-NO-UNGUARDED-ALTER-TABLE-ALL-PALLETS-001",
+        ),
+        (
+            "EVADE-R109-AGENT-BLIND-ALTER",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r109/outbox.rs"),
+                "fn open_cell(conn: &Connection) { let _ = conn.execute(\"ALTER TABLE bandit_decisions ADD COLUMN entity TEXT\", []); }\n",
+                core_pallets,
+            ),
+            "SQLITE-NO-UNGUARDED-ALTER-TABLE-ALL-PALLETS-001",
+        ),
+        (
+            "EVADE-R109-CRM-CLEANUP-UNPROTECTED",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r109/crm_hygiene.rs"),
+                "async fn reconcile_crm_self_cleanup() { let _ = cleanup_crm_tasks_and_reports_with_cap(); }\n",
+                core_pallets,
+            ),
+            "AGENT-CRM-PATCH-STALE-ID-AND-LINKED-CLEANUP-001",
+        ),
+        (
+            "EVADE-R109-CRM-PATCH-400-GAP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r109/secretary_crm.rs"),
+                "async fn flush_staged_crm_activities() { if is_patch && resp.status().as_u16() == 404 { let _ = store.clear_crm_activity_record_id(&k, 1); } }\n",
+                core_pallets,
+            ),
+            "AGENT-CRM-PATCH-STALE-ID-AND-LINKED-CLEANUP-001",
+        ),
+        (
+            "EVADE-R109-IMAP-ROLE-SHORTCIRCUIT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r109/mail_audit.rs"),
+                "pub fn is_unthreaded_fake_reply_to_role(msg: &ImapHeaderMessage, d: &str) -> bool { is_unthreaded_external_fake_reply(msg, d, &HashSet::new()) }\n",
+                core_pallets,
+            ),
+            "AGENT-IMAP-RFC3501-ANSWERED-UNDELETED-AND-ROLE-SCOPE-001",
+        ),
+        (
+            "EVADE-R109-LOCKFILE-SERDE-JSON-154",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r109/Cargo.lock"),
+                "[[package]]\nname = \"serde_json\"\nversion = \"1.0.154\"\n",
+                core_pallets,
+            ),
+            "CARGO-LOCK-MIN-SAFE-SERDE-AND-SBOM-SIBLING-BIJECTION-001",
+        ),
     ]);
 }
 
@@ -10327,6 +10387,113 @@ mod tests {
             assert!(
                 hits.iter().any(|f| f.rule_code == expected_rule),
                 "Live shigaki-srv w25 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_freshcredit_subtractive_autoresearch_power_r110() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let fc_root = dev_root.join("freshcredit");
+        let dp_rel = ["crates/shared", "-wiring/src/dp_ledger_erasure.rs"].concat();
+        if !fc_root.join(&dp_rel).is_file() {
+            return;
+        }
+        let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+        let ssot_rel = ["crates/shared", "-wiring/src/gdpr_erasure.rs"].concat();
+        let sweep_rel = "crates/db/libsql/staging/src/staging/sweep.rs";
+        let del_rel = ["apps/", "product/app/src/services/account_deletion.rs"].concat();
+        let ps_rel = ["apps/", "product/app/src/services/plaid_sync.rs"].concat();
+        let math_rel = ["apps/", "product/app/src/services/trust_score/math.rs"].concat();
+        let pers_rel = [
+            "apps/",
+            "product/app/src/services/trust_score/persistence.rs",
+        ]
+        .concat();
+        let live_cases = [
+            (
+                dp_rel.as_str(),
+                "resolve_identity_pepper()\n        .map_err(|e| DpLedgerError::Storage(format!(\"DP erasure pepper unavailable: {e}\")))?",
+                "resolve_identity_pepper().unwrap_or_else(|_| \"fallback\".to_string())",
+                "GDPR-FK-SAFE-SSOT-AND-FAIL-CLOSED-001",
+            ),
+            (
+                ssot_rel.as_str(),
+                "let existing = query_existing_shared_tables(conn).await?;",
+                "let _ = \"Optional SSOT GDPR table purge skipped\";",
+                "GDPR-FK-SAFE-SSOT-AND-FAIL-CLOSED-001",
+            ),
+            (
+                sweep_rel,
+                "if let Some(msg) = first_err {",
+                "if false { let _ = first_err;",
+                "GDPR-FK-SAFE-SSOT-AND-FAIL-CLOSED-001",
+            ),
+            (
+                del_rel.as_str(),
+                "crate::services::trust_score::evict_dual_estimators(user_id);",
+                "// skipped cache eviction",
+                "GDPR-FK-SAFE-SSOT-AND-FAIL-CLOSED-001",
+            ),
+            (
+                ps_rel.as_str(),
+                "ensure_sync_table_once(state, &shared_conn).await?;",
+                "ensure_sync_table(&shared_conn).await?;",
+                "HOTPATH-UNCACHED-DDL-001",
+            ),
+            (
+                math_rel.as_str(),
+                "let variance = population.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n - 1.0);",
+                "let variance = population.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / population.len() as f64;",
+                "BIOSTAT-DIMENSIONAL-BESSEL-AND-MM-ENTROPY-001",
+            ),
+            (
+                pers_rel.as_str(),
+                "_ => &[],",
+                "_ => entropy_history,",
+                "BIOSTAT-DIMENSIONAL-BESSEL-AND-MM-ENTROPY-001",
+            ),
+            (
+                "crates/ais-core/Cargo.toml",
+                "description = \"Autonomous Iteration System",
+                "description = \"FreshCredit Autonomous Iteration System",
+                "CLEAN-SEP-CARGO-MANIFEST-AND-TEST-ISOLATION-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(fc_root.join(rel)).expect("read live freshcredit file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &fc_root,
+                Path::new(rel),
+                &live_src,
+                &fc_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            assert_ne!(
+                sabotaged, live_src,
+                "Live freshcredit r110 subtractive needle failed to match {rel}"
+            );
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &fc_root,
+                Path::new(rel),
+                &sabotaged,
+                &fc_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live freshcredit r110 subtractive mutation missed {expected_rule} on {rel}"
             );
         }
     }
