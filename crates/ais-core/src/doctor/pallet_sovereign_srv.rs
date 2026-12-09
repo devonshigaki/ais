@@ -2561,3 +2561,51 @@ pub(super) fn check_dtc_srv_057() -> DiagnosticTroubleCode {
         "One or more Round-104 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_058() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let quota_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w21/00-namespace.yaml"),
+        "apiVersion: v1\nkind: ResourceQuota\nmetadata:\n  name: entity-quota\n  namespace: freshcredit-xyz\nspec:\n  hard:\n    limits.cpu: \"12\"\n    limits.memory: 10Gi\n",
+        &srv_pallets,
+    );
+    let ssh_cel_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w21/00-admission-policies.yaml"),
+        "apiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: sovereign-netpol-union-policy\nspec:\n  validations:\n    - expression: \"request.operation != 'DELETE' || !(oldObject.metadata.name in ['protect-vault'])\"\n",
+        &srv_pallets,
+    );
+    let trunc_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w21/flipper.rs"),
+        "fn lock() { let tmp = \"/etc/x.tmp\"; let _ = OpenOptions::new().write(true).truncate(true).open(tmp); }\n",
+        &srv_pallets,
+    );
+    let gsd_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w21/ai_gsd.rs"),
+        "fn export_ai_prom_and_state() { let _ = \"shigaki_ai_findings_total\"; let _ = sqlite_exec(\"SELECT count(*) FROM admin_findings;\"); }\n",
+        &srv_pallets,
+    );
+    let pass = quota_bad
+        .iter()
+        .any(|f| f.rule_code == "K8S-QUOTA-SURGE-HEADROOM-AND-SABLIER-FENCE-PARITY-001")
+        && ssh_cel_bad
+            .iter()
+            .any(|f| f.rule_code == "K8S-VAP-HOST-SSH-CNI-CONFINEMENT-001")
+        && trunc_bad
+            .iter()
+            .any(|f| f.rule_code == "FS-SINGLE-ATOMIC-WRITE-NO-TRUNCATE-TMP-001")
+        && gsd_bad
+            .iter()
+            .any(|f| f.rule_code == "AI-GSD-VERIFIED-METRIC-HONESTY-AND-NOVEL-GATE-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-058",
+        "[sovereign-srv] Wave-21 Quota Surge Headroom, Host-SSH CNI CEL, Atomic-Only Writes & AI-GSD Metric Honesty Watchman",
+        "Asserts K8S-QUOTA-SURGE-HEADROOM-AND-SABLIER-FENCE-PARITY-001, K8S-VAP-HOST-SSH-CNI-CONFINEMENT-001, FS-SINGLE-ATOMIC-WRITE-NO-TRUNCATE-TMP-001 & AI-GSD-VERIFIED-METRIC-HONESTY-AND-NOVEL-GATE-001",
+        pass,
+        "All Wave-21 SovereignSrv quota/ssh-cel/atomic/ai-gsd watchmen verified",
+        "One or more Wave-21 SovereignSrv watchmen blind",
+    )
+}

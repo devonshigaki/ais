@@ -582,7 +582,7 @@ pub fn check_workspace_layout_boundaries(
 
 fn check_toolchain_parity_and_split_brain(
     root: &Path,
-    _pallets: &BTreeSet<PalletKind>,
+    pallets: &BTreeSet<PalletKind>,
     findings: &mut Vec<Finding>,
 ) {
     let root_cargo = root.join("Cargo.toml");
@@ -712,6 +712,32 @@ fn check_toolchain_parity_and_split_brain(
                     ));
                 }
             }
+        }
+        if root.join("crates/nomt-wasm").exists()
+            && !root.join("crates/nomt-wasm/Cargo.toml").is_file()
+        {
+            findings.push(make_finding(
+                "CLEAN-SEP-WORKSPACE-CLIPPY-AND-GITIGNORE-001",
+                Severity::Low,
+                "Empty orphan directory crates/nomt-wasm must be removed (nomt-wasm lives in freshprotocol)",
+                root.join("crates/nomt-wasm"),
+                1,
+            ));
+        }
+        let vendored_ais_clean_sep =
+            root.join("crates/ais-core/src/boundary_rules/clean_separation.rs");
+        if pallets.contains(&PalletKind::FreshCredit)
+            && vendored_ais_clean_sep.is_file()
+            && fs::read_to_string(&vendored_ais_clean_sep)
+                .is_ok_and(|s| !s.contains("clean_separation_r105"))
+        {
+            findings.push(make_finding(
+                "AIS-FOUNDATION-SRC-BIJECTION-001",
+                Severity::High,
+                "Vendored crates/ais-core must stay in 100% source bijection with canonical ais (missing clean_separation_r105; run scripts/sync-foundations.sh)",
+                vendored_ais_clean_sep,
+                1,
+            ));
         }
         if let Some(parent) = root.parent() {
             let auth_dir = parent.join("_archive/socialmedia-agent/auth");

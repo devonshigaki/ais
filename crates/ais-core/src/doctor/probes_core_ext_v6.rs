@@ -1514,3 +1514,58 @@ pub(crate) fn check_dtc_174_v104_hrana_anchor_sqld_ledger_traefik_v3_and_endpoin
         "One or more AIS v10.4 watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_175_v105_hrana_error_classifier_hotpath_alter_and_yanked_serde(
+) -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let probes = [
+        probe_catches(
+            "unseen/pool105.rs",
+            "pub fn is_hrana_baton_error_msg(msg: &str) -> bool { let lower = msg.to_ascii_lowercase(); lower.contains(\"hrana\") }\n",
+            &fc_pallets,
+            "HRANA-ERROR-CLASSIFIER-NO-SQLITE-FALSE-POSITIVE-001",
+        ),
+        probe_catches(
+            "unseen/conn105.rs",
+            "async fn handle_if_hrana_baton_error(&self, conn: &mut ExecutorConnection) { if let Some(p) = self.pool() { p.clear_idle().await; } }\n",
+            &fc_pallets,
+            "HRANA-ERROR-CLASSIFIER-NO-SQLITE-FALSE-POSITIVE-001",
+        ),
+        probe_catches(
+            "unseen/reconn105.rs",
+            "async fn reconnect(&self) { let _ = self.last_used_ms; let _ = fresh.execute_batch(\"PRAGMA busy_timeout = 5000;\").await; }\n",
+            &fc_pallets,
+            "HRANA-ERROR-CLASSIFIER-NO-SQLITE-FALSE-POSITIVE-001",
+        ),
+        probe_catches(
+            "apps/product/adapters/src/db/report_repo/unseen105.rs",
+            "async fn run_migrations(&self) { let _ = \"ALTER TABLE generated_reports ADD COLUMN x TEXT\"; }\n",
+            &fc_pallets,
+            "NO-RUNTIME-HOTPATH-BLIND-ALTER-TABLE-001",
+        ),
+        probe_catches(
+            "Cargo.lock",
+            "[[package]]\nname = \"serde_core\"\nversion = \"1.0.229\"\n",
+            &fc_pallets,
+            "CARGO-LOCK-NO-YANKED-SERDE-229-001",
+        ),
+        [
+            "HRANA-ERROR-CLASSIFIER-NO-SQLITE-FALSE-POSITIVE-001",
+            "NO-RUNTIME-HOTPATH-BLIND-ALTER-TABLE-001",
+            "AIS-FOUNDATION-SRC-BIJECTION-001",
+            "CARGO-LOCK-NO-YANKED-SERDE-229-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    let pass = probes.into_iter().all(std::convert::identity);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-175",
+        "AIS v10.5 Hrana StreamError Classifier, Hot-Path Blind ALTER Guard, AIS Bijection & Yanked Serde Watchman",
+        "Asserts Round-105 Hrana StreamError exclusion, zero pool.clear_idle(), single-stmt reconnect PRAGMA, runtime hot-path pragma_table_info guard, and zero yanked serde 1.0.229",
+        pass,
+        "AIS v10.5 Hrana classifier, hot-path ALTER guard, AIS bijection & yanked serde watchmen verified",
+        "One or more AIS v10.5 watchmen failed",
+    )
+}

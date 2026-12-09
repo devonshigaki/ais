@@ -288,6 +288,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext_v6::check_dtc_172_v102_protocol_parity_k8s_least_priv_proxy_wg_and_crm_404(),
         probes_core_ext_v6::check_dtc_173_v103_plaid_query_gdpr_sqld_dp_and_biostat_roundtrip(),
         probes_core_ext_v6::check_dtc_174_v104_hrana_anchor_sqld_ledger_traefik_v3_and_endpointslice(),
+        probes_core_ext_v6::check_dtc_175_v105_hrana_error_classifier_hotpath_alter_and_yanked_serde(),
     ] {
         report.record(dtc);
     }
@@ -351,6 +352,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_sovereign_srv::check_dtc_srv_055(),
             pallet_sovereign_srv::check_dtc_srv_056(),
             pallet_sovereign_srv::check_dtc_srv_057(),
+            pallet_sovereign_srv::check_dtc_srv_058(),
         ] {
             report.record(dtc);
         }
@@ -458,6 +460,6 @@ mod tests {
             report.dtcs
         );
         assert_eq!(report.passed_tests, report.total_tests);
-        assert!(report.total_tests >= 180);
+        assert!(report.total_tests >= 181);
     }
 }

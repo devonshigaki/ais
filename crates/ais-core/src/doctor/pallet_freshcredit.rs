@@ -1305,3 +1305,86 @@ pub(super) fn check_dtc_fc_026(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-99 FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_027(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let plaid_api_rel = ["apps/", "product/api/src/routes/plaid/helpers.rs"].concat();
+    if !ws.join(&plaid_api_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-027",
+            "[freshcredit] Plaid Query-Token/FCRA Gate, GDPR sqld/Share-DB/DP-Pseudonym & Biostat Mask/Settled-Ledger Watchman",
+            "Verifies Round-103 Plaid query-token removal & FCRA gate, GDPR sqld namespace/token-rotation/share-DB/DP-pseudonym & DELETE /v1/account, and biostat no-pseudoreplication/mask-roundtrip/settled-ledger",
+            true,
+            "Round-103 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "Round-103 FreshCredit invariant missing",
+        );
+    }
+    let plaid_items_rel = ["crates/", "adapters/plaid/src/core/items.rs"].concat();
+    let turso_rel = ["apps/", "product/app/src/services/turso_platform.rs"].concat();
+    let udb_rel = ["apps/", "product/app/src/services/user_database.rs"].concat();
+    let del_rel = ["apps/", "product/app/src/services/account_deletion.rs"].concat();
+    let api_acc_rel = ["apps/", "product/api/src/services/user_vault.rs"].concat();
+    let snap_rel = [
+        "apps/",
+        "product/app/src/services/report_persistence/snapshot.rs",
+    ]
+    .concat();
+    let ts_rel = [
+        "apps/",
+        "product/app/src/services/trust_score/persistence.rs",
+    ]
+    .concat();
+    let ps_rel = ["apps/", "product/app/src/services/plaid_sync.rs"].concat();
+    let tl_rel = [
+        "apps/",
+        "product/app/src/services/plaid_sync/trust_ledger.rs",
+    ]
+    .concat();
+    let checks_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (&plaid_api_rel, &["resolve_plaid_user_token"]),
+            (&plaid_items_rel, &["self.environment != \"sandbox\""]),
+            (
+                &turso_rel,
+                &["/v1/namespaces/", "invalidate_database_tokens"],
+            ),
+            (&udb_rel, &["connection_factory.invalidate("]),
+            (
+                &del_rel,
+                &[
+                    "collect_user_share_db_names",
+                    "pseudonymize_erased_subject_dp_ledgers",
+                    "kilt_dids",
+                ],
+            ),
+            (
+                &api_acc_rel,
+                &["execute_api_gdpr_erasure", "shred_user_vault_key"],
+            ),
+            (&snap_rel, &["physio_is_fresh"]),
+            (
+                &ts_rel,
+                &[
+                    "observed_mask",
+                    "psi_trust_lower",
+                    "observed_intersection_delta_and_divergence",
+                ],
+            ),
+            (&ps_rel, &["pending_transaction_id"]),
+            (&tl_rel, &["txn.pending", "reconcile_trust_ledger_removals"]),
+        ],
+    );
+    let clean_repo_hygiene = !ws.join("crates/nomt-wasm").exists()
+        && std::fs::read_to_string(ws.join(".githooks/pre-commit"))
+            .is_ok_and(|s| s.contains("cargo clippy") && s.contains("-D warnings"));
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-027",
+        "[freshcredit] Plaid Query-Token/FCRA Gate, GDPR sqld/Share-DB/DP-Pseudonym & Biostat Mask/Settled-Ledger Watchman",
+        "Verifies Round-103 Plaid query-token removal & FCRA gate, GDPR sqld namespace/token-rotation/share-DB/DP-pseudonym & DELETE /v1/account, and biostat no-pseudoreplication/mask-roundtrip/settled-ledger",
+        checks_ok && clean_repo_hygiene,
+        "Round-103 Plaid query-token/FCRA, GDPR sqld/share-DB/DP-pseudonym & biostat roundtrip/settled-ledger verified",
+        "One or more Round-103 FreshCredit invariants missing",
+    )
+}

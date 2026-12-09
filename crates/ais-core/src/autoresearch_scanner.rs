@@ -1854,6 +1854,24 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
             "PhysioWindow::population_neutral(); let _ = compute_snapshot_for_user_with_obs",
             "BIOSTAT-OBSERVED-MODALITY-AND-UTC-HORIZON-001",
         ),
+        (
+            "apps/product/api/src/routes/plaid/helpers.rs",
+            "pub async fn resolve_access_token(user_id: &str, state: &AppState)",
+            "pub async fn resolve_access_token(query_token: Option<String>, user_id: &str, state: &AppState)",
+            "PLAID-API-NO-QUERY-TOKEN-AND-NO-FAKE-FCRA-USER-001",
+        ),
+        (
+            "apps/product/app/src/services/turso_platform.rs",
+            "if self.is_internal_cluster() {",
+            "if false {",
+            "GDPR-SQLD-NAMESPACE-SHARE-DB-AND-DP-PSEUDONYM-001",
+        ),
+        (
+            "apps/product/app/src/services/report_persistence/snapshot.rs",
+            "if !bundle.physio_is_fresh {\n        return;\n    }",
+            "",
+            "BIOSTAT-NO-PSEUDOREPLICATION-MASK-ROUNDTRIP-AND-SETTLED-LEDGER-001",
+        ),
     ];
 
     let mut tp = 0usize;
@@ -4285,6 +4303,46 @@ fn collect_ent_probes_batch_6(
                 srv_pallets,
             ),
             "POSTFIX-SASL-UMASK077-ATOMIC-POSTMAP-001",
+        ),
+        (
+            "EVADE-W21-QUOTA-SURGE-CEILING",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w21/00-namespace.yaml"),
+                "apiVersion: v1\nkind: ResourceQuota\nmetadata:\n  name: entity-quota\n  namespace: freshcredit-xyz\nspec:\n  hard:\n    limits.cpu: \"12\"\n    limits.memory: 10Gi\n",
+                srv_pallets,
+            ),
+            "K8S-QUOTA-SURGE-HEADROOM-AND-SABLIER-FENCE-PARITY-001",
+        ),
+        (
+            "EVADE-W21-VAP-HOST-SSH-GAP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w21/00-admission-policies.yaml"),
+                "apiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: sovereign-netpol-union-policy\nspec:\n  validations:\n    - expression: \"request.operation != 'DELETE' || !(oldObject.metadata.name in ['protect-vault'])\"\n",
+                srv_pallets,
+            ),
+            "K8S-VAP-HOST-SSH-CNI-CONFINEMENT-001",
+        ),
+        (
+            "EVADE-W21-TRUNCATE-TMP-WRITE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w21/flipper.rs"),
+                "fn lock_sshd() { let tmp = \"/etc/ssh/x.tmp\"; let _ = OpenOptions::new().write(true).truncate(true).open(tmp); }\n",
+                srv_pallets,
+            ),
+            "FS-SINGLE-ATOMIC-WRITE-NO-TRUNCATE-TMP-001",
+        ),
+        (
+            "EVADE-W21-AI-GSD-UNVERIFIED-GAUGE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w21/ai_gsd.rs"),
+                "fn export_ai_prom_and_state() { let _ = \"shigaki_ai_findings_total\"; let _ = sqlite_exec(\"SELECT count(*) FROM admin_findings;\"); }\n",
+                srv_pallets,
+            ),
+            "AI-GSD-VERIFIED-METRIC-HONESTY-AND-NOVEL-GATE-001",
         ),
     ]);
 }
@@ -9290,6 +9348,217 @@ mod tests {
             assert!(
                 hits.iter().any(|f| f.rule_code == expected_rule),
                 "Live shigaki-srv w20 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_freshcredit_subtractive_autoresearch_power_r103() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let fc_root = dev_root.join("freshcredit");
+        if !fc_root
+            .join("apps/product/api/src/routes/plaid/helpers.rs")
+            .is_file()
+        {
+            return;
+        }
+        let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+        let live_cases = [
+            (
+                ".githooks/pre-commit",
+                "cargo clippy --workspace --all-targets -- -D warnings",
+                "# skipped clippy",
+                "CLEAN-SEP-WORKSPACE-CLIPPY-AND-GITIGNORE-001",
+            ),
+            (
+                ".gitignore",
+                "!apps/**/src/**",
+                "# shadowed",
+                "CLEAN-SEP-WORKSPACE-CLIPPY-AND-GITIGNORE-001",
+            ),
+            (
+                "apps/product/api/src/routes/plaid/helpers.rs",
+                "pub async fn resolve_access_token(user_id: &str, state: &AppState)",
+                "pub async fn resolve_access_token(query_token: Option<String>, user_id: &str, state: &AppState)",
+                "PLAID-API-NO-QUERY-TOKEN-AND-NO-FAKE-FCRA-USER-001",
+            ),
+            (
+                "crates/adapters/plaid/src/core/items.rs",
+                "if self.environment != \"sandbox\" {",
+                "if false {",
+                "PLAID-API-NO-QUERY-TOKEN-AND-NO-FAKE-FCRA-USER-001",
+            ),
+            (
+                "apps/product/app/src/services/turso_platform.rs",
+                "if self.is_internal_cluster() {",
+                "if false {",
+                "GDPR-SQLD-NAMESPACE-SHARE-DB-AND-DP-PSEUDONYM-001",
+            ),
+            (
+                "apps/product/app/src/services/user_database.rs",
+                "self.connection_factory.invalidate(user_id);",
+                "// skipped invalidate",
+                "GDPR-SQLD-NAMESPACE-SHARE-DB-AND-DP-PSEUDONYM-001",
+            ),
+            (
+                "apps/product/app/src/services/account_deletion.rs",
+                "shared_wiring::dp_ledger::pseudonymize_erased_subject_dp_ledgers(shared_conn, user_id)",
+                "Ok::<(), ()>(())",
+                "GDPR-SQLD-NAMESPACE-SHARE-DB-AND-DP-PSEUDONYM-001",
+            ),
+            (
+                "apps/product/api/src/services/user_vault.rs",
+                "shared_wiring::vault_keys::shred_user_vault_key(&conn, user_id)",
+                "Ok::<(), String>(())",
+                "GDPR-SQLD-NAMESPACE-SHARE-DB-AND-DP-PSEUDONYM-001",
+            ),
+            (
+                "apps/product/app/src/services/report_persistence/snapshot.rs",
+                "if !bundle.physio_is_fresh {\n        return;\n    }",
+                "",
+                "BIOSTAT-NO-PSEUDOREPLICATION-MASK-ROUNDTRIP-AND-SETTLED-LEDGER-001",
+            ),
+            (
+                "apps/product/app/src/services/trust_score/persistence.rs",
+                "observed_intersection_delta_and_divergence(&snapshot, prior).0",
+                "snapshot.psi_trust - prior.psi_trust",
+                "BIOSTAT-NO-PSEUDOREPLICATION-MASK-ROUNDTRIP-AND-SETTLED-LEDGER-001",
+            ),
+            (
+                "apps/product/app/src/services/plaid_sync/trust_ledger.rs",
+                "if txn.pending {\n        return Ok(());\n    }",
+                "",
+                "BIOSTAT-NO-PSEUDOREPLICATION-MASK-ROUNDTRIP-AND-SETTLED-LEDGER-001",
+            ),
+            (
+                "apps/product/api/src/routes/plaid/transactions.rs",
+                "resolve_plaid_user_token(&authenticated_user_id, &state)",
+                "query.user_token.unwrap_or_default()",
+                "PLAID-API-NO-QUERY-TOKEN-AND-NO-FAKE-FCRA-USER-001",
+            ),
+            (
+                "apps/product/api/src/routes/account.rs",
+                "UserVaultWriter::execute_api_gdpr_erasure",
+                "noop_erasure",
+                "GDPR-SQLD-NAMESPACE-SHARE-DB-AND-DP-PSEUDONYM-001",
+            ),
+            (
+                "apps/product/app/src/services/plaid_sync.rs",
+                "\"DELETE FROM transactions WHERE user_id = ?1 AND plaid_transaction_id = ?2\"",
+                "\"SELECT 1 WHERE ?1 = ?2\"",
+                "BIOSTAT-NO-PSEUDOREPLICATION-MASK-ROUNDTRIP-AND-SETTLED-LEDGER-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(fc_root.join(rel)).expect("read live freshcredit file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &fc_root,
+                Path::new(rel),
+                &live_src,
+                &fc_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &fc_root,
+                Path::new(rel),
+                &sabotaged,
+                &fc_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live freshcredit r103 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_shigaki_srv_subtractive_autoresearch_power_w21() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        if !srv_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let live_cases = [
+            (
+                "infra/k8s/00-namespace.yaml",
+                "limits.cpu: \"16\"",
+                "limits.cpu: \"12\"",
+                "K8S-QUOTA-SURGE-HEADROOM-AND-SABLIER-FENCE-PARITY-001",
+            ),
+            (
+                "crates/shigaki-srv/src/workloads_cfg.rs",
+                "\"nomt-sidecar\"",
+                "\"disabled-sidecar\"",
+                "K8S-QUOTA-SURGE-HEADROOM-AND-SABLIER-FENCE-PARITY-001",
+            ),
+            (
+                "crates/shigaki-srv/src/psi.rs",
+                "run_k3s_checked_with_timeout(\n                \"65\",",
+                "run_k3s_checked(",
+                "K8S-QUOTA-SURGE-HEADROOM-AND-SABLIER-FENCE-PARITY-001",
+            ),
+            (
+                "infra/k8s/00-admission-policies.yaml",
+                "allow-cloudflared-traefik-egress",
+                "disabled-cloudflared",
+                "K8S-VAP-HOST-SSH-CNI-CONFINEMENT-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ops/gcs_vault.rs",
+                "let mut compact = zeroize::Zeroizing::new(",
+                "let mut compact = (",
+                "FS-SINGLE-ATOMIC-WRITE-NO-TRUNCATE-TMP-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ai_gsd.rs",
+                "SELECT count(*) AS cnt FROM admin_findings WHERE verified=1;",
+                "SELECT count(*) AS cnt FROM admin_findings;",
+                "AI-GSD-VERIFIED-METRIC-HONESTY-AND-NOVEL-GATE-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(srv_root.join(rel)).expect("read live shigaki-srv file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &live_src,
+                &srv_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &sabotaged,
+                &srv_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live shigaki-srv w21 subtractive mutation missed {expected_rule} on {rel}"
             );
         }
     }

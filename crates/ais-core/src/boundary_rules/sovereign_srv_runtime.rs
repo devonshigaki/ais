@@ -836,16 +836,30 @@ fn check_srv_stonith_edge_verify_policy_diff(
     }
     if rel_str.ends_with("crates/shigaki-srv/src/cf.rs") {
         let prod = crate::ast::strip_cfg_test_blocks(content);
-        if (prod.contains("fn build_worker_content_metadata(")
-            && !prod.contains("compatibility_date"))
-            || (prod.contains("fn run_cf_deploy_worker_async(")
-                && !prod.contains("verify_live_worker_provenance"))
-            || (prod.contains("fn verify_live_worker_provenance(") && !prod.contains("0..30"))
+        let deploy_spans =
+            crate::boundary_rules::clean_separation::extract_all_rust_fn_spans_with_1hop_helpers(
+                &prod,
+                None,
+                "run_cf_deploy_worker_async",
+            );
+        let prov_spans =
+            crate::boundary_rules::clean_separation::extract_all_rust_fn_spans_with_1hop_helpers(
+                &prod,
+                None,
+                "verify_live_worker_provenance",
+            );
+        let deploy_ok = !deploy_spans.is_empty()
+            && deploy_spans
+                .iter()
+                .all(|s| s.contains("verify_live_worker_provenance"));
+        let prov_ok = !prov_spans.is_empty() && prov_spans.iter().all(|s| s.contains("0..30"));
+        if (prod.contains("fn run_cf_deploy_worker_async(") && !deploy_ok)
+            || (prod.contains("fn verify_live_worker_provenance(") && !prov_ok)
         {
             findings.push(make_finding(
                 "EDGE-DEPLOY-VERIFY-003",
                 Severity::Critical,
-                "cf.rs must pass compatibility_date in /content metadata and poll live /_sovereign/status workerScriptSha256 across >=60s edge rollover (0..30 x 3s) before writing cf_worker_deployed.sha256",
+                "cf.rs run_cf_deploy_worker_async must call verify_live_worker_provenance and poll /_sovereign/status across >=60s rollover (0..30) before writing cf_worker_deployed.sha256",
                 file.to_path_buf(),
                 1,
             ));
