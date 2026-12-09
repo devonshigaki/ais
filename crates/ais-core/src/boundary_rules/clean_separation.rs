@@ -214,6 +214,8 @@ mod clean_separation_srv_w23;
 mod clean_separation_srv_w24;
 #[path = "clean_separation_srv_w25.rs"]
 mod clean_separation_srv_w25;
+#[path = "clean_separation_srv_w26.rs"]
+mod clean_separation_srv_w26;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -498,6 +500,7 @@ pub(super) fn check_all(
         clean_separation_srv_w23::check_srv_w23_rules(&ctx, findings);
         clean_separation_srv_w24::check_srv_w24_rules(&ctx, findings);
         clean_separation_srv_w25::check_srv_w25_rules(&ctx, findings);
+        clean_separation_srv_w26::check_srv_w26_rules(&ctx, findings);
     }
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
@@ -521,6 +524,7 @@ fn is_r78_or_later_rule_file(rel_str: &str) -> bool {
             | "clean_separation_srv_w23.rs"
             | "clean_separation_srv_w24.rs"
             | "clean_separation_srv_w25.rs"
+            | "clean_separation_srv_w26.rs"
     ) {
         return true;
     }
@@ -2375,14 +2379,33 @@ fn collect_rust_fn_spans_in_node(
     }
 }
 
-pub(super) fn iter_rust_fn_spans(prod: &str) -> Vec<(&str, &str)> {
+fn collect_cst_fn_spans<'a>(
+    node: tree_sitter::Node<'_>,
+    prod: &'a str,
+    out: &mut Vec<(&'a str, &'a str)>,
+) {
+    if node.kind() == "function_item" {
+        if let Some(name_node) = node.child_by_field_name("name") {
+            let nr = name_node.byte_range();
+            let fr = node.byte_range();
+            if let (Some(name), Some(body)) = (prod.get(nr), prod.get(fr)) {
+                out.push((name, body));
+            }
+        }
+    }
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        collect_cst_fn_spans(child, prod, out);
+    }
+}
+
+fn iter_rust_fn_spans_fallback(prod: &str) -> Vec<(&str, &str)> {
     let mut spans = Vec::new();
+    let bytes = prod.as_bytes();
     let mut search_from = 0usize;
     while let Some(rel) = prod[search_from..].find("fn ") {
         let abs = search_from + rel;
-        let line_ok = abs == 0
-            || prod.as_bytes()[abs - 1].is_ascii_whitespace()
-            || prod.as_bytes()[abs - 1] == b';';
+        let line_ok = abs == 0 || bytes[abs - 1].is_ascii_whitespace() || bytes[abs - 1] == b';';
         if !line_ok {
             search_from = abs + 3;
             continue;
@@ -2396,27 +2419,88 @@ pub(super) fn iter_rust_fn_spans(prod: &str) -> Vec<(&str, &str)> {
             search_from = abs + 3;
             continue;
         }
-        let Some(brace_rel) = prod[abs..].find('{') else {
+        let mut i = abs + 3 + name_end;
+        let mut brace_abs = None;
+        while i < bytes.len() {
+            if bytes[i] == b'{' {
+                brace_abs = Some(i);
+                break;
+            }
+            if bytes[i] == b';' {
+                break;
+            }
+            i += 1;
+        }
+        let Some(b_abs) = brace_abs else {
             search_from = abs + 3;
             continue;
         };
         let mut depth = 0usize;
         let mut end = prod.len();
-        for (off, ch) in prod[abs + brace_rel..].char_indices() {
-            if ch == '{' {
+        let mut j = b_abs;
+        let mut in_str = false;
+        let mut esc = false;
+        while j < bytes.len() {
+            let b = bytes[j];
+            if in_str {
+                if esc {
+                    esc = false;
+                } else if b == b'\\' {
+                    esc = true;
+                } else if b == b'"' {
+                    in_str = false;
+                }
+            } else if b == b'"' {
+                in_str = true;
+            } else if b == b'{' {
                 depth += 1;
-            } else if ch == '}' {
-                depth -= 1;
+            } else if b == b'}' {
+                depth = depth.saturating_sub(1);
                 if depth == 0 {
-                    end = abs + brace_rel + off + 1;
+                    end = j + 1;
                     break;
                 }
             }
+            j += 1;
         }
         spans.push((name, &prod[abs..end]));
-        search_from = abs + brace_rel + 1;
+        search_from = b_abs + 1;
     }
     spans
+}
+
+pub(super) fn iter_rust_fn_spans(prod: &str) -> Vec<(&str, &str)> {
+    if !prod.contains("fn ") {
+        return Vec::new();
+    }
+    thread_local! {
+        static ITER_SPAN_PARSER: std::cell::RefCell<Option<tree_sitter::Parser>> =
+            const { std::cell::RefCell::new(None) };
+    }
+    let cst_spans = ITER_SPAN_PARSER.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        if slot.is_none() {
+            let mut p = tree_sitter::Parser::new();
+            if p.set_language(&tree_sitter_rust::language()).is_err() {
+                return Vec::new();
+            }
+            *slot = Some(p);
+        }
+        let Some(parser) = slot.as_mut() else {
+            return Vec::new();
+        };
+        let Some(tree) = parser.parse(prod, None) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        collect_cst_fn_spans(tree.root_node(), prod, &mut out);
+        out
+    });
+    if !cst_spans.is_empty() {
+        cst_spans
+    } else {
+        iter_rust_fn_spans_fallback(prod)
+    }
 }
 
 pub(super) fn extract_all_rust_fn_spans(

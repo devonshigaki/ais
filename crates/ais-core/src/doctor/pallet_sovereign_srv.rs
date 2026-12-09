@@ -2900,3 +2900,60 @@ pub(super) fn check_dtc_srv_064() -> DiagnosticTroubleCode {
         "One or more Wave-25 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_065() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let ebpf_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w26/ebpf.rs"),
+        "fn p() { let pid_tgid = bpf_get_current_pid_tgid(); let pid = (pid_tgid >> 32) as u32; let tgid = pid_tgid as u32; }\n",
+        &srv_pallets,
+    );
+    let do_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/cloudflare/failover-worker.js"),
+        "class C { async maybeVerifyCloudUnwrap() {} async replayBufferedWebhookRow() {} }\n",
+        &srv_pallets,
+    );
+    let ssh_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w26/flipper.rs"),
+        "fn handle_ssh_lockdown_ctl() { let _ = SSH_LOCKDOWN_CONF; evict_non_fido2_ssh_sessions(); }\n",
+        &srv_pallets,
+    );
+    let gsd_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w26/ai_gsd.rs"),
+        "fn pg_psql(sql: &str) { let _ = Command::new(\"k3s\").output(); }\n",
+        &srv_pallets,
+    );
+    let ct_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w26/auth.rs"),
+        "fn verify_tok(a: &str, b: &str) -> bool { let _ = \"}}\"; a.as_bytes().ct_eq(b.as_bytes()).into() }\n",
+        &srv_pallets,
+    );
+    let pass = ebpf_bad
+        .iter()
+        .any(|f| f.rule_code == "EBPF-PID-TGID-BITLAYOUT-AND-RING-DROPS-001")
+        && do_bad
+            .iter()
+            .any(|f| f.rule_code == "EDGE-DO-FETCH-REENTRANCY-GUARD-001")
+        && ssh_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-SSHD-LOCKDOWN-ATOMIC-ROLLBACK-001")
+        && gsd_bad
+            .iter()
+            .any(|f| f.rule_code == "AI-GSD-BOUNDED-SUBPROCESS-HELPERS-001")
+        && ct_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-CT-EQ-FIXED-DIGEST-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-065",
+        "[sovereign-srv] Wave-26 eBPF pid/tgid ABI, DO Fetch Re-Entrancy, SSHD Rollback, AI-GSD Bounded Subprocess & CT Slice Guard Watchman",
+        "Asserts EBPF-PID-TGID-BITLAYOUT-AND-RING-DROPS-001, EDGE-DO-FETCH-REENTRANCY-GUARD-001, SRV-SSHD-LOCKDOWN-ATOMIC-ROLLBACK-001, AI-GSD-BOUNDED-SUBPROCESS-HELPERS-001 & SRV-CT-EQ-FIXED-DIGEST-001",
+        pass,
+        "All Wave-26 SovereignSrv ebpf/do/sshd/ai-gsd/ct-eq watchmen verified",
+        "One or more Wave-26 SovereignSrv watchmen blind",
+    )
+}

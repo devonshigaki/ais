@@ -4749,6 +4749,56 @@ fn collect_ent_probes_batch_6(
             ),
             "CARGO-LOCK-MIN-SAFE-SERDE-AND-SBOM-SIBLING-BIJECTION-001",
         ),
+        (
+            "EVADE-W26-EBPF-PID-TGID-SWAP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w26/ebpf.rs"),
+                "fn p() { let pid_tgid = bpf_get_current_pid_tgid(); let pid = (pid_tgid >> 32) as u32; let tgid = pid_tgid as u32; }\n",
+                srv_pallets,
+            ),
+            "EBPF-PID-TGID-BITLAYOUT-AND-RING-DROPS-001",
+        ),
+        (
+            "EVADE-W26-EDGE-DO-REENTRANCY",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w26/failover-worker.js"),
+                "class C { async maybeVerifyCloudUnwrap() {} async replayBufferedWebhookRow() {} }\n",
+                srv_pallets,
+            ),
+            "EDGE-DO-FETCH-REENTRANCY-GUARD-001",
+        ),
+        (
+            "EVADE-W26-SSHD-NO-ROLLBACK",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w26/flipper.rs"),
+                "fn handle_ssh_lockdown_ctl() { let _ = SSH_LOCKDOWN_CONF; evict_non_fido2_ssh_sessions(); }\n",
+                srv_pallets,
+            ),
+            "SRV-SSHD-LOCKDOWN-ATOMIC-ROLLBACK-001",
+        ),
+        (
+            "EVADE-W26-AI-GSD-UNTIMED-CMD",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w26/ai_gsd.rs"),
+                "fn pg_psql(sql: &str) { let _ = Command::new(\"k3s\").output(); }\n",
+                srv_pallets,
+            ),
+            "AI-GSD-BOUNDED-SUBPROCESS-HELPERS-001",
+        ),
+        (
+            "EVADE-W26-CT-EQ-BRACE-PAD",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w26/auth.rs"),
+                "fn verify_tok(a: &str, b: &str) -> bool { let _ = \"}}\"; a.as_bytes().ct_eq(b.as_bytes()).into() }\n",
+                srv_pallets,
+            ),
+            "SRV-CT-EQ-FIXED-DIGEST-001",
+        ),
     ]);
 }
 
@@ -10494,6 +10544,84 @@ mod tests {
             assert!(
                 hits.iter().any(|f| f.rule_code == expected_rule),
                 "Live freshcredit r110 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_shigaki_srv_subtractive_autoresearch_power_w26() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        if !srv_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let live_cases = [
+            (
+                "crates/shigaki-srv-ebpf/src/main.rs",
+                "let (pid, tgid) = split_pid_tgid(bpf_get_current_pid_tgid());",
+                "let pid_tgid = bpf_get_current_pid_tgid(); let pid = (pid_tgid >> 32) as u32; let tgid = pid_tgid as u32;",
+                "EBPF-PID-TGID-BITLAYOUT-AND-RING-DROPS-001",
+            ),
+            (
+                "crates/shigaki-srv-ebpf/src/security_audit.rs",
+                "crate::submit_telemetry_event(event);",
+                "if let Some(mut e) = TELEMETRY_EVENTS.reserve::<[u8; 64]>(0) { let _ = e; }",
+                "EBPF-PID-TGID-BITLAYOUT-AND-RING-DROPS-001",
+            ),
+            (
+                "infra/cloudflare/failover-worker.js",
+                "if (this.replayingWebhooksInFlight) {",
+                "if (false) {",
+                "EDGE-DO-FETCH-REENTRANCY-GUARD-001",
+            ),
+            (
+                "crates/shigaki-srv/src/flipper.rs",
+                "let _ = fs::remove_file(SSH_LOCKDOWN_CONF);\n                }\n                return false;",
+                "}\n                return false;",
+                "SRV-SSHD-LOCKDOWN-ATOMIC-ROLLBACK-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ai_gsd.rs",
+                "fn pg_psql(sql: &str) -> String {\n    crate::daemon::run_cmd_bounded(",
+                "fn pg_psql(sql: &str) -> String {\n    let _ = Command::new(\"k3s\");\n    crate::daemon::run_cmd_bounded(",
+                "AI-GSD-BOUNDED-SUBPROCESS-HELPERS-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(srv_root.join(rel)).expect("read live shigaki-srv file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &live_src,
+                &srv_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            assert_ne!(
+                sabotaged, live_src,
+                "Live shigaki-srv w26 subtractive needle failed to match {rel}"
+            );
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &sabotaged,
+                &srv_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live shigaki-srv w26 subtractive mutation missed {expected_rule} on {rel}"
             );
         }
     }

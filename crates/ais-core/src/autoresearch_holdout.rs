@@ -974,6 +974,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
                 "BIOSTAT-DIMENSIONAL-BESSEL-AND-MM-ENTROPY-001"
             }
             "HOLD-V103-CARGO-AIS-BRAND-BLEED" => "CLEAN-SEP-CARGO-MANIFEST-AND-TEST-ISOLATION-001",
+            "HOLD-V104-EBPF-PID-TGID-SWAP" => "EBPF-PID-TGID-BITLAYOUT-AND-RING-DROPS-001",
+            "HOLD-V104-EDGE-DO-REENTRANCY" => "EDGE-DO-FETCH-REENTRANCY-GUARD-001",
+            "HOLD-V104-SSHD-NO-ROLLBACK" => "SRV-SSHD-LOCKDOWN-ATOMIC-ROLLBACK-001",
+            "HOLD-V104-AI-GSD-UNTIMED-CMD" => "AI-GSD-BOUNDED-SUBPROCESS-HELPERS-001",
+            "HOLD-V104-CT-EQ-BRACE-PAD" => "SRV-CT-EQ-FIXED-DIGEST-001",
             _ => "",
         };
         let _ = op;
@@ -1267,6 +1272,11 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
                 "BIOSTAT-DIMENSIONAL-BESSEL-AND-MM-ENTROPY-001"
             }
             "HOLD-V103-CARGO-AIS-BRAND-BLEED" => "CLEAN-SEP-CARGO-MANIFEST-AND-TEST-ISOLATION-001",
+            "HOLD-V104-EBPF-PID-TGID-SWAP" => "EBPF-PID-TGID-BITLAYOUT-AND-RING-DROPS-001",
+            "HOLD-V104-EDGE-DO-REENTRANCY" => "EDGE-DO-FETCH-REENTRANCY-GUARD-001",
+            "HOLD-V104-SSHD-NO-ROLLBACK" => "SRV-SSHD-LOCKDOWN-ATOMIC-ROLLBACK-001",
+            "HOLD-V104-AI-GSD-UNTIMED-CMD" => "AI-GSD-BOUNDED-SUBPROCESS-HELPERS-001",
+            "HOLD-V104-CT-EQ-BRACE-PAD" => "SRV-CT-EQ-FIXED-DIGEST-001",
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -6306,6 +6316,41 @@ fn holdout_cases_batch_33(
             "[package]\ndescription = \"FreshCredit AIS\"\n[dependencies]\nchrono = { workspace = true }\n",
             fc_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V104-EBPF-PID-TGID-SWAP",
+            "crates/shigaki-srv-ebpf/src/unseen_w26.rs",
+            "fn p() { let pid_tgid = bpf_get_current_pid_tgid(); let pid = (pid_tgid >> 32) as u32; let tgid = pid_tgid as u32; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V104-EDGE-DO-REENTRANCY",
+            "relocated/w26/failover-worker.js",
+            "class C { async maybeVerifyCloudUnwrap() {} async replayBufferedWebhookRow() {} }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V104-SSHD-NO-ROLLBACK",
+            "crates/shigaki-srv/src/unseen_flipper_w26.rs",
+            "fn handle_ssh_lockdown_ctl() { let _ = SSH_LOCKDOWN_CONF; evict_non_fido2_ssh_sessions(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V104-AI-GSD-UNTIMED-CMD",
+            "crates/shigaki-srv/src/unseen_ai_w26.rs",
+            "fn pg_psql(sql: &str) { let _ = Command::new(\"k3s\").output(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V104-CT-EQ-BRACE-PAD",
+            "crates/shigaki-srv/src/unseen_auth_w26.rs",
+            "fn verify_tok(a: &str, b: &str) -> bool { let _ = \"}}\"; a.as_bytes().ct_eq(b.as_bytes()).into() }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
         ),
     ]
 }
