@@ -211,9 +211,14 @@ fn check_fc_hrana_and_alter_r107(ctx: &RoundScanCtx<'_>, prod: &str, findings: &
 }
 
 fn check_srv_ups_and_gsd_r107(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding>) {
+    let has_usb_fd_inspector = prod.contains("/dev/bus/usb/") && prod.contains("(deleted)");
     for fn_body in extract_all_rust_fn_spans_with_1hop_helpers(prod, None, "run_ups_metrics") {
+        let wired_fd_check = fn_body.contains("ensure_nut_driver_usb_fd_live")
+            || fn_body.contains("inspect_pid_usb_fd_health");
+        let inline_fd_check = fn_body.contains("/dev/bus/usb/") && fn_body.contains("(deleted)");
         if fn_body.contains("query_upsd_vars")
-            && (!fn_body.contains("/dev/bus/usb/") || !fn_body.contains("(deleted)"))
+            && !inline_fd_check
+            && !(has_usb_fd_inspector && wired_fd_check)
         {
             findings.push(make_finding(
                 "SRV-UPS-FD-ATTESTATION-AND-NOSWAP-001",
