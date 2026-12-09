@@ -915,6 +915,14 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             }
             "HOLD-V96-UPS-NO-FD-CHECK" => "SRV-UPS-FD-ATTESTATION-AND-NOSWAP-001",
             "HOLD-V96-AGENT-SABLIER-WAKE" => "AGENT-DETERMINISTIC-HASH-AND-SABLIER-QUIET-001",
+            "HOLD-V97-CL-TE-SMUGGLING" => "HTTP-WIRE-RFC9112-NO-CL-TE-SMUGGLING-001",
+            "HOLD-V97-DUAL-STDOUT-STDERR-PIPE" => "SRV-PIPE-DUAL-STDOUT-STDERR-CONCURRENT-001",
+            "HOLD-V97-K8S-FROM-LITERAL-ARGV" => "SEC-K8S-NO-FROM-LITERAL-SECRET-ARGV-001",
+            "HOLD-V97-FAIL-OPEN-BETA-MIGRATE" => {
+                "SRV-DEPLOY-SHARED-CTR-IMPORT-AND-FAIL-CLOSED-MIGRATE-001"
+            }
+            "HOLD-V97-FILE-CREATE-CHMOD-0600" => "FS-SECRET-ARCHIVE-MODE0600-AT-OPEN-001",
+            "HOLD-V97-PROM-MISSING-HELP-TYPE" => "PROM-TEXTFILE-HELP-TYPE-COMPLETENESS-001",
             _ => "",
         };
         let _ = op;
@@ -1149,6 +1157,14 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             }
             "HOLD-V96-UPS-NO-FD-CHECK" => "SRV-UPS-FD-ATTESTATION-AND-NOSWAP-001",
             "HOLD-V96-AGENT-SABLIER-WAKE" => "AGENT-DETERMINISTIC-HASH-AND-SABLIER-QUIET-001",
+            "HOLD-V97-CL-TE-SMUGGLING" => "HTTP-WIRE-RFC9112-NO-CL-TE-SMUGGLING-001",
+            "HOLD-V97-DUAL-STDOUT-STDERR-PIPE" => "SRV-PIPE-DUAL-STDOUT-STDERR-CONCURRENT-001",
+            "HOLD-V97-K8S-FROM-LITERAL-ARGV" => "SEC-K8S-NO-FROM-LITERAL-SECRET-ARGV-001",
+            "HOLD-V97-FAIL-OPEN-BETA-MIGRATE" => {
+                "SRV-DEPLOY-SHARED-CTR-IMPORT-AND-FAIL-CLOSED-MIGRATE-001"
+            }
+            "HOLD-V97-FILE-CREATE-CHMOD-0600" => "FS-SECRET-ARCHIVE-MODE0600-AT-OPEN-001",
+            "HOLD-V97-PROM-MISSING-HELP-TYPE" => "PROM-TEXTFILE-HELP-TYPE-COMPLETENESS-001",
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -5859,6 +5875,48 @@ fn holdout_cases_batch_33(
             "pub fn flush_staged_crm_activities() { let h = sha256_hex(link.payload_json.as_bytes()); store.mark_crm_activity_synced(&k, &id, &h, 1); }\n",
             core_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V97-CL-TE-SMUGGLING",
+            "crates/shigaki-gcp-promoter/src/unseen_http_w23.rs",
+            "async fn handle_connection_with_deadline(hdr: &str) { let _ = hdr.contains(\"content-length\"); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V97-DUAL-STDOUT-STDERR-PIPE",
+            "crates/shigaki-srv/src/dr/unseen_helpers_w23.rs",
+            "fn stream_gz() { let c = Command::new(\"x\").stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap(); let _ = stdout.read(&mut b); let _ = c.wait_with_output(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V97-K8S-FROM-LITERAL-ARGV",
+            "crates/shigaki-srv/src/ops/unseen_beta_w23.rs",
+            "fn mk_sec() { let _ = Command::new(\"k3s\").args([\"kubectl\",\"create\",\"secret\",\"--from-literal=K=V\"]); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V97-FAIL-OPEN-BETA-MIGRATE",
+            "crates/shigaki-srv/src/ops/unseen_deploy_w23.rs",
+            "pub fn deploy() { let _ = super::gcs_vault::apply_sqld_migrations_to(\"x\", \"y\", \"z\"); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V97-FILE-CREATE-CHMOD-0600",
+            "crates/shigaki-srv/src/dr/unseen_open_w23.rs",
+            "fn dump_gz() { let f = File::create(p).unwrap(); set_mode_0600(p); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V97-PROM-MISSING-HELP-TYPE",
+            "crates/shigaki-srv/src/unseen_daemon_w23.rs",
+            "fn write_prom() { let p = \"/var/lib/prometheus/node-exporter/x.prom\"; atomic_write_file(Path::new(p), b\"m 1\\n\", 0o644); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
         ),
     ]
 }

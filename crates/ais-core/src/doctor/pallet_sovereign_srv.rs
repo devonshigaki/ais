@@ -2708,3 +2708,51 @@ pub(super) fn check_dtc_srv_060() -> DiagnosticTroubleCode {
         "One or more Wave-23 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_061() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let http_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w23_new/http.rs"),
+        "async fn handle_connection_with_deadline(hdr: &str) { let _ = hdr.contains(\"content-length\"); }\n",
+        &srv_pallets,
+    );
+    let dual_pipe_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w23_new/helpers.rs"),
+        "fn stream_gz() { let c = Command::new(\"x\").stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap(); let _ = stdout.read(&mut b); let _ = c.wait_with_output(); }\n",
+        &srv_pallets,
+    );
+    let argv_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w23_new/beta.rs"),
+        "fn mk_sec() { let _ = Command::new(\"k3s\").args([\"kubectl\",\"create\",\"secret\",\"--from-literal=K=V\"]); }\n",
+        &srv_pallets,
+    );
+    let prom_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w23_new/daemon.rs"),
+        "fn write_cooler() { let p = \"/var/lib/prometheus/node-exporter/corsair_cooler.prom\"; atomic_write_file(Path::new(p), b\"corsair_pump_speed_rpm 1900\\n\", 0o644); }\n",
+        &srv_pallets,
+    );
+    let pass = http_bad
+        .iter()
+        .any(|f| f.rule_code == "HTTP-WIRE-RFC9112-NO-CL-TE-SMUGGLING-001")
+        && dual_pipe_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-PIPE-DUAL-STDOUT-STDERR-CONCURRENT-001")
+        && argv_bad
+            .iter()
+            .any(|f| f.rule_code == "SEC-K8S-NO-FROM-LITERAL-SECRET-ARGV-001")
+        && prom_bad
+            .iter()
+            .any(|f| f.rule_code == "PROM-TEXTFILE-HELP-TYPE-COMPLETENESS-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-061",
+        "[sovereign-srv] Wave-23 RFC9112 CL.TE Framing, Dual-Pipe Stdout/Stderr, Secret Argv & Textfile Metadata Watchman",
+        "Asserts HTTP-WIRE-RFC9112-NO-CL-TE-SMUGGLING-001, SRV-PIPE-DUAL-STDOUT-STDERR-CONCURRENT-001, SEC-K8S-NO-FROM-LITERAL-SECRET-ARGV-001 & PROM-TEXTFILE-HELP-TYPE-COMPLETENESS-001",
+        pass,
+        "All Wave-23 SovereignSrv framing/pipe/argv/prom watchmen verified",
+        "One or more Wave-23 SovereignSrv watchmen blind",
+    )
+}

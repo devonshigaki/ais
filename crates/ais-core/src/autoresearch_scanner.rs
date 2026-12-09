@@ -4464,6 +4464,66 @@ fn collect_ent_probes_batch_6(
             ),
             "CARGO-LOCK-NO-YANKED-SERDE-229-001",
         ),
+        (
+            "EVADE-W23-CL-TE-SMUGGLING",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w23_new/http.rs"),
+                "async fn handle_connection_with_deadline(hdr: &str) { let _ = hdr.contains(\"content-length\"); }\n",
+                srv_pallets,
+            ),
+            "HTTP-WIRE-RFC9112-NO-CL-TE-SMUGGLING-001",
+        ),
+        (
+            "EVADE-W23-DUAL-STDOUT-STDERR-PIPE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w23_new/helpers.rs"),
+                "fn stream_gz() { let c = Command::new(\"x\").stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap(); let _ = stdout.read(&mut b); let _ = c.wait_with_output(); }\n",
+                srv_pallets,
+            ),
+            "SRV-PIPE-DUAL-STDOUT-STDERR-CONCURRENT-001",
+        ),
+        (
+            "EVADE-W23-K8S-FROM-LITERAL-ARGV",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w23_new/beta.rs"),
+                "fn mk_sec() { let _ = Command::new(\"k3s\").args([\"kubectl\",\"create\",\"secret\",\"--from-literal=K=V\"]); }\n",
+                srv_pallets,
+            ),
+            "SEC-K8S-NO-FROM-LITERAL-SECRET-ARGV-001",
+        ),
+        (
+            "EVADE-W23-FAIL-OPEN-BETA-MIGRATE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w23_new/deploy.rs"),
+                "pub fn deploy() { let _ = super::gcs_vault::apply_sqld_migrations_to(\"x\", \"y\", \"z\"); }\n",
+                srv_pallets,
+            ),
+            "SRV-DEPLOY-SHARED-CTR-IMPORT-AND-FAIL-CLOSED-MIGRATE-001",
+        ),
+        (
+            "EVADE-W23-FILE-CREATE-CHMOD-0600",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w23_new/open.rs"),
+                "fn dump_gz() { let f = File::create(p).unwrap(); set_mode_0600(p); }\n",
+                srv_pallets,
+            ),
+            "FS-SECRET-ARCHIVE-MODE0600-AT-OPEN-001",
+        ),
+        (
+            "EVADE-W23-PROM-MISSING-HELP-TYPE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w23_new/daemon.rs"),
+                "fn write_prom() { let p = \"/var/lib/prometheus/node-exporter/x.prom\"; atomic_write_file(Path::new(p), b\"m 1\\n\", 0o644); }\n",
+                srv_pallets,
+            ),
+            "PROM-TEXTFILE-HELP-TYPE-COMPLETENESS-001",
+        ),
     ]);
 }
 
@@ -9876,6 +9936,80 @@ mod tests {
             assert!(
                 hits.iter().any(|f| f.rule_code == expected_rule),
                 "Live freshcredit r106 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_shigaki_srv_subtractive_autoresearch_power_w23() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        if !srv_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let live_cases = [
+            (
+                "crates/shigaki-srv-common/src/http_wire.rs",
+                "val_trimmed.bytes().all(|b| b.is_ascii_digit())",
+                "true",
+                "HTTP-WIRE-RFC9112-NO-CL-TE-SMUGGLING-001",
+            ),
+            (
+                "crates/shigaki-gcp-promoter/src/http.rs",
+                "shigaki_srv_common::http_wire::validate_http_request_framing_strict(&head_str, false)",
+                "Ok((false, head_str.contains(\"content-length\") as usize))",
+                "HTTP-WIRE-RFC9112-NO-CL-TE-SMUGGLING-001",
+            ),
+            (
+                "crates/shigaki-srv/src/dr/helpers.rs",
+                "std::thread::scope(|s| {",
+                "/* unthreaded */ {",
+                "SRV-PIPE-DUAL-STDOUT-STDERR-CONCURRENT-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ops/beta_deploy.rs",
+                "if !super::gcs_vault::apply_sqld_migrations_to(",
+                "let _ = super::gcs_vault::apply_sqld_migrations_to(",
+                "SRV-DEPLOY-SHARED-CTR-IMPORT-AND-FAIL-CLOSED-MIGRATE-001",
+            ),
+            (
+                "crates/shigaki-srv/src/daemon.rs",
+                "# HELP ",
+                "# NOTE ",
+                "PROM-TEXTFILE-HELP-TYPE-COMPLETENESS-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(srv_root.join(rel)).expect("read live shigaki-srv file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &live_src,
+                &srv_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &sabotaged,
+                &srv_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live shigaki-srv w23 subtractive mutation missed {expected_rule} on {rel}"
             );
         }
     }
