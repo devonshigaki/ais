@@ -49,7 +49,10 @@ fn check_fc_crypto_and_gdpr_r111(ctx: &RoundScanCtx<'_>, prod: &str, findings: &
         if body.contains("SigningKey::from_bytes(")
             && (body.contains(".unwrap_or([0u8; 32])")
                 || body.contains(".unwrap_or_default()")
-                || !body.contains("Zeroizing"))
+                || ((body.contains("compute_raw(")
+                    || body.contains("hex::decode(")
+                    || body.contains("derive_"))
+                    && !body.contains("Zeroizing")))
         {
             findings.push(make_finding(
                 "CRYPTO-DERIVE-DID-KEYPAIR-FAIL-CLOSED-ZEROIZE-001",
