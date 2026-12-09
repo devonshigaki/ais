@@ -18,7 +18,9 @@ pub(super) fn check_round110_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fi
         return;
     }
 
-    if ctx.norm == "crates/ais-core/Cargo.toml" || ctx.norm == "crates/ais-cli/Cargo.toml" {
+    if ctx.norm.ends_with("crates/ais-core/Cargo.toml")
+        || ctx.norm.ends_with("crates/ais-cli/Cargo.toml")
+    {
         check_ais_cargo_manifest_hygiene(ctx, findings);
         return;
     }
@@ -41,7 +43,7 @@ pub(super) fn check_round110_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fi
 
 fn check_ais_cargo_manifest_hygiene(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
     let has_brand = ctx.raw.contains("FreshCredit");
-    let has_dead_deps = ctx.norm == "crates/ais-core/Cargo.toml"
+    let has_dead_deps = ctx.norm.ends_with("crates/ais-core/Cargo.toml")
         && (ctx.raw.contains("\nchrono ") || ctx.raw.contains("\nthiserror "));
     if has_brand || has_dead_deps {
         findings.push(make_finding(
