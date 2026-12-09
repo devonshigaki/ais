@@ -2843,3 +2843,60 @@ pub(super) fn check_dtc_srv_063() -> DiagnosticTroubleCode {
         "One or more Wave-24 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_064() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let fsw_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w25/mod.rs"),
+        "fn save_cfg(p: &Path) { let _ = std::fs::write(p, b\"x\"); }\n",
+        &srv_pallets,
+    );
+    let tcp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w25/ups.rs"),
+        "fn q(stream: &TcpStream) { let _ = stream.set_read_timeout(None); let mut r = BufReader::new(stream); let _ = r.read_line(&mut s); }\n",
+        &srv_pallets,
+    );
+    let psi_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w25/psi.rs"),
+        "pub async fn shed_load(c: &Client) { let _ = std::process::Command::new(\"k3s\").args([\"deployment/freshcredit-beta-web\"]); unload_burst_models(c).await; }\n",
+        &srv_pallets,
+    );
+    let udev_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/host-configs/99-apc-ups.rules"),
+        "ACTION==\"add\", SUBSYSTEM==\"usb\", RUN+=\"/bin/systemctl start --no-block nut-driver@apc.service\"\n",
+        &srv_pallets,
+    );
+    let prom_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w25/telemetry.rs"),
+        "fn check_baton_and_node_exporter() { let _ = \"/var/lib/prometheus/node-exporter\"; }\n",
+        &srv_pallets,
+    );
+    let pass = fsw_bad
+        .iter()
+        .any(|f| f.rule_code == "FS-PROD-ZERO-RAW-FS-WRITE-001")
+        && tcp_bad
+            .iter()
+            .any(|f| f.rule_code == "NET-TCP-SYNC-CHECKED-TIMEOUT-AND-CAP-001")
+        && psi_bad
+            .iter()
+            .any(|f| f.rule_code == "PSI-ASYNC-SHEDDER-NO-BLOCKING-CMD-INVERSION-001")
+        && udev_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-UDEV-PARITY-AND-NUT-RESTART-001")
+        && prom_bad
+            .iter()
+            .any(|f| f.rule_code == "PROM-COMMON-VALIDATOR-WIRED-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-064",
+        "[sovereign-srv] Wave-25 Zero fs::write, Checked Sync TCP, Async PSI Shedder, UDEV NUT Restart & Common OpenMetrics Watchman",
+        "Asserts FS-PROD-ZERO-RAW-FS-WRITE-001, NET-TCP-SYNC-CHECKED-TIMEOUT-AND-CAP-001, PSI-ASYNC-SHEDDER-NO-BLOCKING-CMD-INVERSION-001, SRV-UDEV-PARITY-AND-NUT-RESTART-001 & PROM-COMMON-VALIDATOR-WIRED-001",
+        pass,
+        "All Wave-25 SovereignSrv fs-write/tcp-sync/psi/udev/openmetrics watchmen verified",
+        "One or more Wave-25 SovereignSrv watchmen blind",
+    )
+}

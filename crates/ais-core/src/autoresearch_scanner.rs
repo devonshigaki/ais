@@ -4639,6 +4639,56 @@ fn collect_ent_probes_batch_6(
             ),
             "FS-GZIP-NO-SILENT-TRUNCATION-001",
         ),
+        (
+            "EVADE-W25-ZERO-FS-WRITE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w25/mod.rs"),
+                "fn save_cfg(p: &Path) { let _ = std::fs::write(p, b\"x\"); }\n",
+                srv_pallets,
+            ),
+            "FS-PROD-ZERO-RAW-FS-WRITE-001",
+        ),
+        (
+            "EVADE-W25-TCP-SYNC-UNCHECKED",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w25/ups.rs"),
+                "fn q(stream: &TcpStream) { let _ = stream.set_read_timeout(None); let mut r = BufReader::new(stream); let _ = r.read_line(&mut s); }\n",
+                srv_pallets,
+            ),
+            "NET-TCP-SYNC-CHECKED-TIMEOUT-AND-CAP-001",
+        ),
+        (
+            "EVADE-W25-PSI-CMD-INVERSION",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w25/psi.rs"),
+                "pub async fn shed_load(c: &Client) { let _ = std::process::Command::new(\"k3s\").args([\"deployment/freshcredit-beta-web\"]); unload_burst_models(c).await; }\n",
+                srv_pallets,
+            ),
+            "PSI-ASYNC-SHEDDER-NO-BLOCKING-CMD-INVERSION-001",
+        ),
+        (
+            "EVADE-W25-UDEV-START-NOOP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/host-configs/99-apc-ups.rules"),
+                "ACTION==\"add\", SUBSYSTEM==\"usb\", RUN+=\"/bin/systemctl start --no-block nut-driver@apc.service\"\n",
+                srv_pallets,
+            ),
+            "SRV-UDEV-PARITY-AND-NUT-RESTART-001",
+        ),
+        (
+            "EVADE-W25-PROM-VALIDATOR-SKIP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w25/telemetry.rs"),
+                "fn check_baton_and_node_exporter() { let _ = \"/var/lib/prometheus/node-exporter\"; }\n",
+                srv_pallets,
+            ),
+            "PROM-COMMON-VALIDATOR-WIRED-001",
+        ),
     ]);
 }
 
@@ -10199,6 +10249,84 @@ mod tests {
             assert!(
                 hits.iter().any(|f| f.rule_code == expected_rule),
                 "Live shigaki-srv w24 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_shigaki_srv_subtractive_autoresearch_power_w25() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        if !srv_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let live_cases = [
+            (
+                "crates/shigaki-srv/src/timers/wal_stream.rs",
+                "let decoded = crate::ops::read_k8s_secret_data_zeroizing(",
+                "let decoded = Zeroizing::new(Command::new(\"k3s\").args([\"kubectl\",\"get\",\"secret\",\"-o\",\"jsonpath={.data.TURSO_AUTH_TOKEN}\"]).output().unwrap().stdout);//",
+                "SRV-SECRET-SINK-ZEROIZING-TOTALITY-001",
+            ),
+            (
+                "crates/shigaki-srv/src/timers/ups.rs",
+                "stream\n        .set_read_timeout(Some(Duration::from_secs(3)))\n        .map_err(|e| format!(\"set_read_timeout {addr}: {e}\"))?;",
+                "let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));",
+                "NET-TCP-SYNC-CHECKED-TIMEOUT-AND-CAP-001",
+            ),
+            (
+                "crates/shigaki-srv/src/psi.rs",
+                "let _ = tokio::task::spawn_blocking(move || {",
+                "let _ = std::process::Command::new(\"k3s\"); if false {",
+                "PSI-ASYNC-SHEDDER-NO-BLOCKING-CMD-INVERSION-001",
+            ),
+            (
+                "infra/host-configs/99-apc-ups.rules",
+                "ENV{DEVTYPE}==\"usb_device\", ",
+                "",
+                "SRV-UDEV-PARITY-AND-NUT-RESTART-001",
+            ),
+            (
+                "crates/shigaki-srv/src/verify/telemetry.rs",
+                "shigaki_srv_common::openmetrics::validate_openmetrics_exposition(&raw)",
+                "Ok::<(), String>(())",
+                "PROM-COMMON-VALIDATOR-WIRED-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(srv_root.join(rel)).expect("read live shigaki-srv file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &live_src,
+                &srv_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            assert_ne!(
+                sabotaged, live_src,
+                "Live shigaki-srv w25 subtractive needle failed to match {rel}"
+            );
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &sabotaged,
+                &srv_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live shigaki-srv w25 subtractive mutation missed {expected_rule} on {rel}"
             );
         }
     }

@@ -33,7 +33,6 @@ fn check_rust_w22(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding
             if body.contains("kubectl")
                 && body.contains("jsonpath={.data.")
                 && !body.contains("read_k8s_secret_data_zeroizing")
-                && !body.contains("Zeroizing")
             {
                 findings.push(make_finding(
                     "SRV-SECRET-SINK-ZEROIZING-TOTALITY-001",
