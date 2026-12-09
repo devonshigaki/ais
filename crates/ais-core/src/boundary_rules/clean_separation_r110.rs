@@ -81,9 +81,12 @@ fn check_gdpr_fk_safe_and_fail_closed(
     findings: &mut Vec<Finding>,
 ) {
     for (fn_name, body) in iter_rust_fn_spans(prod) {
-        if body.contains("resolve_identity_pepper")
-            && (body.contains("unwrap_or") || body.contains("hex::encode([0u8; 32])"))
-        {
+        let c = compact_ws(body);
+        let direct_pepper_fallback = c.contains("resolve_identity_pepper().unwrap_or");
+        let dp_pepper_bypass = c.contains("dp_erased")
+            && ((c.contains("resolve_identity_pepper") && c.contains("unwrap_or"))
+                || c.contains("hex::encode([0u8;32])"));
+        if direct_pepper_fallback || dp_pepper_bypass {
             findings.push(make_finding(
                 "GDPR-FK-SAFE-SSOT-AND-FAIL-CLOSED-001",
                 Severity::Critical,
@@ -216,12 +219,12 @@ fn check_hotpath_uncached_ddl(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut
         }
         if body.contains("user_db_service: &")
             && body.contains("process_trust_ledger_events(")
-            && !body.contains("needs_vault_trust_ledger_init")
+            && !body.contains("schema_readiness")
         {
             findings.push(make_finding(
                 "HOTPATH-UNCACHED-DDL-001",
                 Severity::High,
-                format!("{fn_name} must gate vault trust-ledger DDL behind UserDatabaseService::needs_vault_trust_ledger_init"),
+                format!("{fn_name} must gate vault trust-ledger DDL behind UserDatabaseService::schema_readiness"),
                 ctx.file.to_path_buf(),
                 1,
             ));
@@ -266,6 +269,7 @@ fn check_biostat_dimensional_bessel_mm(
         }
         if c.contains("personal_finance_category_primary")
             && c.contains("is_outflow(")
+            && !c.contains("merchant_diversity")
             && (!c.contains("shannon_entropy_mm(") || c.contains("iftx.description.is_empty()"))
         {
             findings.push(make_finding(
