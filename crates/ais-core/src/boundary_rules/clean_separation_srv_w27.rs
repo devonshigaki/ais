@@ -97,8 +97,10 @@ fn check_alert_bridge_and_steward_w27(
 }
 
 fn check_sqlite_cli_isolation_w27(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding>) {
-    let is_srv_runtime = !ctx.norm.contains("shigaki-gcp-promoter")
-        && (ctx.norm.contains("crates/shigaki-srv/src/") || ctx.norm.contains("relocated/w27/"));
+    let is_srv_runtime = ctx.norm.contains("crates/shigaki-srv/src/")
+        || ctx.norm.contains("crates/shigaki-gcp-promoter/src/")
+        || ctx.norm.contains("relocated/w27/")
+        || ctx.norm.contains("relocated/w28/");
     if !is_srv_runtime {
         return;
     }
@@ -203,9 +205,9 @@ fn check_dr_worm_integrity_w27(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mu
 }
 
 fn check_verify_fail_closed_w27(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding>) {
-    let is_verify_target = ctx.norm.ends_with("verify/security.rs")
-        || ctx.norm.ends_with("verify/telemetry.rs")
-        || ctx.norm.contains("relocated/w27/verify_");
+    let is_verify_target = ctx.norm.contains("crates/shigaki-srv/src/verify/")
+        || ctx.norm.contains("relocated/w27/verify_")
+        || ctx.norm.contains("relocated/w28/verify_");
     if !is_verify_target {
         return;
     }

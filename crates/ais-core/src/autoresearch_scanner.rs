@@ -4909,6 +4909,66 @@ fn collect_ent_probes_batch_6(
             ),
             "VERIFY-NO-FAIL-OPEN-RAW-COMMAND-001",
         ),
+        (
+            "EVADE-W28-LOOP-SECRET-READ",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w28/mail.rs"),
+                "fn chk() { for p in [\"/etc/freshcredit/mail-secrets.env\"] { let _ = std::fs::read_to_string(p); } }\n",
+                srv_pallets,
+            ),
+            "SRV-SECRET-SINK-ZEROIZING-TOTALITY-001",
+        ),
+        (
+            "EVADE-W28-PROMOTER-SQLITE-RAW",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-gcp-promoter/src/gcp.rs"),
+                "fn chk(p: &Path) { let _ = Command::new(\"sqlite3\").arg(p).output(); }\n",
+                srv_pallets,
+            ),
+            "SQLITE-CLI-ISOLATED-HOME-AND-BATCH-001",
+        ),
+        (
+            "EVADE-W28-VERIFY-HW-FAIL-OPEN",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w28/verify_hardware.rs"),
+                "fn chk(errs: &mut Vec<String>) { if let Ok(o) = Command::new(\"bpftool\").output() { let _ = o; } }\n",
+                srv_pallets,
+            ),
+            "VERIFY-NO-FAIL-OPEN-RAW-COMMAND-001",
+        ),
+        (
+            "EVADE-W28-DR-MODE-0777",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w28/dr_verify.rs"),
+                "fn prep(p: &Path) { let _ = fs::set_permissions(p, fs::Permissions::from_mode(0o777)); }\n",
+                srv_pallets,
+            ),
+            "FS-ZERO-WORLD-WRITABLE-AND-BOUNDED-GUNZIP-001",
+        ),
+        (
+            "EVADE-W28-SSD-NO-STREAK",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w28/disk_healer.rs"),
+                "fn poll_ssd_smart() { let _ = check_smart_health(); }\n",
+                srv_pallets,
+            ),
+            "DISK-HEALER-SSD-PROBE-STREAK-AND-UPS-BOUNDED-001",
+        ),
+        (
+            "EVADE-W28-CF-UNTIMED-NODE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w28/cf.rs"),
+                "async fn run_cf_deploy_worker_async() { let _ = Command::new(\"node\").arg(\"--test\").status(); }\n",
+                srv_pallets,
+            ),
+            "CF-DEPLOY-WORKER-BOUNDED-NODE-TEST-001",
+        ),
     ]);
 }
 
@@ -10828,6 +10888,96 @@ mod tests {
             assert!(
                 hits.iter().any(|f| f.rule_code == expected_rule),
                 "Live shigaki-srv w27 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_shigaki_srv_subtractive_autoresearch_power_w28() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        if !srv_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let live_cases = [
+            (
+                "crates/shigaki-srv/src/verify/mail.rs",
+                "        match crate::ops::read_secret_file_zeroizing(p, 32_768) {",
+                "        match std::fs::read_to_string(path_str) {",
+                "SRV-SECRET-SINK-ZEROIZING-TOTALITY-001",
+            ),
+            (
+                "crates/shigaki-gcp-promoter/src/gcp.rs",
+                "    let check_out = run_sqlite3_bounded(&db_path, \"PRAGMA quick_check;\", Duration::from_secs(30))?;",
+                "    let check_out = Command::new(\"sqlite3\").arg(&db_path).arg(\"PRAGMA quick_check;\").output().map_err(|e| e.to_string())?;",
+                "SQLITE-CLI-ISOLATED-HOME-AND-BATCH-001",
+            ),
+            (
+                "crates/shigaki-srv/src/verify/hardware.rs",
+                "    if let Some(o) =\n        super::run_verify_cmd_checked(\"bpftool\", &[\"prog\", \"list\"], 10, \"bpftool prog list\", errs)",
+                "    if let Ok(o) = std::process::Command::new(\"bpftool\").args([\"prog\", \"list\"]).output()",
+                "VERIFY-NO-FAIL-OPEN-RAW-COMMAND-001",
+            ),
+            (
+                "crates/shigaki-srv/src/dr/verify.rs",
+                "        fs::set_permissions(pgdata_ram, fs::Permissions::from_mode(0o700))",
+                "        fs::set_permissions(pgdata_ram, fs::Permissions::from_mode(0o777))",
+                "FS-ZERO-WORLD-WRITABLE-AND-BOUNDED-GUNZIP-001",
+            ),
+            (
+                "crates/shigaki-srv/src/disk_healer.rs",
+                "        let (streak_ok, next_streak) =\n            evaluate_ssd_probe_streak(probe_is_ok, ssd_probe_fail_streak[idx]);",
+                "        let (streak_ok, next_streak) = (true, 0);",
+                "DISK-HEALER-SSD-PROBE-STREAK-AND-UPS-BOUNDED-001",
+            ),
+            (
+                "crates/shigaki-srv/src/timers/ups.rs",
+                "    let out = crate::daemon::run_cmd_bounded(\n        \"systemctl\",\n        &[\"show\", \"-p\", \"MainPID\", \"--value\", unit],\n        5,\n    )?;",
+                "    let out = std::process::Command::new(\"systemctl\").args([\"show\", \"-p\", \"MainPID\", \"--value\", unit]).output().ok()?;",
+                "DISK-HEALER-SSD-PROBE-STREAK-AND-UPS-BOUNDED-001",
+            ),
+            (
+                "crates/shigaki-srv/src/cf.rs",
+                "    let test_ok =\n        crate::daemon::run_cmd_bounded(\"node\", &[\"--test\", &test_path.to_string_lossy()], 30)\n            .is_some_and(|o| o.status.success());",
+                "    let test_ok = Command::new(\"node\").arg(\"--test\").arg(&test_path).status().map(|s| s.success()).unwrap_or(false);",
+                "CF-DEPLOY-WORKER-BOUNDED-NODE-TEST-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(srv_root.join(rel)).expect("read live shigaki-srv file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &live_src,
+                &srv_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            assert_ne!(
+                sabotaged, live_src,
+                "Live shigaki-srv w28 subtractive needle failed to match {rel}"
+            );
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &sabotaged,
+                &srv_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live shigaki-srv w28 subtractive mutation missed {expected_rule} on {rel}"
             );
         }
     }

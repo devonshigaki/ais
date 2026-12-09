@@ -1008,6 +1008,16 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V107-SMART-ID5-BLIND" => "HW-RELIABILITY-SMART-REALLOC-AND-UNCORRECT-001",
             "HOLD-V107-WORM-SIZE-SKIP" => "DR-CLOUD-WORM-RESPONSE-INTEGRITY-001",
             "HOLD-V107-VERIFY-FAIL-OPEN" => "VERIFY-NO-FAIL-OPEN-RAW-COMMAND-001",
+            "HOLD-V108-LOOP-SECRET-READ" => "SRV-SECRET-SINK-ZEROIZING-TOTALITY-001",
+            "HOLD-V108-PROMOTER-SQLITE-RAW" => "SQLITE-CLI-ISOLATED-HOME-AND-BATCH-001",
+            "HOLD-V108-VERIFY-HW-FAIL-OPEN" => "VERIFY-NO-FAIL-OPEN-RAW-COMMAND-001",
+            "HOLD-V108-DR-MODE-0777" | "HOLD-V108-DR-GUNZIP-UNBOUNDED" => {
+                "FS-ZERO-WORLD-WRITABLE-AND-BOUNDED-GUNZIP-001"
+            }
+            "HOLD-V108-SSD-NO-STREAK" | "HOLD-V108-UPS-UNTIMED-SYSCTL" => {
+                "DISK-HEALER-SSD-PROBE-STREAK-AND-UPS-BOUNDED-001"
+            }
+            "HOLD-V108-CF-UNTIMED-NODE" => "CF-DEPLOY-WORKER-BOUNDED-NODE-TEST-001",
             _ => "",
         };
         let _ = op;
@@ -1335,6 +1345,16 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V107-SMART-ID5-BLIND" => "HW-RELIABILITY-SMART-REALLOC-AND-UNCORRECT-001",
             "HOLD-V107-WORM-SIZE-SKIP" => "DR-CLOUD-WORM-RESPONSE-INTEGRITY-001",
             "HOLD-V107-VERIFY-FAIL-OPEN" => "VERIFY-NO-FAIL-OPEN-RAW-COMMAND-001",
+            "HOLD-V108-LOOP-SECRET-READ" => "SRV-SECRET-SINK-ZEROIZING-TOTALITY-001",
+            "HOLD-V108-PROMOTER-SQLITE-RAW" => "SQLITE-CLI-ISOLATED-HOME-AND-BATCH-001",
+            "HOLD-V108-VERIFY-HW-FAIL-OPEN" => "VERIFY-NO-FAIL-OPEN-RAW-COMMAND-001",
+            "HOLD-V108-DR-MODE-0777" | "HOLD-V108-DR-GUNZIP-UNBOUNDED" => {
+                "FS-ZERO-WORLD-WRITABLE-AND-BOUNDED-GUNZIP-001"
+            }
+            "HOLD-V108-SSD-NO-STREAK" | "HOLD-V108-UPS-UNTIMED-SYSCTL" => {
+                "DISK-HEALER-SSD-PROBE-STREAK-AND-UPS-BOUNDED-001"
+            }
+            "HOLD-V108-CF-UNTIMED-NODE" => "CF-DEPLOY-WORKER-BOUNDED-NODE-TEST-001",
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -6542,6 +6562,62 @@ fn holdout_cases_batch_33(
             "fn check_ufw(errs: &mut Vec<String>) { if let Ok(o) = Command::new(\"ufw\").arg(\"status\").output() { let _ = o; } }\n",
             srv_pallets.clone(),
             CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V108-LOOP-SECRET-READ",
+            "crates/shigaki-srv/src/verify/mail.rs",
+            "fn chk_sasl() { for p in [\"/etc/freshcredit/mail-secrets.env\"] { let _ = std::fs::read_to_string(p); } }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V108-PROMOTER-SQLITE-RAW",
+            "crates/shigaki-gcp-promoter/src/gcp.rs",
+            "fn chk_db(db_path: &Path) { let _ = Command::new(\"sqlite3\").arg(db_path).output(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V108-VERIFY-HW-FAIL-OPEN",
+            "crates/shigaki-srv/src/verify/hardware.rs",
+            "fn chk_hw(errs: &mut Vec<String>) { if let Ok(o) = Command::new(\"bpftool\").output() { let _ = o; } }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V108-DR-MODE-0777",
+            "crates/shigaki-srv/src/dr/verify.rs",
+            "fn prep(p: &Path) { let _ = fs::set_permissions(p, fs::Permissions::from_mode(0o777)); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V108-DR-GUNZIP-UNBOUNDED",
+            "crates/shigaki-srv/src/dr/verify.rs",
+            "fn ingest() { let gunzip = flate2::read::GzDecoder::new(gz_file); let _ = stream_reader_into_child_stdin_checked(gunzip, child, \"x\"); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V108-SSD-NO-STREAK",
+            "crates/shigaki-srv/src/disk_healer.rs",
+            "fn poll_ssd_smart() { let _ = check_smart_health(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V108-UPS-UNTIMED-SYSCTL",
+            "crates/shigaki-srv/src/timers/ups.rs",
+            "pub fn read_systemd_main_pid(u: &str) { let _ = std::process::Command::new(\"systemctl\").arg(u).output(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V108-CF-UNTIMED-NODE",
+            "crates/shigaki-srv/src/cf.rs",
+            "async fn run_cf_deploy_worker_async() { let _ = Command::new(\"node\").arg(\"--test\").status(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
         ),
     ]
 }

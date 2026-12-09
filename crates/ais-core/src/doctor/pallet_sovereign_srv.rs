@@ -3023,3 +3023,69 @@ pub(super) fn check_dtc_srv_066() -> DiagnosticTroubleCode {
         "One or more Wave-27 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_067() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let loop_secret_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w28/mail.rs"),
+        "fn chk() { for p in [\"/etc/freshcredit/mail-secrets.env\"] { let _ = fs::read_to_string(p); } }\n",
+        &srv_pallets,
+    );
+    let promoter_sqlite_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-gcp-promoter/src/gcp.rs"),
+        "fn chk(p: &Path) { let _ = Command::new(\"sqlite3\").arg(p).output(); }\n",
+        &srv_pallets,
+    );
+    let verify_hw_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/verify/hardware.rs"),
+        "fn chk(errs: &mut Vec<String>) { if let Ok(o) = Command::new(\"bpftool\").output() { let _ = o; } }\n",
+        &srv_pallets,
+    );
+    let mode_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w28/dr_verify.rs"),
+        "fn prep() { let _ = fs::Permissions::from_mode(0o777); }\n",
+        &srv_pallets,
+    );
+    let smart_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w28/disk_healer.rs"),
+        "fn poll_ssd_smart() { let _ = check_smart_health(); }\n",
+        &srv_pallets,
+    );
+    let cf_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w28/cf.rs"),
+        "async fn run_cf_deploy_worker_async() { let _ = Command::new(\"node\").arg(\"--test\").status(); }\n",
+        &srv_pallets,
+    );
+    let pass = loop_secret_bad
+        .iter()
+        .any(|f| f.rule_code == "SRV-SECRET-SINK-ZEROIZING-TOTALITY-001")
+        && promoter_sqlite_bad
+            .iter()
+            .any(|f| f.rule_code == "SQLITE-CLI-ISOLATED-HOME-AND-BATCH-001")
+        && verify_hw_bad
+            .iter()
+            .any(|f| f.rule_code == "VERIFY-NO-FAIL-OPEN-RAW-COMMAND-001")
+        && mode_bad
+            .iter()
+            .any(|f| f.rule_code == "FS-ZERO-WORLD-WRITABLE-AND-BOUNDED-GUNZIP-001")
+        && smart_bad
+            .iter()
+            .any(|f| f.rule_code == "DISK-HEALER-SSD-PROBE-STREAK-AND-UPS-BOUNDED-001")
+        && cf_bad
+            .iter()
+            .any(|f| f.rule_code == "CF-DEPLOY-WORKER-BOUNDED-NODE-TEST-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-067",
+        "[sovereign-srv] Wave-28 Loop-Secret Zeroize, Cross-Crate SQLite/Verify Closure, Zero 0o777/Bounded Gunzip, Debounced SSD SMART & Bounded CF Test Watchman",
+        "Asserts loop-tainted SRV-SECRET-SINK-ZEROIZING-TOTALITY-001, generalized SQLITE-CLI-ISOLATED-HOME-AND-BATCH-001 & VERIFY-NO-FAIL-OPEN-RAW-COMMAND-001, FS-ZERO-WORLD-WRITABLE-AND-BOUNDED-GUNZIP-001, DISK-HEALER-SSD-PROBE-STREAK-AND-UPS-BOUNDED-001 & CF-DEPLOY-WORKER-BOUNDED-NODE-TEST-001",
+        pass,
+        "All Wave-28 SovereignSrv loop-secret/promoter-sqlite/verify-all/0o777-gunzip/ssd-streak/cf-node watchmen verified",
+        "One or more Wave-28 SovereignSrv watchmen blind",
+    )
+}

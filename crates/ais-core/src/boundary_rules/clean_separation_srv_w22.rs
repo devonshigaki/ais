@@ -22,6 +22,38 @@ pub(super) fn check_srv_w22_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fin
     }
 }
 
+fn is_secret_path_literal(val: &str) -> bool {
+    let is_public_or_cfg = val.ends_with("_pub.pem")
+        || val.ends_with("_cert.pem")
+        || val.ends_with("_ca.pem")
+        || val.ends_with(".yml")
+        || val.ends_with(".yaml")
+        || val.ends_with("mail-relay-entities.json")
+        || val.ends_with(".kms")
+        || val.ends_with(".key.json")
+        || val.ends_with("models.ini")
+        || val.ends_with("models_manifest.sha256")
+        || val.ends_with("cold_treasury.toml")
+        || val.ends_with("trusted_network.conf");
+    !is_public_or_cfg
+        && (val.starts_with("/etc/freshcredit/")
+            || val.starts_with("/run/sovereign-vault/")
+            || val.starts_with("/root/.sovereign_vault_escrow/")
+            || val.starts_with("/etc/hue_token")
+            || [
+                "_token",
+                "_secret",
+                "_wif_key",
+                "sasl_passwd",
+                "sasl-password",
+                "mail-secrets.env",
+                "k_local",
+                "uploader.json",
+            ]
+            .iter()
+            .any(|p| val.contains(p)))
+}
+
 fn collect_const_secret_idents(prod: &str) -> Vec<String> {
     let mut idents = Vec::new();
     for line in prod.lines() {
@@ -45,30 +77,57 @@ fn collect_const_secret_idents(prod: &str) -> Vec<String> {
             continue;
         };
         let val = rhs.trim().trim_end_matches(';').trim().trim_matches('"');
-        let is_public_or_cfg = val.ends_with("_pub.pem")
-            || val.ends_with("_cert.pem")
-            || val.ends_with("_ca.pem")
-            || val.ends_with(".yml")
-            || val.ends_with(".yaml")
-            || val.ends_with("mail-relay-entities.json")
-            || val.ends_with(".kms");
-        let is_secret_path = !is_public_or_cfg
-            && (val.starts_with("/etc/freshcredit/")
-                || val.starts_with("/run/sovereign-vault/")
-                || val.starts_with("/root/.sovereign_vault_escrow/")
-                || val.starts_with("/etc/hue_token")
-                || [
-                    "_token",
-                    "_secret",
-                    "_wif_key",
-                    "sasl_passwd",
-                    "k_local",
-                    "uploader.json",
-                ]
-                .iter()
-                .any(|p| val.contains(p)));
-        if is_secret_path {
+        if is_secret_path_literal(val) {
             idents.push(ident.to_string());
+        }
+    }
+    idents
+}
+
+fn collect_local_secret_idents(body: &str) -> Vec<String> {
+    let mut idents = Vec::new();
+    for line in body.lines() {
+        let t = line.trim();
+        if let Some(after_let) = t.strip_prefix("let ") {
+            if let Some((lhs, rhs)) = after_let.split_once('=') {
+                let val = rhs.trim().trim_end_matches(';').trim().trim_matches('"');
+                if is_secret_path_literal(val) {
+                    if let Some(id) = lhs
+                        .trim_start_matches("mut ")
+                        .split(':')
+                        .next()
+                        .map(str::trim)
+                        .filter(|s| {
+                            !s.is_empty()
+                                && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                        })
+                    {
+                        idents.push(id.to_string());
+                    }
+                }
+            }
+        }
+    }
+    for seg in body.split("for ").skip(1) {
+        if let Some((var_part, rest)) = seg.split_once(" in ") {
+            let rest_t = rest.trim_start();
+            if let Some(after_open) = rest_t.strip_prefix('[') {
+                if let Some((arr_inner, _)) = after_open.split_once(']') {
+                    let has_secret_elem = arr_inner
+                        .split('"')
+                        .skip(1)
+                        .step_by(2)
+                        .any(is_secret_path_literal);
+                    if has_secret_elem {
+                        let var = var_part.trim();
+                        if !var.is_empty()
+                            && var.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                        {
+                            idents.push(var.to_string());
+                        }
+                    }
+                }
+            }
         }
     }
     idents
@@ -112,16 +171,20 @@ fn check_rust_w22(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding
                 .iter()
                 .any(|p| body.contains(p));
             let compact_body: String = body.chars().filter(|c| !c.is_whitespace()).collect();
-            let const_secret_read = !body.contains("read_secret_file_zeroizing")
+            let local_secret_idents = collect_local_secret_idents(body);
+            let taint_secret_read = !body.contains("read_secret_file_zeroizing")
                 && !body.contains("read_secret_bytes_zeroizing")
                 && !body.contains("Zeroizing")
-                && const_secret_idents.iter().any(|ident| {
-                    compact_body.contains(&format!("read_to_string({ident})"))
-                        || compact_body.contains(&format!("read_to_string(&{ident})"))
-                        || compact_body.contains(&format!("fs::read({ident})"))
-                        || compact_body.contains(&format!("fs::read(&{ident})"))
-                });
-            if literal_secret_read || const_secret_read {
+                && const_secret_idents
+                    .iter()
+                    .chain(local_secret_idents.iter())
+                    .any(|ident| {
+                        compact_body.contains(&format!("read_to_string({ident})"))
+                            || compact_body.contains(&format!("read_to_string(&{ident})"))
+                            || compact_body.contains(&format!("fs::read({ident})"))
+                            || compact_body.contains(&format!("fs::read(&{ident})"))
+                    });
+            if literal_secret_read || taint_secret_read {
                 findings.push(make_finding(
                     "SRV-SECRET-SINK-ZEROIZING-TOTALITY-001",
                     Severity::High,
