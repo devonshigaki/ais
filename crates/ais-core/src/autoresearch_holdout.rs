@@ -865,6 +865,17 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
                 "K8S-VAP-TYPECHECK-CLEAN-AND-SABLIER-STARTED-001"
             }
             "HOLD-V90-SASL-WORLD-READABLE-RACE" => "POSTFIX-SASL-UMASK077-ATOMIC-POSTMAP-001",
+            "HOLD-V91-HRANA-EXEC-BATCH-SPLIT" | "HOLD-V91-TRIGGER-NAIVE-SEMI-SPLIT" => {
+                "HRANA-NO-EXECUTE-BATCH-AND-TRIGGER-SAFE-DDL-001"
+            }
+            "HOLD-V91-ANCHOR-ALREADY-200-SPLIT" => {
+                "ANCHOR-IDEMPOTENT-ALREADY-ANCHORED-AND-HTTP-SEMANTICS-001"
+            }
+            "HOLD-V91-SQLD-MIGRATE-NO-LEDGER" => "SQLD-MIGRATION-LEDGER-AND-IDEMPOTENT-ALTER-001",
+            "HOLD-V91-TRAEFIK-V3-HEADERSREGEXP-AND-SAN"
+            | "HOLD-V91-K8S-DEPRECATED-V1-ENDPOINTS" => {
+                "TRAEFIK-V3-DIRECTORY-WATCH-HEADERREGEXP-SAN-AND-ENDPOINTSLICE-001"
+            }
             _ => "",
         };
         let _ = op;
@@ -1049,6 +1060,17 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
                 "K8S-VAP-TYPECHECK-CLEAN-AND-SABLIER-STARTED-001"
             }
             "HOLD-V90-SASL-WORLD-READABLE-RACE" => "POSTFIX-SASL-UMASK077-ATOMIC-POSTMAP-001",
+            "HOLD-V91-HRANA-EXEC-BATCH-SPLIT" | "HOLD-V91-TRIGGER-NAIVE-SEMI-SPLIT" => {
+                "HRANA-NO-EXECUTE-BATCH-AND-TRIGGER-SAFE-DDL-001"
+            }
+            "HOLD-V91-ANCHOR-ALREADY-200-SPLIT" => {
+                "ANCHOR-IDEMPOTENT-ALREADY-ANCHORED-AND-HTTP-SEMANTICS-001"
+            }
+            "HOLD-V91-SQLD-MIGRATE-NO-LEDGER" => "SQLD-MIGRATION-LEDGER-AND-IDEMPOTENT-ALTER-001",
+            "HOLD-V91-TRAEFIK-V3-HEADERSREGEXP-AND-SAN"
+            | "HOLD-V91-K8S-DEPRECATED-V1-ENDPOINTS" => {
+                "TRAEFIK-V3-DIRECTORY-WATCH-HEADERREGEXP-SAN-AND-ENDPOINTSLICE-001"
+            }
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -5528,6 +5550,48 @@ fn holdout_cases_batch_33(
             "fn sync_postfix_brevo_relay() { let _ = \"cat > /etc/postfix/sasl_passwd && chmod 0600 /etc/postfix/sasl_passwd\"; }\n",
             srv_pallets.clone(),
             CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V91-HRANA-EXEC-BATCH-SPLIT",
+            "apps/product/api/src/services/unseen_r104.rs",
+            "async fn consume_sso_link_nonce(c: &Connection) { init_tbl(c).await; }\nasync fn init_tbl(c: &Connection) { let _ = c.execute_batch(\"CREATE TABLE t (id TEXT);\").await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V91-TRIGGER-NAIVE-SEMI-SPLIT",
+            "relocated/unseen_mig_r104.rs",
+            "async fn apply_migration(&self) { split_it(&sql); }\nfn split_it(s: &str) -> Vec<&str> { s.split(';').collect() }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V91-ANCHOR-ALREADY-200-SPLIT",
+            "relocated/unseen_rpc_r104.rs",
+            "async fn anchor_hash() -> impl IntoResponse { err_resp() }\nfn err_resp() -> Response { let _ = create_hash(); (StatusCode::OK, Json(json!({\"success\":false}))).into_response() }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V91-SQLD-MIGRATE-NO-LEDGER",
+            "crates/shigaki-srv/src/ops/unseen_mig_r104.rs",
+            "pub fn apply_sqld_migrations_to() { let _ = \"migrations/versioned\"; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V91-TRAEFIK-V3-HEADERSREGEXP-AND-SAN",
+            "infra/k8s/dynamic-k8s.yml",
+            "http:\n  routers:\n    sse:\n      rule: \"Host(`blockchain.freshcredit.com`) && HeadersRegexp(`Accept`, `(?i)text/event-stream`)\"\n      tls:\n        domains:\n          - main: \"beta-blockchain.freshcredit.com\"\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::YamlFlowBlockStyleToggle,
+        ),
+        (
+            "HOLD-V91-K8S-DEPRECATED-V1-ENDPOINTS",
+            "infra/k8s/06-blockchain.yaml",
+            "apiVersion: v1\nkind: Endpoints\nmetadata:\n  name: nomt-gcp-peer\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::YamlFlowBlockStyleToggle,
         ),
     ]
 }
