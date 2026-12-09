@@ -544,6 +544,11 @@ fn eval_clean_corpus() -> (usize, usize) {
             "pub async fn ensure_settlement_tables(conn: &libsql::Connection) { let _ = conn.query(\"PRAGMA table_info('provider_settlement_accounts')\", ()).await; let _ = conn.execute(\"ALTER TABLE provider_settlement_accounts ADD COLUMN charges_enabled INTEGER\", ()).await; }\n",
             &all_pallets,
         ),
+        (
+            "apps/product/app/src/services/clean_create_nonconst.rs",
+            "pub async fn ensure_tbl(conn: &libsql::Connection) { let _ = conn.execute(\"CREATE TABLE IF NOT EXISTS t (id TEXT PRIMARY KEY, created_at TEXT NOT NULL DEFAULT (datetime('now')))\", ()).await; let _ = conn.query(\"PRAGMA table_info('t')\", ()).await; let _ = conn.execute(\"ALTER TABLE t ADD COLUMN created_at TEXT\", ()).await; }\n",
+            &all_pallets,
+        ),
     ];
 
     let mut false_positives = 0usize;
@@ -4523,6 +4528,66 @@ fn collect_ent_probes_batch_6(
                 srv_pallets,
             ),
             "PROM-TEXTFILE-HELP-TYPE-COMPLETENESS-001",
+        ),
+        (
+            "EVADE-R108-RENAMED-BLIND-ALTER",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r108/scheduler/src/jobs/renamed.rs"),
+                "async fn arbitrary_renamed_helper(conn: &libsql::Connection) { let _ = conn.execute(\"ALTER TABLE t ADD COLUMN c TEXT\", ()).await; }\n",
+                fc_pallets,
+            ),
+            "NO-RUNTIME-HOTPATH-BLIND-ALTER-TABLE-003",
+        ),
+        (
+            "EVADE-R108-NONCONST-DEFAULT-ALTER",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r108/app/src/services/del.rs"),
+                "async fn prep_del(conn: &libsql::Connection) { let _ = conn.query(\"PRAGMA table_info('d')\", ()).await; let _ = conn.execute(\"ALTER TABLE d ADD COLUMN created_at TEXT NOT NULL DEFAULT (datetime('now'))\", ()).await; }\n",
+                fc_pallets,
+            ),
+            "NO-RUNTIME-HOTPATH-BLIND-ALTER-TABLE-003",
+        ),
+        (
+            "EVADE-R108-TX-ALTER-TABLE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r108/adapters/src/db/shares.rs"),
+                "async fn write_it(tx: &libsql::Transaction) { let _ = tx.execute(\"ALTER TABLE report_shares ADD COLUMN x TEXT\", ()).await; }\n",
+                fc_pallets,
+            ),
+            "NO-RUNTIME-HOTPATH-BLIND-ALTER-TABLE-003",
+        ),
+        (
+            "EVADE-R108-STATIC-CONN-POISON",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r108/app/src/services/fly.rs"),
+                "async fn arbitrary_schema_fn(conn: &libsql::Connection) { static READY: AtomicBool = AtomicBool::new(false); let _ = conn.execute(\"CREATE TABLE IF NOT EXISTS x (id INT)\", ()).await; }\n",
+                fc_pallets,
+            ),
+            "NO-RUNTIME-HOTPATH-BLIND-ALTER-TABLE-003",
+        ),
+        (
+            "EVADE-R108-SABLIER-HEAL-UNWATERMARKED",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r108/scheduler.rs"),
+                "async fn heal_twenty_crm_cell() { let _ = verify_twenty_content_schema().await; }\n",
+                core_pallets,
+            ),
+            "AGENT-SABLIER-WATERMARK-AND-ZERO-CO-QUIET-001",
+        ),
+        (
+            "EVADE-R108-NUT-POLLONLY",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/host-configs/ups.conf.example"),
+                "[apc]\n    driver = usbhid-ups\n    pollonly\n",
+                srv_pallets,
+            ),
+            "SRV-NUT-INTERRUPT-MODE-NO-POLLONLY-001",
         ),
     ]);
 }

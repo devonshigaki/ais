@@ -934,6 +934,14 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             | "HOLD-V98-PLAID-SYNC-MODIFIED-SKIPPED" => {
                 "BIOSTAT-PENDING-NAN-AND-ENTROPY-COHERENCE-001"
             }
+            "HOLD-V99-RENAMED-BLIND-ALTER"
+            | "HOLD-V99-NONCONST-DEFAULT-ALTER"
+            | "HOLD-V99-TX-ALTER-TABLE"
+            | "HOLD-V99-STATIC-CONN-POISON" => "NO-RUNTIME-HOTPATH-BLIND-ALTER-TABLE-003",
+            "HOLD-V99-SABLIER-HEAL-UNWATERMARKED" | "HOLD-V99-SABLIER-DASH-UNWATERMARKED" => {
+                "AGENT-SABLIER-WATERMARK-AND-ZERO-CO-QUIET-001"
+            }
+            "HOLD-V99-NUT-POLLONLY" => "SRV-NUT-INTERRUPT-MODE-NO-POLLONLY-001",
             _ => "",
         };
         let _ = op;
@@ -1187,6 +1195,14 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             | "HOLD-V98-PLAID-SYNC-MODIFIED-SKIPPED" => {
                 "BIOSTAT-PENDING-NAN-AND-ENTROPY-COHERENCE-001"
             }
+            "HOLD-V99-RENAMED-BLIND-ALTER"
+            | "HOLD-V99-NONCONST-DEFAULT-ALTER"
+            | "HOLD-V99-TX-ALTER-TABLE"
+            | "HOLD-V99-STATIC-CONN-POISON" => "NO-RUNTIME-HOTPATH-BLIND-ALTER-TABLE-003",
+            "HOLD-V99-SABLIER-HEAL-UNWATERMARKED" | "HOLD-V99-SABLIER-DASH-UNWATERMARKED" => {
+                "AGENT-SABLIER-WATERMARK-AND-ZERO-CO-QUIET-001"
+            }
+            "HOLD-V99-NUT-POLLONLY" => "SRV-NUT-INTERRUPT-MODE-NO-POLLONLY-001",
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -6001,6 +6017,55 @@ fn holdout_cases_batch_33(
             "apps/product/app/src/services/unseen_plaid_sync_w24.rs",
             "async fn sync_item_transactions_leased() { let _ = maybe_record_pilot_trust_ledger_conn(&shared_conn, vault, user_id, &page.added, &[]); }\n",
             fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V99-RENAMED-BLIND-ALTER",
+            "apps/product/scheduler/src/jobs/unseen_consent_r108.rs",
+            "async fn arbitrary_renamed_helper(conn: &libsql::Connection) { let _ = conn.execute(\"ALTER TABLE t ADD COLUMN c TEXT\", ()).await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V99-NONCONST-DEFAULT-ALTER",
+            "apps/product/app/src/services/unseen_del_r108.rs",
+            "async fn prep_del(conn: &libsql::Connection) { let _ = conn.query(\"PRAGMA table_info('d')\", ()).await; let _ = conn.execute(\"ALTER TABLE d ADD COLUMN created_at TEXT NOT NULL DEFAULT (datetime('now'))\", ()).await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V99-TX-ALTER-TABLE",
+            "apps/product/adapters/src/db/unseen_share_r108.rs",
+            "async fn write_it(tx: &libsql::Transaction) { let _ = tx.execute(\"ALTER TABLE report_shares ADD COLUMN x TEXT\", ()).await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V99-STATIC-CONN-POISON",
+            "apps/product/app/src/services/unseen_fly_r108.rs",
+            "async fn arbitrary_schema_fn(conn: &libsql::Connection) { static READY: AtomicBool = AtomicBool::new(false); let _ = conn.execute(\"CREATE TABLE IF NOT EXISTS x (id INT)\", ()).await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V99-SABLIER-HEAL-UNWATERMARKED",
+            "crates/agent-service/src/unseen_sched_r108.rs",
+            "async fn heal_twenty_crm_cell() { let _ = verify_twenty_content_schema().await; }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V99-SABLIER-DASH-UNWATERMARKED",
+            "crates/agent-service/src/unseen_dash_r108.rs",
+            "async fn run_entity_activity_sweep_for() { let _ = reconcile_agent_dashboards().await; }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V99-NUT-POLLONLY",
+            "infra/host-configs/ups.conf.example",
+            "[apc]\n    driver = usbhid-ups\n    pollonly\n",
+            srv_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]

@@ -1511,3 +1511,49 @@ pub(super) fn check_dtc_fc_029(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-107 FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_030(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let fly_rel = ["apps/", "product/app/src/services/settlement_flywheel.rs"].concat();
+    if !ws.join(&fly_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-030",
+            "[freshcredit] Round-108 Zero Blind/NonConst/Tx ALTER TABLE & Per-DB Isolation Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-108 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let del_rel = ["apps/", "product/app/src/services/account_deletion.rs"].concat();
+    let share_rel = ["apps/", "product/adapters/src/db/report_shares/rest.rs"].concat();
+    let tl_rel = [
+        "apps/",
+        "product/app/src/services/plaid_sync/trust_ledger.rs",
+    ]
+    .concat();
+    let cons_rel = ["apps/", "product/scheduler/src/jobs/consent_expiration.rs"].concat();
+    let guarded = r97_files_have_tokens(
+        &ws,
+        &[
+            (&fly_rel, &["PRAGMA table_info"]),
+            (&del_rel, &["PRAGMA table_info"]),
+            (&share_rel, &["PRAGMA table_info", "ensure_share_columns"]),
+            (&tl_rel, &["PRAGMA table_info"]),
+            (&cons_rel, &["PRAGMA table_info"]),
+        ],
+    );
+    let no_static_fly = std::fs::read_to_string(ws.join(&fly_rel))
+        .is_ok_and(|s| !s.contains("static READY:") && !s.contains("static SAGA_READY:"));
+    let valid_del_alter = std::fs::read_to_string(ws.join(&del_rel)).is_ok_and(|s| {
+        !s.contains("ADD COLUMN created_at TEXT NOT NULL DEFAULT (datetime('now'))")
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-030",
+        "[freshcredit] Round-108 Zero Blind/NonConst/Tx ALTER TABLE & Per-DB Isolation Watchman",
+        "Verifies PRAGMA table_info guards, zero static AtomicBool on &Connection helpers, and valid SQLite ADD COLUMN defaults across flywheel, deletion, report_shares, trust_ledger, and consent_expiration",
+        guarded && no_static_fly && valid_del_alter,
+        "Round-108 FreshCredit ALTER TABLE & per-DB isolation watchmen verified",
+        "One or more Round-108 FreshCredit invariants missing",
+    )
+}

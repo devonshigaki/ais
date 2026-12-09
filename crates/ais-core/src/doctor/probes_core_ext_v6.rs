@@ -1709,3 +1709,65 @@ pub fn check_dtc_177_v107_hrana_total_per_db_sim_ups_and_agent_determinism() -> 
         "One or more AIS v10.7 watchmen failed",
     )
 }
+
+pub fn check_dtc_178_v108_fn_agnostic_alter_tx_nonconst_sablier_and_nut_pollonly(
+) -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let core_pallets = BTreeSet::from([PalletKind::Core]);
+    let probes = [
+        probe_catches(
+            "apps/product/scheduler/src/jobs/unseen108.rs",
+            "async fn arbitrary_renamed_helper(conn: &libsql::Connection) { let _ = conn.execute(\"ALTER TABLE t ADD COLUMN c TEXT\", ()).await; }\n",
+            &fc_pallets,
+            "NO-RUNTIME-HOTPATH-BLIND-ALTER-TABLE-003",
+        ),
+        probe_catches(
+            "apps/product/app/src/services/unseen108_del.rs",
+            "async fn prep_del(conn: &libsql::Connection) { let _ = conn.query(\"PRAGMA table_info('d')\", ()).await; let _ = conn.execute(\"ALTER TABLE d ADD COLUMN created_at TEXT NOT NULL DEFAULT (datetime('now'))\", ()).await; }\n",
+            &fc_pallets,
+            "NO-RUNTIME-HOTPATH-BLIND-ALTER-TABLE-003",
+        ),
+        probe_catches(
+            "apps/product/adapters/src/db/unseen108_tx.rs",
+            "async fn write_it(tx: &libsql::Transaction) { let _ = tx.execute(\"ALTER TABLE report_shares ADD COLUMN x TEXT\", ()).await; }\n",
+            &fc_pallets,
+            "NO-RUNTIME-HOTPATH-BLIND-ALTER-TABLE-003",
+        ),
+        probe_catches(
+            "apps/product/app/src/services/unseen108_static.rs",
+            "async fn arbitrary_schema_fn(conn: &libsql::Connection) { static S: AtomicBool = AtomicBool::new(false); let _ = conn.execute(\"CREATE TABLE IF NOT EXISTS x (id INT)\", ()).await; }\n",
+            &fc_pallets,
+            "NO-RUNTIME-HOTPATH-BLIND-ALTER-TABLE-003",
+        ),
+        probe_catches(
+            "crates/agent-service/src/unseen108_sched.rs",
+            "async fn heal_twenty_crm_cell() { let _ = verify_twenty_content_schema().await; }\n",
+            &core_pallets,
+            "AGENT-SABLIER-WATERMARK-AND-ZERO-CO-QUIET-001",
+        ),
+        probe_catches(
+            "infra/host-configs/ups.conf.example",
+            "[apc]\n    driver = usbhid-ups\n    pollonly\n",
+            &srv_pallets,
+            "SRV-NUT-INTERRUPT-MODE-NO-POLLONLY-001",
+        ),
+        [
+            "NO-RUNTIME-HOTPATH-BLIND-ALTER-TABLE-003",
+            "AGENT-SABLIER-WATERMARK-AND-ZERO-CO-QUIET-001",
+            "SRV-NUT-INTERRUPT-MODE-NO-POLLONLY-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    let pass = probes.into_iter().all(std::convert::identity);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-178",
+        "AIS v10.8 Function-Name-Agnostic ALTER/Tx/NonConst/Static Guard, Sablier Watermarks & NUT Interrupt Mode Watchman",
+        "Asserts Round-108 function-name-agnostic ALTER TABLE / tx DDL / non-constant DEFAULT() / static conn poisoning guards, Sablier CRM watermarks, and NUT no-pollonly mode",
+        pass,
+        "AIS v10.8 fn-agnostic ALTER/Sablier/NUT watchmen verified",
+        "One or more AIS v10.8 watchmen failed",
+    )
+}

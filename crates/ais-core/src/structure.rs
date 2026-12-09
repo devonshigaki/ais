@@ -300,9 +300,11 @@ pub fn check_root_hygiene(root: &Path, findings: &mut Vec<Finding>) -> usize {
         .iter()
         .map(|s| (*s).to_string())
         .collect();
-    let mut allowed_dirs: HashSet<String> =
+    let allowed_dirs: HashSet<String> =
         ALLOWED_ROOT_DIRS.iter().map(|s| (*s).to_string()).collect();
     let manifest = crate::pallets::load_manifest(root);
+    let layout = crate::layout::WorkspaceLayout::for_root(root);
+    let mut allowed_dirs = allowed_dirs;
     allowed_files.extend(manifest.root_allow_files);
     allowed_dirs.extend(manifest.root_allow_dirs);
     let is_polyglot = fs::read_to_string(root.join("ais.yaml"))
@@ -377,7 +379,9 @@ pub fn check_root_hygiene(root: &Path, findings: &mut Vec<Finding>) -> usize {
     for entry in entries.flatten() {
         let path = entry.path();
         let name_str = entry.file_name().to_string_lossy().to_string();
-        if path.is_dir() && is_ignored_directory_name(&name_str) {
+        if path.is_dir()
+            && (is_ignored_directory_name(&name_str) || layout.is_cache_dir_name(&name_str))
+        {
             continue;
         }
 
@@ -422,12 +426,15 @@ pub fn check_root_hygiene(root: &Path, findings: &mut Vec<Finding>) -> usize {
 /// Audit database file leakage outside storage dirs (ROOT-002)
 pub fn check_database_leakage(root: &Path, findings: &mut Vec<Finding>) -> usize {
     let mut violations = 0;
+    let layout = crate::layout::WorkspaceLayout::for_root(root);
 
     for entry in walkdir::WalkDir::new(root)
         .follow_links(false)
         .into_iter()
         .filter_entry(|e| {
-            if e.file_type().is_dir() && is_ignored_directory_name(&e.file_name().to_string_lossy())
+            let fname = e.file_name().to_string_lossy();
+            if e.file_type().is_dir()
+                && (is_ignored_directory_name(&fname) || layout.is_cache_dir_name(&fname))
             {
                 return false;
             }

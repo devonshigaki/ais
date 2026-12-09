@@ -2709,6 +2709,36 @@ pub(super) fn check_dtc_srv_060() -> DiagnosticTroubleCode {
     )
 }
 
+pub(super) fn check_dtc_srv_062() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/host-configs/ups.conf.example"),
+        "[apc]\n    driver = usbhid-ups\n    pollonly\n    pollinterval = 5\n",
+        &srv_pallets,
+    );
+    let clean = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/host-configs/ups.conf.example"),
+        "[apc]\n    driver = usbhid-ups\n    pollinterval = 2\n    pollfreq = 30\n",
+        &srv_pallets,
+    );
+    let pass = bad
+        .iter()
+        .any(|f| f.rule_code == "SRV-NUT-INTERRUPT-MODE-NO-POLLONLY-001")
+        && !clean
+            .iter()
+            .any(|f| f.rule_code == "SRV-NUT-INTERRUPT-MODE-NO-POLLONLY-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-062",
+        "[sovereign-srv] Wave-24 NUT Standard Interrupt-In Mode (No pollonly) Watchman",
+        "Asserts SRV-NUT-INTERRUPT-MODE-NO-POLLONLY-001 prevents pollonly EP0 stall regressions on APC Back-UPS HID",
+        pass,
+        "Wave-24 NUT Interrupt-In mode watchman verified",
+        "Wave-24 NUT Interrupt-In mode watchman blind",
+    )
+}
+
 pub(super) fn check_dtc_srv_061() -> DiagnosticTroubleCode {
     let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
     let http_bad = crate::boundary_rules::scan_file_boundaries(

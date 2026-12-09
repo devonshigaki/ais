@@ -729,12 +729,12 @@ fn check_toolchain_parity_and_split_brain(
         if pallets.contains(&PalletKind::FreshCredit)
             && vendored_ais_clean_sep.is_file()
             && fs::read_to_string(&vendored_ais_clean_sep)
-                .is_ok_and(|s| !s.contains("clean_separation_r107"))
+                .is_ok_and(|s| !s.contains("clean_separation_r108"))
         {
             findings.push(make_finding(
                 "AIS-FOUNDATION-SRC-BIJECTION-001",
                 Severity::High,
-                "Vendored crates/ais-core must stay in 100% source bijection with canonical ais (missing clean_separation_r107; run scripts/sync-foundations.sh)",
+                "Vendored crates/ais-core must stay in 100% source bijection with canonical ais (missing clean_separation_r108; run scripts/sync-foundations.sh)",
                 vendored_ais_clean_sep,
                 1,
             ));
