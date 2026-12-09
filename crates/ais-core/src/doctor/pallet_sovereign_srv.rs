@@ -2786,3 +2786,60 @@ pub(super) fn check_dtc_srv_061() -> DiagnosticTroubleCode {
         "One or more Wave-23 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_063() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let fc_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w24/pitr.rs"),
+        "fn gunzip(dst: &Path) { let mut out = File::create(dst).unwrap(); }\n",
+        &srv_pallets,
+    );
+    let fd_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w24/shigv2.rs"),
+        "pub fn read_dek_from_fd(fd: i32) { let f = File::from_raw_fd(fd); }\n",
+        &srv_pallets,
+    );
+    let ebpf_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w24/ebpf_trace.rs"),
+        "fn write_ebpf_prom_metrics() { let _ = \"shigaki_systemd_slice_oom_kill_total\"; }\n",
+        &srv_pallets,
+    );
+    let exec_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w24/wal_stream.rs"),
+        "fn export_pg_health_prom() { let _ = Command::new(\"k3s\").args([\"kubectl\",\"exec\",\"-n\",\"x\",\"--\",\"psql\"]); }\n",
+        &srv_pallets,
+    );
+    let gzip_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w24/gzip.rs"),
+        "fn gzip_file() { for _ in 0..65_536 {} }\n",
+        &srv_pallets,
+    );
+    let pass = fc_bad
+        .iter()
+        .any(|f| f.rule_code == "FS-ZERO-FILE-CREATE-MODE-EXPLICIT-001")
+        && fd_bad
+            .iter()
+            .any(|f| f.rule_code == "CRYPTO-FD-ATTEST-AND-NETNS-ZEROIZE-001")
+        && ebpf_bad
+            .iter()
+            .any(|f| f.rule_code == "PROM-OPENMETRICS-NO-INTERLEAVED-FAMILIES-001")
+        && exec_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-WAL-DR-KUBECTL-EXEC-TIMEOUT-001")
+        && gzip_bad
+            .iter()
+            .any(|f| f.rule_code == "FS-GZIP-NO-SILENT-TRUNCATION-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-063",
+        "[sovereign-srv] Wave-24 Zero File::create, DEK FD/Netns Zeroizing, OpenMetrics Non-Interleaving, WAL Exec Timeout & Gzip EOF Watchman",
+        "Asserts FS-ZERO-FILE-CREATE-MODE-EXPLICIT-001, CRYPTO-FD-ATTEST-AND-NETNS-ZEROIZE-001, PROM-OPENMETRICS-NO-INTERLEAVED-FAMILIES-001, SRV-WAL-DR-KUBECTL-EXEC-TIMEOUT-001 & FS-GZIP-NO-SILENT-TRUNCATION-001",
+        pass,
+        "All Wave-24 SovereignSrv file-create/dek-fd/openmetrics/wal-timeout/gzip watchmen verified",
+        "One or more Wave-24 SovereignSrv watchmen blind",
+    )
+}

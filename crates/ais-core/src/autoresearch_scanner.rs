@@ -4589,6 +4589,56 @@ fn collect_ent_probes_batch_6(
             ),
             "SRV-NUT-INTERRUPT-MODE-NO-POLLONLY-001",
         ),
+        (
+            "EVADE-W24-ZERO-FILE-CREATE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w24/pitr.rs"),
+                "fn gunzip(dst: &Path) { let mut out = File::create(dst).unwrap(); }\n",
+                srv_pallets,
+            ),
+            "FS-ZERO-FILE-CREATE-MODE-EXPLICIT-001",
+        ),
+        (
+            "EVADE-W24-DEK-FD-UNATTESTED",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w24/shigv2.rs"),
+                "pub fn read_dek_from_fd(fd: i32) { let mut f = File::from_raw_fd(fd); }\n",
+                srv_pallets,
+            ),
+            "CRYPTO-FD-ATTEST-AND-NETNS-ZEROIZE-001",
+        ),
+        (
+            "EVADE-W24-OPENMETRICS-INTERLEAVED",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w24/ebpf_trace.rs"),
+                "fn write_ebpf_prom_metrics() { let _ = \"shigaki_systemd_slice_oom_kill_total\"; }\n",
+                srv_pallets,
+            ),
+            "PROM-OPENMETRICS-NO-INTERLEAVED-FAMILIES-001",
+        ),
+        (
+            "EVADE-W24-WAL-KUBECTL-NO-TIMEOUT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w24/wal_stream.rs"),
+                "fn export_pg_health_prom() { let _ = Command::new(\"k3s\").args([\"kubectl\",\"exec\",\"-n\",\"x\",\"--\",\"psql\"]); }\n",
+                srv_pallets,
+            ),
+            "SRV-WAL-DR-KUBECTL-EXEC-TIMEOUT-001",
+        ),
+        (
+            "EVADE-W24-GZIP-FIXED-TRUNC",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w24/gzip.rs"),
+                "fn gzip_file() { for _ in 0..65_536 {} }\n",
+                srv_pallets,
+            ),
+            "FS-GZIP-NO-SILENT-TRUNCATION-001",
+        ),
     ]);
 }
 
@@ -10075,6 +10125,80 @@ mod tests {
             assert!(
                 hits.iter().any(|f| f.rule_code == expected_rule),
                 "Live shigaki-srv w23 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_shigaki_srv_subtractive_autoresearch_power_w24() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        if !srv_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let live_cases = [
+            (
+                "crates/shigaki-srv/src/dr/pitr.rs",
+                "let mut out = opts\n        .open(dst)",
+                "let mut out = File::create(dst)",
+                "FS-ZERO-FILE-CREATE-MODE-EXPLICIT-001",
+            ),
+            (
+                "crates/shigaki-srv-common/src/shigv2.rs",
+                "let mut s = Zeroizing::new(String::with_capacity(prealloc));",
+                "let mut s = Zeroizing::new(String::new());",
+                "CRYPTO-FD-ATTEST-AND-NETNS-ZEROIZE-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ebpf_trace.rs",
+                "\"# HELP {metric} {help}\\n# TYPE {metric} counter\\n\"",
+                "\"/* stripped counter header */\"",
+                "PROM-OPENMETRICS-NO-INTERLEAVED-FAMILIES-001",
+            ),
+            (
+                "crates/shigaki-srv/src/timers/wal_stream.rs",
+                "let Ok(out) = Command::new(\"timeout\")\n            .args([\n                \"-k\",\n                \"2\",\n                \"15\",\n                \"k3s\",",
+                "let Ok(out) = Command::new(\"k3s\")\n            .args([",
+                "SRV-WAL-DR-KUBECTL-EXEC-TIMEOUT-001",
+            ),
+            (
+                "crates/shigaki-srv/src/timers/wal_stream.rs",
+                "loop {\n        let n = reader.read(&mut buf)",
+                "for _ in 0..65_536 {\n        let n = reader.read(&mut buf)",
+                "FS-GZIP-NO-SILENT-TRUNCATION-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(srv_root.join(rel)).expect("read live shigaki-srv file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &live_src,
+                &srv_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &sabotaged,
+                &srv_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live shigaki-srv w24 subtractive mutation missed {expected_rule} on {rel}"
             );
         }
     }

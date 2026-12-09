@@ -1,6 +1,6 @@
 use super::{
-    extract_all_rust_fn_spans, extract_all_rust_fn_spans_with_1hop_helpers, make_finding,
-    RoundScanCtx,
+    extract_all_rust_fn_spans, extract_all_rust_fn_spans_with_1hop_helpers, iter_rust_fn_spans,
+    make_finding, RoundScanCtx,
 };
 use crate::findings::{Finding, Severity};
 use crate::pallets::PalletKind;
@@ -83,7 +83,7 @@ pub(super) fn check_srv_w23_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fin
 }
 
 fn check_srv_w23_fn_bodies(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding>) {
-    for (fn_name, body) in iter_fn_spans(prod) {
+    for (fn_name, body) in iter_rust_fn_spans(prod) {
         if body.contains("Stdio::piped()")
             && body.contains(".stdout(")
             && body.contains(".stderr(")
@@ -154,45 +154,4 @@ fn check_srv_w23_fn_bodies(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Ve
             }
         }
     }
-}
-
-fn iter_fn_spans(prod: &str) -> Vec<(&str, &str)> {
-    let mut out = Vec::new();
-    let mut from = 0usize;
-    while let Some(rel) = prod[from..].find("fn ") {
-        let abs = from + rel;
-        let ok = abs == 0
-            || prod.as_bytes()[abs - 1].is_ascii_whitespace()
-            || prod.as_bytes()[abs - 1] == b';';
-        if !ok {
-            from = abs + 3;
-            continue;
-        }
-        let rest = &prod[abs + 3..];
-        let nend = rest
-            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
-            .unwrap_or(0);
-        let name = &rest[..nend];
-        let Some(brel) = prod[abs..].find('{') else {
-            from = abs + 3;
-            continue;
-        };
-        let (mut depth, mut end) = (0usize, prod.len());
-        for (off, ch) in prod[abs + brel..].char_indices() {
-            if ch == '{' {
-                depth += 1;
-            } else if ch == '}' {
-                depth -= 1;
-                if depth == 0 {
-                    end = abs + brel + off + 1;
-                    break;
-                }
-            }
-        }
-        if !name.is_empty() {
-            out.push((name, &prod[abs..end]));
-        }
-        from = abs + brel + 1;
-    }
-    out
 }

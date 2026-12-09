@@ -942,6 +942,13 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
                 "AGENT-SABLIER-WATERMARK-AND-ZERO-CO-QUIET-001"
             }
             "HOLD-V99-NUT-POLLONLY" => "SRV-NUT-INTERRUPT-MODE-NO-POLLONLY-001",
+            "HOLD-V100-ZERO-FILE-CREATE" => "FS-ZERO-FILE-CREATE-MODE-EXPLICIT-001",
+            "HOLD-V100-DEK-FD-UNATTESTED" | "HOLD-V100-NETNS-UNZEROIZED-BODY" => {
+                "CRYPTO-FD-ATTEST-AND-NETNS-ZEROIZE-001"
+            }
+            "HOLD-V100-OPENMETRICS-INTERLEAVED" => "PROM-OPENMETRICS-NO-INTERLEAVED-FAMILIES-001",
+            "HOLD-V100-WAL-KUBECTL-NO-TIMEOUT" => "SRV-WAL-DR-KUBECTL-EXEC-TIMEOUT-001",
+            "HOLD-V100-GZIP-FIXED-TRUNC" => "FS-GZIP-NO-SILENT-TRUNCATION-001",
             _ => "",
         };
         let _ = op;
@@ -1203,6 +1210,13 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
                 "AGENT-SABLIER-WATERMARK-AND-ZERO-CO-QUIET-001"
             }
             "HOLD-V99-NUT-POLLONLY" => "SRV-NUT-INTERRUPT-MODE-NO-POLLONLY-001",
+            "HOLD-V100-ZERO-FILE-CREATE" => "FS-ZERO-FILE-CREATE-MODE-EXPLICIT-001",
+            "HOLD-V100-DEK-FD-UNATTESTED" | "HOLD-V100-NETNS-UNZEROIZED-BODY" => {
+                "CRYPTO-FD-ATTEST-AND-NETNS-ZEROIZE-001"
+            }
+            "HOLD-V100-OPENMETRICS-INTERLEAVED" => "PROM-OPENMETRICS-NO-INTERLEAVED-FAMILIES-001",
+            "HOLD-V100-WAL-KUBECTL-NO-TIMEOUT" => "SRV-WAL-DR-KUBECTL-EXEC-TIMEOUT-001",
+            "HOLD-V100-GZIP-FIXED-TRUNC" => "FS-GZIP-NO-SILENT-TRUNCATION-001",
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -6067,6 +6081,48 @@ fn holdout_cases_batch_33(
             "[apc]\n    driver = usbhid-ups\n    pollonly\n",
             srv_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V100-ZERO-FILE-CREATE",
+            "crates/shigaki-srv/src/dr/unseen_pitr_w24.rs",
+            "fn gunzip(dst: &Path) { let mut out = File::create(dst).unwrap(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V100-DEK-FD-UNATTESTED",
+            "crates/shigaki-srv-common/src/unseen_shigv2_w24.rs",
+            "pub fn read_dek_from_fd(fd: i32) { let mut f = File::from_raw_fd(fd); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V100-NETNS-UNZEROIZED-BODY",
+            "crates/shigaki-srv/src/unseen_vault_w24.rs",
+            "fn http_request_in_pod_netns(body: Option<&[u8]>) { let owned_body = body.map(|b| b.to_vec()); std::thread::spawn(move || { let _ = owned_body; }); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V100-OPENMETRICS-INTERLEAVED",
+            "crates/shigaki-srv/src/unseen_ebpf_w24.rs",
+            "fn write_ebpf_prom_metrics() { let _ = \"shigaki_systemd_slice_oom_kill_total\"; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V100-WAL-KUBECTL-NO-TIMEOUT",
+            "crates/shigaki-srv/src/timers/unseen_wal_w24.rs",
+            "fn export_pg_health_prom() { let _ = Command::new(\"k3s\").args([\"kubectl\",\"exec\",\"-n\",\"x\",\"--\",\"psql\"]); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V100-GZIP-FIXED-TRUNC",
+            "crates/shigaki-srv/src/timers/unseen_gzip_w24.rs",
+            "fn gzip_file() { for _ in 0..65_536 {} }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
         ),
     ]
 }

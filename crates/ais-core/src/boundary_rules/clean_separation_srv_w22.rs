@@ -1,6 +1,6 @@
 use super::{
-    extract_all_rust_fn_spans, extract_all_rust_fn_spans_with_1hop_helpers, make_finding,
-    parse_yaml_docs, RoundScanCtx,
+    extract_all_rust_fn_spans, extract_all_rust_fn_spans_with_1hop_helpers, iter_rust_fn_spans,
+    make_finding, parse_yaml_docs, RoundScanCtx,
 };
 use crate::findings::{Finding, Severity};
 use crate::pallets::PalletKind;
@@ -20,50 +20,6 @@ pub(super) fn check_srv_w22_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fin
     } else if ctx.norm.ends_with(".yaml") || ctx.norm.ends_with(".yml") {
         check_yaml_w22(ctx, ctx.raw, findings);
     }
-}
-
-fn iter_rust_fn_spans(prod: &str) -> Vec<(&str, &str)> {
-    let mut spans = Vec::new();
-    let mut search_from = 0usize;
-    while let Some(rel) = prod[search_from..].find("fn ") {
-        let abs = search_from + rel;
-        let line_ok = abs == 0
-            || prod.as_bytes()[abs - 1].is_ascii_whitespace()
-            || prod.as_bytes()[abs - 1] == b';';
-        if !line_ok {
-            search_from = abs + 3;
-            continue;
-        }
-        let after_fn = &prod[abs + 3..];
-        let name_end = after_fn
-            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
-            .unwrap_or(0);
-        let name = &after_fn[..name_end];
-        if name.is_empty() {
-            search_from = abs + 3;
-            continue;
-        }
-        let Some(brace_rel) = prod[abs..].find('{') else {
-            search_from = abs + 3;
-            continue;
-        };
-        let mut depth = 0usize;
-        let mut end = prod.len();
-        for (off, ch) in prod[abs + brace_rel..].char_indices() {
-            if ch == '{' {
-                depth += 1;
-            } else if ch == '}' {
-                depth -= 1;
-                if depth == 0 {
-                    end = abs + brace_rel + off + 1;
-                    break;
-                }
-            }
-        }
-        spans.push((name, &prod[abs..end]));
-        search_from = abs + brace_rel + 1;
-    }
-    spans
 }
 
 fn check_rust_w22(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding>) {

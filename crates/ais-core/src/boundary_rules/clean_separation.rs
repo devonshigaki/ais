@@ -206,6 +206,8 @@ mod clean_separation_srv_w21;
 mod clean_separation_srv_w22;
 #[path = "clean_separation_srv_w23.rs"]
 mod clean_separation_srv_w23;
+#[path = "clean_separation_srv_w24.rs"]
+mod clean_separation_srv_w24;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -473,6 +475,7 @@ pub(super) fn check_all(
         clean_separation_srv_w21::check_srv_w21_rules(&ctx, findings);
         clean_separation_srv_w22::check_srv_w22_rules(&ctx, findings);
         clean_separation_srv_w23::check_srv_w23_rules(&ctx, findings);
+        clean_separation_srv_w24::check_srv_w24_rules(&ctx, findings);
     }
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
@@ -494,6 +497,7 @@ fn is_r78_or_later_rule_file(rel_str: &str) -> bool {
             | "clean_separation_srv_w21.rs"
             | "clean_separation_srv_w22.rs"
             | "clean_separation_srv_w23.rs"
+            | "clean_separation_srv_w24.rs"
     ) {
         return true;
     }
@@ -2346,6 +2350,50 @@ fn collect_rust_fn_spans_in_node(
     for child in node.children(&mut cursor) {
         collect_rust_fn_spans_in_node(child, bytes, next_impl, target_impl, fn_name, out);
     }
+}
+
+pub(super) fn iter_rust_fn_spans(prod: &str) -> Vec<(&str, &str)> {
+    let mut spans = Vec::new();
+    let mut search_from = 0usize;
+    while let Some(rel) = prod[search_from..].find("fn ") {
+        let abs = search_from + rel;
+        let line_ok = abs == 0
+            || prod.as_bytes()[abs - 1].is_ascii_whitespace()
+            || prod.as_bytes()[abs - 1] == b';';
+        if !line_ok {
+            search_from = abs + 3;
+            continue;
+        }
+        let after_fn = &prod[abs + 3..];
+        let name_end = after_fn
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+            .unwrap_or(0);
+        let name = &after_fn[..name_end];
+        if name.is_empty() {
+            search_from = abs + 3;
+            continue;
+        }
+        let Some(brace_rel) = prod[abs..].find('{') else {
+            search_from = abs + 3;
+            continue;
+        };
+        let mut depth = 0usize;
+        let mut end = prod.len();
+        for (off, ch) in prod[abs + brace_rel..].char_indices() {
+            if ch == '{' {
+                depth += 1;
+            } else if ch == '}' {
+                depth -= 1;
+                if depth == 0 {
+                    end = abs + brace_rel + off + 1;
+                    break;
+                }
+            }
+        }
+        spans.push((name, &prod[abs..end]));
+        search_from = abs + brace_rel + 1;
+    }
+    spans
 }
 
 pub(super) fn extract_all_rust_fn_spans(
