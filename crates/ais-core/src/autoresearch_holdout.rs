@@ -876,6 +876,30 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             | "HOLD-V91-K8S-DEPRECATED-V1-ENDPOINTS" => {
                 "TRAEFIK-V3-DIRECTORY-WATCH-HEADERREGEXP-SAN-AND-ENDPOINTSLICE-001"
             }
+            "HOLD-V92-PLAID-QUERY-TOKEN-SPLIT" | "HOLD-V92-PLAID-FAKE-FCRA-USER" => {
+                "PLAID-API-NO-QUERY-TOKEN-AND-NO-FAKE-FCRA-USER-001"
+            }
+            "HOLD-V92-SQLD-NAMESPACE-SPLIT" | "HOLD-V92-GDPR-DP-PSEUDONYM-SPLIT" => {
+                "GDPR-SQLD-NAMESPACE-SHARE-DB-AND-DP-PSEUDONYM-001"
+            }
+            "HOLD-V92-BIOSTAT-PSEUDOREP-SPLIT" | "HOLD-V92-SETTLED-LEDGER-PENDING" => {
+                "BIOSTAT-NO-PSEUDOREPLICATION-MASK-ROUNDTRIP-AND-SETTLED-LEDGER-001"
+            }
+            "HOLD-V93-QUOTA-SURGE-CEILING" => {
+                "K8S-QUOTA-SURGE-HEADROOM-AND-SABLIER-FENCE-PARITY-001"
+            }
+            "HOLD-V93-VAP-HOST-SSH-GAP" => "K8S-VAP-HOST-SSH-CNI-CONFINEMENT-001",
+            "HOLD-V93-TRUNCATE-TMP-WRITE" => "FS-SINGLE-ATOMIC-WRITE-NO-TRUNCATE-TMP-001",
+            "HOLD-V93-AI-GSD-UNVERIFIED-GAUGE" => {
+                "AI-GSD-VERIFIED-METRIC-HONESTY-AND-NOVEL-GATE-001"
+            }
+            "HOLD-V94-HRANA-STREAM-ERR-FALSE-POS"
+            | "HOLD-V94-HRANA-CLEAR-IDLE-SPLIT"
+            | "HOLD-V94-RECONNECT-EXEC-BATCH" => {
+                "HRANA-ERROR-CLASSIFIER-NO-SQLITE-FALSE-POSITIVE-001"
+            }
+            "HOLD-V94-HOTPATH-BLIND-ALTER" => "NO-RUNTIME-HOTPATH-BLIND-ALTER-TABLE-001",
+            "HOLD-V94-YANKED-SERDE-229" => "CARGO-LOCK-NO-YANKED-SERDE-229-001",
             _ => "",
         };
         let _ = op;
@@ -1071,6 +1095,30 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             | "HOLD-V91-K8S-DEPRECATED-V1-ENDPOINTS" => {
                 "TRAEFIK-V3-DIRECTORY-WATCH-HEADERREGEXP-SAN-AND-ENDPOINTSLICE-001"
             }
+            "HOLD-V92-PLAID-QUERY-TOKEN-SPLIT" | "HOLD-V92-PLAID-FAKE-FCRA-USER" => {
+                "PLAID-API-NO-QUERY-TOKEN-AND-NO-FAKE-FCRA-USER-001"
+            }
+            "HOLD-V92-SQLD-NAMESPACE-SPLIT" | "HOLD-V92-GDPR-DP-PSEUDONYM-SPLIT" => {
+                "GDPR-SQLD-NAMESPACE-SHARE-DB-AND-DP-PSEUDONYM-001"
+            }
+            "HOLD-V92-BIOSTAT-PSEUDOREP-SPLIT" | "HOLD-V92-SETTLED-LEDGER-PENDING" => {
+                "BIOSTAT-NO-PSEUDOREPLICATION-MASK-ROUNDTRIP-AND-SETTLED-LEDGER-001"
+            }
+            "HOLD-V93-QUOTA-SURGE-CEILING" => {
+                "K8S-QUOTA-SURGE-HEADROOM-AND-SABLIER-FENCE-PARITY-001"
+            }
+            "HOLD-V93-VAP-HOST-SSH-GAP" => "K8S-VAP-HOST-SSH-CNI-CONFINEMENT-001",
+            "HOLD-V93-TRUNCATE-TMP-WRITE" => "FS-SINGLE-ATOMIC-WRITE-NO-TRUNCATE-TMP-001",
+            "HOLD-V93-AI-GSD-UNVERIFIED-GAUGE" => {
+                "AI-GSD-VERIFIED-METRIC-HONESTY-AND-NOVEL-GATE-001"
+            }
+            "HOLD-V94-HRANA-STREAM-ERR-FALSE-POS"
+            | "HOLD-V94-HRANA-CLEAR-IDLE-SPLIT"
+            | "HOLD-V94-RECONNECT-EXEC-BATCH" => {
+                "HRANA-ERROR-CLASSIFIER-NO-SQLITE-FALSE-POSITIVE-001"
+            }
+            "HOLD-V94-HOTPATH-BLIND-ALTER" => "NO-RUNTIME-HOTPATH-BLIND-ALTER-TABLE-001",
+            "HOLD-V94-YANKED-SERDE-229" => "CARGO-LOCK-NO-YANKED-SERDE-229-001",
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -5592,6 +5640,111 @@ fn holdout_cases_batch_33(
             "apiVersion: v1\nkind: Endpoints\nmetadata:\n  name: nomt-gcp-peer\n",
             srv_pallets.clone(),
             CompositionalEvasionOp::YamlFlowBlockStyleToggle,
+        ),
+        (
+            "HOLD-V92-PLAID-QUERY-TOKEN-SPLIT",
+            "relocated/unseen_plaid_tok_r103.rs",
+            "pub async fn resolve_access_token(query_token: Option<String>, user_id: &str, state: &AppState) { tok_helper(query_token, user_id, state); }\nfn tok_helper(query_token: Option<String>, user_id: &str, state: &AppState) { let _ = query_token; let _ = state.plaid_tokens.get_access_token(user_id); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V92-PLAID-FAKE-FCRA-USER",
+            "relocated/unseen_plaid_fcra_r103.rs",
+            "pub async fn create_user_token(&self, id: &str) { fcra_helper(); }\nfn fcra_helper() { let u = format!(\"{}/user/create\", base); let _ = serde_json::json!({\"consumer_report_user_identity\":{\"first_name\":\"Test\"}}); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V92-SQLD-NAMESPACE-SPLIT",
+            "relocated/unseen_sqld_del_r103.rs",
+            "pub async fn delete_database_named(&self, db_name: &str) { del_helper(self, db_name); }\nfn del_helper(c: &TursoPlatformClient, db: &str) { let _ = format!(\"{}/organizations/{}/databases/{}\", c.api_base(), c.organization, db); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V92-GDPR-DP-PSEUDONYM-SPLIT",
+            "relocated/unseen_dp_erase_r103.rs",
+            "pub async fn execute_gdpr_user_erasure(c: &Connection, u: &str) { erase_helper(c, u); }\nfn erase_helper(c: &Connection, u: &str) { let _ = \"DELETE FROM kilt_dids\"; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V92-BIOSTAT-PSEUDOREP-SPLIT",
+            "relocated/unseen_pseudo_r103.rs",
+            "async fn persist_physio_if_present(c: &Connection, bundle: &GttSnapshotBundle) { ins_helper(bundle); }\nfn ins_helper(bundle: &GttSnapshotBundle) { if let Some(p) = bundle.physio.as_ref() { let _ = p; } }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V92-SETTLED-LEDGER-PENDING",
+            "relocated/unseen_pending_r103.rs",
+            "async fn insert_trust_ledger_entry(c: &Connection, txn: &PlaidTransaction) { ledger_helper(txn); }\nfn ledger_helper(txn: &PlaidTransaction) { let _ = txn.pending_transaction_id; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V93-QUOTA-SURGE-CEILING",
+            "infra/k8s/unseen_quota_w21.yaml",
+            "apiVersion: v1\nkind: ResourceQuota\nmetadata:\n  name: entity-quota\n  namespace: freshcredit-xyz\nspec:\n  hard:\n    limits.cpu: \"12\"\n    limits.memory: 10Gi\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::YamlFlowBlockStyleToggle,
+        ),
+        (
+            "HOLD-V93-VAP-HOST-SSH-GAP",
+            "infra/k8s/unseen_ssh_vap_w21.yaml",
+            "apiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: sovereign-netpol-union-policy\nspec:\n  validations:\n    - expression: \"request.operation != 'DELETE' || !(oldObject.metadata.name in ['protect-vault'])\"\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::YamlFlowBlockStyleToggle,
+        ),
+        (
+            "HOLD-V93-TRUNCATE-TMP-WRITE",
+            "crates/shigaki-srv/src/unseen_flipper_w21.rs",
+            "fn lock_sshd() { let tmp = \"/etc/ssh/x.tmp\"; let _ = OpenOptions::new().write(true).truncate(true).open(tmp); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V93-AI-GSD-UNVERIFIED-GAUGE",
+            "crates/shigaki-srv/src/unseen_gsd_w21.rs",
+            "fn export_ai_prom_and_state() { let _ = \"shigaki_ai_findings_total\"; let _ = sqlite_exec(\"SELECT count(*) FROM admin_findings;\"); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V94-HRANA-STREAM-ERR-FALSE-POS",
+            "relocated/unseen_pool_r105.rs",
+            "pub fn is_hrana_baton_error_msg(msg: &str) -> bool { check_hrana(msg) }\nfn check_hrana(msg: &str) -> bool { msg.to_ascii_lowercase().contains(\"hrana\") }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V94-HRANA-CLEAR-IDLE-SPLIT",
+            "relocated/unseen_conn_r105.rs",
+            "async fn handle_if_hrana_baton_error(&self, conn: &mut ExecutorConnection) { evict_all(self).await; }\nasync fn evict_all(ex: &DbExecutor) { if let Some(p) = ex.pool() { p.clear_idle().await; } }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V94-RECONNECT-EXEC-BATCH",
+            "relocated/unseen_reconn_r105.rs",
+            "async fn reconnect(&self) { let _ = self.last_used_ms; apply_pragma(&fresh).await; }\nasync fn apply_pragma(c: &libsql::Connection) { let _ = c.execute_batch(\"PRAGMA busy_timeout = 5000;\").await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V94-HOTPATH-BLIND-ALTER",
+            "apps/product/adapters/src/db/report_repo/unseen_r105.rs",
+            "async fn run_migrations(&self) { run_alter(self).await; }\nasync fn run_alter(r: &Self) { let _ = \"ALTER TABLE generated_reports ADD COLUMN x TEXT\"; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V94-YANKED-SERDE-229",
+            "Cargo.lock",
+            "[[package]]\nname = \"serde_core\"\nversion = \"1.0.229\"\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
         ),
     ]
 }
