@@ -2683,3 +2683,120 @@ pub fn check_dtc_193_v123_ai_slot_opendkim_github_ssot_edge_replay_and_sablier(
         "One or more AIS v12.3 watchmen failed",
     )
 }
+
+pub(super) fn check_dtc_194_v124_crm_stage_a_external_lock_daily7_and_freshprotocol(
+) -> DiagnosticTroubleCode {
+    use crate::autoresearch_holdout::evaluate_holdout_compositional_suite;
+    use crate::boundary_rules::scan_file_boundaries;
+    use crate::pallets::PalletKind;
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use std::collections::BTreeSet;
+    use std::path::Path;
+
+    let agents_pallets = BTreeSet::from([PalletKind::Agents, PalletKind::Core]);
+    let srv_pallets = BTreeSet::from([PalletKind::SovereignSrv, PalletKind::Core]);
+    let probes = [
+        !scan_file_boundaries(
+            Path::new("."),
+            Path::new("crates/agent-roles/src/crm_hygiene.rs"),
+            "async fn verify_twenty_content_schema() -> Result<usize, String> { Ok(16) }\n",
+            &agents_pallets,
+        )
+        .is_empty(),
+        !scan_file_boundaries(
+            Path::new("."),
+            Path::new("crates/agent-core/src/entity_cell_crypto.rs"),
+            "pub fn is_nurture_subdomain_ready(&self) -> bool { match self.secret(\"NURTURE_ENABLED\") { Some(v) => v == \"1\", None => true } }\n",
+            &agents_pallets,
+        )
+        .is_empty(),
+        !scan_file_boundaries(
+            Path::new("."),
+            Path::new("crates/agent-service/src/zaplit_ui.rs"),
+            "pub async fn zaplit_overview_api() -> Json<Value> { Json(json!({})) }\n",
+            &agents_pallets,
+        )
+        .is_empty(),
+        !scan_file_boundaries(
+            Path::new("."),
+            Path::new("infra/k8s/06-blockchain.yaml"),
+            "metadata:\n  name: substrate-node-eve\n  namespace: zaplit\nspec:\n  containers:\n    - name: substrate-node\n",
+            &srv_pallets,
+        )
+        .is_empty(),
+        [
+            "CRM-STAGE-A-ZERO-CREDIT-GUARD-AND-SCHEMA-CHECK-001",
+            "OUTBOUND-EXTERNAL-CONTACT-FAILCLOSED-LOCK-001",
+            "DAILY-SEVEN-HITL-REPORTS-AND-UI-AUTH-001",
+            "FRESHPROTOCOL-DAG-AND-K8S-ZAPLIT-ISOLATION-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+        evaluate_holdout_compositional_suite(7).2 >= 1.0,
+    ];
+    let pass = probes.into_iter().all(std::convert::identity);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-194",
+        "AIS v12.4 CRM Stage-A Zero-Credit Guard, Fail-Closed External Contact Lock, 7 Daily HITL Reports & FreshProtocol/Zaplit Isolation Watchman",
+        "Asserts Round-124 Twenty schema leadTier & watermark parity, Stage-A zero-credit quarantine, fail-closed external contact lock, 7 daily HITL report categories + bearer auth, and fresh-protocol-spec DAG + substrate-node-eve isolation",
+        pass,
+        "AIS v12.4 crm-stage-a/external-lock/daily7/freshprotocol watchmen verified",
+        "One or more AIS v12.4 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_195_v125_fc_bola_shred_storage_biostat_and_sync() -> DiagnosticTroubleCode {
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+    let probes = [
+        probe_catches(
+            "relocated/r125/bc_hlp.rs",
+            "pub async fn api_key_auth_middleware(req: Request, next: Next) -> Response { if !validate_api_key(\"x\") { return err(); } next.run(req).await }\n",
+            &fc_pallets,
+            "BLOCKCHAIN-ANCHOR-BOLA-AND-APIKEY-CLAIMS-001",
+        ),
+        probe_catches(
+            "relocated/r125/dp.rs",
+            "async fn resolve_live_tenant_roots_and_shred_check() -> Result<()> { match is_user_vault_shredded().await { Ok(true) => Err(()), Ok(false) => Ok(()), Err(_) => {} } Ok(()) }\n",
+            &fc_pallets,
+            "DATAPLANE-SHRED-FAILCLOSED-AND-503-DISTINCTION-001",
+        ),
+        probe_catches(
+            "relocated/r125/feed.js",
+            "const K = 'fc_payments_vault_cursor'; const c = localStorage.getItem(K);\n",
+            &fc_pallets,
+            "BROWSER-STORAGE-SCOPED-CURSORS-AND-NO-PII-LOCALSTORAGE-001",
+        ),
+        probe_catches(
+            "relocated/r125/stab.rs",
+            "impl OddsRatio { fn _marker(&self) {} }\nimpl EffectSize for OddsRatio { fn calculate(&self, freq: &[[usize; 2]; 2]) -> f64 { (freq[0][0] as f64 + 0.5) / (freq[0][1] as f64 + 0.5) } }\n",
+            &res_pallets,
+            "BIOSTAT-STABILITY-ODDSRATIO-AND-SOBOL-MISSING-001",
+        ),
+        probe_catches(
+            "scripts/sync-foundations.sh",
+            "echo \"SKIP (active local edits in simulator)\"\n",
+            &fc_pallets,
+            "FOUNDATION-SYNC-PARITY-NO-SKIP-001",
+        ),
+        [
+            "BLOCKCHAIN-ANCHOR-BOLA-AND-APIKEY-CLAIMS-001",
+            "DATAPLANE-SHRED-FAILCLOSED-AND-503-DISTINCTION-001",
+            "BROWSER-STORAGE-SCOPED-CURSORS-AND-NO-PII-LOCALSTORAGE-001",
+            "BIOSTAT-STABILITY-ODDSRATIO-AND-SOBOL-MISSING-001",
+            "FOUNDATION-SYNC-PARITY-NO-SKIP-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-195",
+        "AIS v12.5 Blockchain BOLA/Claims, Fail-Closed Shred/503, Scoped Browser Cursors, Biostat & Sync-Parity Watchman",
+        "Asserts Round-125 blockchain anchor BOLA + api-key Claims::new_service, data_plane_policy fail-closed + 503 vs 401/410 shred separation, scoped JS cursors + sessionStorage hygiene, stability/OddsRatio/Sobol/Morris/FDR accuracy, and sync-foundations parity",
+        probes.into_iter().all(std::convert::identity),
+        "AIS v12.5 blockchain-BOLA/503-shred/browser-cursors/biostat/sync-parity watchmen verified",
+        "One or more AIS v12.5 watchmen failed",
+    )
+}

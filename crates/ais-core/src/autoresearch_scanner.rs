@@ -5889,6 +5889,96 @@ fn collect_ent_probes_batch_6(
             ),
             "UPS-NUT-NYQUIST-POLLINTERVAL-AND-CONF-PARITY-001",
         ),
+        (
+            "EVADE-R124-CRM-SCHEMA-OR-STAGE-A",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r124/crm.rs"),
+                "async fn verify_twenty_content_schema() -> Result<usize, String> { Ok(16) }\n",
+                core_pallets,
+            ),
+            "CRM-STAGE-A-ZERO-CREDIT-GUARD-AND-SCHEMA-CHECK-001",
+        ),
+        (
+            "EVADE-R124-EXTERNAL-CONTACT-FAILOPEN",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r124/crypto.rs"),
+                "pub fn is_nurture_subdomain_ready(&self) -> bool { match self.secret(\"NURTURE_ENABLED\") { Some(v) => v == \"1\", None => true } }\n",
+                core_pallets,
+            ),
+            "OUTBOUND-EXTERNAL-CONTACT-FAILCLOSED-LOCK-001",
+        ),
+        (
+            "EVADE-R124-DAILY7-OR-UI-UNAUTH",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r124/zaplit_ui.rs"),
+                "pub async fn zaplit_overview_api() -> Json<Value> { Json(json!({})) }\n",
+                core_pallets,
+            ),
+            "DAILY-SEVEN-HITL-REPORTS-AND-UI-AUTH-001",
+        ),
+        (
+            "EVADE-R124-FRESHPROTOCOL-DAG-OR-EVE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r124/Cargo.toml"),
+                "[workspace]\nmembers = [\"crates/agent-core\", \"crates/agent-service\"]\n[workspace.dependencies]\nfreshcredit-libsql-local = \"0.1\"\n",
+                core_pallets,
+            ),
+            "FRESHPROTOCOL-DAG-AND-K8S-ZAPLIT-ISOLATION-001",
+        ),
+        (
+            "EVADE-R125-ANCHOR-BOLA-OR-APIKEY",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r125/rpc_anchor.rs"),
+                "pub async fn anchor_hash(State(s): State<AppState>, Json(req): Json<AnchorRequest>) -> impl IntoResponse { let _ = client.create_hash(req).await; }\n",
+                core_pallets,
+            ),
+            "BLOCKCHAIN-ANCHOR-BOLA-AND-APIKEY-CLAIMS-001",
+        ),
+        (
+            "EVADE-R125-SHRED-FAILOPEN-OR-503",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r125/dp_policy.rs"),
+                "pub async fn resolve_live_tenant_roots_and_shred_check(db: &Db) -> Result<()> { match is_user_vault_shredded(db, \"u\").await { Ok(true) => Err(()), Ok(false) => Ok(()), Err(_) => {} } Ok(()) }\n",
+                core_pallets,
+            ),
+            "DATAPLANE-SHRED-FAILCLOSED-AND-503-DISTINCTION-001",
+        ),
+        (
+            "EVADE-R125-BROWSER-CURSOR-OR-DRAFT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r125/feed.js"),
+                "const K = 'fc_payments_vault_cursor'; const c = localStorage.getItem(K);\n",
+                core_pallets,
+            ),
+            "BROWSER-STORAGE-SCOPED-CURSORS-AND-NO-PII-LOCALSTORAGE-001",
+        ),
+        (
+            "EVADE-R125-BIOSTAT-STABILITY-OR",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r125/stab.rs"),
+                "impl OddsRatio {}\nimpl EffectSize for OddsRatio { fn calculate(&self, freq: &[[usize; 2]; 2]) -> f64 { (freq[0][0] as f64 + 0.5) / (freq[0][1] as f64 + 0.5) } }\n",
+                res_pallets,
+            ),
+            "BIOSTAT-STABILITY-ODDSRATIO-AND-SOBOL-MISSING-001",
+        ),
+        (
+            "EVADE-R125-SYNC-FOUNDATIONS-SKIP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("scripts/sync-foundations.sh"),
+                "echo \"SKIP (active local edits in simulator)\"\n",
+                core_pallets,
+            ),
+            "FOUNDATION-SYNC-PARITY-NO-SKIP-001",
+        ),
     ]);
 }
 
@@ -13709,6 +13799,170 @@ mod tests {
                 .any(|f| {
                     f.rule_code == "BIOSTAT-CV-STRATIFIED-BOUNDS-META-R2-AND-FINITE-OUTLIERS-001"
                 }));
+            }
+        }
+    }
+
+    #[test]
+    fn test_live_cross_workspace_subtractive_autoresearch_power_r125() {
+        let Some(dev_root) = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let (fc_root, sim_root, fp_root) = (
+            dev_root.join("freshcredit"),
+            dev_root.join("research/simulator"),
+            dev_root.join("freshprotocol"),
+        );
+        let anchor_rel = ["apps/", "product/blockchain/src/rpc/api/anchor.rs"].concat();
+        let bc_hlp_rel = ["apps/", "product/blockchain/src/helpers.rs"].concat();
+        let dp_rel = [
+            "apps/",
+            "product/engine/src/repositories/data_plane_policy.rs",
+        ]
+        .concat();
+        let api_mw_rel = ["apps/", "product/api/src/middleware/auth/middleware.rs"].concat();
+        let db_tok_rel = ["apps/", "product/app/src/routes/database_token.rs"].concat();
+        let pay_feed_rel = ["apps/", "product/app/static/js/payments-vault-feed.js"].concat();
+        let onb_rel = ["apps/", "product/app/static/js/onboarding-base.js"].concat();
+        let ag_off_rel = ["apps/", "product/app/static/js/agent-offline.js"].concat();
+        if fc_root.join(&anchor_rel).is_file() {
+            let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+            let cases = [
+                (
+                    bc_hlp_rel.as_str(),
+                    "Claims::new_service(\"api-key-service\", 1)",
+                    "()",
+                    "BLOCKCHAIN-ANCHOR-BOLA-AND-APIKEY-CLAIMS-001",
+                ),
+                (
+                    anchor_rel.as_str(),
+                    "axum::Extension(claims): axum::Extension<crate::config::Claims>,",
+                    "/* stripped */",
+                    "BLOCKCHAIN-ANCHOR-BOLA-AND-APIKEY-CLAIMS-001",
+                ),
+                (
+                    dp_rel.as_str(),
+                    "Err(e) => {\n                return Err(anyhow!(\n                    \"Zero-Knowledge proof rejected: crypto-shredding verification unavailable for '{}': {}\",\n                    id,\n                    e\n                ));\n            }",
+                    "Err(_) => {}",
+                    "DATAPLANE-SHRED-FAILCLOSED-AND-503-DISTINCTION-001",
+                ),
+                (
+                    api_mw_rel.as_str(),
+                    "Err(service_unavailable_response(",
+                    "Err(unauthorized_response(",
+                    "DATAPLANE-SHRED-FAILCLOSED-AND-503-DISTINCTION-001",
+                ),
+                (
+                    db_tok_rel.as_str(),
+                    "StatusCode::SERVICE_UNAVAILABLE",
+                    "StatusCode::INTERNAL_SERVER_ERROR",
+                    "DATAPLANE-SHRED-FAILCLOSED-AND-503-DISTINCTION-001",
+                ),
+                (
+                    pay_feed_rel.as_str(),
+                    "db.getDatabaseInfo",
+                    "null && db.userId",
+                    "BROWSER-STORAGE-SCOPED-CURSORS-AND-NO-PII-LOCALSTORAGE-001",
+                ),
+                (
+                    onb_rel.as_str(),
+                    "sessionStorage.setItem('onboarding-step-' + currentStep",
+                    "localStorage.setItem('onboarding-step-' + currentStep",
+                    "BROWSER-STORAGE-SCOPED-CURSORS-AND-NO-PII-LOCALSTORAGE-001",
+                ),
+                (
+                    ag_off_rel.as_str(),
+                    "sessionStorage.setItem(MESSAGE_QUEUE_KEY",
+                    "localStorage.setItem(MESSAGE_QUEUE_KEY",
+                    "BROWSER-STORAGE-SCOPED-CURSORS-AND-NO-PII-LOCALSTORAGE-001",
+                ),
+                (
+                    "scripts/sync-foundations.sh",
+                    "crates/sim-service",
+                    "crates/noop-sim",
+                    "FOUNDATION-SYNC-PARITY-NO-SKIP-001",
+                ),
+            ];
+            for (rel, needle, repl, expected_rule) in cases {
+                let src = std::fs::read_to_string(fc_root.join(rel)).expect("read fc file");
+                let clean = crate::boundary_rules::scan_file_boundaries(
+                    &fc_root,
+                    Path::new(rel),
+                    &src,
+                    &fc_pallets,
+                );
+                assert!(
+                    !clean.iter().any(|f| f.rule_code == expected_rule),
+                    "Clean {rel} triggered {expected_rule}: {clean:?}"
+                );
+                let sabotaged = src.replace(needle, repl);
+                assert_ne!(sabotaged, src, "R125 needle missed {rel}");
+                let hits = crate::boundary_rules::scan_file_boundaries(
+                    &fc_root,
+                    Path::new(rel),
+                    &sabotaged,
+                    &fc_pallets,
+                );
+                assert!(
+                    hits.iter().any(|f| f.rule_code == expected_rule),
+                    "R125 missed {expected_rule} on {rel}"
+                );
+            }
+        }
+        if fp_root
+            .join("crates/blockchain-node/src/helpers.rs")
+            .is_file()
+        {
+            let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+            let src =
+                std::fs::read_to_string(fp_root.join("crates/blockchain-node/src/helpers.rs"))
+                    .unwrap();
+            assert!(!crate::boundary_rules::scan_file_boundaries(
+                &fp_root,
+                Path::new("crates/blockchain-node/src/helpers.rs"),
+                &src,
+                &fc_pallets
+            )
+            .iter()
+            .any(|f| f.rule_code == "BLOCKCHAIN-ANCHOR-BOLA-AND-APIKEY-CLAIMS-001"));
+        }
+        let stab_rel = "crates/sim-service/src/validation/reproducibility/stability.rs";
+        let eff_rel = "crates/sim-service/src/validation/power/effect_size.rs";
+        let sobol_rel = "crates/sim-service/src/validation/sensitivity/sobol.rs";
+        if sim_root.join(stab_rel).is_file() {
+            let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+            for (rel, needle, repl) in [
+                (stab_rel, "1e6_f64", "f64::INFINITY"),
+                (
+                    eff_rel,
+                    "a == 0.0 || b == 0.0 || c == 0.0 || d == 0.0",
+                    "true",
+                ),
+                (sobol_rel, "copied().unwrap_or(f64::NAN)", "unwrap_or(&0.0)"),
+            ] {
+                let src = std::fs::read_to_string(sim_root.join(rel)).expect("read sim file");
+                assert!(!crate::boundary_rules::scan_file_boundaries(
+                    &sim_root,
+                    Path::new(rel),
+                    &src,
+                    &res_pallets
+                )
+                .iter()
+                .any(|f| f.rule_code == "BIOSTAT-STABILITY-ODDSRATIO-AND-SOBOL-MISSING-001"));
+                let sabotaged = src.replace(needle, repl);
+                assert_ne!(sabotaged, src, "R125 sim needle missed {rel}");
+                assert!(crate::boundary_rules::scan_file_boundaries(
+                    &sim_root,
+                    Path::new(rel),
+                    &sabotaged,
+                    &res_pallets
+                )
+                .iter()
+                .any(|f| f.rule_code == "BIOSTAT-STABILITY-ODDSRATIO-AND-SOBOL-MISSING-001"));
             }
         }
     }

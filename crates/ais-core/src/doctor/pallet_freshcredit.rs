@@ -2101,3 +2101,82 @@ pub(super) fn check_dtc_fc_039(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-122 FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_040(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let anchor_rel = ["apps/", "product/blockchain/src/rpc/api/anchor.rs"].concat();
+    if !ws.join(&anchor_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-040",
+            "[freshcredit] Round-124/125 Blockchain BOLA, Fail-Closed Shred/503, Scoped Browser Cursors & Biostat Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-124/125 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let bc_hlp_rel = ["apps/", "product/blockchain/src/helpers.rs"].concat();
+    let dp_rel = [
+        "apps/",
+        "product/engine/src/repositories/data_plane_policy.rs",
+    ]
+    .concat();
+    let api_mw_rel = ["apps/", "product/api/src/middleware/auth/middleware.rs"].concat();
+    let db_tok_rel = ["apps/", "product/app/src/routes/database_token.rs"].concat();
+    let pay_feed_rel = ["apps/", "product/app/static/js/payments-vault-feed.js"].concat();
+    let sess_feed_rel = ["apps/", "product/app/static/js/session-vault-feed.js"].concat();
+    let onb_rel = ["apps/", "product/app/static/js/onboarding-base.js"].concat();
+    let ag_off_rel = ["apps/", "product/app/static/js/agent-offline.js"].concat();
+    let stab_rel = "crates/sim-service/src/validation/reproducibility/stability.rs";
+    let eff_rel = "crates/sim-service/src/validation/power/effect_size.rs";
+    let sobol_rel = "crates/sim-service/src/validation/sensitivity/sobol.rs";
+    let fdr_rel = "crates/sim-core/src/wetlab_calibration/fdr.rs";
+
+    let tokens_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (&bc_hlp_rel, &["Claims::new_service"]),
+            (
+                &anchor_rel,
+                &["Extension(claims)", "nomt_root", "claims.sub"],
+            ),
+            (&dp_rel, &["crypto-shredding verification unavailable"]),
+            (
+                &api_mw_rel,
+                &[
+                    "service_unavailable_response",
+                    "shredded_unauthorized_response",
+                ],
+            ),
+            (
+                &db_tok_rel,
+                &["StatusCode::SERVICE_UNAVAILABLE", "StatusCode::GONE"],
+            ),
+            (&pay_feed_rel, &["getDatabaseInfo", "userId"]),
+            (&sess_feed_rel, &["getDatabaseInfo", "userId"]),
+            (&onb_rel, &["sessionStorage.setItem", "namedItem"]),
+            (
+                &ag_off_rel,
+                &["sessionStorage.setItem", "no-store", "private"],
+            ),
+            (
+                stab_rel,
+                &["values.len() - mid", "1e6_f64", "indexed_values.len() < 4"],
+            ),
+            (eff_rel, &["a == 0.0 || b == 0.0 || c == 0.0 || d == 0.0"]),
+            (sobol_rel, &["unwrap_or(f64::NAN)"]),
+            (fdr_rel, &["total_cmp"]),
+        ],
+    );
+    let sync_ok = std::fs::read_to_string(ws.join("scripts/sync-foundations.sh")).is_ok_and(|s| {
+        !s.contains("SKIP (active local edits in simulator)") && s.contains("crates/sim-service")
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-040",
+        "[freshcredit] Round-124/125 Blockchain BOLA, Fail-Closed Shred/503, Scoped Browser Cursors & Biostat Watchman",
+        "Verifies blockchain anchor BOLA + api-key Claims::new_service, data_plane_policy fail-closed Err, API 503 vs 401/410 VAULT_SHREDDED, user-scoped JS cursors + sessionStorage drafts/queues, stability/OddsRatio/Sobol/FDR biostat soundness, and sync-foundations parity",
+        tokens_ok && sync_ok,
+        "Round-124/125 FreshCredit blockchain-BOLA/503-shred/browser-cursors/biostat/sync watchmen verified",
+        "One or more Round-124/125 FreshCredit invariants missing",
+    )
+}
