@@ -1208,6 +1208,38 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             }
             "HOLD-V130-BIOSTAT-STABILITY-OR" => "BIOSTAT-STABILITY-ODDSRATIO-AND-SOBOL-MISSING-001",
             "HOLD-V130-SYNC-FOUNDATIONS-SKIP" => "FOUNDATION-SYNC-PARITY-NO-SKIP-001",
+            "HOLD-V131-SUBSTRATE-UNBOUNDED-CACHE" => {
+                "K8S-SUBSTRATE-BOUNDED-TRIE-WASM-AND-ARENA-001"
+            }
+            "HOLD-V131-DO-WATCHDOG-NO-RETENTION" => {
+                "EDGE-DO-WATCHDOG-DLQ-RETENTION-NO-ALARM-STARVATION-001"
+            }
+            "HOLD-V131-SMART-ATTEST-UNCHECKED" => {
+                "DISK-SMART-ATTEST-FAILCLOSED-SCRUB-AND-MONOTONIC-001"
+            }
+            "HOLD-V131-FS-NOFOLLOW-OR-RECREATE" => {
+                "FS-NOFOLLOW-APPEND-DB-AND-RECREATE-0600-SSOT-001"
+            }
+            "HOLD-V132-DIDKEY-SYMMETRIC-OR-RAW" => "CRYPTO-DIDKEY-CURVE-AND-ASYMMETRIC-VERIFY-001",
+            "HOLD-V132-SQLD-NO-HRANA-NS" => "SQLD-HRANA-NAMESPACE-PROVISION-AND-PIPELINE-001",
+            "HOLD-V132-CRM-STRING-OR-BLIND-TOMBSTONE" => {
+                "CRM-TIER-SELECT-AND-2XX-TOMBSTONE-GUARD-001"
+            }
+            "HOLD-V132-MIDNIGHT-ZERO-ROLLUP" => "REPORT-ROLLUP-TRAILING-24H-NO-MIDNIGHT-ZERO-001",
+            "HOLD-V132-CSP-UNSAFE-INLINE-OR-SFS" => "UI-STRICT-CSP-NO-UNSAFE-INLINE-001",
+            "HOLD-V132-SUBSTRATE-VALIDATOR-ALIAS" => {
+                "K8S-SUBSTRATE-OBSERVER-NO-VALIDATOR-ALIAS-001"
+            }
+            "HOLD-V132-POSTFIX-HEADER-CHECKS" => "MAIL-POSTFIX-SMTP-HEADER-CHECKS-NO-CLOBBER-001",
+            "HOLD-V133-PLAID-RETIRED-OR-UNCONSENTED" => {
+                "INTEGRATION-PLAID-RETIRED-ENV-AND-CONSENT-001"
+            }
+            "HOLD-V133-KALSHI-NO-ED25519" => "INTEGRATION-KALSHI-ED25519-AND-FP-CONTRACT-001",
+            "HOLD-V133-OAUTH-REFRESH-GAP" => "INTEGRATION-OAUTH-REFRESH-ORCHESTRATOR-PARITY-001",
+            "HOLD-V133-WEARABLE-NO-ENVELOPE" => "INTEGRATION-WEARABLE-DOMAIN-ENVELOPE-001",
+            "HOLD-V133-ANDROID-HC-MANIFEST" => {
+                "INTEGRATION-ANDROID-HEALTHCONNECT-MANIFEST-PARITY-001"
+            }
 
             _ => "",
         };
@@ -1724,7 +1756,38 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             }
             "HOLD-V130-BIOSTAT-STABILITY-OR" => "BIOSTAT-STABILITY-ODDSRATIO-AND-SOBOL-MISSING-001",
             "HOLD-V130-SYNC-FOUNDATIONS-SKIP" => "FOUNDATION-SYNC-PARITY-NO-SKIP-001",
-
+            "HOLD-V131-SUBSTRATE-UNBOUNDED-CACHE" => {
+                "K8S-SUBSTRATE-BOUNDED-TRIE-WASM-AND-ARENA-001"
+            }
+            "HOLD-V131-DO-WATCHDOG-NO-RETENTION" => {
+                "EDGE-DO-WATCHDOG-DLQ-RETENTION-NO-ALARM-STARVATION-001"
+            }
+            "HOLD-V131-SMART-ATTEST-UNCHECKED" => {
+                "DISK-SMART-ATTEST-FAILCLOSED-SCRUB-AND-MONOTONIC-001"
+            }
+            "HOLD-V131-FS-NOFOLLOW-OR-RECREATE" => {
+                "FS-NOFOLLOW-APPEND-DB-AND-RECREATE-0600-SSOT-001"
+            }
+            "HOLD-V132-DIDKEY-SYMMETRIC-OR-RAW" => "CRYPTO-DIDKEY-CURVE-AND-ASYMMETRIC-VERIFY-001",
+            "HOLD-V132-SQLD-NO-HRANA-NS" => "SQLD-HRANA-NAMESPACE-PROVISION-AND-PIPELINE-001",
+            "HOLD-V132-CRM-STRING-OR-BLIND-TOMBSTONE" => {
+                "CRM-TIER-SELECT-AND-2XX-TOMBSTONE-GUARD-001"
+            }
+            "HOLD-V132-MIDNIGHT-ZERO-ROLLUP" => "REPORT-ROLLUP-TRAILING-24H-NO-MIDNIGHT-ZERO-001",
+            "HOLD-V132-CSP-UNSAFE-INLINE-OR-SFS" => "UI-STRICT-CSP-NO-UNSAFE-INLINE-001",
+            "HOLD-V132-SUBSTRATE-VALIDATOR-ALIAS" => {
+                "K8S-SUBSTRATE-OBSERVER-NO-VALIDATOR-ALIAS-001"
+            }
+            "HOLD-V132-POSTFIX-HEADER-CHECKS" => "MAIL-POSTFIX-SMTP-HEADER-CHECKS-NO-CLOBBER-001",
+            "HOLD-V133-PLAID-RETIRED-OR-UNCONSENTED" => {
+                "INTEGRATION-PLAID-RETIRED-ENV-AND-CONSENT-001"
+            }
+            "HOLD-V133-KALSHI-NO-ED25519" => "INTEGRATION-KALSHI-ED25519-AND-FP-CONTRACT-001",
+            "HOLD-V133-OAUTH-REFRESH-GAP" => "INTEGRATION-OAUTH-REFRESH-ORCHESTRATOR-PARITY-001",
+            "HOLD-V133-WEARABLE-NO-ENVELOPE" => "INTEGRATION-WEARABLE-DOMAIN-ENVELOPE-001",
+            "HOLD-V133-ANDROID-HC-MANIFEST" => {
+                "INTEGRATION-ANDROID-HEALTHCONNECT-MANIFEST-PARITY-001"
+            }
             "HOLD-V128-SHM-DEAD-PID-OR-SPSC-RING" => {
                 "FS-SHM-DEAD-PID-REAP-AND-SPSC-RING-INVARIANT-001"
             }
@@ -7862,6 +7925,118 @@ fn holdout_cases_batch_33(
             "metadata:\n  name: substrate-node-eve\n  namespace: zaplit\nspec:\n  containers:\n    - name: substrate-node\n",
             srv_pallets.clone(),
             CompositionalEvasionOp::YamlFlowBlockStyleToggle,
+        ),
+        (
+            "HOLD-V131-SUBSTRATE-UNBOUNDED-CACHE",
+            "relocated/w38/blockchain.yaml",
+            "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: substrate-node-eve\nspec:\n  template:\n    spec:\n      containers:\n        - name: substrate-node\n          image: gcr.io/x/node@sha256:1\n          command: [\"/usr/local/bin/freshcredit-node\"]\n          args:\n            - \"--db-cache=128\"\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V131-DO-WATCHDOG-NO-RETENTION",
+            "relocated/w38/failover_worker.js",
+            "class C {\n  async handleWatchdogTick(request, now) {\n    await this.maybeVerifyCloudUnwrap(now);\n    return Response.json({ watched: true });\n  }\n}\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V131-SMART-ATTEST-UNCHECKED",
+            "relocated/w38/disk_healer.rs",
+            "pub fn validate_smart_attestation_json(device: &str) -> Result<(), String> { Ok(()) }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V131-FS-NOFOLLOW-OR-RECREATE",
+            "relocated/w38/ai_gsd.rs",
+            "fn sqlite_exec() { let _ = OpenOptions::new().create(true).open(DB_PATH); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V132-DIDKEY-SYMMETRIC-OR-RAW",
+            "holdout_r126/fp_auth.rs",
+            "#[derive(Debug)]\npub struct ZaplitDidAuthority { root_secret: [u8; 32] }\nimpl DidVerifier for ZaplitDidAuthority { async fn verify(&self, doc: &DidDocument) -> Result<VerificationResult, AdapterError> { let e = self.issue(&sub).await?; Ok(VerificationResult { valid: doc.did == e.did, reason: None, revoked: false }) } }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V132-SQLD-NO-HRANA-NS",
+            "holdout_r126/fp_db.rs",
+            "impl UserDbAdapter for ZaplitUserDbAdapter {\n  async fn provision(&self, u: &str) -> Result<ProvisionedDatabase, AdapterError> { todo!() }\n}\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V132-CRM-STRING-OR-BLIND-TOMBSTONE",
+            "holdout_r126/crm_audit.rs",
+            "async fn audit_person_backlog_record() {\n  let _ = client.patch(u).send().await;\n  let _ = store.upsert_apollo_cache(&ApolloCacheEntry { status: \"AUDITED\".into() });\n}\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V132-MIDNIGHT-ZERO-ROLLUP",
+            "holdout_r126/rollup.rs",
+            "pub fn load_daily_hitl_counts(&self, entity: EntitySlug, utc_day: u64) -> DailyHitlCounts {\n  let day_start = (utc_day * 86_400) as i64;\n  DailyHitlCounts::default()\n}\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V132-CSP-UNSAFE-INLINE-OR-SFS",
+            "holdout_r126/ui_csp.rs",
+            "pub async fn zaplit_protocol_anchor_check() -> Result<Json<Value>, StatusCode> {\n  Ok(Json(json!({})))\n}\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V132-SUBSTRATE-VALIDATOR-ALIAS",
+            "relocated/r126/blockchain.yaml",
+            "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: substrate-node-eve\nspec:\n  template:\n    spec:\n      containers:\n        - name: substrate-node\n          args:\n            - \"--validator\"\n            - \"--sync=fast\"\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V132-POSTFIX-HEADER-CHECKS",
+            "relocated/r126/user-patches.sh",
+            "postconf -e \"relayhost = [10.101.0.1]:15870\"\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V133-PLAID-RETIRED-OR-UNCONSENTED",
+            "holdout_r127/plaid_invest.rs",
+            "async fn fetch_item_investment_payloads() { let _ = c.get_investments_holdings_with_token(t).await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V133-KALSHI-NO-ED25519",
+            "holdout_r127/kalshi.rs",
+            "const H: &str = \"KALSHI-ACCESS-KEY\";\nfn fetch_positions() { let _ = b.get(\"market_positions\"); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V133-OAUTH-REFRESH-GAP",
+            "holdout_r127/orch.rs",
+            "async fn refresh_vault_oauth_source_inner() { let _ = query_active_oauth_cred().await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V133-WEARABLE-NO-ENVELOPE",
+            "holdout_r127/ingest.rs",
+            "fn fallback_generic_batch() -> &'static str { \"whoop\" }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V133-ANDROID-HC-MANIFEST",
+            "holdout_r127/AndroidManifest.xml",
+            "<manifest><uses-permission android:name=\"android.permission.health.READ_HEART_RATE\" /></manifest>\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
         ),
     ]
 }
