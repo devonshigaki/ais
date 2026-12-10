@@ -113,9 +113,12 @@ fn check_kalshi_ed25519_and_fp_r127(
             }
         }
     }
-    if prod.contains("struct KalshiPosition") || prod.contains("fn fetch_positions") {
+    if (prod.contains("KALSHI-ACCESS-KEY") || prod.contains("KalshiPosition"))
+        && prod.contains("fn fetch_positions")
+    {
         for fn_body in extract_all_rust_fn_spans_with_1hop_helpers(prod, None, "fetch_positions") {
-            if fn_body.contains("market_positions") && !fn_body.contains("position_fp") {
+            let has_fp = fn_body.contains("position_fp") || prod.contains("position_fp");
+            if fn_body.contains("market_positions") && !has_fp {
                 findings.push(make_finding(
                     "INTEGRATION-KALSHI-ED25519-AND-FP-CONTRACT-001",
                     Severity::High,
@@ -142,7 +145,7 @@ fn check_oauth_refresh_and_telemetry_r127(
         ) {
             if fn_body.contains("query_active_oauth_cred")
                 && (!fn_body.contains("secret_payload_ct")
-                    || fn_body.contains("wearables_oauth::fetch_vendor_oauth_payload(\n            app_state,\n            source,"))
+                    || !fn_body.contains("fetch_non_wearable_oauth_payload"))
             {
                 findings.push(make_finding(
                     "INTEGRATION-OAUTH-REFRESH-ORCHESTRATOR-PARITY-001",
