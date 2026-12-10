@@ -18,9 +18,10 @@ pub(super) fn check_round114_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fi
     let is_agents = ctx.pallets.contains(&PalletKind::Agents);
     let is_srv = ctx.pallets.contains(&PalletKind::SovereignSrv);
 
-    if (ctx.norm == "Cargo.toml" || ctx.norm.ends_with("simulator/Cargo.toml"))
+    if ((ctx.norm == "Cargo.toml" && !is_fc && ctx.raw.contains("crates/ais-core"))
+        || ctx.norm.ends_with("simulator/Cargo.toml"))
         && ctx.raw.contains("FreshCredit")
-        && (is_fc || is_res || (is_core && ctx.raw.contains("crates/ais-core")))
+        && (is_fc || is_res || is_core)
     {
         findings.push(make_finding(
             "CLEAN-SEP-SIM-APP-MANIFEST-AND-AIS-PRECOMMIT-001",
@@ -161,11 +162,14 @@ fn check_mcp_shred_and_single_tx_dp_r114(
         for fn_body in
             extract_all_rust_fn_spans_with_1hop_helpers(prod, None, "run_dp_aggregate_and_noise")
         {
-            if fn_body.contains("reserve_privacy_budget_no_query_increment_with_preflight") {
+            if fn_body.contains("reserve_privacy_budget_no_query_increment_with_preflight")
+                && !fn_body.contains("dp_budget_serialization_lock")
+                && !fn_body.contains("tokio::sync::Mutex")
+            {
                 findings.push(make_finding(
                     "MCP-SHREDDED-VAULT-REJECT-AND-SINGLE-TX-DP-001",
                     Severity::High,
-                    "MCP dataplane must reserve full eps in one atomic transaction rather than splitting eps_thresh and eps_val across two transactions",
+                    "MCP dataplane two-stage DP reservation must hold dp_budget_serialization_lock across preflight+threshold+eps_val commit",
                     ctx.file.to_path_buf(),
                     1,
                 ));

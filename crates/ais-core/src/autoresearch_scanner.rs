@@ -11550,8 +11550,8 @@ mod tests {
                 ),
                 (
                     mcp_dp_rel.as_str(),
-                    ".reserve_privacy_budget(subject_id, dedup_cohort, eps, PRIVACY_BUDGET_CAP)",
-                    ".reserve_privacy_budget_no_query_increment_with_preflight(subject_id, dedup_cohort, eps, eps, PRIVACY_BUDGET_CAP)",
+                    "let _dp_serial_guard = dp_budget_serialization_lock().lock().await;",
+                    "let _dp_serial_guard = ();",
                     "MCP-SHREDDED-VAULT-REJECT-AND-SINGLE-TX-DP-001",
                 ),
                 (

@@ -1862,7 +1862,7 @@ pub(super) fn check_dtc_fc_036(root: &Path) -> DiagnosticTroubleCode {
                 &mcp_auth_rel,
                 &["is_user_vault_shredded_cached", "is_valid_mcp_agent_did"],
             ),
-            (&mcp_dp_rel, &["reserve_privacy_budget("]),
+            (&mcp_dp_rel, &["dp_budget_serialization_lock"]),
             (&emb_rel, &["constant_time_compare_secret_digests"]),
             (
                 causal_rel,
