@@ -209,7 +209,10 @@ fn check_host_ops_and_mail_bounded_w29(
     }
     for span in extract_all_rust_fn_spans(prod, None, "sync_live_prometheus_config_and_reload") {
         let compact: String = span.chars().filter(|c| !c.is_whitespace()).collect();
-        if compact.contains("Command::new(\"k3s\")") || !span.contains("parse_http_status_code") {
+        if compact.contains("Command::new(\"k3s\")")
+            || (!span.contains("parse_http_status_code")
+                && !span.contains("trigger_prometheus_http_reload"))
+        {
             findings.push(make_finding(
                 "HOST-OPS-BOUNDED-KUBECTL-AND-CHECKED-RELOAD-001",
                 Severity::High,

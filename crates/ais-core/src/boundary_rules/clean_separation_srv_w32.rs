@@ -201,7 +201,7 @@ fn check_async_daemon_subproc_and_stdlib_w32(
         let compact: String = body.chars().filter(|c| !c.is_whitespace()).collect();
         if compact.contains("Command::new(\"chown\")")
             || compact.contains("Command::new(\"truncate\")")
-            || (compact.contains("Command::new(\"mountpoint\")") && fn_name != "is_mounted")
+            || compact.contains("Command::new(\"mountpoint\")")
         {
             findings.push(make_finding(
                 "ASYNC-DAEMON-BOUNDED-SUBPROC-AND-STDLIB-FS-001",
@@ -230,10 +230,7 @@ fn check_async_daemon_subproc_and_stdlib_w32(
     }
 
     for (fn_name, body) in iter_rust_fn_spans(prod) {
-        if fn_name == "run_cmd_bounded"
-            || fn_name == "run_async_cmd_bounded"
-            || fn_name == "is_mounted"
-        {
+        if fn_name == "run_cmd_bounded" || fn_name == "run_async_cmd_bounded" {
             continue;
         }
         let compact: String = body.chars().filter(|c| !c.is_whitespace()).collect();

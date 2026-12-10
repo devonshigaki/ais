@@ -86,12 +86,14 @@ fn check_crypto_sync_http_and_ssot_w31(
     prod: &str,
     findings: &mut Vec<Finding>,
 ) {
-    if !ctx.norm.contains("crates/shigaki-srv-common/") && prod.contains("struct ZeroizingJson") {
+    if !ctx.norm.contains("crates/shigaki-srv-common/")
+        && (prod.contains("struct ZeroizingJson") || prod.contains("fn zeroize_json_value"))
+    {
         findings.push(make_finding(
             "CRYPTO-SYNC-HTTP-ZEROIZE-AND-COMMON-SSOT-001",
             Severity::High,
             format!(
-                "{} defines duplicate struct ZeroizingJson; import shigaki_srv_common::security::ZeroizingJson",
+                "{} defines duplicate ZeroizingJson/zeroize_json_value; import from shigaki_srv_common::security",
                 ctx.norm
             ),
             ctx.file.to_path_buf(),
@@ -102,11 +104,12 @@ fn check_crypto_sync_http_and_ssot_w31(
         let compact: String = span.chars().filter(|c| !c.is_whitespace()).collect();
         if compact.contains("bearer.map(str::to_string)")
             || compact.contains("json_body.map(str::to_string)")
+            || !compact.contains("without_url()")
         {
             findings.push(make_finding(
                 "CRYPTO-SYNC-HTTP-ZEROIZE-AND-COMMON-SSOT-001",
                 Severity::High,
-                "http_sync_request must wrap bearer and json_body thread-boundary clones in Zeroizing",
+                "http_sync_request must wrap bearer/json_body/url in Zeroizing and strip URLs via e.without_url()",
                 ctx.file.to_path_buf(),
                 1,
             ));

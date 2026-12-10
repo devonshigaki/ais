@@ -3332,3 +3332,63 @@ pub(crate) fn check_dtc_srv_071() -> DiagnosticTroubleCode {
         "One or more Wave-32 SovereignSrv watchmen blind",
     )
 }
+
+pub(crate) fn check_dtc_srv_072() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let subproc_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/host_ops.rs"),
+        "pub fn run_ups_notify() { let _ = Command::new(\"sync\").status(); }\n",
+        &srv_pallets,
+    );
+    let fs_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/dr/mod.rs"),
+        "pub fn is_mounted(p: &str) -> bool { crate::daemon::run_cmd_bounded(\"mountpoint\", &[\"-q\", p], 3).is_some() }\n",
+        &srv_pallets,
+    );
+    let secret_json_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/vault_http.rs"),
+        "fn vault_unseal_key_target(key: &str) { let payload = serde_json::json!({ \"key\": key }); }\n",
+        &srv_pallets,
+    );
+    let prom_parity_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/09-prometheus.yaml"),
+        "- alert: ProtectedProcessVmSwapNonZero\n  expr: shigaki_vault_vmswap_bytes > 0 or shigaki_sqld_vmswap_bytes > 0\n",
+        &srv_pallets,
+    );
+    let steward_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/steward.rs"),
+        "fn collect_steward_telemetry() { let _ = run_argv_stdout(\"journalctl\", &[\"-o\", \"cat\"]); }\n",
+        &srv_pallets,
+    );
+    let pass = subproc_bad
+        .iter()
+        .any(|f| f.rule_code == "SUBPROC-UNIVERSAL-CRATES-BOUNDED-001")
+        && fs_bad
+            .iter()
+            .any(|f| f.rule_code == "FS-NO-SHELLOUT-UNIVERSAL-001")
+        && secret_json_bad
+            .iter()
+            .any(|f| f.rule_code == "CRYPTO-SECRET-JSON-DOM-ZEROIZE-001")
+        && prom_parity_bad
+            .iter()
+            .any(|f| f.rule_code == "PROM-PROTECTED-VMSWAP-PARITY-001")
+        && steward_bad
+            .iter()
+            .any(|f| f.rule_code == "STEWARD-DETERMINISTIC-GROUNDING-AND-DEDUP-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-072",
+        "[sovereign-srv] Wave-33 Universal Crates Bounded Subprocs, Zero FS Shellout, Secret JSON DOM Zeroize, Prom VmSwap Parity & Steward Grounding Watchman",
+        "Asserts SUBPROC-UNIVERSAL-CRATES-BOUNDED-001, FS-NO-SHELLOUT-UNIVERSAL-001, CRYPTO-SECRET-JSON-DOM-ZEROIZE-001, PROM-PROTECTED-VMSWAP-PARITY-001 & STEWARD-DETERMINISTIC-GROUNDING-AND-DEDUP-001",
+        pass,
+        "All Wave-33 SovereignSrv universal-subproc/zero-fs-shellout/secret-json-dom/prom-vmswap-parity/steward-grounding watchmen verified",
+        "One or more Wave-33 SovereignSrv watchmen blind",
+    )
+}

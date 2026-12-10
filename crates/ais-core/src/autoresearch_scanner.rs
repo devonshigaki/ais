@@ -5409,6 +5409,56 @@ fn collect_ent_probes_batch_6(
             ),
             "RFC8058-ONECLICK-BODY-INTENT-AND-SUBDOMAIN-DNS-VERIFY-001",
         ),
+        (
+            "EVADE-W33-NEW-CRATE-UNTIMED-CMD",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/ops/agent_deploy.rs"),
+                "pub fn run_agent_deploy() { let _ = Command::new(\"git\").arg(\"rev-parse\").output(); }\n",
+                srv_pallets,
+            ),
+            "SUBPROC-UNIVERSAL-CRATES-BOUNDED-001",
+        ),
+        (
+            "EVADE-W33-BOUNDED-FS-MOUNTPOINT-WRAPPER",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/dr/mod.rs"),
+                "pub fn is_mounted(p: &str) -> bool { crate::daemon::run_cmd_bounded(\"mountpoint\", &[\"-q\", p], 3).is_some() }\n",
+                srv_pallets,
+            ),
+            "FS-NO-SHELLOUT-UNIVERSAL-001",
+        ),
+        (
+            "EVADE-W33-CF-TOKEN-PLAIN-JSON",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/cf.rs"),
+                "async fn ensure_workers_deploy_token() { let _ = cf_json_req(&client, Method::POST, \"/accounts/x/tokens\", m, Some(&b)).await; }\n",
+                srv_pallets,
+            ),
+            "CRYPTO-SECRET-JSON-DOM-ZEROIZE-001",
+        ),
+        (
+            "EVADE-W33-PROM-MEDIA-GATEWAY-GAP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/k8s/09-prometheus.yaml"),
+                "- alert: ProtectedProcessVmSwapNonZero\n  expr: shigaki_vault_vmswap_bytes > 0 or shigaki_sqld_vmswap_bytes > 0 or shigaki_postgres_vmswap_bytes > 0 or shigaki_pgbouncer_vmswap_bytes > 0\n",
+                srv_pallets,
+            ),
+            "PROM-PROTECTED-VMSWAP-PARITY-001",
+        ),
+        (
+            "EVADE-W33-STEWARD-JOURNAL-CAT-NO-UPS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/ops/steward.rs"),
+                "fn collect_steward_telemetry() { let _ = run_argv_stdout(\"journalctl\", &[\"-o\", \"cat\"]); }\n",
+                srv_pallets,
+            ),
+            "STEWARD-DETERMINISTIC-GROUNDING-AND-DEDUP-001",
+        ),
     ]);
 }
 
@@ -11790,6 +11840,108 @@ mod tests {
             assert!(
                 hits.iter().any(|f| f.rule_code == expected_rule),
                 "Live shigaki-srv w32 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_shigaki_srv_subtractive_autoresearch_power_w33() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        if !srv_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let live_cases = [
+            (
+                "crates/shigaki-srv/src/ops/host_ops.rs",
+                "let _ = crate::daemon::run_cmd_bounded(\"sync\", &[], 10);",
+                "let _ = Command::new(\"sync\").status();",
+                "SUBPROC-UNIVERSAL-CRATES-BOUNDED-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ops/agent_deploy.rs",
+                "    let git_sha = Command::new(\"timeout\")\n        .args([\"-k\", \"2\", \"15\", \"git\", \"rev-parse\", \"--short=12\", \"HEAD\"])",
+                "    let git_sha = Command::new(\"git\")\n        .args([\"rev-parse\", \"--short=12\", \"HEAD\"])",
+                "SUBPROC-UNIVERSAL-CRATES-BOUNDED-001",
+            ),
+            (
+                "crates/shigaki-srv/src/dr/mod.rs",
+                "is_mountpoint_stat_fallback(Path::new(path))",
+                "crate::daemon::run_cmd_bounded(\"mountpoint\", &[\"-q\", path], 3).is_some()",
+                "FS-NO-SHELLOUT-UNIVERSAL-001",
+            ),
+            (
+                "crates/shigaki-srv/src/vault_http.rs",
+                "let payload = crate::ops::ZeroizingJson(serde_json::json!({ \"key\": key }));",
+                "let payload = serde_json::json!({ \"key\": key });",
+                "CRYPTO-SECRET-JSON-DOM-ZEROIZE-001",
+            ),
+            (
+                "crates/shigaki-srv/src/cf.rs",
+                "    let created = cf_secret_json_req(\n        client,\n        reqwest::Method::POST,\n        &tok_url,",
+                "    let created = cf_json_req(\n        client,\n        reqwest::Method::POST,\n        &tok_url,",
+                "CRYPTO-SECRET-JSON-DOM-ZEROIZE-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ops/gcs_vault.rs",
+                "    let v = crate::ops::ZeroizingJson(serde_json::from_str::<Value>(acme_json).ok()?);",
+                "    let v: Value = serde_json::from_str(acme_json).ok()?;",
+                "CRYPTO-SECRET-JSON-DOM-ZEROIZE-001",
+            ),
+            (
+                "infra/k8s/09-prometheus.yaml",
+                " or shigaki_media_gateway_vmswap_bytes > 0",
+                "",
+                "PROM-PROTECTED-VMSWAP-PARITY-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ops/steward.rs",
+                "            \"short-iso\",",
+                "            \"cat\",",
+                "STEWARD-DETERMINISTIC-GROUNDING-AND-DEDUP-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ops/steward.rs",
+                "let role_suffix = drive_role_and_mount(dev)",
+                "let role_suffix = if dev.is_empty() { String::new() } else { String::new() }; let _ = (dev,",
+                "STEWARD-DETERMINISTIC-GROUNDING-AND-DEDUP-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(srv_root.join(rel)).expect("read live shigaki-srv file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &live_src,
+                &srv_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            assert_ne!(
+                sabotaged, live_src,
+                "Live shigaki-srv w33 subtractive needle failed to match {rel}"
+            );
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &sabotaged,
+                &srv_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live shigaki-srv w33 subtractive mutation missed {expected_rule} on {rel}"
             );
         }
     }

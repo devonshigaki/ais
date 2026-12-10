@@ -1105,6 +1105,13 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V118-SUBDOMAIN-DNS-UNVERIFIED" => {
                 "RFC8058-ONECLICK-BODY-INTENT-AND-SUBDOMAIN-DNS-VERIFY-001"
             }
+            "HOLD-V119-UNIVERSAL-CRATE-SUBPROC" => "SUBPROC-UNIVERSAL-CRATES-BOUNDED-001",
+            "HOLD-V119-UNIVERSAL-FS-SHELLOUT" => "FS-NO-SHELLOUT-UNIVERSAL-001",
+            "HOLD-V119-SECRET-JSON-DOM-LEAK" => "CRYPTO-SECRET-JSON-DOM-ZEROIZE-001",
+            "HOLD-V119-PROM-VMSWAP-PARITY" => "PROM-PROTECTED-VMSWAP-PARITY-001",
+            "HOLD-V119-STEWARD-GROUNDING-AND-CAT" => {
+                "STEWARD-DETERMINISTIC-GROUNDING-AND-DEDUP-001"
+            }
             _ => "",
         };
         let _ = op;
@@ -1528,6 +1535,13 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             }
             "HOLD-V118-SUBDOMAIN-DNS-UNVERIFIED" => {
                 "RFC8058-ONECLICK-BODY-INTENT-AND-SUBDOMAIN-DNS-VERIFY-001"
+            }
+            "HOLD-V119-UNIVERSAL-CRATE-SUBPROC" => "SUBPROC-UNIVERSAL-CRATES-BOUNDED-001",
+            "HOLD-V119-UNIVERSAL-FS-SHELLOUT" => "FS-NO-SHELLOUT-UNIVERSAL-001",
+            "HOLD-V119-SECRET-JSON-DOM-LEAK" => "CRYPTO-SECRET-JSON-DOM-ZEROIZE-001",
+            "HOLD-V119-PROM-VMSWAP-PARITY" => "PROM-PROTECTED-VMSWAP-PARITY-001",
+            "HOLD-V119-STEWARD-GROUNDING-AND-CAT" => {
+                "STEWARD-DETERMINISTIC-GROUNDING-AND-DEDUP-001"
             }
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
@@ -7210,6 +7224,41 @@ fn holdout_cases_batch_33(
             "HOLD-V118-SUBDOMAIN-DNS-UNVERIFIED",
             "crates/shigaki-srv/src/verify/unseen_r118_dns.rs",
             "fn check_mta_sts_and_dns(errs: &mut Vec<String>) { for d in CF_MAIL_DOMAINS { let _ = dig_txt(d); } }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V119-UNIVERSAL-CRATE-SUBPROC",
+            "crates/shigaki-srv/src/ops/unseen_w33_ops.rs",
+            "pub fn deploy_step() { let _ = Command::new(\"git\").arg(\"status\").output(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V119-UNIVERSAL-FS-SHELLOUT",
+            "crates/shigaki-srv/src/dr/unseen_w33_fs.rs",
+            "pub fn is_mounted(p: &str) -> bool { crate::daemon::run_cmd_bounded(\"mountpoint\", &[\"-q\", p], 3).is_some() }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V119-SECRET-JSON-DOM-LEAK",
+            "crates/shigaki-srv/src/unseen_w33_vault.rs",
+            "fn parse_vault_json_response(s: u16, raw: &[u8]) -> Result<(u16, Value), String> { Ok((s, serde_json::from_slice(raw).unwrap())) }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V119-PROM-VMSWAP-PARITY",
+            "infra/k8s/unseen_w33_prom.yaml",
+            "- alert: ProtectedProcessVmSwapNonZero\n  expr: shigaki_vault_vmswap_bytes > 0 or shigaki_sqld_vmswap_bytes > 0\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V119-STEWARD-GROUNDING-AND-CAT",
+            "crates/shigaki-srv/src/ops/unseen_w33_steward.rs",
+            "fn build_steward_hardware_facts(s: &str) -> String { format!(\"{s}: ONLINE\") }\n",
             srv_pallets.clone(),
             CompositionalEvasionOp::IntraFunctionBodyPadding,
         ),
