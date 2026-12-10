@@ -750,6 +750,44 @@ fn check_toolchain_parity_and_split_brain(
             }
         }
         if pallets.contains(&PalletKind::FreshCredit) {
+            for ghost_crate in [
+                "agent-core",
+                "agent-harness",
+                "agent-loop",
+                "agent-mcp",
+                "agent-media",
+                "agent-roles",
+                "agent-service",
+                "eventmanager-agent",
+                "socialmedia-agent",
+                "libsql-local",
+                "libsql-cloud",
+                "libsql-common",
+                "libsql-schema-validator",
+                "consistency",
+                "db-migrations",
+                "fresh-protocol-spec",
+                "freshcredit-nomt-core",
+                "blockchain-client",
+                "nomt-client",
+                "nomt-server",
+                "nomt-sidecar",
+            ] {
+                let dir_p = root.join("crates").join(ghost_crate);
+                if dir_p.exists() && !dir_p.join("Cargo.toml").is_file() {
+                    findings.push(make_finding(
+                        "CLEAN-SEP-9REPO-REVERSE-DAG-AND-GHOST-DIR-001",
+                        Severity::High,
+                        format!(
+                            "Orphan extracted foundation directory crates/{ghost_crate} without Cargo.toml must be removed"
+                        ),
+                        dir_p,
+                        1,
+                    ));
+                }
+            }
+        }
+        if pallets.contains(&PalletKind::FreshCredit) {
             if let Some(parent) = root.parent() {
                 let sim_repo = parent.join("research/simulator");
                 if sim_repo.join("crates/sim-core/src").is_dir() {
@@ -763,9 +801,18 @@ fn check_toolchain_parity_and_split_brain(
                         ("crates/testnet-agent-bridge", "crates/testnet-agent-bridge"),
                         (app_sim_rel.as_str(), "apps/simulator"),
                     ];
-                    if let Some(drift_path) =
-                        find_first_sim_bijection_drift(root, &sim_repo, &pairs)
-                    {
+                    let rev_pairs = [
+                        ("crates/sim-core", "crates/sim-core"),
+                        ("crates/sim-artifacts", "crates/sim-artifacts"),
+                        ("crates/sim-report", "crates/sim-report"),
+                        ("crates/sim-runner", "crates/sim-runner"),
+                        ("crates/sim-service", "crates/sim-service"),
+                        ("crates/testnet-agent-bridge", "crates/testnet-agent-bridge"),
+                        ("apps/simulator", app_sim_rel.as_str()),
+                    ];
+                    let drift = find_first_sim_bijection_drift(root, &sim_repo, &pairs)
+                        .or_else(|| find_first_sim_bijection_drift(&sim_repo, root, &rev_pairs));
+                    if let Some(drift_path) = drift {
                         findings.push(make_finding(
                             "SIM-FOUNDATION-SRC-BIJECTION-001",
                             Severity::High,

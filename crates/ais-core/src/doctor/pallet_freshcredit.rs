@@ -2035,3 +2035,69 @@ pub(super) fn check_dtc_fc_038(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-120 FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_039(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let sw_rel = ["apps/", "product/app/static/service-worker.js"].concat();
+    if !ws.join(&sw_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-039",
+            "[freshcredit] Round-122 SW API Isolation, Logout Cache Purge, Multi-Device 410 VAULT_SHREDDED & CV/Meta/Outlier Accuracy Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-122 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let logout_rel = ["apps/", "product/app/static/js/logout.js"].concat();
+    let auth_rel = ["apps/", "product/app/src/middleware/auth/impls.rs"].concat();
+    let uv_rel = ["apps/", "product/api/src/services/user_vault.rs"].concat();
+    let split_rel = "crates/sim-service/src/validation/cross_validation/splitter.rs";
+    let meta_rel = "crates/sim-service/src/validation/meta/heterogeneity.rs";
+    let stats_rel = "crates/sim-core/src/stats.rs";
+    let tokens_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                &sw_rel,
+                &[
+                    "isCacheablePublicApiResponse",
+                    "no-store",
+                    "CLEAR_AUTH_CACHES",
+                ],
+            ),
+            (
+                &logout_rel,
+                &[
+                    "freshcredit_db_session",
+                    "agent-knowledge-v1",
+                    "CLEAR_AUTH_CACHES",
+                ],
+            ),
+            (
+                &auth_rel,
+                &[
+                    "reject_shredded_or_unavailable_web_request",
+                    "VAULT_SHREDDED",
+                    "StatusCode::GONE",
+                    "clear-site-data",
+                ],
+            ),
+            (
+                &uv_rel,
+                &["ensure_vault_not_shredded", "for sid in &subject_ids"],
+            ),
+            (split_rel, &["stratify[..n].iter()", "fold_loads"]),
+            (meta_rel, &["r_squared: None"]),
+            (stats_rel, &["f32::total_cmp"]),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-039",
+        "[freshcredit] Round-122 SW API Isolation, Logout Cache Purge, Multi-Device 410 VAULT_SHREDDED & CV/Meta/Outlier Accuracy Watchman",
+        "Verifies Service Worker /api/* network-only isolation, logout storage/cache purge, middleware 410 VAULT_SHREDDED vs 503 outage separation, API UserVaultWriter shred gate + alias closure, and CV/meta/outlier accuracy",
+        tokens_ok,
+        "Round-122 FreshCredit SW-cache/410-shred/API-vault-gate/CV-meta-outlier watchmen verified",
+        "One or more Round-122 FreshCredit invariants missing",
+    )
+}

@@ -2489,3 +2489,134 @@ pub fn check_dtc_190_v120_vault_backup_satellite_auth_ab_holm_and_cv_metrics(
         "One or more AIS v12.0 watchmen failed",
     )
 }
+
+pub fn check_dtc_191_v121_toolchain_org_sat_imap_sieve_openalex_stat_and_mcp_mrr(
+) -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents, PalletKind::Research]);
+    let probes = [
+        probe_catches(
+            "rust-toolchain.toml",
+            "[toolchain]\nchannel = \"1.91\"\n",
+            &ag_pallets,
+            "RUST-WORKSPACE-TOOLCHAIN-COMPONENTS-001",
+        ),
+        !probe_catches(
+            "rust-toolchain.toml",
+            "[toolchain]\nchannel = \"1.91\"\n",
+            &res_pallets,
+            "RUST-WORKSPACE-TOOLCHAIN-COMPONENTS-001",
+        ),
+        probe_catches(
+            "crates/agent-mcp/src/unseen121_sat.rs",
+            "fn repos(e: EntitySlug) -> &'static [&'static str] { match e { EntitySlug::FreshcreditOrg => &[\"devonshigaki/freshcredit\"], _ => &[] } }\n",
+            &ag_pallets,
+            "CLEAN-SEP-ORG-SAT-AND-ENRICH-ENTITY-001",
+        ),
+        probe_catches(
+            "crates/agent-roles/src/unseen121_imap.rs",
+            "pub(crate) fn should_trash_secretary_garbage(msg: &ParsedSecretaryMail) -> bool { is_automated_sender_or_header(&msg.from_hdr, \"\", &msg.list_unsub) }\n",
+            &ag_pallets,
+            "IMAP-HEADER-SIEVE-BIJECTION-001",
+        ),
+        probe_catches(
+            "crates/eventmanager-agent/src/unseen121_oa.rs",
+            "pub fn disambiguate_openalex_authors(api_json: &Value, target_institution: Option<&str>) -> Option<AcademicLineageMatch> { results.iter().find(|_| false).or_else(|| results.first())?; None }\n",
+            &ag_pallets,
+            "AGENT-OPENALEX-FAILCLOSED-DISAMBIG-001",
+        ),
+        probe_catches(
+            "crates/agent-core/src/unseen121_ver.rs",
+            "fn verify_statistical_claims_with_mode(text: &str) { let _ = text.strip_prefix(\"p<\"); }\n",
+            &ag_pallets,
+            "AI-CLAIM-STAT-INEQUALITY-AND-SIGN-001",
+        ),
+        probe_catches(
+            "crates/agent-mcp/src/unseen121_mrr.rs",
+            "pub fn summarize_stripe_subscriptions(subs: &[Value]) -> (usize, i64) { (0, 0) }\n",
+            &ag_pallets,
+            "MCP-LINKEDIN-UGC-REDDIT-REFRESH-AND-STRIPE-NET-MRR-001",
+        ),
+        [
+            "RUST-WORKSPACE-TOOLCHAIN-COMPONENTS-001",
+            "CLEAN-SEP-ORG-SAT-AND-ENRICH-ENTITY-001",
+            "IMAP-HEADER-SIEVE-BIJECTION-001",
+            "AGENT-OPENALEX-FAILCLOSED-DISAMBIG-001",
+            "AI-CLAIM-STAT-INEQUALITY-AND-SIGN-001",
+            "MCP-LINKEDIN-UGC-REDDIT-REFRESH-AND-STRIPE-NET-MRR-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    let pass = probes.into_iter().all(std::convert::identity);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-191",
+        "AIS v12.1 Toolchain Parity, Org Satellite/Enrich Entity, IMAP Sieve Bijection, OpenAlex Fail-Closed, Stat Inequality/Sign & MCP Analytics/Stripe Net MRR Watchman",
+        "Asserts Round-121 agents/shigaki-srv rust-toolchain components, FreshcreditOrg satellite repo + entity-scoped enrich, IMAP header-to-sieve bijection, fail-closed OpenAlex disambiguation, p<=/p>=/p>/signed verifier parsing, and LinkedIn ugcPosts + Reddit 401 refresh + Stripe net MRR",
+        pass,
+        "AIS v12.1 toolchain/org-sat/imap-sieve/openalex/stat-verifier/mcp-mrr watchmen verified",
+        "One or more AIS v12.1 watchmen failed",
+    )
+}
+
+pub fn check_dtc_192_v122_reverse_dag_sw_cache_gdpr_410_and_biostat_cv() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+    let probes = [
+        probe_catches(
+            "crates/sim-core/Cargo.toml",
+            "[package]\nname = \"sim-core\"\n[dependencies]\nengine-ports = { path = \"../engine-ports\" }\n",
+            &res_pallets,
+            "CLEAN-SEP-9REPO-REVERSE-DAG-AND-GHOST-DIR-001",
+        ),
+        probe_catches(
+            "apps/product/app/static/service-worker.js",
+            "const AGENT_KNOWLEDGE_CACHE = 'agent-knowledge-v1'; self.addEventListener('fetch', () => { if (url.pathname.startsWith('/api/')) { caches.open(CACHE_NAME); } });\n",
+            &fc_pallets,
+            "SW-NO-AUTHENTICATED-API-CACHE-AND-LOGOUT-PURGE-001",
+        ),
+        probe_catches(
+            "apps/product/app/src/middleware/auth/impls.rs",
+            "async fn handle_valid_claims_auth() { if is_web_vault_shredded(&app_state, &claims.sub).await { return Err(redirect_to_login()); } }\n",
+            &fc_pallets,
+            "GDPR-API-SHRED-410-AND-VAULT-WRITER-GATE-001",
+        ),
+        probe_catches(
+            "apps/product/api/src/services/user_vault.rs",
+            "impl UserVaultWriter { pub async fn write_normalized_health(&self) { ensure_healthkit_tables(&conn).await; } }\n",
+            &fc_pallets,
+            "GDPR-API-SHRED-410-AND-VAULT-WRITER-GATE-001",
+        ),
+        probe_catches(
+            "crates/sim-service/src/validation/cross_validation/splitter.rs",
+            "impl StratifiedKFold { fn split(&self) { for (i, label) in stratify.iter().enumerate() { class_indices.insert(label, i); } } }\n",
+            &res_pallets,
+            "BIOSTAT-CV-STRATIFIED-BOUNDS-META-R2-AND-FINITE-OUTLIERS-001",
+        ),
+        probe_catches(
+            "crates/sim-core/src/stats.rs",
+            "pub fn detect_outliers(values: &[f32]) -> Vec<usize> { let mut sorted = values.to_vec(); sorted.sort_by(|a, b| a.partial_cmp(b).unwrap()); let _ = quantile_type7_f32(&sorted, 0.25); vec![] }\n",
+            &res_pallets,
+            "BIOSTAT-CV-STRATIFIED-BOUNDS-META-R2-AND-FINITE-OUTLIERS-001",
+        ),
+        [
+            "CLEAN-SEP-9REPO-REVERSE-DAG-AND-GHOST-DIR-001",
+            "SW-NO-AUTHENTICATED-API-CACHE-AND-LOGOUT-PURGE-001",
+            "GDPR-API-SHRED-410-AND-VAULT-WRITER-GATE-001",
+            "BIOSTAT-CV-STRATIFIED-BOUNDS-META-R2-AND-FINITE-OUTLIERS-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    let pass = probes.into_iter().all(std::convert::identity);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-192",
+        "AIS v12.2 9-Repo Reverse DAG, SW API Isolation, 410 VAULT_SHREDDED & CV/Meta/Outliers Watchman",
+        "Asserts Round-122 reverse-DAG manifest/import isolation, SW /api/* network-only + logout purge, 410 VAULT_SHREDDED middleware & API vault-writer shred guards, and CV/meta/outlier statistical soundness",
+        pass,
+        "AIS v12.2 reverse-DAG/SW-cache/410-shred/CV-meta-outliers watchmen verified",
+        "One or more AIS v12.2 watchmen failed",
+    )
+}

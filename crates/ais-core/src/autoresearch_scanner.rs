@@ -5589,6 +5589,146 @@ fn collect_ent_probes_batch_6(
             ),
             "BIOSTAT-AB-MULTIARM-HOLM-AND-CV-METRICS-001",
         ),
+        (
+            "EVADE-W34-GOV-ARRAY-CHECK-AND-GLOBAL-SLEW",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/gpu_governor.rs"),
+                "pub(crate) async fn is_host_governor_or_slots_busy() -> bool { g_val[\"active_tickets\"].as_array().is_none_or(|a| !a.is_empty()) }\n",
+                srv_pallets,
+            ),
+            "GOV-STATE-JSON-CONTRACT-AND-PER-LANE-SLEW-001",
+        ),
+        (
+            "EVADE-W34-COMMON-PRIMITIVE-DUPLICATE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-gcp-promoter/src/lib.rs"),
+                "pub fn constant_time_secret_eq(a: &str, b: &str) -> bool { Sha256::digest(a.as_bytes()) == Sha256::digest(b.as_bytes()) }\n",
+                srv_pallets,
+            ),
+            "CLEAN-SEP-COMMON-PRIMITIVES-SSOT-001",
+        ),
+        (
+            "EVADE-W34-ZEROIZING-DERIVE-DEBUG",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/dr/azure_push.rs"),
+                "#[derive(Clone, Debug)]\npub struct AzureDrConfig { pub client_secret: Zeroizing<String> }\n",
+                srv_pallets,
+            ),
+            "CRYPTO-NO-DERIVE-DEBUG-ON-ZEROIZING-STRUCT-001",
+        ),
+        (
+            "EVADE-W34-GSD-PHASE-OR-PARTIAL-CMP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/systemd/sovereign-ai-gsd.timer"),
+                "[Timer]\nOnCalendar=*:00,30:00\n",
+                srv_pallets,
+            ),
+            "CRYPTO-DR-CREDS-BEARER-TOTAL-CMP-AND-GSD-PHASE-001",
+        ),
+        (
+            "EVADE-R121-TOOLCHAIN-COMPONENTS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r121/rust-toolchain.toml"),
+                "[toolchain]\nchannel = \"1.91\"\n",
+                core_pallets,
+            ),
+            "RUST-WORKSPACE-TOOLCHAIN-COMPONENTS-001",
+        ),
+        (
+            "EVADE-R121-ORG-SAT-OR-ENRICH-DEFAULT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r121/crm_enrich.rs"),
+                "pub async fn sync_twenty_flagged_apollo_enrichment(crm_url: &str) -> Result<Value, String> { Ok(json!({})) }\n",
+                core_pallets,
+            ),
+            "CLEAN-SEP-ORG-SAT-AND-ENRICH-ENTITY-001",
+        ),
+        (
+            "EVADE-R121-IMAP-SIEVE-EMPTY-HDRS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r121/imap.rs"),
+                "fn cmd(uid: &str) -> String { format!(\"UID FETCH {uid} (BODY.PEEK[HEADER.FIELDS (FROM SUBJECT)])\") }\n",
+                core_pallets,
+            ),
+            "IMAP-HEADER-SIEVE-BIJECTION-001",
+        ),
+        (
+            "EVADE-R121-OPENALEX-FALLBACK-FIRST",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r121/oa.rs"),
+                "pub fn disambiguate_openalex_authors(api_json: &Value, target_institution: Option<&str>) -> Option<AcademicLineageMatch> { results.iter().find(|_| false).or_else(|| results.first())?; None }\n",
+                core_pallets,
+            ),
+            "AGENT-OPENALEX-FAILCLOSED-DISAMBIG-001",
+        ),
+        (
+            "EVADE-R121-STAT-INEQUALITY-AND-SIGN",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r121/ver.rs"),
+                "fn collect_attested_tokens(text: &str) { let _ = text.chars().all(|c| c.is_ascii_digit() || c == '.'); }\n",
+                core_pallets,
+            ),
+            "AI-CLAIM-STAT-INEQUALITY-AND-SIGN-001",
+        ),
+        (
+            "EVADE-R121-STRIPE-GROSS-MRR-OR-REDDIT-NO-REFRESH",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r121/mrr.rs"),
+                "async fn collect_reddit_metrics(client: &reqwest::Client) { if matches!(status, 401 | 403) { keyring.invalidate_cached_oauth_session(\"REDDIT\"); } }\n",
+                core_pallets,
+            ),
+            "MCP-LINKEDIN-UGC-REDDIT-REFRESH-AND-STRIPE-NET-MRR-001",
+        ),
+        (
+            "EVADE-R122-REVERSE-DAG-SIM-TO-COMMERCIAL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/sim-core/Cargo.toml"),
+                "[package]\nname = \"sim-core\"\n[dependencies]\nengine-ports = { path = \"../engine-ports\" }\n",
+                res_pallets,
+            ),
+            "CLEAN-SEP-9REPO-REVERSE-DAG-AND-GHOST-DIR-001",
+        ),
+        (
+            "EVADE-R122-SW-AUTHENTICATED-API-CACHE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r122/service-worker.js"),
+                "const AGENT_KNOWLEDGE_CACHE = 'agent-knowledge-v1'; self.addEventListener('fetch', () => { if (url.pathname.startsWith('/api/')) { caches.open(CACHE_NAME); } });\n",
+                fc_pallets,
+            ),
+            "SW-NO-AUTHENTICATED-API-CACHE-AND-LOGOUT-PURGE-001",
+        ),
+        (
+            "EVADE-R122-AUTH-REDIRECT-MASKS-410",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r122/impls.rs"),
+                "async fn handle_valid_claims_auth() { if is_web_vault_shredded(&app_state, &claims.sub).await { return Err(redirect_to_login()); } }\n",
+                fc_pallets,
+            ),
+            "GDPR-API-SHRED-410-AND-VAULT-WRITER-GATE-001",
+        ),
+        (
+            "EVADE-R122-STRATIFIED-OR-META-OR-OUTLIERS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r122/stats.rs"),
+                "pub fn detect_outliers(values: &[f32]) -> Vec<usize> { let mut sorted = values.to_vec(); sorted.sort_by(|a, b| a.partial_cmp(b).unwrap()); let _ = quantile_type7_f32(&sorted, 0.25); vec![] }\n",
+                res_pallets,
+            ),
+            "BIOSTAT-CV-STRATIFIED-BOUNDS-META-R2-AND-FINITE-OUTLIERS-001",
+        ),
     ]);
 }
 
@@ -12077,6 +12217,114 @@ mod tests {
     }
 
     #[test]
+    fn test_live_shigaki_srv_subtractive_autoresearch_power_w34() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        if !srv_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let live_cases = [
+            (
+                "crates/shigaki-srv/src/gpu_governor.rs",
+                "    if governor_state_json_is_busy(&g_val) {",
+                "    if g_val[\"active_tickets\"].as_array().is_none_or(|a| !a.is_empty()) {",
+                "GOV-STATE-JSON-CONTRACT-AND-PER-LANE-SLEW-001",
+            ),
+            (
+                "crates/shigaki-srv/src/gpu_governor.rs",
+                "        || (max_temp_c >= 48.0 && max_delta_5m_c >= 8.0)",
+                "        || max_delta_5m_c >= 8.0",
+                "GOV-STATE-JSON-CONTRACT-AND-PER-LANE-SLEW-001",
+            ),
+            (
+                "crates/shigaki-srv/src/daemon.rs",
+                "shigaki_gpu_governor_smi_consecutive_timeouts",
+                "shigaki_gpu_governor_smi_disabled",
+                "GOV-STATE-JSON-CONTRACT-AND-PER-LANE-SLEW-001",
+            ),
+            (
+                "crates/shigaki-srv/src/verify/telemetry.rs",
+                "            | \"shigaki_gpu_governor.prom\"",
+                "",
+                "GOV-STATE-JSON-CONTRACT-AND-PER-LANE-SLEW-001",
+            ),
+            (
+                "infra/k8s/09-prometheus.yaml",
+                "          - alert: GpuGovernorSmiWatchdogDegraded",
+                "          - alert: GpuGovernorDisabled",
+                "GOV-STATE-JSON-CONTRACT-AND-PER-LANE-SLEW-001",
+            ),
+            (
+                "crates/shigaki-srv/src/timers/mod.rs",
+                "pub(crate) use shigaki_srv_common::shigv2::sync_parent_dir;",
+                "pub(crate) fn sync_parent_dir(_dest: &Path) -> std::io::Result<()> { Ok(()) }",
+                "CLEAN-SEP-COMMON-PRIMITIVES-SSOT-001",
+            ),
+            (
+                "crates/shigaki-srv/src/dr/azure_push.rs",
+                "#[derive(Clone)]\npub struct AzureDrConfig {",
+                "#[derive(Clone, Debug)]\npub struct AzureDrConfig {",
+                "CRYPTO-NO-DERIVE-DEBUG-ON-ZEROIZING-STRUCT-001",
+            ),
+            (
+                "crates/shigaki-srv/src/timers/wal_stream.rs",
+                "let tok = Zeroizing::new(self.gcs_token().await?.to_string());",
+                "let tok = self.gcs_token().await?.to_string();",
+                "CRYPTO-DR-CREDS-BEARER-TOTAL-CMP-AND-GSD-PHASE-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ai_gsd.rs",
+                "ranked.sort_by(|a, b| b.0.total_cmp(&a.0));",
+                "ranked.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));",
+                "CRYPTO-DR-CREDS-BEARER-TOTAL-CMP-AND-GSD-PHASE-001",
+            ),
+            (
+                "infra/systemd/sovereign-ai-gsd.timer",
+                "OnCalendar=*:12,42:00",
+                "OnCalendar=*:00,30:00",
+                "CRYPTO-DR-CREDS-BEARER-TOTAL-CMP-AND-GSD-PHASE-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(srv_root.join(rel)).expect("read live shigaki-srv file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &live_src,
+                &srv_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            assert_ne!(
+                sabotaged, live_src,
+                "Live shigaki-srv w34 subtractive needle failed to match {rel}"
+            );
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &sabotaged,
+                &srv_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live shigaki-srv w34 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
     fn test_live_freshcredit_subtractive_autoresearch_power_r112() {
         let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
         let Some(dev_root) = manifest_dir
@@ -12871,6 +13119,125 @@ mod tests {
             )
             .iter()
             .any(|f| f.rule_code == "BIOSTAT-AB-MULTIARM-HOLM-AND-CV-METRICS-001"));
+        }
+    }
+
+    #[test]
+    fn test_live_cross_workspace_subtractive_autoresearch_power_r122() {
+        let fc_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../freshcredit")
+            .canonicalize()
+            .unwrap_or_else(|_| {
+                Path::new("/Users/devonshigaki/Developer/freshcredit").to_path_buf()
+            });
+        let sim_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../research/simulator")
+            .canonicalize()
+            .unwrap_or_else(|_| {
+                Path::new("/Users/devonshigaki/Developer/research/simulator").to_path_buf()
+            });
+
+        let sw_rel = ["apps/", "product/app/static/service-worker.js"].concat();
+        let logout_rel = ["apps/", "product/app/static/js/logout.js"].concat();
+        let auth_rel = ["apps/", "product/app/src/middleware/auth/impls.rs"].concat();
+        let uv_rel = ["apps/", "product/api/src/services/user_vault.rs"].concat();
+        let split_rel = "crates/sim-service/src/validation/cross_validation/splitter.rs";
+        let meta_rel = "crates/sim-service/src/validation/meta/heterogeneity.rs";
+        let stats_rel = "crates/sim-core/src/stats.rs";
+
+        if fc_root.join(&sw_rel).is_file() {
+            let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+            let cases = [
+                (
+                    sw_rel.as_str(),
+                    "if (url.pathname.startsWith('/api/')) {\n    return;\n  }",
+                    "if (url.pathname.startsWith('/api/')) {\n    caches.open(CACHE_NAME);\n  }",
+                    "SW-NO-AUTHENTICATED-API-CACHE-AND-LOGOUT-PURGE-001",
+                ),
+                (
+                    logout_rel.as_str(),
+                    "sessionStorage.removeItem('freshcredit_db_session');",
+                    "// stripped logout purge",
+                    "SW-NO-AUTHENTICATED-API-CACHE-AND-LOGOUT-PURGE-001",
+                ),
+                (
+                    auth_rel.as_str(),
+                    "StatusCode::GONE,",
+                    "StatusCode::OK,",
+                    "GDPR-API-SHRED-410-AND-VAULT-WRITER-GATE-001",
+                ),
+                (
+                    uv_rel.as_str(),
+                    "for sid in &subject_ids {\n            for db_name in collect_erasure_share_dbs(&conn, sid).await {",
+                    "let share_dbs = collect_erasure_share_dbs(&conn, user_id).await;\n        if false {\n            for db_name in share_dbs {",
+                    "GDPR-API-SHRED-410-AND-VAULT-WRITER-GATE-001",
+                ),
+            ];
+            for (rel, needle, repl, expected_rule) in cases {
+                let src = std::fs::read_to_string(fc_root.join(rel)).expect("read fc file");
+                let clean = crate::boundary_rules::scan_file_boundaries(
+                    &fc_root,
+                    Path::new(rel),
+                    &src,
+                    &fc_pallets,
+                );
+                assert!(
+                    !clean.iter().any(|f| f.rule_code == expected_rule),
+                    "Clean {rel} triggered {expected_rule}: {clean:?}"
+                );
+                let sabotaged = src.replace(needle, repl);
+                assert_ne!(sabotaged, src, "R122 needle missed {rel}");
+                let hits = crate::boundary_rules::scan_file_boundaries(
+                    &fc_root,
+                    Path::new(rel),
+                    &sabotaged,
+                    &fc_pallets,
+                );
+                assert!(
+                    hits.iter().any(|f| f.rule_code == expected_rule),
+                    "R122 missed {expected_rule} on {rel}"
+                );
+            }
+        }
+
+        if sim_root.join(split_rel).is_file() {
+            let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+            for (rel, needle, repl) in [
+                (split_rel, "stratify[..n].iter()", "stratify.iter()"),
+                (meta_rel, "r_squared: None,", "r_squared: Some(1.0),"),
+                (
+                    stats_rel,
+                    "sorted.sort_by(f32::total_cmp);",
+                    "sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());",
+                ),
+            ] {
+                let src = std::fs::read_to_string(sim_root.join(rel)).expect("read sim file");
+                let clean = crate::boundary_rules::scan_file_boundaries(
+                    &sim_root,
+                    Path::new(rel),
+                    &src,
+                    &res_pallets,
+                );
+                assert!(
+                    !clean.iter().any(|f| {
+                        f.rule_code
+                            == "BIOSTAT-CV-STRATIFIED-BOUNDS-META-R2-AND-FINITE-OUTLIERS-001"
+                    }),
+                    "Clean {rel} triggered R122: {clean:?}"
+                );
+                let sabotaged = src.replace(needle, repl);
+                assert_ne!(sabotaged, src, "R122 sim needle missed {rel}");
+                assert!(crate::boundary_rules::scan_file_boundaries(
+                    &sim_root,
+                    Path::new(rel),
+                    &sabotaged,
+                    &res_pallets
+                )
+                .iter()
+                .any(|f| {
+                    f.rule_code == "BIOSTAT-CV-STRATIFIED-BOUNDS-META-R2-AND-FINITE-OUTLIERS-001"
+                }));
+            }
         }
     }
 }

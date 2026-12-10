@@ -42,6 +42,10 @@ mod clean_separation_r118;
 mod clean_separation_r119;
 #[path = "clean_separation_r120.rs"]
 mod clean_separation_r120;
+#[path = "clean_separation_r121.rs"]
+mod clean_separation_r121;
+#[path = "clean_separation_r122.rs"]
+mod clean_separation_r122;
 #[path = "clean_separation_r13.rs"]
 mod clean_separation_r13;
 #[path = "clean_separation_r14.rs"]
@@ -250,6 +254,8 @@ mod clean_separation_srv_w31;
 mod clean_separation_srv_w32;
 #[path = "clean_separation_srv_w33.rs"]
 mod clean_separation_srv_w33;
+#[path = "clean_separation_srv_w34.rs"]
+mod clean_separation_srv_w34;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -536,6 +542,8 @@ pub(super) fn check_all(
         clean_separation_r118::check_round118_rules(&ctx, findings);
         clean_separation_r119::check_round119_rules(&ctx, findings);
         clean_separation_r120::check_round120_rules(&ctx, findings);
+        clean_separation_r121::check_round121_rules(&ctx, findings);
+        clean_separation_r122::check_round122_rules(&ctx, findings);
         clean_separation_srv_w18::check_srv_w18_rules(&ctx, findings);
         clean_separation_srv_w19::check_srv_w19_rules(&ctx, findings);
         clean_separation_srv_w20::check_srv_w20_rules(&ctx, findings);
@@ -552,6 +560,7 @@ pub(super) fn check_all(
         clean_separation_srv_w31::check_srv_w31_rules(&ctx, findings);
         clean_separation_srv_w32::check_srv_w32_rules(&ctx, findings);
         clean_separation_srv_w33::check_srv_w33_rules(&ctx, findings);
+        clean_separation_srv_w34::check_srv_w34_rules(&ctx, findings);
     }
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
@@ -583,6 +592,7 @@ fn is_r78_or_later_rule_file(rel_str: &str) -> bool {
             | "clean_separation_srv_w31.rs"
             | "clean_separation_srv_w32.rs"
             | "clean_separation_srv_w33.rs"
+            | "clean_separation_srv_w34.rs"
     ) {
         return true;
     }

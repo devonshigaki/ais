@@ -3392,3 +3392,51 @@ pub(crate) fn check_dtc_srv_072() -> DiagnosticTroubleCode {
         "One or more Wave-33 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_073() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let gov_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/gpu_governor.rs"),
+        "pub(crate) async fn is_host_governor_or_slots_busy() -> bool { g_val[\"active_tickets\"].as_array().is_none_or(|a| !a.is_empty()) }\n",
+        &srv_pallets,
+    );
+    let ssot_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/timers/mod.rs"),
+        "pub(crate) fn sync_parent_dir(p: &Path) -> std::io::Result<()> { Ok(()) }\n",
+        &srv_pallets,
+    );
+    let dbg_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/dr/azure_push.rs"),
+        "#[derive(Clone, Debug)]\npub struct AzureDrConfig { pub client_secret: Zeroizing<String> }\n",
+        &srv_pallets,
+    );
+    let timer_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/systemd/sovereign-ai-gsd.timer"),
+        "[Timer]\nOnCalendar=*:00,30:00\n",
+        &srv_pallets,
+    );
+    let pass = gov_bad
+        .iter()
+        .any(|f| f.rule_code == "GOV-STATE-JSON-CONTRACT-AND-PER-LANE-SLEW-001")
+        && ssot_bad
+            .iter()
+            .any(|f| f.rule_code == "CLEAN-SEP-COMMON-PRIMITIVES-SSOT-001")
+        && dbg_bad
+            .iter()
+            .any(|f| f.rule_code == "CRYPTO-NO-DERIVE-DEBUG-ON-ZEROIZING-STRUCT-001")
+        && timer_bad
+            .iter()
+            .any(|f| f.rule_code == "CRYPTO-DR-CREDS-BEARER-TOTAL-CMP-AND-GSD-PHASE-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-073",
+        "[sovereign-srv] Wave-34 GPU Governor JSON/Per-Lane Slew/Warm-Die, Common Primitives SSOT, Zeroizing Debug Redaction & GSD Phase Watchman",
+        "Asserts GOV-STATE-JSON-CONTRACT-AND-PER-LANE-SLEW-001, CLEAN-SEP-COMMON-PRIMITIVES-SSOT-001, CRYPTO-NO-DERIVE-DEBUG-ON-ZEROIZING-STRUCT-001 & CRYPTO-DR-CREDS-BEARER-TOTAL-CMP-AND-GSD-PHASE-001",
+        pass,
+        "All Wave-34 SovereignSrv governor/ssot/zeroize-debug/gsd-phase watchmen verified",
+        "One or more Wave-34 SovereignSrv watchmen blind",
+    )
+}

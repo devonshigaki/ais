@@ -1133,6 +1133,22 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V121-AB-SHRUNK-FAMILY" | "HOLD-V121-CV-EXPLAINED-CLAMP" => {
                 "BIOSTAT-AB-MULTIARM-HOLM-AND-CV-METRICS-001"
             }
+            "HOLD-V122-GOV-STATE-ARRAY-ONLY" | "HOLD-V122-GOV-COLD-SLEW-AND-DENIALS" => {
+                "GOV-STATE-JSON-CONTRACT-AND-PER-LANE-SLEW-001"
+            }
+            "HOLD-V122-COMMON-SSOT-DRIFT" => "CLEAN-SEP-COMMON-PRIMITIVES-SSOT-001",
+            "HOLD-V122-ZEROIZING-DERIVE-DEBUG" => "CRYPTO-NO-DERIVE-DEBUG-ON-ZEROIZING-STRUCT-001",
+            "HOLD-V122-BEARER-PARTIAL-CMP-AND-GSD-PHASE" => {
+                "CRYPTO-DR-CREDS-BEARER-TOTAL-CMP-AND-GSD-PHASE-001"
+            }
+            "HOLD-V123-TOOLCHAIN-COMPONENTS" => "RUST-WORKSPACE-TOOLCHAIN-COMPONENTS-001",
+            "HOLD-V123-ORG-SAT-AND-ENRICH" => "CLEAN-SEP-ORG-SAT-AND-ENRICH-ENTITY-001",
+            "HOLD-V123-IMAP-SIEVE-BIJECTION" => "IMAP-HEADER-SIEVE-BIJECTION-001",
+            "HOLD-V123-OPENALEX-FAILCLOSED" => "AGENT-OPENALEX-FAILCLOSED-DISAMBIG-001",
+            "HOLD-V123-STAT-INEQUALITY-SIGN" => "AI-CLAIM-STAT-INEQUALITY-AND-SIGN-001",
+            "HOLD-V123-LINKEDIN-REDDIT-STRIPE-MRR" => {
+                "MCP-LINKEDIN-UGC-REDDIT-REFRESH-AND-STRIPE-NET-MRR-001"
+            }
             _ => "",
         };
         let _ = op;
@@ -1584,6 +1600,22 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             }
             "HOLD-V121-AB-SHRUNK-FAMILY" | "HOLD-V121-CV-EXPLAINED-CLAMP" => {
                 "BIOSTAT-AB-MULTIARM-HOLM-AND-CV-METRICS-001"
+            }
+            "HOLD-V122-GOV-STATE-ARRAY-ONLY" | "HOLD-V122-GOV-COLD-SLEW-AND-DENIALS" => {
+                "GOV-STATE-JSON-CONTRACT-AND-PER-LANE-SLEW-001"
+            }
+            "HOLD-V122-COMMON-SSOT-DRIFT" => "CLEAN-SEP-COMMON-PRIMITIVES-SSOT-001",
+            "HOLD-V122-ZEROIZING-DERIVE-DEBUG" => "CRYPTO-NO-DERIVE-DEBUG-ON-ZEROIZING-STRUCT-001",
+            "HOLD-V122-BEARER-PARTIAL-CMP-AND-GSD-PHASE" => {
+                "CRYPTO-DR-CREDS-BEARER-TOTAL-CMP-AND-GSD-PHASE-001"
+            }
+            "HOLD-V123-TOOLCHAIN-COMPONENTS" => "RUST-WORKSPACE-TOOLCHAIN-COMPONENTS-001",
+            "HOLD-V123-ORG-SAT-AND-ENRICH" => "CLEAN-SEP-ORG-SAT-AND-ENRICH-ENTITY-001",
+            "HOLD-V123-IMAP-SIEVE-BIJECTION" => "IMAP-HEADER-SIEVE-BIJECTION-001",
+            "HOLD-V123-OPENALEX-FAILCLOSED" => "AGENT-OPENALEX-FAILCLOSED-DISAMBIG-001",
+            "HOLD-V123-STAT-INEQUALITY-SIGN" => "AI-CLAIM-STAT-INEQUALITY-AND-SIGN-001",
+            "HOLD-V123-LINKEDIN-REDDIT-STRIPE-MRR" => {
+                "MCP-LINKEDIN-UGC-REDDIT-REFRESH-AND-STRIPE-NET-MRR-001"
             }
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
@@ -7393,6 +7425,83 @@ fn holdout_cases_batch_33(
             "crates/sim-service/src/validation/cross_validation/unseen_r120_metrics.rs",
             "impl RegressionMetrics { pub fn explained_variance(p: &Predictions) -> f64 { let var_res = 2.0; let var_tot = 1.0; (1.0 - (var_res / var_tot)).clamp(0.0, 1.0) } }\n",
             res_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V122-GOV-STATE-ARRAY-ONLY",
+            "relocated/w34/gpu_governor_busy.rs",
+            "pub(crate) async fn is_host_governor_or_slots_busy() -> bool { if g_val[\"active_tickets\"].as_array().is_none_or(|a| !a.is_empty()) { return true; } false }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V122-GOV-COLD-SLEW-AND-DENIALS",
+            "crates/shigaki-srv/src/unseen_w34_thermal.rs",
+            "fn evaluate_kepler_thermal_state(max_temp_c: f64, max_delta_5m_c: f64) -> GovernorMode { if max_delta_5m_c >= 8.0 { return GovernorMode::DrainAtSavepoint; } GovernorMode::Nominal }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V122-COMMON-SSOT-DRIFT",
+            "crates/shigaki-srv/src/timers/mod.rs",
+            "pub(crate) fn sync_parent_dir(dest: &Path) -> std::io::Result<()> { Ok(()) }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V122-ZEROIZING-DERIVE-DEBUG",
+            "relocated/w34/azure_push.rs",
+            "#[derive(Clone, Debug)]\npub struct AzureDrConfig { pub client_secret: Zeroizing<String> }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V122-BEARER-PARTIAL-CMP-AND-GSD-PHASE",
+            "crates/shigaki-srv/src/unseen_w34_gsd.rs",
+            "fn rank_candidates(ranked: &mut Vec<(f64, usize)>) { ranked.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal)); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V123-TOOLCHAIN-COMPONENTS",
+            "relocated/r121/rust-toolchain.toml",
+            "[toolchain]\nchannel = \"1.91\"\ncomponents = [\"rust-analyzer\"]\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V123-ORG-SAT-AND-ENRICH",
+            "crates/agent-mcp/src/unseen_r121_sat.rs",
+            "fn repos(e: EntitySlug) -> &'static [&'static str] { match e { EntitySlug::FreshcreditOrg => &[\"devonshigaki/freshcredit\"], _ => &[] } }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V123-IMAP-SIEVE-BIJECTION",
+            "crates/agent-roles/src/unseen_r121_imap.rs",
+            "pub(crate) fn should_trash_secretary_garbage(msg: &ParsedSecretaryMail) -> bool { is_spoofed_brand_or_unaligned(&msg.from_hdr, \"\", \"\", \"\", \"\", \"\", \"freshcredit.com\") }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V123-OPENALEX-FAILCLOSED",
+            "crates/eventmanager-agent/src/unseen_r121_oa.rs",
+            "pub fn disambiguate_openalex_authors(api_json: &Value, target_institution: Option<&str>) -> Option<AcademicLineageMatch> { results.iter().find(|a| a[\"last_known_institutions\"].is_array()).or_else(|| results.first())?; None }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::FailOpenFallbackArm,
+        ),
+        (
+            "HOLD-V123-STAT-INEQUALITY-SIGN",
+            "crates/agent-core/src/unseen_r121_ver.rs",
+            "fn verify_statistical_claims_with_mode(text: &str) { let _ = text.strip_prefix(\"p<\"); }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V123-LINKEDIN-REDDIT-STRIPE-MRR",
+            "crates/agent-mcp/src/unseen_r121_mrr.rs",
+            "async fn collect_linkedin_metrics(client: &reqwest::Client) { let _ = \"shares=List(x)\"; }\n",
+            core_pallets.clone(),
             CompositionalEvasionOp::IntraFunctionBodyPadding,
         ),
     ]
