@@ -1159,6 +1159,16 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V124-STRATIFIED-UNBOUNDED" | "HOLD-V124-OUTLIERS-PARTIAL-CMP" => {
                 "BIOSTAT-CV-STRATIFIED-BOUNDS-META-R2-AND-FINITE-OUTLIERS-001"
             }
+            "HOLD-V125-COMMON-ATOMIC-SHA-SSOT" => {
+                "CLEAN-SEP-COMMON-ATOMIC-WRITE-AND-SHA256-SSOT-001"
+            }
+            "HOLD-V125-UPS-NO-SETTLE-OR-UDEV-START" | "HOLD-V125-BIDIR-UDEV-PARITY" => {
+                "UPS-NUT-SETTLE-BEFORE-RESTART-AND-BIDIR-UDEV-001"
+            }
+            "HOLD-V125-GSD-VERIFIED-WIPED" => "AI-GSD-DB-SANDBOX-VERIFIED-PERSISTENCE-001",
+            "HOLD-V125-COOLER-RED-AND-PROM-SYMPTOMS" => {
+                "STEWARD-HUE-OPTIONAL-ETC-FALLBACK-AND-PROM-SYMPTOMS-001"
+            }
             _ => "",
         };
         let _ = op;
@@ -1636,6 +1646,16 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             }
             "HOLD-V124-STRATIFIED-UNBOUNDED" | "HOLD-V124-OUTLIERS-PARTIAL-CMP" => {
                 "BIOSTAT-CV-STRATIFIED-BOUNDS-META-R2-AND-FINITE-OUTLIERS-001"
+            }
+            "HOLD-V125-COMMON-ATOMIC-SHA-SSOT" => {
+                "CLEAN-SEP-COMMON-ATOMIC-WRITE-AND-SHA256-SSOT-001"
+            }
+            "HOLD-V125-UPS-NO-SETTLE-OR-UDEV-START" | "HOLD-V125-BIDIR-UDEV-PARITY" => {
+                "UPS-NUT-SETTLE-BEFORE-RESTART-AND-BIDIR-UDEV-001"
+            }
+            "HOLD-V125-GSD-VERIFIED-WIPED" => "AI-GSD-DB-SANDBOX-VERIFIED-PERSISTENCE-001",
+            "HOLD-V125-COOLER-RED-AND-PROM-SYMPTOMS" => {
+                "STEWARD-HUE-OPTIONAL-ETC-FALLBACK-AND-PROM-SYMPTOMS-001"
             }
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
@@ -7571,6 +7591,41 @@ fn holdout_cases_batch_33(
             "crates/sim-core/src/unseen_r122_stats.rs",
             "pub fn detect_outliers(values: &[f32]) -> Vec<usize> { let mut sorted = values.to_vec(); sorted.sort_by(|a, b| a.partial_cmp(b).unwrap()); let _ = quantile_type7_f32(&sorted, 0.25); vec![] }\n",
             res_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V125-COMMON-ATOMIC-SHA-SSOT",
+            "relocated/w35/timers_mod.rs",
+            "pub(crate) fn atomic_write_file(_d: &Path, _c: &[u8], _m: u32) -> std::io::Result<()> { Ok(()) }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V125-UPS-NO-SETTLE-OR-UDEV-START",
+            "crates/shigaki-srv/src/timers/unseen_w35_ups.rs",
+            "fn ensure_nut_driver_usb_fd_live() -> Result<(), String> { restart_nut_driver_with_cooldown(1); Ok(()) }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V125-BIDIR-UDEV-PARITY",
+            "crates/shigaki-srv/src/verify/unseen_w35_parity.rs",
+            "pub fn check_systemd_and_udev_parity(errs: &mut Vec<String>) { let _ = errs; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V125-GSD-VERIFIED-WIPED",
+            "crates/shigaki-srv/src/unseen_w35_gsd.rs",
+            "pub fn run_ai_gsd() { let _ = sqlite_exec(\"UPDATE admin_findings SET verified=0 WHERE kind='db_sandbox' AND verified=1;\"); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V125-COOLER-RED-AND-PROM-SYMPTOMS",
+            "crates/shigaki-srv/src/ops/unseen_w35_steward.rs",
+            "pub fn run_hue_flash_red() -> bool { let _ = resolve_hue_token(); set_cooler_led_hex(\"ff0000\"); true }\n",
+            srv_pallets.clone(),
             CompositionalEvasionOp::IntraFunctionBodyPadding,
         ),
     ]

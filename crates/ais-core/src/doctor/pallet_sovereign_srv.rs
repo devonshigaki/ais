@@ -3440,3 +3440,51 @@ pub(super) fn check_dtc_srv_073() -> DiagnosticTroubleCode {
         "One or more Wave-34 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_074() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let ssot_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/timers/mod.rs"),
+        "pub(crate) fn atomic_write_file(_d: &Path, _c: &[u8], _m: u32) -> std::io::Result<()> { Ok(()) }\n",
+        &srv_pallets,
+    );
+    let ups_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/host-configs/99-apc-ups.rules"),
+        "ACTION==\"add\", SUBSYSTEM==\"usb\", ENV{DEVTYPE}==\"usb_device\", RUN+=\"/bin/systemctl start --no-block nut-driver@apc.service\"\n",
+        &srv_pallets,
+    );
+    let gsd_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ai_gsd.rs"),
+        "pub fn run_ai_gsd() { let _ = sqlite_exec(\"UPDATE admin_findings SET verified=0 WHERE kind='db_sandbox' AND verified=1;\"); }\n",
+        &srv_pallets,
+    );
+    let steward_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/steward.rs"),
+        "pub fn run_hue_flash_red() -> bool { let _ = resolve_hue_token(); set_cooler_led_hex(\"ff0000\"); true }\n",
+        &srv_pallets,
+    );
+    let pass = ssot_bad
+        .iter()
+        .any(|f| f.rule_code == "CLEAN-SEP-COMMON-ATOMIC-WRITE-AND-SHA256-SSOT-001")
+        && ups_bad
+            .iter()
+            .any(|f| f.rule_code == "UPS-NUT-SETTLE-BEFORE-RESTART-AND-BIDIR-UDEV-001")
+        && gsd_bad
+            .iter()
+            .any(|f| f.rule_code == "AI-GSD-DB-SANDBOX-VERIFIED-PERSISTENCE-001")
+        && steward_bad
+            .iter()
+            .any(|f| f.rule_code == "STEWARD-HUE-OPTIONAL-ETC-FALLBACK-AND-PROM-SYMPTOMS-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-074",
+        "[sovereign-srv] Wave-35 Common Atomic/SHA256 SSOT, NUT Settle & Bidirectional Udev, GSD Verified Persistence & Cooler/Etc/Prom Watchman",
+        "Asserts CLEAN-SEP-COMMON-ATOMIC-WRITE-AND-SHA256-SSOT-001, UPS-NUT-SETTLE-BEFORE-RESTART-AND-BIDIR-UDEV-001, AI-GSD-DB-SANDBOX-VERIFIED-PERSISTENCE-001 & STEWARD-HUE-OPTIONAL-ETC-FALLBACK-AND-PROM-SYMPTOMS-001",
+        pass,
+        "All Wave-35 SovereignSrv ssot/ups-settle/gsd-verified/steward-etc-prom watchmen verified",
+        "One or more Wave-35 SovereignSrv watchmen blind",
+    )
+}
