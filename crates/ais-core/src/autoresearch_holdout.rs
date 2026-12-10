@@ -1055,6 +1055,56 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V112-SECRET-SLICE-CTEQ" => "CRYPTO-FIXED-DIGEST-SECRET-COMPARE-001",
             "HOLD-V112-CAUSAL-GCOMP-VAR" => "BIOSTAT-CAUSAL-BACKDOOR-AND-GCOMP-TOTAL-VAR-001",
             "HOLD-V112-SIM-APP-BRAND" => "CLEAN-SEP-SIM-APP-MANIFEST-AND-AIS-PRECOMMIT-001",
+            "HOLD-V113-SYSTEMD-NO-TIMEOUT" | "HOLD-V113-MAIL-CERT-EROFS" => {
+                "SYSTEMD-ONESHOT-TIMEOUT-AND-STRICT-RWPATHS-001"
+            }
+            "HOLD-V113-HTTP-SYNC-ZEROIZE" => "CRYPTO-SYNC-HTTP-ZEROIZE-AND-COMMON-SSOT-001",
+            "HOLD-V113-FAULT-UNBOUNDED-CMD" => "FAULT-PATH-BOUNDED-SUBPROC-AND-LOCK-001",
+            "HOLD-V113-UPS-ZOH-DROP" => "TELEMETRY-UPS-ZOH-AND-SABLIER-DIFF-001",
+            "HOLD-V113-VERIFY-RAW-CMD" => "VERIFY-NO-FAIL-OPEN-RAW-COMMAND-001",
+            "HOLD-V113-AI-GSD-RAW-CMD" => "AI-GSD-BOUNDED-SUBPROCESS-HELPERS-001",
+            "HOLD-V114-UNSUB-GET-MUTATES" => "EMAIL-NURTURE-RFC8058-ONECLICK-AND-GET-SAFE-001",
+            "HOLD-V114-NURTURE-BYPASS-HITL" => {
+                "EMAIL-NURTURE-SUBDOMAIN-HITL-AND-DELIVERABILITY-GATE-001"
+            }
+            "HOLD-V114-LEAD-NAME-AS-EMAIL" => {
+                "LEAD-ENTITY-RESOLUTION-AND-NURTURE-EMAIL-PROPAGATION-001"
+            }
+            "HOLD-V114-BREVO-EDGE-PARITY" => "SRV-BREVO-SUBDOMAIN-CF-ZONE-AND-EDGE-PARITY-001",
+            "HOLD-V115-NURTURE-BURN-RETRY" => "NURTURE-OUTBOX-RATE-DEFER-AND-HALT-001",
+            "HOLD-V115-FELLEGI-SELF-DOMAIN" => "LEAD-FELLEGI-DOMAIN-AND-VERIFIED-NURTURE-001",
+            "HOLD-V115-RFC2047-QUOTED-HDR" => "EMAIL-RFC2047-7BIT-AND-CADENCE-CAP-001",
+            "HOLD-V115-EDGE-UNSUB-BURST" => "EDGE-RFC8058-ONECLICK-BUFFER-AND-PUBLIC-NO-BURST-001",
+            "HOLD-V116-PROMOTER-SHARE2-RESP" | "HOLD-V116-HTTP-HDR-SECRET-PLAIN" => {
+                "CRYPTO-HTTP-SERVER-SECRET-BUFFER-ZEROIZE-001"
+            }
+            "HOLD-V116-DAEMON-NOSWAP-MISSING" => "SYSTEMD-CONTROL-PLANE-NOSWAP-001",
+            "HOLD-V116-ASYNC-TOKIO-CMD-UNTIMED" | "HOLD-V116-SHELL-CHOWN" => {
+                "ASYNC-DAEMON-BOUNDED-SUBPROC-AND-STDLIB-FS-001"
+            }
+            "HOLD-V116-WAL-SQLITE-UNTIMED" => "SQLITE-CLI-ISOLATED-HOME-AND-BATCH-001",
+            "HOLD-V116-PROM-UPS-BLIND" => "PROM-UPS-REACHABILITY-AND-KUBELET-SYNC-RELOAD-001",
+            "HOLD-V117-EXTRACTED-CRATE-DUP" => "CLEAN-SEP-NO-EXTRACTED-CRATE-REDUPLICATION-001",
+            "HOLD-V117-CHOKEPOINT-SHRED-BYPASS" | "HOLD-V117-ASYNC-ORCH-SHRED-GAP" => {
+                "GDPR-VAULT-CHOKEPOINT-AND-ASYNC-SHRED-001"
+            }
+            "HOLD-V117-BROWSER-IDB-UNSCOPED" => {
+                "LOCAL-FIRST-USER-SCOPED-CURSORS-AND-SHRED-HALT-001"
+            }
+            "HOLD-V117-META-COCHRAN-QI-GAP" => "BIOSTAT-META-DL-HEDGES-AND-COCHRAN-QI-001",
+            "HOLD-V118-BREVO-PUT-MISSING" => "BREVO-WEBHOOK-WIRE-SNAKE-CASE-AND-IDEMPOTENT-PUT-001",
+            "HOLD-V118-REPLY-HALT-OR-OPTOUT-BYPASS" => {
+                "NURTURE-BIDIRECTIONAL-OPTOUT-AND-BARE-EMAIL-REPLY-HALT-001"
+            }
+            "HOLD-V118-POSTFIX-NO-SENDER-SASL" => {
+                "CLEAN-SEP-ENRICH-NO-HARDCODED-ENTITY-AND-POSTFIX-SENDER-SASL-001"
+            }
+            "HOLD-V118-FELLEGI-ASYM-SUBDOMAIN" => {
+                "LEAD-FELLEGI-NO-DOMAIN-ECHO-AND-WORD-BOUNDARY-ICP-001"
+            }
+            "HOLD-V118-SUBDOMAIN-DNS-UNVERIFIED" => {
+                "RFC8058-ONECLICK-BODY-INTENT-AND-SUBDOMAIN-DNS-VERIFY-001"
+            }
             _ => "",
         };
         let _ = op;
@@ -1429,6 +1479,56 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V112-SECRET-SLICE-CTEQ" => "CRYPTO-FIXED-DIGEST-SECRET-COMPARE-001",
             "HOLD-V112-CAUSAL-GCOMP-VAR" => "BIOSTAT-CAUSAL-BACKDOOR-AND-GCOMP-TOTAL-VAR-001",
             "HOLD-V112-SIM-APP-BRAND" => "CLEAN-SEP-SIM-APP-MANIFEST-AND-AIS-PRECOMMIT-001",
+            "HOLD-V113-SYSTEMD-NO-TIMEOUT" | "HOLD-V113-MAIL-CERT-EROFS" => {
+                "SYSTEMD-ONESHOT-TIMEOUT-AND-STRICT-RWPATHS-001"
+            }
+            "HOLD-V113-HTTP-SYNC-ZEROIZE" => "CRYPTO-SYNC-HTTP-ZEROIZE-AND-COMMON-SSOT-001",
+            "HOLD-V113-FAULT-UNBOUNDED-CMD" => "FAULT-PATH-BOUNDED-SUBPROC-AND-LOCK-001",
+            "HOLD-V113-UPS-ZOH-DROP" => "TELEMETRY-UPS-ZOH-AND-SABLIER-DIFF-001",
+            "HOLD-V113-VERIFY-RAW-CMD" => "VERIFY-NO-FAIL-OPEN-RAW-COMMAND-001",
+            "HOLD-V113-AI-GSD-RAW-CMD" => "AI-GSD-BOUNDED-SUBPROCESS-HELPERS-001",
+            "HOLD-V114-UNSUB-GET-MUTATES" => "EMAIL-NURTURE-RFC8058-ONECLICK-AND-GET-SAFE-001",
+            "HOLD-V114-NURTURE-BYPASS-HITL" => {
+                "EMAIL-NURTURE-SUBDOMAIN-HITL-AND-DELIVERABILITY-GATE-001"
+            }
+            "HOLD-V114-LEAD-NAME-AS-EMAIL" => {
+                "LEAD-ENTITY-RESOLUTION-AND-NURTURE-EMAIL-PROPAGATION-001"
+            }
+            "HOLD-V114-BREVO-EDGE-PARITY" => "SRV-BREVO-SUBDOMAIN-CF-ZONE-AND-EDGE-PARITY-001",
+            "HOLD-V115-NURTURE-BURN-RETRY" => "NURTURE-OUTBOX-RATE-DEFER-AND-HALT-001",
+            "HOLD-V115-FELLEGI-SELF-DOMAIN" => "LEAD-FELLEGI-DOMAIN-AND-VERIFIED-NURTURE-001",
+            "HOLD-V115-RFC2047-QUOTED-HDR" => "EMAIL-RFC2047-7BIT-AND-CADENCE-CAP-001",
+            "HOLD-V115-EDGE-UNSUB-BURST" => "EDGE-RFC8058-ONECLICK-BUFFER-AND-PUBLIC-NO-BURST-001",
+            "HOLD-V116-PROMOTER-SHARE2-RESP" | "HOLD-V116-HTTP-HDR-SECRET-PLAIN" => {
+                "CRYPTO-HTTP-SERVER-SECRET-BUFFER-ZEROIZE-001"
+            }
+            "HOLD-V116-DAEMON-NOSWAP-MISSING" => "SYSTEMD-CONTROL-PLANE-NOSWAP-001",
+            "HOLD-V116-ASYNC-TOKIO-CMD-UNTIMED" | "HOLD-V116-SHELL-CHOWN" => {
+                "ASYNC-DAEMON-BOUNDED-SUBPROC-AND-STDLIB-FS-001"
+            }
+            "HOLD-V116-WAL-SQLITE-UNTIMED" => "SQLITE-CLI-ISOLATED-HOME-AND-BATCH-001",
+            "HOLD-V116-PROM-UPS-BLIND" => "PROM-UPS-REACHABILITY-AND-KUBELET-SYNC-RELOAD-001",
+            "HOLD-V117-EXTRACTED-CRATE-DUP" => "CLEAN-SEP-NO-EXTRACTED-CRATE-REDUPLICATION-001",
+            "HOLD-V117-CHOKEPOINT-SHRED-BYPASS" | "HOLD-V117-ASYNC-ORCH-SHRED-GAP" => {
+                "GDPR-VAULT-CHOKEPOINT-AND-ASYNC-SHRED-001"
+            }
+            "HOLD-V117-BROWSER-IDB-UNSCOPED" => {
+                "LOCAL-FIRST-USER-SCOPED-CURSORS-AND-SHRED-HALT-001"
+            }
+            "HOLD-V117-META-COCHRAN-QI-GAP" => "BIOSTAT-META-DL-HEDGES-AND-COCHRAN-QI-001",
+            "HOLD-V118-BREVO-PUT-MISSING" => "BREVO-WEBHOOK-WIRE-SNAKE-CASE-AND-IDEMPOTENT-PUT-001",
+            "HOLD-V118-REPLY-HALT-OR-OPTOUT-BYPASS" => {
+                "NURTURE-BIDIRECTIONAL-OPTOUT-AND-BARE-EMAIL-REPLY-HALT-001"
+            }
+            "HOLD-V118-POSTFIX-NO-SENDER-SASL" => {
+                "CLEAN-SEP-ENRICH-NO-HARDCODED-ENTITY-AND-POSTFIX-SENDER-SASL-001"
+            }
+            "HOLD-V118-FELLEGI-ASYM-SUBDOMAIN" => {
+                "LEAD-FELLEGI-NO-DOMAIN-ECHO-AND-WORD-BOUNDARY-ICP-001"
+            }
+            "HOLD-V118-SUBDOMAIN-DNS-UNVERIFIED" => {
+                "RFC8058-ONECLICK-BODY-INTENT-AND-SUBDOMAIN-DNS-VERIFY-001"
+            }
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -6888,6 +6988,230 @@ fn holdout_cases_batch_33(
             "[package]\nname = \"simulator\"\nauthors = [\"FreshCredit Team\"]\n",
             res_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V113-SYSTEMD-NO-TIMEOUT",
+            "relocated/w31/sovereign-ups-metrics.service",
+            "[Service]\nType=oneshot\nExecStart=/usr/local/bin/shigaki-srv ups-metrics\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V113-MAIL-CERT-EROFS",
+            "infra/systemd/sovereign-mail-cert-sync.service",
+            "[Service]\nType=oneshot\nTimeoutStartSec=180\nExecStart=/usr/local/bin/shigaki-srv sync-mail-cert\nProtectSystem=strict\nReadWritePaths=-/home/shigaki89/mail-cfg/ssl -/run\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V113-HTTP-SYNC-ZEROIZE",
+            "crates/shigaki-srv/src/ops/mod.rs",
+            "pub(crate) fn http_sync_request(bearer: Option<&str>, json_body: Option<&str>) { let bearer_owned = bearer.map(str::to_string); let body_owned = json_body.map(str::to_string); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V113-FAULT-UNBOUNDED-CMD",
+            "relocated/w31/fault_disk_healer.rs",
+            "fn cordon_node() { let _ = Command::new(\"k3s\").args([\"kubectl\", \"cordon\", \"shigaki-srv\"]).status(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V113-UPS-ZOH-DROP",
+            "crates/shigaki-srv/src/timers/ups.rs",
+            "pub fn run_ups_metrics() -> bool { let body = format_ups_unreachable_prom().to_string(); true }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V113-VERIFY-RAW-CMD",
+            "relocated/w31/verify_workloads.rs",
+            "fn check_vap() -> Result<(), String> { let o = Command::new(\"k3s\").args([\"kubectl\", \"get\", \"validatingadmissionpolicy\"]).output().map_err(|e| e.to_string())?; Ok(()) }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V113-AI-GSD-RAW-CMD",
+            "relocated/w26/ai_gsd.rs",
+            "fn rotate_audit() { let _ = Command::new(\"logrotate\").args([\"-f\", \"/etc/logrotate.d/shigaki-vault-audit\"]).status(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V114-UNSUB-GET-MUTATES",
+            "crates/agent-service/src/unseen_r115_unsub.rs",
+            "async fn public_unsubscribe_get() { let _ = record_email_suppression(e, \"OPT_OUT\"); }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V114-NURTURE-BYPASS-HITL",
+            "relocated/r115/unseen_lead_nurture.rs",
+            "pub async fn execute_approved_outbox_job_with_oracle() { let _ = send_entity_nurture_email_with_cap().await; }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V114-LEAD-NAME-AS-EMAIL",
+            "crates/agent-service/src/unseen_r115_wh.rs",
+            "async fn webhook_twenty_approval() { let _ = stage_next_lead_nurture_task(&s, &r, e, lead_id, lead_name, lead_name, \"next\", 2, now); }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V114-BREVO-EDGE-PARITY",
+            "relocated/r115/edge/failover-worker.js",
+            "const ALLOWED_WEBHOOK_HEADERS = new Set([\"content-type\"]); function isAgentWebhookPathname(p) { return p.startsWith(\"/webhooks/twenty/\"); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V115-NURTURE-BURN-RETRY",
+            "crates/agent-core/src/unseen_r116_halt.rs",
+            "pub fn record_lead_engagement_halt(&self, contact_key: &str) -> Result<(), String> { let _ = contact_key; Ok(()) }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V115-FELLEGI-SELF-DOMAIN",
+            "relocated/r116/unseen_stage.rs",
+            "async fn stage_nurture_email_in_twenty_crm() { let _ = client.post(format!(\"{crm_url}/rest/nurtureEmails\")).send().await; }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V115-RFC2047-QUOTED-HDR",
+            "crates/agent-core/src/unseen_r116_budget.rs",
+            "pub fn check_email_deliverability_budget(&self, e: EntitySlug) -> Result<(), String> { let _ = (e, HARD_BOUNCE_BPS_MAX); Ok(()) }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V115-EDGE-UNSUB-BURST",
+            "relocated/r116/edge/failover-worker.js",
+            "function isPublicBurstGet(h, m, p) { return true; }\nfunction isAgentWebhookPathname(p) { return p.startsWith(\"/webhooks/twenty/\"); }\nfunction isWebhookRoute(h, m, p) { return p.startsWith(\"/webhooks/\"); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V116-PROMOTER-SHARE2-RESP",
+            "crates/shigaki-gcp-promoter/src/http.rs",
+            "async fn route_post() { if path == \"/unwrap-unseal-share\" { write_json_response(stream, 200, \"OK\", &json!({ \"status\": \"unwrapped\", \"share\": &*share }), true).await; } }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V116-HTTP-HDR-SECRET-PLAIN",
+            "crates/shigaki-srv/src/gpu_governor.rs",
+            "async fn read_framed_http_request_with_budget() { let mut raw = Vec::with_capacity(2048); let _hdr = \"x-governor-token\"; let mut gov_token: Option<String> = None; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V116-DAEMON-NOSWAP-MISSING",
+            "infra/systemd/server-sync.service",
+            "[Service]\nType=simple\nExecStart=/usr/local/bin/shigaki-srv server-sync\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V116-ASYNC-TOKIO-CMD-UNTIMED",
+            "relocated/w32/async_daemon.rs",
+            "async fn check_systemd_and_prom_alerts() { let _ = tokio::process::Command::new(\"systemctl\").output().await; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V116-SHELL-CHOWN",
+            "relocated/w32/agent_deploy.rs",
+            "fn ensure_dirs() { let _ = Command::new(\"chown\").args([\"-R\", \"10001:10001\", \"/srv/data\"]).status(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V116-WAL-SQLITE-UNTIMED",
+            "crates/shigaki-srv/src/timers/wal_stream.rs",
+            "fn backup_sqlite() { let _ = Command::new(\"sqlite3\").args([\"-batch\", \"x.db\", \".backup y.db\"]).status(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V116-PROM-UPS-BLIND",
+            "infra/k8s/09-prometheus.yaml",
+            "groups:\n  - name: shigaki\n    rules:\n      - alert: UpsOverloadMarginThin\n        expr: shigaki_ups_power_watts > 280\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V117-EXTRACTED-CRATE-DUP",
+            "crates/dup_local_r117/Cargo.toml",
+            "[package]\nname = \"freshcredit-libsql-local\"\nversion = \"0.1.0\"\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V117-CHOKEPOINT-SHRED-BYPASS",
+            "relocated/r117/user_db_chokepoint.rs",
+            "impl UserDatabaseService { pub async fn get_user_database_info(&self, user_id: &str) { platform_client.provision_user_database(user_id, None).await; } }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V117-ASYNC-ORCH-SHRED-GAP",
+            "relocated/r117/sync_orch.rs",
+            "impl SyncOrchestrator { pub async fn set_status(&self, user_id: &str, source: &str) { conn.execute(\"INSERT INTO connection_sync_state\", ()).await; } }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V117-BROWSER-IDB-UNSCOPED",
+            "relocated/r117/js/libsql-browser-indexeddb.js",
+            "async function executeCloudQueryViaProxy() { const raw = localStorage.getItem('freshcredit-idb-sync-cursors'); if (response.status === 401 || response.status === 403) { return null; } }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V117-META-COCHRAN-QI-GAP",
+            "crates/sim-service/src/validation/meta/unseen_r117.rs",
+            "impl MetaAnalyzer { fn build_individual_study_results(studies: &[Study], weights: &[f64], pooled_effect: f64) { let q_contribution = w * (s.effect_size - pooled_effect).powi(2); } }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V118-BREVO-PUT-MISSING",
+            "relocated/r118/srv_brevo_wh.rs",
+            "async fn provision_brevo_async() { let _ = api_json(&c, Method::POST, \"https://api.brevo.com/v3/webhooks\", &h, Some(&p)).await; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V118-REPLY-HALT-OR-OPTOUT-BYPASS",
+            "crates/agent-roles/src/unseen_r118_lead.rs",
+            "pub async fn execute_approved_outbox_job_with_oracle() { if job.kind == \"NURTURE_EMAIL\" { let _ = send_entity_nurture_email_with_cap(); } }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V118-POSTFIX-NO-SENDER-SASL",
+            "relocated/r118/srv_sasl.rs",
+            "fn sync_postfix_sasl() { let _ = \"/etc/postfix/sasl_passwd\"; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V118-FELLEGI-ASYM-SUBDOMAIN",
+            "crates/agent-mcp/src/unseen_r118_fs.rs",
+            "pub fn compute_fellegi_sunter_identity_confidence(ev: &IdentityEvidence) -> f64 { let ap_d = ev.apollo_primary_domain; if sub_d == ap_d { 0.9 } else { 0.1 } }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V118-SUBDOMAIN-DNS-UNVERIFIED",
+            "crates/shigaki-srv/src/verify/unseen_r118_dns.rs",
+            "fn check_mta_sts_and_dns(errs: &mut Vec<String>) { for d in CF_MAIL_DOMAINS { let _ = dig_txt(d); } }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
         ),
     ]
 }
