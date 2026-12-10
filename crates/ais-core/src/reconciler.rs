@@ -767,6 +767,9 @@ const DATA_INTEGRITY_PREFIXES: &[&str] = &[
     "BANDIT-SEQ-",
     "SOCIAL-PUBLISH-URL-",
     "DR-PITR-TCP-",
+    "INTEGRATION-KALSHI-",
+    "INTEGRATION-OAUTH-REFRESH-",
+    "INTEGRATION-WEARABLE-DOMAIN-",
 ];
 
 const PERFORMANCE_PREFIXES: &[&str] = &[
@@ -874,6 +877,8 @@ const SECURITY_EXTRA_PREFIXES: &[&str] = &[
     "TWILIO-WEBHOOK-",
     "NURTURE-STAGE24-",
     "CELL-STORE-MEETING-",
+    "INTEGRATION-PLAID-RETIRED-ENV-",
+    "INTEGRATION-ANDROID-HEALTHCONNECT-",
 ];
 
 pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {

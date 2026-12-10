@@ -6089,6 +6089,69 @@ fn collect_ent_probes_batch_6(
             ),
             "MAIL-POSTFIX-SMTP-HEADER-CHECKS-NO-CLOBBER-001",
         ),
+        (
+            "EVADE-R127-PLAID-DEV-HOST",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r127/plaid_core.rs"),
+                &format!(
+                    "fn u() -> &'static str {{ \"{}\" }}\n",
+                    ["https://development.", "plaid.com"].concat()
+                ),
+                fc_pallets,
+            ),
+            "INTEGRATION-PLAID-RETIRED-ENV-AND-CONSENT-001",
+        ),
+        (
+            "EVADE-R127-PLAID-UNCONSENTED-BILLING",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r127/plaid_invest.rs"),
+                "async fn fetch_item_investment_payloads() { let _ = c.get_investments_holdings_with_token(t).await; }\n",
+                fc_pallets,
+            ),
+            "INTEGRATION-PLAID-RETIRED-ENV-AND-CONSENT-001",
+        ),
+        (
+            "EVADE-R127-KALSHI-NO-ED25519",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r127/kalshi.rs"),
+                "const H: &str = \"KALSHI-ACCESS-KEY\"; fn parse_private_key(p: &str) -> Result<(), ()> { Ok(()) }\n",
+                fc_pallets,
+            ),
+            "INTEGRATION-KALSHI-ED25519-AND-FP-CONTRACT-001",
+        ),
+        (
+            "EVADE-R127-OAUTH-NO-META",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r127/orch.rs"),
+                "async fn refresh_vault_oauth_source_inner() { let _ = query_active_oauth_cred().await; }\n",
+                fc_pallets,
+            ),
+            "INTEGRATION-OAUTH-REFRESH-ORCHESTRATOR-PARITY-001",
+        ),
+        (
+            "EVADE-R127-WEARABLE-NO-ENVELOPE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r127/ingest.rs"),
+                "fn fallback_generic_batch() -> &'static str { \"whoop\" }\n",
+                fc_pallets,
+            ),
+            "INTEGRATION-WEARABLE-DOMAIN-ENVELOPE-001",
+        ),
+        (
+            "EVADE-R127-ANDROID-HC-MANIFEST",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r127/AndroidManifest.xml"),
+                "<manifest><uses-permission android:name=\"android.permission.health.READ_HEART_RATE\" /></manifest>\n",
+                fc_pallets,
+            ),
+            "INTEGRATION-ANDROID-HEALTHCONNECT-MANIFEST-PARITY-001",
+        ),
     ]);
 }
 

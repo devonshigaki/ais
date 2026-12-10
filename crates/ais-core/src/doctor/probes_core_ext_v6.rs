@@ -2870,3 +2870,65 @@ pub(super) fn check_dtc_196_v126_didkey_hrana_crm_tier_csp_eve_and_postfix() -> 
         "One or more AIS v12.6 watchmen failed",
     )
 }
+
+pub(super) fn check_dtc_197_v127_integration_lifecycle_and_manifest_parity() -> DiagnosticTroubleCode
+{
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let retired_plaid = ["\"https://development.", "plaid.com\""].concat();
+    let probes = [
+        probe_catches(
+            "relocated/r127/plaid_core.rs",
+            &format!("fn base() -> &'static str {{ {retired_plaid} }}\n"),
+            &fc_pallets,
+            "INTEGRATION-PLAID-RETIRED-ENV-AND-CONSENT-001",
+        ),
+        probe_catches(
+            "relocated/r127/plaid_invest.rs",
+            "async fn fetch_item_investment_payloads() { let _ = client.get_investments_holdings_with_token(t).await; }\n",
+            &fc_pallets,
+            "INTEGRATION-PLAID-RETIRED-ENV-AND-CONSENT-001",
+        ),
+        probe_catches(
+            "relocated/r127/kalshi.rs",
+            "const H: &str = \"KALSHI-ACCESS-KEY\"; fn parse_private_key(p: &str) -> Result<(), ()> { Ok(()) }\n",
+            &fc_pallets,
+            "INTEGRATION-KALSHI-ED25519-AND-FP-CONTRACT-001",
+        ),
+        probe_catches(
+            "relocated/r127/orchestrator.rs",
+            "async fn refresh_vault_oauth_source_inner() { let _ = query_active_oauth_cred().await; }\n",
+            &fc_pallets,
+            "INTEGRATION-OAUTH-REFRESH-ORCHESTRATOR-PARITY-001",
+        ),
+        probe_catches(
+            "relocated/r127/ingest.rs",
+            "fn fallback_generic_batch() -> &'static str { \"whoop\" }\n",
+            &fc_pallets,
+            "INTEGRATION-WEARABLE-DOMAIN-ENVELOPE-001",
+        ),
+        probe_catches(
+            "relocated/r127/AndroidManifest.xml",
+            "<manifest><uses-permission android:name=\"android.permission.health.READ_HEART_RATE\" /></manifest>\n",
+            &fc_pallets,
+            "INTEGRATION-ANDROID-HEALTHCONNECT-MANIFEST-PARITY-001",
+        ),
+        [
+            "INTEGRATION-PLAID-RETIRED-ENV-AND-CONSENT-001",
+            "INTEGRATION-KALSHI-ED25519-AND-FP-CONTRACT-001",
+            "INTEGRATION-OAUTH-REFRESH-ORCHESTRATOR-PARITY-001",
+            "INTEGRATION-WEARABLE-DOMAIN-ENVELOPE-001",
+            "INTEGRATION-ANDROID-HEALTHCONNECT-MANIFEST-PARITY-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-197",
+        "AIS v12.7 Integration Lifecycle, Consented Billing, Ed25519/Fixed-Point & Native Manifest Watchman",
+        "Asserts Round-127 retired Plaid host + consented product gate, Kalshi Ed25519 + position_fp, OAuth orchestrator metadata/dispatch, wearable domain feature envelopes, and Android Health Connect manifest parity",
+        probes.into_iter().all(std::convert::identity),
+        "AIS v12.7 integration lifecycle/consent/Ed25519/domain-envelope/manifest watchmen verified",
+        "One or more AIS v12.7 watchmen failed",
+    )
+}

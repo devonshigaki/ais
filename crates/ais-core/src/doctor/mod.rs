@@ -310,6 +310,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext_v6::check_dtc_194_v124_crm_stage_a_external_lock_daily7_and_freshprotocol(),
         probes_core_ext_v6::check_dtc_195_v125_fc_bola_shred_storage_biostat_and_sync(),
         probes_core_ext_v6::check_dtc_196_v126_didkey_hrana_crm_tier_csp_eve_and_postfix(),
+        probes_core_ext_v6::check_dtc_197_v127_integration_lifecycle_and_manifest_parity(),
     ] {
         report.record(dtc);
     }
