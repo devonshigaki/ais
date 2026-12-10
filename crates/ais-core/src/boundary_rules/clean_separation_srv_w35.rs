@@ -312,42 +312,54 @@ mod tests {
     fn w35_rules_catch_ssot_ups_settle_gsd_verified_and_steward_etc_prom_regressions() {
         let pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
 
-        let ssot_bad = crate::boundary_rules::scan_file_boundaries(
-            Path::new("."),
+        let mut ssot_bad = Vec::new();
+        let ssot_ctx = RoundScanCtx::new(
             Path::new("crates/shigaki-srv/src/timers/mod.rs"),
+            "crates/shigaki-srv/src/timers/mod.rs",
             "pub(crate) fn atomic_write_file(_d: &Path, _c: &[u8], _m: u32) -> std::io::Result<()> { Ok(()) }\n",
             &pallets,
-        );
+        )
+        .unwrap();
+        check_srv_w35_rules(&ssot_ctx, &mut ssot_bad);
         assert!(ssot_bad
             .iter()
             .any(|f| f.rule_code == "CLEAN-SEP-COMMON-ATOMIC-WRITE-AND-SHA256-SSOT-001"));
 
-        let ups_bad = crate::boundary_rules::scan_file_boundaries(
-            Path::new("."),
+        let mut ups_bad = Vec::new();
+        let ups_ctx = RoundScanCtx::new(
             Path::new("infra/host-configs/99-apc-ups.rules"),
+            "infra/host-configs/99-apc-ups.rules",
             "ACTION==\"add\", SUBSYSTEM==\"usb\", ENV{DEVTYPE}==\"usb_device\", RUN+=\"/bin/systemctl start --no-block nut-driver@apc.service\"\n",
             &pallets,
-        );
+        )
+        .unwrap();
+        check_srv_w35_rules(&ups_ctx, &mut ups_bad);
         assert!(ups_bad
             .iter()
             .any(|f| f.rule_code == "UPS-NUT-SETTLE-BEFORE-RESTART-AND-BIDIR-UDEV-001"));
 
-        let gsd_bad = crate::boundary_rules::scan_file_boundaries(
-            Path::new("."),
+        let mut gsd_bad = Vec::new();
+        let gsd_ctx = RoundScanCtx::new(
             Path::new("crates/shigaki-srv/src/ai_gsd.rs"),
+            "crates/shigaki-srv/src/ai_gsd.rs",
             "pub fn run_ai_gsd() { let _ = sqlite_exec(\"UPDATE admin_findings SET verified=0 WHERE kind='db_sandbox' AND verified=1;\"); }\n",
             &pallets,
-        );
+        )
+        .unwrap();
+        check_srv_w35_rules(&gsd_ctx, &mut gsd_bad);
         assert!(gsd_bad
             .iter()
             .any(|f| f.rule_code == "AI-GSD-DB-SANDBOX-VERIFIED-PERSISTENCE-001"));
 
-        let prom_bad = crate::boundary_rules::scan_file_boundaries(
-            Path::new("."),
+        let mut prom_bad = Vec::new();
+        let prom_ctx = RoundScanCtx::new(
             Path::new("infra/k8s/09-prometheus.yaml"),
+            "infra/k8s/09-prometheus.yaml",
             "- alert: UpsOnBattery\n  expr: shigaki_ups_on_battery == 1\n",
             &pallets,
-        );
+        )
+        .unwrap();
+        check_srv_w35_rules(&prom_ctx, &mut prom_bad);
         assert!(prom_bad
             .iter()
             .any(|f| f.rule_code == "STEWARD-HUE-OPTIONAL-ETC-FALLBACK-AND-PROM-SYMPTOMS-001"));
