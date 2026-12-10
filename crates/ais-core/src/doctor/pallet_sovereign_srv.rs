@@ -3488,3 +3488,51 @@ pub(super) fn check_dtc_srv_074() -> DiagnosticTroubleCode {
         "One or more Wave-35 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_075() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let stage_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/dr/mod.rs"),
+        "pub struct RamStageGuard(pub PathBuf);\nimpl RamStageGuard { pub fn create(p: &str) { let _ = fs::create_dir_all(\"/dev/shm/x\"); } }\n",
+        &srv_pallets,
+    );
+    let fd_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/mod.rs"),
+        "pub(crate) fn read_secret_fd_zeroizing(fd: i32, _m: usize) -> Result<String, String> { Ok(fd.to_string()) }\n",
+        &srv_pallets,
+    );
+    let steward_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/alerts.rs"),
+        "async fn handle_alert_conn() { let _ = run_cmd_bounded(\"journalctl\", &[\"-o\", \"cat\"], 10); }\n",
+        &srv_pallets,
+    );
+    let url_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/timers/wal_stream.rs"),
+        "async fn up(c: &reqwest::Client) -> Result<(), String> {\n let _ = c.post(\"https://x\").send().await.map_err(|e| format!(\"err: {e}\"))?;\n Ok(())\n}\n",
+        &srv_pallets,
+    );
+    let pass = stage_bad
+        .iter()
+        .any(|f| f.rule_code == "FS-STAGE-DIR-ATOMIC-0700-NO-CREATE-DIR-ALL-001")
+        && fd_bad
+            .iter()
+            .any(|f| f.rule_code == "CLEAN-SEP-FD-ATTEST-AND-SHA256-COMMON-SSOT-001")
+        && steward_bad
+            .iter()
+            .any(|f| f.rule_code == "STEWARD-ALERT-CANONICAL-DEDUP-AND-SHORT-ISO-001")
+        && url_bad
+            .iter()
+            .any(|f| f.rule_code == "REQWEST-UNIVERSAL-SRV-WITHOUT-URL-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-075",
+        "[sovereign-srv] Wave-36 Atomic 0700 ScopedStageDir, FD/SHA256 SSOT, Canonical Steward Dedup & Universal reqwest::without_url Watchman",
+        "Asserts FS-STAGE-DIR-ATOMIC-0700-NO-CREATE-DIR-ALL-001, CLEAN-SEP-FD-ATTEST-AND-SHA256-COMMON-SSOT-001, STEWARD-ALERT-CANONICAL-DEDUP-AND-SHORT-ISO-001 & REQWEST-UNIVERSAL-SRV-WITHOUT-URL-001",
+        pass,
+        "All Wave-36 SovereignSrv stage-0700/fd-sha256-ssot/steward-dedup/reqwest-without-url watchmen verified",
+        "One or more Wave-36 SovereignSrv watchmen blind",
+    )
+}

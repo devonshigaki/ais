@@ -2620,3 +2620,66 @@ pub fn check_dtc_192_v122_reverse_dag_sw_cache_gdpr_410_and_biostat_cv() -> Diag
         "One or more AIS v12.2 watchmen failed",
     )
 }
+
+pub fn check_dtc_193_v123_ai_slot_opendkim_github_ssot_edge_replay_and_sablier(
+) -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let probes = [
+        probe_catches(
+            "crates/agent-service/src/unseen123_gw.rs",
+            "pub async fn ai_chat_completions() { let tools_val = Value::Array(merged_tools); }\n",
+            &ag_pallets,
+            "AI-LOCAL-TOOL-COMPACT-AND-SLOT-FLOOR-001",
+        ),
+        probe_catches(
+            "crates/agent-core/src/unseen123_inf.rs",
+            "pub async fn chat_raw_openai_stream_for() { let slot_budget = 20_000usize.saturating_sub(tools_chars).max(8_000); }\n",
+            &ag_pallets,
+            "AI-LOCAL-TOOL-COMPACT-AND-SLOT-FLOOR-001",
+        ),
+        probe_catches(
+            "infra/mail/user-patches.sh",
+            "#!/usr/bin/env bash\npostconf -e 'smtp_tls_security_level = encrypt'\n",
+            &srv_pallets,
+            "MAIL-RFC8058-OPENDKIM-UNSUB-AND-SUBDOMAIN-SIGN-001",
+        ),
+        probe_catches(
+            "crates/agent-roles/src/unseen123_sec.rs",
+            "fn entity_canonical_github_repo(e: EntitySlug) -> &'static str { \"zaplit/zaplit\" }\n",
+            &ag_pallets,
+            "CLEAN-SEP-GITHUB-REPO-SSOT-NO-404-SLUGS-001",
+        ),
+        probe_catches(
+            "crates/shigaki-srv/src/ops/unseen123_dep.rs",
+            "fn ensure_agent_host_storage_and_secrets() { let _ = \"sovereign-agent-secrets\"; }\n",
+            &srv_pallets,
+            "EDGE-REPLAY-SECRET-DEPLOY-PREFLIGHT-001",
+        ),
+        probe_catches(
+            "crates/agent-roles/src/unseen123_crm.rs",
+            "async fn sync() { let _ = governor.wake_satellite_blocking(\"x\", \"crm\", \"g\", \"5m\").await; }\n",
+            &ag_pallets,
+            "AGENT-SABLIER-WAKE-AND-DRAFT-HYGIENE-001",
+        ),
+        [
+            "AI-LOCAL-TOOL-COMPACT-AND-SLOT-FLOOR-001",
+            "MAIL-RFC8058-OPENDKIM-UNSUB-AND-SUBDOMAIN-SIGN-001",
+            "CLEAN-SEP-GITHUB-REPO-SSOT-NO-404-SLUGS-001",
+            "EDGE-REPLAY-SECRET-DEPLOY-PREFLIGHT-001",
+            "AGENT-SABLIER-WAKE-AND-DRAFT-HYGIENE-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    let pass = probes.into_iter().all(std::convert::identity);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-193",
+        "AIS v12.3 AI Slot Tool-Compact/Floor, OpenDKIM RFC8058 List-Unsubscribe, GitHub SSOT, Edge Replay Preflight & Sablier/Draft Hygiene Watchman",
+        "Asserts Round-123 AI gateway tool-schema compaction + slot floors, OpenDKIM RFC 8058 List-Unsubscribe & @updates.<domain> SigningTable, GitHub repo SSOT without 404 slugs, EDGE_REPLAY_SECRET deploy preflight, and checked Sablier wakes + outbound draft hygiene",
+        pass,
+        "AIS v12.3 ai-slot/opendkim-rfc8058/github-ssot/edge-replay/sablier-hygiene watchmen verified",
+        "One or more AIS v12.3 watchmen failed",
+    )
+}

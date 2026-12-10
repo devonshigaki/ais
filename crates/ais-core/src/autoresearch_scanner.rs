@@ -5769,6 +5769,96 @@ fn collect_ent_probes_batch_6(
             ),
             "STEWARD-HUE-OPTIONAL-ETC-FALLBACK-AND-PROM-SYMPTOMS-001",
         ),
+        (
+            "EVADE-R123-AI-SLOT-FLOOR-OR-RAW-TOOLS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r123/ai_gw.rs"),
+                "pub async fn ai_chat_completions() { let tools_val = Value::Array(merged_tools); }\n",
+                core_pallets,
+            ),
+            "AI-LOCAL-TOOL-COMPACT-AND-SLOT-FLOOR-001",
+        ),
+        (
+            "EVADE-R123-OPENDKIM-OMIT-LIST-UNSUB",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/mail/user-patches.sh"),
+                "#!/usr/bin/env bash\npostconf -e 'smtp_tls_security_level = encrypt'\n",
+                srv_pallets,
+            ),
+            "MAIL-RFC8058-OPENDKIM-UNSUB-AND-SUBDOMAIN-SIGN-001",
+        ),
+        (
+            "EVADE-R123-GITHUB-404-SLUG-OR-NXDOMAIN-PROBE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r123/sat.rs"),
+                "pub fn entity_github_repos() -> &'static [&'static str] { &[\"devonshigaki/agents\"] }\n",
+                core_pallets,
+            ),
+            "CLEAN-SEP-GITHUB-REPO-SSOT-NO-404-SLUGS-001",
+        ),
+        (
+            "EVADE-R123-EDGE-REPLAY-SECRET-PREFLIGHT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r123/agent_deploy.rs"),
+                "fn ensure_agent_host_storage_and_secrets() { let _ = \"sovereign-agent-secrets\"; }\n",
+                srv_pallets,
+            ),
+            "EDGE-REPLAY-SECRET-DEPLOY-PREFLIGHT-001",
+        ),
+        (
+            "EVADE-R123-SABLIER-UNCHECKED-OR-BRACKET-DRAFT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r123/crm.rs"),
+                "pub fn is_grounded_entity_outbound_draft(d: &str) -> bool { !d.is_empty() }\n",
+                core_pallets,
+            ),
+            "AGENT-SABLIER-WAKE-AND-DRAFT-HYGIENE-001",
+        ),
+        (
+            "EVADE-W36-STAGE-DIR-PREDICTABLE-OR-CREATE-DIR-ALL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/timers/wal_stream.rs"),
+                "pub async fn run_wal_stream() { let work_dir = PathBuf::from(format!(\"/dev/shm/wal_stream_{}\", 1)); let _ = fs::create_dir_all(&work_dir); }\n",
+                srv_pallets,
+            ),
+            "FS-STAGE-DIR-ATOMIC-0700-NO-CREATE-DIR-ALL-001",
+        ),
+        (
+            "EVADE-W36-FD-OR-SHA256-DUPLICATE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/ops/mod.rs"),
+                "pub(crate) fn read_secret_fd_zeroizing(fd: i32, _m: usize) -> Result<String, String> { Ok(fd.to_string()) }\n",
+                srv_pallets,
+            ),
+            "CLEAN-SEP-FD-ATTEST-AND-SHA256-COMMON-SSOT-001",
+        ),
+        (
+            "EVADE-W36-STEWARD-NO-CANONICAL-DEDUP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/ops/steward.rs"),
+                "pub fn record_steward_event(ev: &str, details_obj: Value) -> bool { let _ = (ev, details_obj); true }\n",
+                srv_pallets,
+            ),
+            "STEWARD-ALERT-CANONICAL-DEDUP-AND-SHORT-ISO-001",
+        ),
+        (
+            "EVADE-W36-REQWEST-ERR-WITHOUT-URL-MISSING",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-gcp-promoter/src/azure.rs"),
+                "async fn put(c: &reqwest::Client) -> Result<(), String> {\n let _ = c.put(\"https://x\").send().await.map_err(|e| format!(\"err: {e}\"))?;\n Ok(())\n}\n",
+                srv_pallets,
+            ),
+            "REQWEST-UNIVERSAL-SRV-WITHOUT-URL-001",
+        ),
     ]);
 }
 
@@ -12462,6 +12552,114 @@ mod tests {
             assert!(
                 hits.iter().any(|f| f.rule_code == expected_rule),
                 "Live shigaki-srv w35 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_shigaki_srv_subtractive_autoresearch_power_w36() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        if !srv_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let live_cases = [
+            (
+                "crates/shigaki-srv-common/src/shigv2.rs",
+                "builder.mode(0o700);",
+                "// removed atomic mode",
+                "FS-STAGE-DIR-ATOMIC-0700-NO-CREATE-DIR-ALL-001",
+            ),
+            (
+                "crates/shigaki-srv/src/timers/wal_stream.rs",
+                "let work_dir = shigaki_srv_common::shigv2::ScopedStageDir::create_shm(\"wal_stream\")?;",
+                "let work_dir = PathBuf::from(format!(\"/dev/shm/wal_stream_{}\", 1));",
+                "FS-STAGE-DIR-ATOMIC-0700-NO-CREATE-DIR-ALL-001",
+            ),
+            (
+                "crates/shigaki-srv/src/dr/mod.rs",
+                "shigaki_srv_common::shigv2::ScopedStageDir::create_shm(prefix).map(Self)",
+                "fs::create_dir_all(\"/dev/shm/x\").map_err(|e| e.to_string())",
+                "FS-STAGE-DIR-ATOMIC-0700-NO-CREATE-DIR-ALL-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ops/mod.rs",
+                "pub(crate) use shigaki_srv_common::shigv2::read_secret_fd_zeroizing;",
+                "pub(crate) fn read_secret_fd_zeroizing(_fd: i32, _m: usize) -> Result<zeroize::Zeroizing<String>, String> { Err(\"dup\".into()) }",
+                "CLEAN-SEP-FD-ATTEST-AND-SHA256-COMMON-SSOT-001",
+            ),
+            (
+                "crates/shigaki-srv/src/telemetry_sink.rs",
+                "shigaki_srv_common::shigv2::sha256_hex(fingerprint_input.as_bytes())",
+                "format!(\"{:x}\", Sha256::digest(fingerprint_input.as_bytes()))",
+                "CLEAN-SEP-FD-ATTEST-AND-SHA256-COMMON-SSOT-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ops/alerts.rs",
+                "\"short-iso\"",
+                "\"cat\"",
+                "STEWARD-ALERT-CANONICAL-DEDUP-AND-SHORT-ISO-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ops/steward.rs",
+                "let _ev_lock = acquire_steward_event_lock(&lock_path, 15);",
+                "let _ = &lock_path;",
+                "STEWARD-ALERT-CANONICAL-DEDUP-AND-SHORT-ISO-001",
+            ),
+            (
+                "crates/shigaki-srv/src/daemon.rs",
+                "load_persisted_active_incidents(Path::new(ACTIVE_INCIDENTS_PATH))",
+                "HashSet::new()",
+                "STEWARD-ALERT-CANONICAL-DEDUP-AND-SHORT-ISO-001",
+            ),
+            (
+                "crates/shigaki-srv/src/timers/wal_stream.rs",
+                "let clean_e = e.without_url();\n                    last_err = format!(\"GCS upload {object_name}: {clean_e}\");",
+                "last_err = format!(\"GCS upload {object_name}: {e}\");",
+                "REQWEST-UNIVERSAL-SRV-WITHOUT-URL-001",
+            ),
+            (
+                "crates/shigaki-gcp-promoter/src/azure.rs",
+                ".map_err(|e| format!(\"Entra OAuth2 request failed: {}\", e.without_url()))?;",
+                ".map_err(|e| format!(\"Entra OAuth2 request failed: {e}\"))?;",
+                "REQWEST-UNIVERSAL-SRV-WITHOUT-URL-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(srv_root.join(rel)).expect("read live shigaki-srv file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &live_src,
+                &srv_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            assert_ne!(
+                sabotaged, live_src,
+                "Live shigaki-srv w36 subtractive needle failed to match {rel}"
+            );
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &sabotaged,
+                &srv_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live shigaki-srv w36 subtractive mutation missed {expected_rule} on {rel}"
             );
         }
     }
