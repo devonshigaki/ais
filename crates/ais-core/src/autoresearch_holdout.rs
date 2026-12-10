@@ -1149,6 +1149,16 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V123-LINKEDIN-REDDIT-STRIPE-MRR" => {
                 "MCP-LINKEDIN-UGC-REDDIT-REFRESH-AND-STRIPE-NET-MRR-001"
             }
+            "HOLD-V124-REVERSE-DAG-SIM-CARGO" => "CLEAN-SEP-9REPO-REVERSE-DAG-AND-GHOST-DIR-001",
+            "HOLD-V124-SW-AUTH-API-CACHE" | "HOLD-V124-LOGOUT-CACHE-SKIP" => {
+                "SW-NO-AUTHENTICATED-API-CACHE-AND-LOGOUT-PURGE-001"
+            }
+            "HOLD-V124-AUTH-REDIRECT-MASKS-410" | "HOLD-V124-VAULT-WRITER-UNSHREDDED" => {
+                "GDPR-API-SHRED-410-AND-VAULT-WRITER-GATE-001"
+            }
+            "HOLD-V124-STRATIFIED-UNBOUNDED" | "HOLD-V124-OUTLIERS-PARTIAL-CMP" => {
+                "BIOSTAT-CV-STRATIFIED-BOUNDS-META-R2-AND-FINITE-OUTLIERS-001"
+            }
             _ => "",
         };
         let _ = op;
@@ -1616,6 +1626,16 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V123-STAT-INEQUALITY-SIGN" => "AI-CLAIM-STAT-INEQUALITY-AND-SIGN-001",
             "HOLD-V123-LINKEDIN-REDDIT-STRIPE-MRR" => {
                 "MCP-LINKEDIN-UGC-REDDIT-REFRESH-AND-STRIPE-NET-MRR-001"
+            }
+            "HOLD-V124-REVERSE-DAG-SIM-CARGO" => "CLEAN-SEP-9REPO-REVERSE-DAG-AND-GHOST-DIR-001",
+            "HOLD-V124-SW-AUTH-API-CACHE" | "HOLD-V124-LOGOUT-CACHE-SKIP" => {
+                "SW-NO-AUTHENTICATED-API-CACHE-AND-LOGOUT-PURGE-001"
+            }
+            "HOLD-V124-AUTH-REDIRECT-MASKS-410" | "HOLD-V124-VAULT-WRITER-UNSHREDDED" => {
+                "GDPR-API-SHRED-410-AND-VAULT-WRITER-GATE-001"
+            }
+            "HOLD-V124-STRATIFIED-UNBOUNDED" | "HOLD-V124-OUTLIERS-PARTIAL-CMP" => {
+                "BIOSTAT-CV-STRATIFIED-BOUNDS-META-R2-AND-FINITE-OUTLIERS-001"
             }
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
@@ -7502,6 +7522,55 @@ fn holdout_cases_batch_33(
             "crates/agent-mcp/src/unseen_r121_mrr.rs",
             "async fn collect_linkedin_metrics(client: &reqwest::Client) { let _ = \"shares=List(x)\"; }\n",
             core_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V124-REVERSE-DAG-SIM-CARGO",
+            "crates/sim-service/Cargo.toml",
+            "[package]\nname = \"sim-service\"\n[dependencies]\nshared-wiring = { path = \"../shared-wiring\" }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V124-SW-AUTH-API-CACHE",
+            "relocated/r122/service-worker.js",
+            "const AGENT_KNOWLEDGE_CACHE = 'agent-knowledge-v1'; self.addEventListener('fetch', () => { if (url.pathname.startsWith('/api/')) { caches.open(CACHE_NAME); } });\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V124-LOGOUT-CACHE-SKIP",
+            "apps/product/app/static/js/unseen_r122_logout.js",
+            "async function confirmLogout() { window.location.href = '/auth/logout'; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V124-AUTH-REDIRECT-MASKS-410",
+            "apps/product/app/src/middleware/auth/unseen_r122_impls.rs",
+            "async fn handle_valid_claims_auth() { if is_web_vault_shredded(&app_state, &claims.sub).await { return Err(redirect_to_login()); } }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V124-VAULT-WRITER-UNSHREDDED",
+            "apps/product/api/src/services/unseen_r122_uv.rs",
+            "impl UserVaultWriter { pub async fn write_normalized_health(&self) { ensure_healthkit_tables(&conn).await; } }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V124-STRATIFIED-UNBOUNDED",
+            "crates/sim-service/src/validation/cross_validation/unseen_r122_split.rs",
+            "impl StratifiedKFold { fn split(&self) { for (i, label) in stratify.iter().enumerate() { class_indices.insert(label, i); } } }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V124-OUTLIERS-PARTIAL-CMP",
+            "crates/sim-core/src/unseen_r122_stats.rs",
+            "pub fn detect_outliers(values: &[f32]) -> Vec<usize> { let mut sorted = values.to_vec(); sorted.sort_by(|a, b| a.partial_cmp(b).unwrap()); let _ = quantile_type7_f32(&sorted, 0.25); vec![] }\n",
+            res_pallets.clone(),
             CompositionalEvasionOp::IntraFunctionBodyPadding,
         ),
     ]
