@@ -1112,6 +1112,27 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V119-STEWARD-GROUNDING-AND-CAT" => {
                 "STEWARD-DETERMINISTIC-GROUNDING-AND-DEDUP-001"
             }
+            "HOLD-V120-PHANTOM-AGENT-HOST" => "CLEAN-SEP-NO-PHANTOM-AGENT-SUBDOMAINS-001",
+            "HOLD-V120-EDGE-PUBLIC-STATELESS-LOOP" => {
+                "EDGE-AGENT-PUBLIC-PATHS-NO-STATELESS-LOOP-001"
+            }
+            "HOLD-V120-TWILIO-STATIC-HOST" => "TWILIO-WEBHOOK-HOST-AWARE-HMAC-001",
+            "HOLD-V120-STAGE24-UNSUPPRESSED" => {
+                "NURTURE-STAGE24-SUPPRESSION-AND-TWENTY-OPTOUT-SYNC-001"
+            }
+            "HOLD-V120-MEETING-NO-ENTITY-GUARD" => "CELL-STORE-MEETING-ENTITY-GUARD-001",
+            "HOLD-V120-BANDIT-TWO-STAGE-GATE" => "BANDIT-SEQ-PERM-SUPERUNIFORM-AND-FDR-COUNT-001",
+            "HOLD-V120-SOCIAL-IG-NO-READY-POLL" => "SOCIAL-PUBLISH-URL-SAFE-CLIP-AND-IG-READY-001",
+            "HOLD-V120-SWEEPS-RETIRED-REPO-OR-DMARC" => {
+                "CLEAN-SEP-SWEEPS-KEYRING-AND-ACTIVE-REPOS-001"
+            }
+            "HOLD-V121-VAULT-BACKUP-AAD" => "CLIENT-VAULT-BACKUP-AAD-AND-ALLOWLIST-001",
+            "HOLD-V121-VOTE-LEN-MIN" | "HOLD-V121-BLOCKCHAIN-NO-NBF" => {
+                "SATELLITE-AUTH-CT-DIGEST-AND-RFC8725-001"
+            }
+            "HOLD-V121-AB-SHRUNK-FAMILY" | "HOLD-V121-CV-EXPLAINED-CLAMP" => {
+                "BIOSTAT-AB-MULTIARM-HOLM-AND-CV-METRICS-001"
+            }
             _ => "",
         };
         let _ = op;
@@ -1542,6 +1563,27 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V119-PROM-VMSWAP-PARITY" => "PROM-PROTECTED-VMSWAP-PARITY-001",
             "HOLD-V119-STEWARD-GROUNDING-AND-CAT" => {
                 "STEWARD-DETERMINISTIC-GROUNDING-AND-DEDUP-001"
+            }
+            "HOLD-V120-PHANTOM-AGENT-HOST" => "CLEAN-SEP-NO-PHANTOM-AGENT-SUBDOMAINS-001",
+            "HOLD-V120-EDGE-PUBLIC-STATELESS-LOOP" => {
+                "EDGE-AGENT-PUBLIC-PATHS-NO-STATELESS-LOOP-001"
+            }
+            "HOLD-V120-TWILIO-STATIC-HOST" => "TWILIO-WEBHOOK-HOST-AWARE-HMAC-001",
+            "HOLD-V120-STAGE24-UNSUPPRESSED" => {
+                "NURTURE-STAGE24-SUPPRESSION-AND-TWENTY-OPTOUT-SYNC-001"
+            }
+            "HOLD-V120-MEETING-NO-ENTITY-GUARD" => "CELL-STORE-MEETING-ENTITY-GUARD-001",
+            "HOLD-V120-BANDIT-TWO-STAGE-GATE" => "BANDIT-SEQ-PERM-SUPERUNIFORM-AND-FDR-COUNT-001",
+            "HOLD-V120-SOCIAL-IG-NO-READY-POLL" => "SOCIAL-PUBLISH-URL-SAFE-CLIP-AND-IG-READY-001",
+            "HOLD-V120-SWEEPS-RETIRED-REPO-OR-DMARC" => {
+                "CLEAN-SEP-SWEEPS-KEYRING-AND-ACTIVE-REPOS-001"
+            }
+            "HOLD-V121-VAULT-BACKUP-AAD" => "CLIENT-VAULT-BACKUP-AAD-AND-ALLOWLIST-001",
+            "HOLD-V121-VOTE-LEN-MIN" | "HOLD-V121-BLOCKCHAIN-NO-NBF" => {
+                "SATELLITE-AUTH-CT-DIGEST-AND-RFC8725-001"
+            }
+            "HOLD-V121-AB-SHRUNK-FAMILY" | "HOLD-V121-CV-EXPLAINED-CLAMP" => {
+                "BIOSTAT-AB-MULTIARM-HOLM-AND-CV-METRICS-001"
             }
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
@@ -7260,6 +7302,97 @@ fn holdout_cases_batch_33(
             "crates/shigaki-srv/src/ops/unseen_w33_steward.rs",
             "fn build_steward_hardware_facts(s: &str) -> String { format!(\"{s}: ONLINE\") }\n",
             srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V120-PHANTOM-AGENT-HOST",
+            "relocated/r119/main.tf",
+            "env {\n  name = \"SOVEREIGN_AGENT_FORM_URL\"\n  value = \"https://agents.tism.ing/webhooks/forms/personal-tism\"\n}\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V120-EDGE-PUBLIC-STATELESS-LOOP",
+            "relocated/r119/edge/unseen_r119_edge.js",
+            "async function tryDispatchWebhookOrStateless(request, url, host, env, coord) {\n  if (!isAgentWebhookPath && !url.pathname.startsWith(\"/webhooks/\") && STATELESS_GCP_FALLBACK[host]) {\n    return proxyToFallback(request, url, STATELESS_GCP_FALLBACK[host]);\n  }\n  return null;\n}\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V120-TWILIO-STATIC-HOST",
+            "crates/agent-service/src/unseen_r119_twilio.rs",
+            "async fn webhook_twilio_sms(headers: HeaderMap) {\n  let base = \"https://webhooks.freshcredit.com\";\n  let _ = check_twilio_webhook_sig(tok, base, &form, sig);\n}\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V120-STAGE24-UNSUPPRESSED",
+            "crates/agent-roles/src/unseen_r119_crm.rs",
+            "async fn sync_twenty_people_cursor(mcp: &EntityMcpBus) {\n  let _ = mcp.call_tool(r, \"crm.people_cursor\", &json!({})).await;\n  for p in items { let _ = p[\"id\"].as_str(); }\n}\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::FailOpenFallbackArm,
+        ),
+        (
+            "HOLD-V120-MEETING-NO-ENTITY-GUARD",
+            "crates/agent-core/src/unseen_r119_cell.rs",
+            "pub fn mark_meeting_reminder_sent(&self, booking_uid: &str, now_unix: u64) {\n  let _ = conn.execute(\"UPDATE scheduled_meetings SET reminded_24h_at=?2 WHERE booking_uid=?1\", params![booking_uid, now_unix]);\n}\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V120-BANDIT-TWO-STAGE-GATE",
+            "crates/agent-service/src/unseen_r119_sweeps.rs",
+            "pub fn compute_by_fdr_summary_with_q(store: &OutboxStore, entity: EntitySlug, q: f64) -> (usize, usize) {\n  let eligible_p_vals = phipson_smyth_platform_pvals(&decisions, entity, q);\n  (by_hits, snips.len())\n}\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V120-SOCIAL-IG-NO-READY-POLL",
+            "crates/agent-roles/src/unseen_r119_social.rs",
+            "async fn publish_instagram_single_image(client: &reqwest::Client, ig_trim: &str, ig_user_id: &str, cid: &str) {\n  let _ = client.post(format!(\"{ig_trim}/v27.0/{ig_user_id}/media_publish\")).send().await;\n}\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V120-SWEEPS-RETIRED-REPO-OR-DMARC",
+            "crates/agent-service/src/unseen_r119_gw.rs",
+            "async fn execute_secretary_tool_call(fn_name: &str) -> Value {\n  if fn_name == \"secretary_security_posture\" {\n    return json!({\"mail_and_supply_chain\": \"TLS 1.3, MTA-STS, DMARC p=reject, DKIM/ARC\"});\n  }\n  json!({})\n}\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V121-VAULT-BACKUP-AAD",
+            "relocated/r120/js/vault-backup.js",
+            "var MAGIC = 'FCVB1'; async function sealVaultBackupPayload() { return crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plaintext); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V121-VOTE-LEN-MIN",
+            "apps/service/vote/src/unseen_r120_auth.rs",
+            "fn verify_secret_header(s: &str, p: &str) -> bool { let sb = s.as_bytes(); let pb = p.as_bytes(); for i in 0..sb.len().min(pb.len()) {} true }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V121-BLOCKCHAIN-NO-NBF",
+            "apps/product/blockchain/src/unseen_r120_helpers.rs",
+            "pub fn validate_jwt(token: &str) -> bool { let validation = Validation::new(Algorithm::HS256); let _ = BLOCKCHAIN_JWT_ISSUER; true }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V121-AB-SHRUNK-FAMILY",
+            "apps/product/engine/src/usecases/unseen_r120_ab.rs",
+            "pub fn evaluate_ab_test_summary(results: &[OfferAbTestResult]) { let active_arms = active_treatment_arms(results, None); let _ = holm_adjust_p_values(&[]); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V121-CV-EXPLAINED-CLAMP",
+            "crates/sim-service/src/validation/cross_validation/unseen_r120_metrics.rs",
+            "impl RegressionMetrics { pub fn explained_variance(p: &Predictions) -> f64 { let var_res = 2.0; let var_tot = 1.0; (1.0 - (var_res / var_tot)).clamp(0.0, 1.0) } }\n",
+            res_pallets.clone(),
             CompositionalEvasionOp::IntraFunctionBodyPadding,
         ),
     ]
