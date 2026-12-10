@@ -1193,6 +1193,22 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V128-UPS-NYQUIST-POLLINTERVAL-OR-PARITY" => {
                 "UPS-NUT-NYQUIST-POLLINTERVAL-AND-CONF-PARITY-001"
             }
+            "HOLD-V129-CRM-SCHEMA-OR-STAGE-A" => {
+                "CRM-STAGE-A-ZERO-CREDIT-GUARD-AND-SCHEMA-CHECK-001"
+            }
+            "HOLD-V129-EXTERNAL-LOCK" => "OUTBOUND-EXTERNAL-CONTACT-FAILCLOSED-LOCK-001",
+            "HOLD-V129-DAILY7-OR-UI-AUTH" => "DAILY-SEVEN-HITL-REPORTS-AND-UI-AUTH-001",
+            "HOLD-V129-FRESHPROTOCOL-OR-EVE" => "FRESHPROTOCOL-DAG-AND-K8S-ZAPLIT-ISOLATION-001",
+            "HOLD-V130-ANCHOR-BOLA-OR-APIKEY" => "BLOCKCHAIN-ANCHOR-BOLA-AND-APIKEY-CLAIMS-001",
+            "HOLD-V130-SHRED-FAILOPEN-OR-503" => {
+                "DATAPLANE-SHRED-FAILCLOSED-AND-503-DISTINCTION-001"
+            }
+            "HOLD-V130-BROWSER-CURSOR-OR-DRAFT" => {
+                "BROWSER-STORAGE-SCOPED-CURSORS-AND-NO-PII-LOCALSTORAGE-001"
+            }
+            "HOLD-V130-BIOSTAT-STABILITY-OR" => "BIOSTAT-STABILITY-ODDSRATIO-AND-SOBOL-MISSING-001",
+            "HOLD-V130-SYNC-FOUNDATIONS-SKIP" => "FOUNDATION-SYNC-PARITY-NO-SKIP-001",
+
             _ => "",
         };
         let _ = op;
@@ -1699,12 +1715,28 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V128-UNIVERSAL-SSOT-FLOCK-OR-SHA" => {
                 "CLEAN-SEP-UNIVERSAL-COMMON-SSOT-CLOSURE-001"
             }
+            "HOLD-V130-ANCHOR-BOLA-OR-APIKEY" => "BLOCKCHAIN-ANCHOR-BOLA-AND-APIKEY-CLAIMS-001",
+            "HOLD-V130-SHRED-FAILOPEN-OR-503" => {
+                "DATAPLANE-SHRED-FAILCLOSED-AND-503-DISTINCTION-001"
+            }
+            "HOLD-V130-BROWSER-CURSOR-OR-DRAFT" => {
+                "BROWSER-STORAGE-SCOPED-CURSORS-AND-NO-PII-LOCALSTORAGE-001"
+            }
+            "HOLD-V130-BIOSTAT-STABILITY-OR" => "BIOSTAT-STABILITY-ODDSRATIO-AND-SOBOL-MISSING-001",
+            "HOLD-V130-SYNC-FOUNDATIONS-SKIP" => "FOUNDATION-SYNC-PARITY-NO-SKIP-001",
+
             "HOLD-V128-SHM-DEAD-PID-OR-SPSC-RING" => {
                 "FS-SHM-DEAD-PID-REAP-AND-SPSC-RING-INVARIANT-001"
             }
             "HOLD-V128-UPS-NYQUIST-POLLINTERVAL-OR-PARITY" => {
                 "UPS-NUT-NYQUIST-POLLINTERVAL-AND-CONF-PARITY-001"
             }
+            "HOLD-V129-CRM-SCHEMA-OR-STAGE-A" => {
+                "CRM-STAGE-A-ZERO-CREDIT-GUARD-AND-SCHEMA-CHECK-001"
+            }
+            "HOLD-V129-EXTERNAL-LOCK" => "OUTBOUND-EXTERNAL-CONTACT-FAILCLOSED-LOCK-001",
+            "HOLD-V129-DAILY7-OR-UI-AUTH" => "DAILY-SEVEN-HITL-REPORTS-AND-UI-AUTH-001",
+            "HOLD-V129-FRESHPROTOCOL-OR-EVE" => "FRESHPROTOCOL-DAG-AND-K8S-ZAPLIT-ISOLATION-001",
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -7766,6 +7798,70 @@ fn holdout_cases_batch_33(
             "[apc]\n    driver = usbhid-ups\n    pollinterval = 10\n    pollfreq = 60\n",
             srv_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V130-ANCHOR-BOLA-OR-APIKEY",
+            "relocated/r125/rpc_anchor.rs",
+            "pub async fn anchor_hash(State(s): State<AppState>, Json(req): Json<AnchorRequest>) -> impl IntoResponse { let _ = client.create_hash(req).await; }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V130-SHRED-FAILOPEN-OR-503",
+            "relocated/r125/dp_policy.rs",
+            "pub async fn resolve_live_tenant_roots_and_shred_check(db: &Db) -> Result<()> { match is_user_vault_shredded(db, \"u\").await { Ok(true) => Err(()), Ok(false) => Ok(()), Err(_) => () } Ok(()) }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V130-BROWSER-CURSOR-OR-DRAFT",
+            "relocated/r125/session_feed.js",
+            "const K = 'fc_login_sessions_vault_cursor'; export async function syncLoginSessions() { return localStorage.getItem(K); }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V130-BIOSTAT-STABILITY-OR",
+            "relocated/r125/sobol_ood.rs",
+            "impl SobolAnalyzer { pub fn analyze(&self, outputs_a: &[HashMap<String, f64>]) { let _: Vec<f64> = outputs_a.iter().map(|r| *r.get(\"y\").unwrap_or(&0.0)).collect(); } }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V130-SYNC-FOUNDATIONS-SKIP",
+            "scripts/sync-foundations.sh",
+            "#!/usr/bin/env bash\necho \"SKIP (active local edits in simulator)\"\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+
+        (
+            "HOLD-V129-CRM-SCHEMA-OR-STAGE-A",
+            "crates/agent-roles/src/unseen_r124_crm.rs",
+            "async fn audit_person_backlog_record() { let _ = store.try_consume_daily_apollo_person_credit(1, 25, 0); }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V129-EXTERNAL-LOCK",
+            "relocated/r124/tunnel.rs",
+            "async fn send_entity_nurture_email_with_cap() { let _ = smtp_send().await; }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V129-DAILY7-OR-UI-AUTH",
+            "crates/agent-service/src/unseen_r124_sched.rs",
+            "async fn emit_entity_seven_hitl_reports() -> usize { let _ = ReportKind::DailyLeadAndCrmReview; 1 }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-V129-FRESHPROTOCOL-OR-EVE",
+            "infra/k8s/06-blockchain.yaml",
+            "metadata:\n  name: substrate-node-eve\n  namespace: zaplit\nspec:\n  containers:\n    - name: substrate-node\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::YamlFlowBlockStyleToggle,
         ),
     ]
 }
