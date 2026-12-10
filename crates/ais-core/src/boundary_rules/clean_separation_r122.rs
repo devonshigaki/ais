@@ -2,14 +2,46 @@ use super::{extract_all_rust_fn_spans_with_1hop_helpers, make_finding, RoundScan
 use crate::findings::{Finding, Severity};
 use crate::pallets::PalletKind;
 
+const FORBIDDEN_COMMERCIAL_DEPS: &[&str] = &[
+    "apps/product/",
+    "engine-ports",
+    "shared-wiring",
+    "freshcredit-api",
+    "freshcredit-web",
+    "freshcredit-engine",
+    "freshcredit-adapters",
+    "freshcredit-mcp",
+    "freshcredit-scheduler",
+];
+
+fn has_all(haystack: &str, needles: &[&str]) -> bool {
+    needles.iter().all(|n| haystack.contains(n))
+}
+
+fn has_any(haystack: &str, needles: &[&str]) -> bool {
+    needles.iter().any(|n| haystack.contains(n))
+}
+
+fn emit(
+    findings: &mut Vec<Finding>,
+    rule: &str,
+    sev: Severity,
+    msg: &str,
+    ctx: &RoundScanCtx<'_>,
+    line: usize,
+) {
+    findings.push(make_finding(rule, sev, msg, ctx.file.to_path_buf(), line));
+}
+
 pub(super) fn check_round122_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
-    if ctx.norm.contains("crates/ais-core/")
-        || ctx.norm.contains("crates/ais-cli/")
-        || ctx.norm.contains("crates/autoresearch-harness/")
-        || ctx.norm.contains("xtask/")
-        || ctx.norm.ends_with(".md")
-        || ctx.norm.contains("/docs/")
-        || ctx.norm.starts_with("docs/")
+    const SKIP_PATHS: &[&str] = &[
+        "crates/ais-core/",
+        "crates/ais-cli/",
+        "crates/autoresearch-harness/",
+        "xtask/",
+        "/docs/",
+    ];
+    if has_any(&ctx.norm, SKIP_PATHS) || ctx.norm.ends_with(".md") || ctx.norm.starts_with("docs/")
     {
         return;
     }
@@ -36,7 +68,6 @@ pub(super) fn check_round122_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fi
     };
 
     check_reverse_dag_rust_r122(ctx, prod, is_fc, is_res, is_agents, findings);
-
     if is_fc || is_core {
         check_gdpr_api_410_and_vault_writer_r122(ctx, prod, findings);
     }
@@ -52,45 +83,33 @@ fn check_reverse_dag_cargo_r122(
     is_agents: bool,
     findings: &mut Vec<Finding>,
 ) {
-    let is_foundation_or_sim_manifest = (is_res && !is_fc)
-        || is_agents
-        || ctx.norm.contains("crates/sim-")
-        || ctx.norm.contains("crates/agent-")
-        || ctx.norm.contains("crates/blockchain-node")
-        || ctx.norm.contains("crates/libsql-")
-        || ctx.norm.contains("crates/fresh-protocol-spec")
-        || ctx.norm.contains("relocated/r122/");
-    if !is_foundation_or_sim_manifest {
+    const TARGETS: &[&str] = &[
+        "crates/sim-",
+        "crates/agent-",
+        "crates/blockchain-node",
+        "crates/libsql-",
+        "crates/fresh-protocol-spec",
+        "relocated/r122/",
+    ];
+    let in_scope = (is_res && !is_fc) || is_agents || has_any(&ctx.norm, TARGETS);
+    if !in_scope {
         return;
     }
-
-    const FORBIDDEN_COMMERCIAL_DEPS: &[&str] = &[
-        "apps/product/",
-        "engine-ports",
-        "shared-wiring",
-        "freshcredit-api",
-        "freshcredit-web",
-        "freshcredit-engine",
-        "freshcredit-adapters",
-        "freshcredit-mcp",
-        "freshcredit-scheduler",
-    ];
     for (idx, line) in ctx.raw.lines().enumerate() {
         let t = line.trim();
-        if t.starts_with('#') {
-            continue;
-        }
-        if FORBIDDEN_COMMERCIAL_DEPS
-            .iter()
-            .any(|dep| t.starts_with(dep) || t.contains(&format!("/{dep}")))
-        {
-            findings.push(make_finding(
+        let hit = !t.starts_with('#')
+            && FORBIDDEN_COMMERCIAL_DEPS
+                .iter()
+                .any(|d| t.starts_with(d) || t.contains(&format!("/{d}")));
+        if hit {
+            emit(
+                findings,
                 "CLEAN-SEP-9REPO-REVERSE-DAG-AND-GHOST-DIR-001",
                 Severity::Critical,
                 "Extracted foundation/simulator/agent Cargo.toml must never introduce a reverse dependency on commercial freshcredit product crates",
-                ctx.file.to_path_buf(),
+                ctx,
                 idx + 1,
-            ));
+            );
             return;
         }
     }
@@ -104,29 +123,33 @@ fn check_reverse_dag_rust_r122(
     is_agents: bool,
     findings: &mut Vec<Finding>,
 ) {
-    let is_foundation_or_sim_rs = (is_res && !is_fc)
-        || is_agents
-        || ctx.norm.starts_with("crates/sim-")
-        || ctx.norm.starts_with("crates/agent-")
-        || ctx.norm.starts_with("crates/blockchain-node")
-        || ctx.norm.starts_with("crates/libsql-")
-        || ctx.norm.starts_with("relocated/r122/");
-    if !is_foundation_or_sim_rs {
+    const PREFIXES: &[&str] = &[
+        "crates/sim-",
+        "crates/agent-",
+        "crates/blockchain-node",
+        "crates/libsql-",
+        "relocated/r122/",
+    ];
+    let in_scope =
+        (is_res && !is_fc) || is_agents || PREFIXES.iter().any(|p| ctx.norm.starts_with(p));
+    if !in_scope {
         return;
     }
-
-    if prod.contains("engine_ports::")
-        || prod.contains("shared_wiring::")
-        || prod.contains("apps::product::")
-        || prod.contains("\"apps/product/")
-    {
-        findings.push(make_finding(
+    const BANNED: &[&str] = &[
+        "engine_ports::",
+        "shared_wiring::",
+        "apps::product::",
+        "\"apps/product/",
+    ];
+    if has_any(prod, BANNED) {
+        emit(
+            findings,
             "CLEAN-SEP-9REPO-REVERSE-DAG-AND-GHOST-DIR-001",
             Severity::Critical,
             "Extracted foundation/simulator/agent Rust module must never import commercial apps/product, engine_ports, or shared_wiring",
-            ctx.file.to_path_buf(),
+            ctx,
             1,
-        ));
+        );
     }
 }
 
@@ -136,47 +159,64 @@ fn check_sw_and_logout_cache_isolation_r122(
     findings: &mut Vec<Finding>,
 ) {
     let is_sw = ctx.norm.ends_with("service-worker.js")
-        || (js.contains("AGENT_KNOWLEDGE_CACHE") && js.contains("addEventListener"));
+        || has_all(js, &["AGENT_KNOWLEDGE_CACHE", "addEventListener"]);
     if is_sw {
-        let has_unsafe_api_cache = if let Some(pos) = js.find("url.pathname.startsWith('/api/')") {
-            let tail = &js[pos..];
-            let block_end = tail.find("\n  }").unwrap_or(tail.len());
-            let block = &tail[..block_end];
-            block.contains("caches.open(CACHE_NAME)") || block.contains("cache.put(")
-        } else {
-            false
-        };
-        let has_guards = js.contains("isCacheablePublicApiResponse")
-            && js.contains("no-store")
-            && js.contains("private")
-            && js.contains("CLEAR_AUTH_CACHES");
-        if has_unsafe_api_cache || !has_guards {
-            findings.push(make_finding(
+        let unsafe_api = js
+            .find("url.pathname.startsWith('/api/')")
+            .is_some_and(|pos| {
+                let tail = &js[pos..];
+                let block = &tail[..tail.find("\n  }").unwrap_or(tail.len())];
+                has_any(block, &["caches.open(CACHE_NAME)", "cache.put("])
+            });
+        let guards_ok = has_all(
+            js,
+            &[
+                "isCacheablePublicApiResponse",
+                "no-store",
+                "private",
+                "CLEAR_AUTH_CACHES",
+            ],
+        );
+        if unsafe_api || !guards_ok {
+            emit(
+                findings,
                 "SW-NO-AUTHENTICATED-API-CACHE-AND-LOGOUT-PURGE-001",
                 Severity::Critical,
                 "Service Worker must never cache generic /api/* responses, must honor GET + no-store/private on /api/agent/knowledge, and must clear caches on CLEAR_AUTH_CACHES/activate",
-                ctx.file.to_path_buf(),
+                ctx,
                 1,
-            ));
+            );
             return;
         }
     }
 
-    let is_logout = ctx.norm.ends_with("logout.js")
-        || (js.contains("confirmLogout") && js.contains("'/auth/logout'"));
-    if is_logout
-        && (!js.contains("freshcredit_db_session")
-            || !js.contains("agent-knowledge-v1")
-            || !js.contains("CLEAR_AUTH_CACHES"))
-    {
-        findings.push(make_finding(
+    let is_logout =
+        ctx.norm.ends_with("logout.js") || has_all(js, &["confirmLogout", "'/auth/logout'"]);
+    let logout_ok = has_all(
+        js,
+        &[
+            "freshcredit_db_session",
+            "agent-knowledge-v1",
+            "CLEAR_AUTH_CACHES",
+        ],
+    );
+    if is_logout && !logout_ok {
+        emit(
+            findings,
             "SW-NO-AUTHENTICATED-API-CACHE-AND-LOGOUT-PURGE-001",
             Severity::Critical,
             "logout.js must purge sessionStorage freshcredit_db_session, agent-knowledge-v1 CacheStorage, and post CLEAR_AUTH_CACHES to Service Worker on sign-out",
-            ctx.file.to_path_buf(),
+            ctx,
             1,
-        ));
+        );
     }
+}
+
+fn missing_fn_guard(prod: &str, fn_name: &str, trigger: &str, guards: &[&str]) -> bool {
+    prod.contains(fn_name)
+        && extract_all_rust_fn_spans_with_1hop_helpers(prod, None, fn_name)
+            .into_iter()
+            .any(|body| body.contains(trigger) && !has_any(&body, guards))
 }
 
 fn check_gdpr_api_410_and_vault_writer_r122(
@@ -184,86 +224,86 @@ fn check_gdpr_api_410_and_vault_writer_r122(
     prod: &str,
     findings: &mut Vec<Finding>,
 ) {
+    const RULE: &str = "GDPR-API-SHRED-410-AND-VAULT-WRITER-GATE-001";
+    const SHRED_GUARDS: &[&str] = &["is_user_vault_shredded", "ensure_vault_not_shredded"];
     if prod.contains("is_web_vault_shredded")
-        && (prod.contains("handle_valid_claims_auth") || prod.contains("require_auth"))
+        && has_any(prod, &["handle_valid_claims_auth", "require_auth"])
     {
-        let has_410 = prod.contains("VAULT_SHREDDED")
-            && prod.contains("StatusCode::GONE")
-            && prod.contains("clear-site-data")
-            && prod.contains("StatusCode::SERVICE_UNAVAILABLE");
-        let blind_redirect = prod
+        let has_410 = has_all(
+            prod,
+            &[
+                "VAULT_SHREDDED",
+                "StatusCode::GONE",
+                "clear-site-data",
+                "StatusCode::SERVICE_UNAVAILABLE",
+            ],
+        );
+        let blind = prod
             .contains("if is_web_vault_shredded(&app_state, &claims.sub).await {\n        warn!")
             && !prod.contains("reject_shredded_or_unavailable_web_request");
-        if !has_410 || blind_redirect {
-            findings.push(make_finding(
-                "GDPR-API-SHRED-410-AND-VAULT-WRITER-GATE-001",
+        if !has_410 || blind {
+            emit(
+                findings,
+                RULE,
                 Severity::Critical,
                 "Web auth middleware must propagate HTTP 410 VAULT_SHREDDED + Clear-Site-Data for confirmed shredded /api/* requests while returning 503 without wiping on DB outages",
-                ctx.file.to_path_buf(),
+                ctx,
                 1,
-            ));
+            );
             return;
         }
     }
 
-    if prod.contains("fn write_normalized_health") {
-        for fn_body in
-            extract_all_rust_fn_spans_with_1hop_helpers(prod, None, "write_normalized_health")
-        {
-            if fn_body.contains("ensure_healthkit_tables")
-                && !fn_body.contains("is_user_vault_shredded")
-                && !fn_body.contains("ensure_vault_not_shredded")
-            {
-                findings.push(make_finding(
-                    "GDPR-API-SHRED-410-AND-VAULT-WRITER-GATE-001",
-                    Severity::Critical,
-                    "UserVaultWriter::write_normalized_health must fail closed on is_user_vault_shredded_cached / ensure_vault_not_shredded",
-                    ctx.file.to_path_buf(),
-                    1,
-                ));
-                return;
-            }
-        }
+    if missing_fn_guard(
+        prod,
+        "write_normalized_health",
+        "ensure_healthkit_tables",
+        SHRED_GUARDS,
+    ) {
+        emit(
+            findings,
+            RULE,
+            Severity::Critical,
+            "UserVaultWriter::write_normalized_health must fail closed on is_user_vault_shredded_cached / ensure_vault_not_shredded",
+            ctx,
+            1,
+        );
+        return;
     }
 
-    if prod.contains("fn record_health_approved_metadata") {
-        for fn_body in extract_all_rust_fn_spans_with_1hop_helpers(
-            prod,
-            None,
-            "record_health_approved_metadata",
-        ) {
-            if fn_body.contains("upsert_approved_data_row")
-                && !fn_body.contains("is_user_vault_shredded")
-                && !fn_body.contains("ensure_vault_not_shredded")
-            {
-                findings.push(make_finding(
-                    "GDPR-API-SHRED-410-AND-VAULT-WRITER-GATE-001",
-                    Severity::Critical,
-                    "record_health_approved_metadata must fail closed on is_user_vault_shredded_cached / ensure_vault_not_shredded before inserting approved_data rows",
-                    ctx.file.to_path_buf(),
-                    1,
-                ));
-                return;
-            }
-        }
+    if missing_fn_guard(
+        prod,
+        "record_health_approved_metadata",
+        "upsert_approved_data_row",
+        SHRED_GUARDS,
+    ) {
+        emit(
+            findings,
+            RULE,
+            Severity::Critical,
+            "record_health_approved_metadata must fail closed on is_user_vault_shredded_cached / ensure_vault_not_shredded before inserting approved_data rows",
+            ctx,
+            1,
+        );
+        return;
     }
 
-    if prod.contains("fn execute_api_gdpr_erasure") {
-        for fn_body in
-            extract_all_rust_fn_spans_with_1hop_helpers(prod, None, "execute_api_gdpr_erasure")
-        {
-            let compact: String = fn_body.chars().filter(|c| !c.is_whitespace()).collect();
-            if compact.contains("collect_erasure_share_dbs(&conn,user_id)") {
-                findings.push(make_finding(
-                    "GDPR-API-SHRED-410-AND-VAULT-WRITER-GATE-001",
-                    Severity::Critical,
-                    "execute_api_gdpr_erasure must collect share DBs across all resolved subject_ids aliases, not user_id alone",
-                    ctx.file.to_path_buf(),
-                    1,
-                ));
-                return;
-            }
-        }
+    let missing_alias = prod.contains("fn execute_api_gdpr_erasure")
+        && extract_all_rust_fn_spans_with_1hop_helpers(prod, None, "execute_api_gdpr_erasure")
+            .into_iter()
+            .any(|b| {
+                let compact: String = b.chars().filter(|c| !c.is_whitespace()).collect();
+                compact.contains("collect_erasure_share_dbs(&conn,user_id)")
+            });
+    if missing_alias {
+        emit(
+            findings,
+            RULE,
+            Severity::Critical,
+            "execute_api_gdpr_erasure must collect share DBs across all resolved subject_ids aliases, not user_id alone",
+            ctx,
+            1,
+        );
     }
 }
 
@@ -272,72 +312,74 @@ fn check_biostat_cv_meta_and_outliers_r122(
     prod: &str,
     findings: &mut Vec<Finding>,
 ) {
-    if prod.contains("StratifiedKFold") {
-        for fn_body in extract_all_rust_fn_spans_with_1hop_helpers(prod, None, "split") {
-            if fn_body.contains("class_indices") && fn_body.contains("stratify.iter()") {
-                findings.push(make_finding(
-                    "BIOSTAT-CV-STRATIFIED-BOUNDS-META-R2-AND-FINITE-OUTLIERS-001",
-                    Severity::High,
-                    "StratifiedKFold::split must iterate stratify[..n].iter() bounded by min(features, target, stratify)",
-                    ctx.file.to_path_buf(),
-                    1,
-                ));
-                return;
-            }
-        }
+    const RULE: &str = "BIOSTAT-CV-STRATIFIED-BOUNDS-META-R2-AND-FINITE-OUTLIERS-001";
+    let bad_strat = prod.contains("StratifiedKFold")
+        && extract_all_rust_fn_spans_with_1hop_helpers(prod, None, "split")
+            .into_iter()
+            .any(|b| has_all(&b, &["class_indices", "stratify.iter()"]));
+    if bad_strat {
+        emit(
+            findings,
+            RULE,
+            Severity::High,
+            "StratifiedKFold::split must iterate stratify[..n].iter() bounded by min(features, target, stratify)",
+            ctx,
+            1,
+        );
+        return;
     }
 
-    if prod.contains("GroupKFold") {
-        for fn_body in extract_all_rust_fn_spans_with_1hop_helpers(prod, None, "split") {
-            if fn_body.contains("group_to_fold")
-                && (fn_body.contains("i % effective_splits") || !fn_body.contains("fold_loads"))
-            {
-                findings.push(make_finding(
-                    "BIOSTAT-CV-STRATIFIED-BOUNDS-META-R2-AND-FINITE-OUTLIERS-001",
-                    Severity::High,
-                    "GroupKFold::split must balance fold sample counts greedily via fold_loads rather than round-robin i % effective_splits",
-                    ctx.file.to_path_buf(),
-                    1,
-                ));
-                return;
-            }
-        }
+    let bad_group = prod.contains("GroupKFold")
+        && extract_all_rust_fn_spans_with_1hop_helpers(prod, None, "split")
+            .into_iter()
+            .any(|b| {
+                b.contains("group_to_fold")
+                    && (b.contains("i % effective_splits") || !b.contains("fold_loads"))
+            });
+    if bad_group {
+        emit(
+            findings,
+            RULE,
+            Severity::High,
+            "GroupKFold::split must balance fold sample counts greedily via fold_loads rather than round-robin i % effective_splits",
+            ctx,
+            1,
+        );
+        return;
     }
 
-    if prod.contains("fn calculate_model_fit") {
-        for fn_body in
-            extract_all_rust_fn_spans_with_1hop_helpers(prod, None, "calculate_model_fit")
-        {
-            if fn_body.contains("ModelFitStats") && fn_body.contains("Some(1.0)") {
-                findings.push(make_finding(
-                    "BIOSTAT-CV-STRATIFIED-BOUNDS-META-R2-AND-FINITE-OUTLIERS-001",
-                    Severity::High,
-                    "Intercept-only calculate_model_fit must return r_squared: None instead of spurious Some(1.0) when tau_squared == 0",
-                    ctx.file.to_path_buf(),
-                    1,
-                ));
-                return;
-            }
-        }
+    let bad_fit = prod.contains("fn calculate_model_fit")
+        && extract_all_rust_fn_spans_with_1hop_helpers(prod, None, "calculate_model_fit")
+            .into_iter()
+            .any(|b| has_all(&b, &["ModelFitStats", "Some(1.0)"]));
+    if bad_fit {
+        emit(
+            findings,
+            RULE,
+            Severity::High,
+            "Intercept-only calculate_model_fit must return r_squared: None instead of spurious Some(1.0) when tau_squared == 0",
+            ctx,
+            1,
+        );
+        return;
     }
 
-    if prod.contains("pub fn detect_outliers(") {
-        for fn_body in extract_all_rust_fn_spans_with_1hop_helpers(prod, None, "detect_outliers") {
-            if fn_body.contains("quantile_type7_f32")
-                && (!fn_body.contains("is_finite()")
-                    || !fn_body.contains("total_cmp")
-                    || fn_body.contains("partial_cmp"))
-            {
-                findings.push(make_finding(
-                    "BIOSTAT-CV-STRATIFIED-BOUNDS-META-R2-AND-FINITE-OUTLIERS-001",
-                    Severity::High,
-                    "sim_core::stats::detect_outliers must filter non-finite values, sort with f32::total_cmp, and preserve original indices",
-                    ctx.file.to_path_buf(),
-                    1,
-                ));
-                return;
-            }
-        }
+    let bad_out = prod.contains("pub fn detect_outliers(")
+        && extract_all_rust_fn_spans_with_1hop_helpers(prod, None, "detect_outliers")
+            .into_iter()
+            .any(|b| {
+                b.contains("quantile_type7_f32")
+                    && (!has_all(&b, &["is_finite()", "total_cmp"]) || b.contains("partial_cmp"))
+            });
+    if bad_out {
+        emit(
+            findings,
+            RULE,
+            Severity::High,
+            "sim_core::stats::detect_outliers must filter non-finite values, sort with f32::total_cmp, and preserve original indices",
+            ctx,
+            1,
+        );
     }
 }
 
