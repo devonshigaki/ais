@@ -284,7 +284,7 @@ fn check_rust_r54(
         || norm.starts_with("relocated/")
     {
         for fn_body in extract_all_rust_fn_spans(prod, None, "append_log") {
-            if !fn_body.contains("0o600") {
+            if !fn_body.contains("0o600") && !fn_body.contains("open_append_0600_nofollow") {
                 findings.push(make_finding(
                     "SRV-HOST-CONFIG-FULL-PARITY-AND-LOGROTATE-001",
                     Severity::Medium,

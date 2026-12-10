@@ -309,6 +309,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext_v6::check_dtc_193_v123_ai_slot_opendkim_github_ssot_edge_replay_and_sablier(),
         probes_core_ext_v6::check_dtc_194_v124_crm_stage_a_external_lock_daily7_and_freshprotocol(),
         probes_core_ext_v6::check_dtc_195_v125_fc_bola_shred_storage_biostat_and_sync(),
+        probes_core_ext_v6::check_dtc_196_v126_didkey_hrana_crm_tier_csp_eve_and_postfix(),
     ] {
         report.record(dtc);
     }
@@ -391,6 +392,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_sovereign_srv::check_dtc_srv_074(),
             pallet_sovereign_srv::check_dtc_srv_075(),
             pallet_sovereign_srv::check_dtc_srv_076(),
+            pallet_sovereign_srv::check_dtc_srv_077(),
         ] {
             report.record(dtc);
         }

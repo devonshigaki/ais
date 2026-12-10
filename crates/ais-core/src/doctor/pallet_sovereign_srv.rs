@@ -3575,3 +3575,51 @@ pub(super) fn check_dtc_srv_076() -> DiagnosticTroubleCode {
         "One or more Wave-37 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_077() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let k8s_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/06-blockchain.yaml"),
+        "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: substrate-node-eve\nspec:\n  template:\n    spec:\n      containers:\n        - name: substrate-node\n          image: gcr.io/x/node@sha256:1\n          command: [\"/usr/local/bin/freshcredit-node\"]\n          args:\n            - \"--db-cache=128\"\n",
+        &srv_pallets,
+    );
+    let do_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/cloudflare/failover-worker.js"),
+        "class C { async handleWatchdogTick(req, now) { await this.maybeVerifyCloudUnwrap(now); } }\n",
+        &srv_pallets,
+    );
+    let smart_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/disk_healer.rs"),
+        "pub fn run_smart_baseline_attest(_args: &[String]) -> bool { true }\n",
+        &srv_pallets,
+    );
+    let fs_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/flipper.rs"),
+        "pub fn append_log(p: &str) { let _ = OpenOptions::new().create(true).append(true).open(p); }\n",
+        &srv_pallets,
+    );
+    let pass = k8s_bad
+        .iter()
+        .any(|f| f.rule_code == "K8S-SUBSTRATE-BOUNDED-TRIE-WASM-AND-ARENA-001")
+        && do_bad
+            .iter()
+            .any(|f| f.rule_code == "EDGE-DO-WATCHDOG-DLQ-RETENTION-NO-ALARM-STARVATION-001")
+        && smart_bad
+            .iter()
+            .any(|f| f.rule_code == "DISK-SMART-ATTEST-FAILCLOSED-SCRUB-AND-MONOTONIC-001")
+        && fs_bad
+            .iter()
+            .any(|f| f.rule_code == "FS-NOFOLLOW-APPEND-DB-AND-RECREATE-0600-SSOT-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-077",
+        "[sovereign-srv] Wave-38 Substrate Bounded Cache, DO Watchdog Retention, Fail-Closed SMART Attest & Recreate-0600 SSOT Watchman",
+        "Asserts K8S-SUBSTRATE-BOUNDED-TRIE-WASM-AND-ARENA-001, EDGE-DO-WATCHDOG-DLQ-RETENTION-NO-ALARM-STARVATION-001, DISK-SMART-ATTEST-FAILCLOSED-SCRUB-AND-MONOTONIC-001 & FS-NOFOLLOW-APPEND-DB-AND-RECREATE-0600-SSOT-001",
+        pass,
+        "All Wave-38 SovereignSrv substrate-cache/do-retention/smart-attest/recreate-0600 watchmen verified",
+        "One or more Wave-38 SovereignSrv watchmen blind",
+    )
+}

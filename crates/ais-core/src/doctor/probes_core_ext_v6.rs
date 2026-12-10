@@ -2800,3 +2800,73 @@ pub(super) fn check_dtc_195_v125_fc_bola_shred_storage_biostat_and_sync() -> Dia
         "One or more AIS v12.5 watchmen failed",
     )
 }
+
+pub(super) fn check_dtc_196_v126_didkey_hrana_crm_tier_csp_eve_and_postfix() -> DiagnosticTroubleCode
+{
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    let core_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let probes = [
+        probe_catches(
+            "relocated/r126/fp.rs",
+            "#[derive(Debug, Clone)]\npub struct ZaplitDidAuthority { pub root_secret: [u8; 32] }\nimpl ZaplitDidAuthority { fn derive_public_multicodec(&self, s: &str) -> [u8; 34] { [0xed; 34] } }\n",
+            &core_pallets,
+            "CRYPTO-DIDKEY-CURVE-AND-ASYMMETRIC-VERIFY-001",
+        ),
+        probe_catches(
+            "relocated/r126/fp.rs",
+            "impl UserDbAdapter for ZaplitUserDbAdapter { async fn open(&self, u: &str) -> Result<Box<dyn SqlDatabase>, AdapterError> { todo!() } }\n",
+            &core_pallets,
+            "SQLD-HRANA-NAMESPACE-PROVISION-AND-PIPELINE-001",
+        ),
+        probe_catches(
+            "relocated/r126/crm.rs",
+            "async fn audit_company_backlog_record() { let p = json!({\"companyTier\": \"DISQUALIFIED\"}); let _ = store.upsert(\"AUDITED\"); }\n",
+            &core_pallets,
+            "CRM-TIER-SELECT-AND-2XX-TOMBSTONE-GUARD-001",
+        ),
+        probe_catches(
+            "relocated/r126/cell.rs",
+            "pub fn load_daily_hitl_counts(&self, utc_day: u64) -> u64 { let day_start = utc_day * 86_400; day_start }\n",
+            &core_pallets,
+            "REPORT-ROLLUP-TRAILING-24H-NO-MIDNIGHT-ZERO-001",
+        ),
+        probe_catches(
+            "relocated/r126/ui.rs",
+            "fn security_html_headers() -> &'static str { \"script-src 'self' 'unsafe-inline'\" }\n",
+            &core_pallets,
+            "UI-STRICT-CSP-NO-UNSAFE-INLINE-001",
+        ),
+        probe_catches(
+            "relocated/r126/blockchain.yaml",
+            "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: substrate-node-eve\nspec:\n  template:\n    spec:\n      containers:\n        - name: substrate-node\n          args:\n            - \"--eve\"\n",
+            &srv_pallets,
+            "K8S-SUBSTRATE-OBSERVER-NO-VALIDATOR-ALIAS-001",
+        ),
+        probe_catches(
+            "relocated/r126/user-patches.sh",
+            "postconf -e \"header_checks = pcre:/etc/postfix/sender_header_filter.pcre\"\n",
+            &srv_pallets,
+            "MAIL-POSTFIX-SMTP-HEADER-CHECKS-NO-CLOBBER-001",
+        ),
+        [
+            "CRYPTO-DIDKEY-CURVE-AND-ASYMMETRIC-VERIFY-001",
+            "SQLD-HRANA-NAMESPACE-PROVISION-AND-PIPELINE-001",
+            "CRM-TIER-SELECT-AND-2XX-TOMBSTONE-GUARD-001",
+            "REPORT-ROLLUP-TRAILING-24H-NO-MIDNIGHT-ZERO-001",
+            "UI-STRICT-CSP-NO-UNSAFE-INLINE-001",
+            "K8S-SUBSTRATE-OBSERVER-NO-VALIDATOR-ALIAS-001",
+            "MAIL-POSTFIX-SMTP-HEADER-CHECKS-NO-CLOBBER-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-196",
+        "AIS v12.6 Ed25519 did:key, sqld Hrana Namespaces, SELECT CRM Tiers + 2xx Tombstones, Trailing-24h Rollups, Strict CSP, Substrate Observer & Postfix smtp_header_checks Watchman",
+        "Asserts Round-126 Ed25519 curve points + asymmetric verify, sqld /v1/namespaces/{ns}/v2/pipeline, SELECT companyTier/personTier + 2xx-gated tombstones, trailing-24h rollups, strict no-unsafe-inline CSP, substrate-node-eve observer flags, and smtp_header_checks isolation",
+        probes.into_iter().all(std::convert::identity),
+        "AIS v12.6 didkey/hrana/crm-tier/24h-rollup/strict-csp/eve-observer/postfix watchmen verified",
+        "One or more AIS v12.6 watchmen failed",
+    )
+}

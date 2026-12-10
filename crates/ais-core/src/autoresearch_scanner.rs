@@ -5979,6 +5979,116 @@ fn collect_ent_probes_batch_6(
             ),
             "FOUNDATION-SYNC-PARITY-NO-SKIP-001",
         ),
+        (
+            "EVADE-W38-SUBSTRATE-UNBOUNDED-CACHE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/k8s/06-blockchain.yaml"),
+                "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: substrate-node-eve\nspec:\n  template:\n    spec:\n      containers:\n        - name: substrate-node\n          image: gcr.io/x/node@sha256:1\n          command: [\"/usr/local/bin/freshcredit-node\"]\n          args:\n            - \"--db-cache=128\"\n",
+                srv_pallets,
+            ),
+            "K8S-SUBSTRATE-BOUNDED-TRIE-WASM-AND-ARENA-001",
+        ),
+        (
+            "EVADE-W38-DO-WATCHDOG-NO-RETENTION",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/cloudflare/failover-worker.js"),
+                "class C { async handleWatchdogTick(req, now) { await this.maybeVerifyCloudUnwrap(now); } }\n",
+                srv_pallets,
+            ),
+            "EDGE-DO-WATCHDOG-DLQ-RETENTION-NO-ALARM-STARVATION-001",
+        ),
+        (
+            "EVADE-W38-SMART-ATTEST-FAILOPEN",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/disk_healer.rs"),
+                "pub fn run_smart_baseline_attest(_args: &[String]) -> bool { true }\n",
+                srv_pallets,
+            ),
+            "DISK-SMART-ATTEST-FAILCLOSED-SCRUB-AND-MONOTONIC-001",
+        ),
+        (
+            "EVADE-W38-FS-NOFOLLOW-OR-RECREATE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/flipper.rs"),
+                "pub fn append_log(p: &str) { let _ = OpenOptions::new().create(true).append(true).open(p); }\n",
+                srv_pallets,
+            ),
+            "FS-NOFOLLOW-APPEND-DB-AND-RECREATE-0600-SSOT-001",
+        ),
+        (
+            "EVADE-R126-DIDKEY-RAW-HASH",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r126/fp_bridge.rs"),
+                "#[derive(Debug, Clone)]\npub struct ZaplitDidAuthority { pub root_secret: [u8; 32] }\nimpl ZaplitDidAuthority { fn derive_public_multicodec(&self, s: &str) -> [u8; 34] { [0xed; 34] } }\n",
+                core_pallets,
+            ),
+            "CRYPTO-DIDKEY-CURVE-AND-ASYMMETRIC-VERIFY-001",
+        ),
+        (
+            "EVADE-R126-SQLD-HRANA-MISSING",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r126/fp_bridge.rs"),
+                "impl UserDbAdapter for ZaplitUserDbAdapter { async fn open(&self, u: &str) -> Result<Box<dyn SqlDatabase>, AdapterError> { todo!() } }\n",
+                core_pallets,
+            ),
+            "SQLD-HRANA-NAMESPACE-PROVISION-AND-PIPELINE-001",
+        ),
+        (
+            "EVADE-R126-CRM-TIER-STRING-OR-BLIND-TOMBSTONE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r126/crm_hygiene.rs"),
+                "async fn audit_company_backlog_record() { let p = json!({\"companyTier\": \"DISQUALIFIED\"}); let _ = store.upsert(\"AUDITED\"); }\n",
+                core_pallets,
+            ),
+            "CRM-TIER-SELECT-AND-2XX-TOMBSTONE-GUARD-001",
+        ),
+        (
+            "EVADE-R126-REPORT-MIDNIGHT-ZERO",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r126/cell_store.rs"),
+                "pub fn load_daily_hitl_counts(&self, utc_day: u64) -> u64 { let day_start = utc_day * 86_400; day_start }\n",
+                core_pallets,
+            ),
+            "REPORT-ROLLUP-TRAILING-24H-NO-MIDNIGHT-ZERO-001",
+        ),
+        (
+            "EVADE-R126-UI-UNSAFE-INLINE-CSP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r126/zaplit_ui.rs"),
+                "fn security_html_headers() -> &'static str { \"script-src 'self' 'unsafe-inline'\" }\n",
+                core_pallets,
+            ),
+            "UI-STRICT-CSP-NO-UNSAFE-INLINE-001",
+        ),
+        (
+            "EVADE-R126-SUBSTRATE-EVE-ALIAS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r126/blockchain.yaml"),
+                "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: substrate-node-eve\nspec:\n  template:\n    spec:\n      containers:\n        - name: substrate-node\n          args:\n            - \"--eve\"\n",
+                srv_pallets,
+            ),
+            "K8S-SUBSTRATE-OBSERVER-NO-VALIDATOR-ALIAS-001",
+        ),
+        (
+            "EVADE-R126-MAIL-HEADER-CHECKS-CLOBBER",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r126/user-patches.sh"),
+                "postconf -e \"header_checks = pcre:/etc/postfix/sender_header_filter.pcre\"\n",
+                srv_pallets,
+            ),
+            "MAIL-POSTFIX-SMTP-HEADER-CHECKS-NO-CLOBBER-001",
+        ),
     ]);
 }
 
@@ -12882,6 +12992,96 @@ mod tests {
             assert!(
                 hits.iter().any(|f| f.rule_code == expected_rule),
                 "Live shigaki-srv w37 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_shigaki_srv_subtractive_autoresearch_power_w38() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        if !srv_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let live_cases = [
+            (
+                "infra/k8s/06-blockchain.yaml",
+                "--trie-cache-size=67108864",
+                "--disabled-trie-cache-flag",
+                "K8S-SUBSTRATE-BOUNDED-TRIE-WASM-AND-ARENA-001",
+            ),
+            (
+                "infra/cloudflare/failover-worker.js",
+                "    this.pruneRetentionTables(now);\n    const updatedRow =",
+                "    const updatedRow =",
+                "EDGE-DO-WATCHDOG-DLQ-RETENTION-NO-ALARM-STARVATION-001",
+            ),
+            (
+                "crates/shigaki-srv/src/dr/verify.rs",
+                "let ok = errors == 0 && verified_files >= 1;",
+                "let ok = errors == 0;",
+                "DISK-SMART-ATTEST-FAILCLOSED-SCRUB-AND-MONOTONIC-001",
+            ),
+            (
+                "crates/shigaki-srv/src/disk_healer.rs",
+                "crate::dr::verify::run_archive_scrub_checked()",
+                "Ok::<usize, String>(1)",
+                "DISK-SMART-ATTEST-FAILCLOSED-SCRUB-AND-MONOTONIC-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ai_gsd.rs",
+                "crate::ops::open_lock_0600_nofollow(Path::new(DB_PATH))",
+                "fs::OpenOptions::new().create(true).write(true).open(DB_PATH)",
+                "FS-NOFOLLOW-APPEND-DB-AND-RECREATE-0600-SSOT-001",
+            ),
+            (
+                "crates/shigaki-srv/src/flipper.rs",
+                "crate::ops::open_append_0600_nofollow(Path::new(path))",
+                "OpenOptions::new().create(true).append(true).open(path)",
+                "FS-NOFOLLOW-APPEND-DB-AND-RECREATE-0600-SSOT-001",
+            ),
+            (
+                "crates/shigaki-srv/src/timers/wal_stream.rs",
+                "crate::ops::recreate_new_0600(dst)",
+                "OpenOptions::new().write(true).create_new(true).open(dst)",
+                "FS-NOFOLLOW-APPEND-DB-AND-RECREATE-0600-SSOT-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(srv_root.join(rel)).expect("read live shigaki-srv file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &live_src,
+                &srv_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            assert_ne!(
+                sabotaged, live_src,
+                "Live shigaki-srv w38 subtractive needle failed to match {rel}"
+            );
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &sabotaged,
+                &srv_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live shigaki-srv w38 subtractive mutation missed {expected_rule} on {rel}"
             );
         }
     }

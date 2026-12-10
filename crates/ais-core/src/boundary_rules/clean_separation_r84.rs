@@ -27,7 +27,9 @@ fn check_edge_worker_r84(ctx: &RoundScanCtx<'_>, js_clean: &str, findings: &mut 
         }
     }
     for body in extract_all_js_fn_spans(js_clean, "alarm") {
-        if !body.contains("DELETE FROM buffered_webhooks WHERE attempts >=") {
+        if !body.contains("DELETE FROM buffered_webhooks WHERE attempts >=")
+            && !body.contains("pruneRetentionTables(")
+        {
             findings.push(make_finding(
                 "EDGE-DO-WEBHOOK-INPUT-ATOB-AND-DLQ-PRUNE-001",
                 Severity::High,
