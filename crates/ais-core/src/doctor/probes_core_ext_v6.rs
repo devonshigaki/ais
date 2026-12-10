@@ -2350,3 +2350,142 @@ pub fn check_dtc_188_v118_brevo_wire_optout_reply_halt_fellegi_and_rfc8058_inten
         "One or more AIS v11.8 watchmen failed",
     )
 }
+
+pub fn check_dtc_189_v119_phantom_subdomains_edge_loop_besag_social_and_meetings(
+) -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let probes = [
+        probe_catches(
+            "zaplit-com/cloudbuild.yaml",
+            "SOVEREIGN_AGENT_FEED_URL=https://agents.zaplit.com\n",
+            &srv_pallets,
+            "CLEAN-SEP-NO-PHANTOM-AGENT-SUBDOMAINS-001",
+        ),
+        probe_catches(
+            "infra/cloudflare/failover-worker.js",
+            "async function handleIndependentEntityFetch(request, url, host) { if (!isAgentWebhook && STATELESS_GCP_FALLBACK[host]) { return proxyToFallback(); } }\n",
+            &srv_pallets,
+            "EDGE-AGENT-PUBLIC-PATHS-NO-STATELESS-LOOP-001",
+        ),
+        probe_catches(
+            "crates/agent-service/src/unseen119_twilio.rs",
+            "async fn webhook_twilio_sms() { let full_url = \"https://webhooks.freshcredit.com\"; let _ = check_twilio_webhook_sig(auth_token, &full_url, &form, sig); }\n",
+            &ag_pallets,
+            "TWILIO-WEBHOOK-HOST-AWARE-HMAC-001",
+        ),
+        probe_catches(
+            "crates/agent-roles/src/unseen119_crm.rs",
+            "async fn sync_twenty_people_cursor() { let _ = mcp.call_tool(r, \"crm.people_cursor\", &j).await; }\n",
+            &ag_pallets,
+            "NURTURE-STAGE24-SUPPRESSION-AND-TWENTY-OPTOUT-SYNC-001",
+        ),
+        probe_catches(
+            "crates/agent-core/src/unseen119_cell.rs",
+            "pub fn cancel_scheduled_meeting(&self, booking_uid: &str) { let _ = conn.execute(\"UPDATE scheduled_meetings SET status=?2 WHERE booking_uid=?1\", p); }\n",
+            &ag_pallets,
+            "CELL-STORE-MEETING-ENTITY-GUARD-001",
+        ),
+        probe_catches(
+            "crates/agent-service/src/unseen119_sweeps.rs",
+            "pub fn compute_by_fdr_summary(store: &OutboxStore) -> (usize, usize) { let eligible_p_vals = phipson_smyth_platform_pvals(&d, e, 0.05); (by_hits, snips.len()) }\n",
+            &ag_pallets,
+            "BANDIT-SEQ-PERM-SUPERUNIFORM-AND-FDR-COUNT-001",
+        ),
+        probe_catches(
+            "crates/agent-roles/src/unseen119_social.rs",
+            "async fn publish_bluesky() { let _ = client.post(\"createRecord\"); }\n",
+            &ag_pallets,
+            "SOCIAL-PUBLISH-URL-SAFE-CLIP-AND-IG-READY-001",
+        ),
+        probe_catches(
+            "crates/agent-service/src/unseen119_repos.rs",
+            "pub async fn sweep_platform_health() { let _ = std::env::var(\"GITHUB_AUDIT_REPOS\").unwrap_or_else(|_| vec![\"FreshCredit/simulator\".to_string()]); }\n",
+            &ag_pallets,
+            "CLEAN-SEP-SWEEPS-KEYRING-AND-ACTIVE-REPOS-001",
+        ),
+        [
+            "CLEAN-SEP-NO-PHANTOM-AGENT-SUBDOMAINS-001",
+            "EDGE-AGENT-PUBLIC-PATHS-NO-STATELESS-LOOP-001",
+            "TWILIO-WEBHOOK-HOST-AWARE-HMAC-001",
+            "NURTURE-STAGE24-SUPPRESSION-AND-TWENTY-OPTOUT-SYNC-001",
+            "CELL-STORE-MEETING-ENTITY-GUARD-001",
+            "BANDIT-SEQ-PERM-SUPERUNIFORM-AND-FDR-COUNT-001",
+            "SOCIAL-PUBLISH-URL-SAFE-CLIP-AND-IG-READY-001",
+            "CLEAN-SEP-SWEEPS-KEYRING-AND-ACTIVE-REPOS-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    let pass = probes.into_iter().all(std::convert::identity);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-189",
+        "AIS v11.9 Phantom Subdomains, Edge Public No-Loop, Twilio Host-Aware HMAC, Stage 2-4 Opt-Out Sync, Meeting Entity Guard, Besag-Clifford FDR, Social Wire Limits & Active Sweeps Watchman",
+        "Asserts all 8 Round-119 cross-repo, edge failover, statistical Besag-Clifford, wire-protocol, and tenant-isolation rules",
+        pass,
+        "AIS v11.9 phantom-subdomain/edge-loop/Twilio-HMAC/optout-sync/meeting-guard/Besag-Clifford/social-wire/active-sweeps watchmen verified",
+        "One or more AIS v11.9 watchmen failed",
+    )
+}
+
+pub fn check_dtc_190_v120_vault_backup_satellite_auth_ab_holm_and_cv_metrics(
+) -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+    let probes = [
+        probe_catches(
+            "relocated/r120/js/vault-backup.js",
+            "var MAGIC = 'FCVB1'; async function sealVaultBackupPayload() { return crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plaintext); }\n",
+            &fc_pallets,
+            "CLIENT-VAULT-BACKUP-AAD-AND-ALLOWLIST-001",
+        ),
+        probe_catches(
+            "apps/service/vote/src/unseen120_auth.rs",
+            "fn verify_secret_header(s: &str, p: &str) -> bool { let sb = s.as_bytes(); let pb = p.as_bytes(); for i in 0..sb.len().min(pb.len()) {} true }\n",
+            &fc_pallets,
+            "SATELLITE-AUTH-CT-DIGEST-AND-RFC8725-001",
+        ),
+        probe_catches(
+            "apps/product/blockchain/src/unseen120_helpers.rs",
+            "pub fn validate_jwt(token: &str) -> bool { let validation = Validation::new(Algorithm::HS256); let _ = BLOCKCHAIN_JWT_ISSUER; true }\n",
+            &fc_pallets,
+            "SATELLITE-AUTH-CT-DIGEST-AND-RFC8725-001",
+        ),
+        probe_catches(
+            "apps/product/engine/src/usecases/unseen120_ab.rs",
+            "pub fn evaluate_ab_test_summary(results: &[OfferAbTestResult]) { let active_arms = active_treatment_arms(results, None); let _ = holm_adjust_p_values(&[]); }\n",
+            &fc_pallets,
+            "BIOSTAT-AB-MULTIARM-HOLM-AND-CV-METRICS-001",
+        ),
+        probe_catches(
+            "crates/sim-service/src/validation/cross_validation/unseen120_metrics.rs",
+            "impl RegressionMetrics { pub fn explained_variance(p: &Predictions) -> f64 { let var_res = 2.0; let var_tot = 1.0; (1.0 - (var_res / var_tot)).clamp(0.0, 1.0) } }\n",
+            &res_pallets,
+            "BIOSTAT-AB-MULTIARM-HOLM-AND-CV-METRICS-001",
+        ),
+        probe_catches(
+            "crates/sim-service/src/validation/cross_validation/unseen120_roc.rs",
+            "impl ClassificationMetrics { pub fn roc_auc(predictions: &Predictions) -> f64 { let label = predictions.true_values[i] >= 0.5; scores.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap()); 0.5 } }\n",
+            &res_pallets,
+            "BIOSTAT-AB-MULTIARM-HOLM-AND-CV-METRICS-001",
+        ),
+        [
+            "CLIENT-VAULT-BACKUP-AAD-AND-ALLOWLIST-001",
+            "SATELLITE-AUTH-CT-DIGEST-AND-RFC8725-001",
+            "BIOSTAT-AB-MULTIARM-HOLM-AND-CV-METRICS-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    let pass = probes.into_iter().all(std::convert::identity);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-190",
+        "AIS v12.0 Client Vault Backup AAD/Allowlist, Satellite Auth CT-Digest/RFC8725 & AB Multi-Arm Holm/CV Metrics Watchman",
+        "Asserts Round-120 client vault backup AES-GCM AAD + table allowlist + key zeroization, satellite/blockchain SHA-256 CT auth + RFC 8725 nbf/iat, and multi-arm sequential AB Holm FWER + CV roc_auc/explained_variance accuracy",
+        pass,
+        "AIS v12.0 vault-backup-AAD/satellite-auth/AB-Holm/CV-metrics watchmen verified",
+        "One or more AIS v12.0 watchmen failed",
+    )
+}

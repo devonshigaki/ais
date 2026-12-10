@@ -6,10 +6,39 @@ const EXTRACTED_FRESHPROTOCOL_CRATES: &[&str] = &[
     "freshcredit-libsql-local",
     "freshcredit-libsql-cloud",
     "freshcredit-libsql-common",
+    "freshcredit-libsql-schema-validator",
     "freshcredit-consistency",
+    "freshcredit-db-migrations",
+    "fresh-protocol-spec",
+    "freshcredit-nomt-core",
     "freshcredit-security",
+    "fc-security",
     "freshcredit-timing",
+    "freshcredit-core-timing",
+    "freshcredit-types",
     "freshcredit-core-types",
+    "freshcredit-auth",
+    "freshcredit-middleware-session",
+    "freshcredit-middleware-consent",
+    "freshcredit-middleware-rate-limit",
+    "freshcredit-middleware-idempotency",
+    "blockchain-client",
+    "nomt-client",
+    "nomt-server",
+    "nomt-sidecar",
+    "nomt-wasm",
+];
+
+const EXTRACTED_AGENTS_CRATES: &[&str] = &[
+    "agent-core",
+    "agent-harness",
+    "agent-loop",
+    "agent-mcp",
+    "agent-media",
+    "agent-roles",
+    "sovereign-agent-service",
+    "eventmanager-agent",
+    "socialmedia-agent",
 ];
 
 pub(super) fn check_round117_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
@@ -56,8 +85,11 @@ fn check_no_extracted_crate_reduplication_r117(
     ctx: &RoundScanCtx<'_>,
     findings: &mut Vec<Finding>,
 ) {
+    let all_extracted = EXTRACTED_FRESHPROTOCOL_CRATES
+        .iter()
+        .chain(EXTRACTED_AGENTS_CRATES.iter());
     if !ctx.norm.contains("crates/ais-core/") {
-        for crate_name in EXTRACTED_FRESHPROTOCOL_CRATES {
+        for crate_name in all_extracted.clone() {
             let decl_dq = format!("name = \"{crate_name}\"");
             let decl_sq = format!("name = '{crate_name}'");
             if ctx.raw.contains(&decl_dq) || ctx.raw.contains(&decl_sq) {
@@ -65,7 +97,7 @@ fn check_no_extracted_crate_reduplication_r117(
                     "CLEAN-SEP-NO-EXTRACTED-CRATE-REDUPLICATION-001",
                     Severity::High,
                     format!(
-                        "Extracted freshprotocol crate '{crate_name}' must not be re-declared locally inside commercial crates/"
+                        "Extracted foundation crate '{crate_name}' must not be re-declared locally inside commercial crates/"
                     ),
                     ctx.file.to_path_buf(),
                     1,
@@ -80,7 +112,7 @@ fn check_no_extracted_crate_reduplication_r117(
         if trimmed.starts_with('#') || !trimmed.contains("path") {
             continue;
         }
-        for crate_name in EXTRACTED_FRESHPROTOCOL_CRATES {
+        for crate_name in all_extracted.clone() {
             if trimmed.starts_with(crate_name)
                 && (trimmed.contains("path =") || trimmed.contains("path="))
             {
@@ -88,7 +120,7 @@ fn check_no_extracted_crate_reduplication_r117(
                     "CLEAN-SEP-NO-EXTRACTED-CRATE-REDUPLICATION-001",
                     Severity::High,
                     format!(
-                        "Commercial manifest must consume extracted freshprotocol crate '{crate_name}' via workspace/git rather than local path override"
+                        "Commercial manifest must consume extracted foundation crate '{crate_name}' via workspace/git rather than local path override"
                     ),
                     ctx.file.to_path_buf(),
                     1,

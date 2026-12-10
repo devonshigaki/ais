@@ -87,7 +87,8 @@ fn check_rust_r56(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Findin
         for fn_body in extract_all_rust_fn_spans(prod, None, "phipson_smyth_platform_pvals") {
             if fn_body.contains("const PERMS: usize = 1999;")
                 || fn_body.contains("_ => 0usize")
-                || !fn_body.contains("REFINEMENT_GATE")
+                || (!fn_body.contains("REFINEMENT_GATE")
+                    && !fn_body.contains("BESAG_CLIFFORD_EXCESS_H"))
             {
                 findings.push(make_finding(
                     "STAT-BY-FDR-ADAPTIVE-PERM-AND-STRICT-FMT-001",

@@ -38,6 +38,10 @@ mod clean_separation_r116;
 mod clean_separation_r117;
 #[path = "clean_separation_r118.rs"]
 mod clean_separation_r118;
+#[path = "clean_separation_r119.rs"]
+mod clean_separation_r119;
+#[path = "clean_separation_r120.rs"]
+mod clean_separation_r120;
 #[path = "clean_separation_r13.rs"]
 mod clean_separation_r13;
 #[path = "clean_separation_r14.rs"]
@@ -530,6 +534,8 @@ pub(super) fn check_all(
         clean_separation_r116::check_round116_rules(&ctx, findings);
         clean_separation_r117::check_round117_rules(&ctx, findings);
         clean_separation_r118::check_round118_rules(&ctx, findings);
+        clean_separation_r119::check_round119_rules(&ctx, findings);
+        clean_separation_r120::check_round120_rules(&ctx, findings);
         clean_separation_srv_w18::check_srv_w18_rules(&ctx, findings);
         clean_separation_srv_w19::check_srv_w19_rules(&ctx, findings);
         clean_separation_srv_w20::check_srv_w20_rules(&ctx, findings);

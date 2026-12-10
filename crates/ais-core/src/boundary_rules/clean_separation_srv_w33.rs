@@ -350,12 +350,16 @@ mod tests {
     fn w33_rules_detect_universal_subproc_fs_secret_json_prom_parity_and_steward_regressions() {
         let pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
 
-        let subproc_bad = crate::boundary_rules::scan_file_boundaries(
-            Path::new("."),
+        let subproc_src = "pub fn run_ups_notify() { let _ = Command::new(\"sync\").status(); }\n";
+        let ctx = RoundScanCtx::new(
             Path::new("crates/shigaki-srv/src/ops/host_ops.rs"),
-            "pub fn run_ups_notify() { let _ = Command::new(\"sync\").status(); }\n",
+            "crates/shigaki-srv/src/ops/host_ops.rs",
+            subproc_src,
             &pallets,
-        );
+        )
+        .unwrap();
+        let mut subproc_bad = Vec::new();
+        check_srv_w33_rules(&ctx, &mut subproc_bad);
         assert!(subproc_bad
             .iter()
             .any(|f| f.rule_code == "SUBPROC-UNIVERSAL-CRATES-BOUNDED-001"));

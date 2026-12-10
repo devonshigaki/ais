@@ -295,12 +295,16 @@ mod tests {
     fn w32_rules_detect_http_server_zeroize_noswap_async_subproc_and_prom_ups() {
         let pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
 
-        let share_bad = crate::boundary_rules::scan_file_boundaries(
-            Path::new("."),
+        let share_src = "async fn route_post() { if path == \"/unwrap-unseal-share\" { write_json_response(s, 200, \"OK\", &json!({\"status\":\"unwrapped\",\"share\":&*share}), true).await; } }\n";
+        let ctx = RoundScanCtx::new(
             Path::new("crates/shigaki-gcp-promoter/src/http.rs"),
-            "async fn route_post() { if path == \"/unwrap-unseal-share\" { write_json_response(s, 200, \"OK\", &json!({\"status\":\"unwrapped\",\"share\":&*share}), true).await; } }\n",
+            "crates/shigaki-gcp-promoter/src/http.rs",
+            share_src,
             &pallets,
-        );
+        )
+        .unwrap();
+        let mut share_bad = Vec::new();
+        check_srv_w32_rules(&ctx, &mut share_bad);
         assert!(share_bad
             .iter()
             .any(|f| f.rule_code == "CRYPTO-HTTP-SERVER-SECRET-BUFFER-ZEROIZE-001"));

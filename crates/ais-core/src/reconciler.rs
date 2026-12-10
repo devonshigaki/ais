@@ -341,6 +341,9 @@ const SECURITY_RULE_PREFIXES_A: &[&str] = &[
     "CRYPTO-FIXED-DIGEST-SECRET-",
     "BIOSTAT-CAUSAL-BACKDOOR-",
     "CLEAN-SEP-SIM-APP-MANIFEST-",
+    "CLIENT-VAULT-BACKUP-",
+    "SATELLITE-AUTH-",
+    "BIOSTAT-AB-MULTIARM-",
 ];
 
 fn is_security_rule_a(rule_code: &str) -> bool {
@@ -722,6 +725,8 @@ const DATA_INTEGRITY_PREFIXES: &[&str] = &[
     "AUTORESEARCH-CONTENT-",
     "MEDIA-PROMPT-LOCK-",
     "SLA-",
+    "BANDIT-SEQ-",
+    "SOCIAL-PUBLISH-URL-",
     "DR-PITR-TCP-",
 ];
 
@@ -824,6 +829,12 @@ const SECURITY_EXTRA_PREFIXES: &[&str] = &[
     "SRV-BREVO-",
     "GDPR-VAULT-",
     "LOCAL-FIRST-",
+    "CLEAN-SEP-NO-PHANTOM-",
+    "CLEAN-SEP-SWEEPS-",
+    "EDGE-AGENT-",
+    "TWILIO-WEBHOOK-",
+    "NURTURE-STAGE24-",
+    "CELL-STORE-MEETING-",
 ];
 
 pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
@@ -1505,6 +1516,14 @@ mod tests {
             "CLEAN-SEP-ENRICH-NO-HARDCODED-ENTITY-AND-POSTFIX-SENDER-SASL-001",
             "LEAD-FELLEGI-NO-DOMAIN-ECHO-AND-WORD-BOUNDARY-ICP-001",
             "RFC8058-ONECLICK-BODY-INTENT-AND-SUBDOMAIN-DNS-VERIFY-001",
+            "CLEAN-SEP-NO-PHANTOM-AGENT-SUBDOMAINS-001",
+            "EDGE-AGENT-PUBLIC-PATHS-NO-STATELESS-LOOP-001",
+            "TWILIO-WEBHOOK-HOST-AWARE-HMAC-001",
+            "NURTURE-STAGE24-SUPPRESSION-AND-TWENTY-OPTOUT-SYNC-001",
+            "CELL-STORE-MEETING-ENTITY-GUARD-001",
+            "BANDIT-SEQ-PERM-SUPERUNIFORM-AND-FDR-COUNT-001",
+            "SOCIAL-PUBLISH-URL-SAFE-CLIP-AND-IG-READY-001",
+            "CLEAN-SEP-SWEEPS-KEYRING-AND-ACTIVE-REPOS-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

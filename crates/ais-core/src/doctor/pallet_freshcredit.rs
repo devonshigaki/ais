@@ -1975,3 +1975,63 @@ pub(super) fn check_dtc_fc_037(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-117 FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_038(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let vb_rel = ["apps/", "product/app/static/js/vault-backup.js"].concat();
+    if !ws.join(&vb_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-038",
+            "[freshcredit] Round-120 Vault Backup AAD/Allowlist, Satellite Auth CT-Digest/RFC8725 & AB Multi-Arm Holm/CV Metrics Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-120 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let sw_rel = ["crates/shared", "-wiring/src/lib.rs"].concat();
+    let vote_rel = ["apps/", "service/vote/src/auth.rs"].concat();
+    let bc_cfg_rel = ["apps/", "product/blockchain/src/config.rs"].concat();
+    let bc_hlp_rel = ["apps/", "product/blockchain/src/helpers.rs"].concat();
+    let ab_rel = ["apps/", "product/engine/src/usecases/ab_testing.rs"].concat();
+    let cv_rel = "crates/sim-service/src/validation/cross_validation/metrics.rs";
+    let tokens_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                &vb_rel,
+                &[
+                    "additionalData",
+                    "buildVaultBackupAad",
+                    "isAllowedVaultTable",
+                    "keyBytes.fill(0)",
+                    "MAX_BACKUP_BYTES",
+                ],
+            ),
+            (&sw_rel, &["pub fn constant_time_secret_eq("]),
+            (&vote_rel, &["constant_time_secret_eq"]),
+            (&bc_cfg_rel, &["pub fn jwt_secret()", "pub fn api_key()"]),
+            (
+                &bc_hlp_rel,
+                &[
+                    "validate_nbf = true",
+                    "claims.iat >",
+                    "constant_time_secret_eq",
+                ],
+            ),
+            (&ab_rel, &["for arm_name in &active_arms", "adj_harm"]),
+            (cv_rel, &["total_cmp", ").min(1.0)"]),
+        ],
+    );
+    let no_dup_agents_crates = !ws.join("crates/agent-core/Cargo.toml").is_file()
+        && !ws.join("crates/agent-roles/Cargo.toml").is_file()
+        && !ws.join("crates/agent-mcp/Cargo.toml").is_file();
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-038",
+        "[freshcredit] Round-120 Vault Backup AAD/Allowlist, Satellite Auth CT-Digest/RFC8725 & AB Multi-Arm Holm/CV Metrics Watchman",
+        "Verifies client vault-backup AAD/allowlist/zeroize, shared-wiring fixed-digest CT auth + RFC 8725 blockchain JWT, symmetric multi-arm AB Holm FWER, CV metrics precision, and zero duplicated agents crates",
+        tokens_ok && no_dup_agents_crates,
+        "Round-120 FreshCredit vault-backup/satellite-auth/AB-Holm/CV-metrics watchmen verified",
+        "One or more Round-120 FreshCredit invariants missing",
+    )
+}

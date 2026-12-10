@@ -1391,7 +1391,7 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
         ),
         (
             "crates/agent-service/src/sweeps_ext.rs",
-            "const REFINEMENT_GATE: usize = 5;",
+            "const BESAG_CLIFFORD_EXCESS_H: usize = 20;",
             "const PERMS: usize = 1999; const NO_GATE: usize = 0;",
             "STAT-BY-FDR-ADAPTIVE-PERM-AND-STRICT-FMT-001",
         ),
@@ -5458,6 +5458,136 @@ fn collect_ent_probes_batch_6(
                 srv_pallets,
             ),
             "STEWARD-DETERMINISTIC-GROUNDING-AND-DEDUP-001",
+        ),
+        (
+            "EVADE-R119-PHANTOM-SUBDOMAIN",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r119/cloudbuild.yaml"),
+                "SOVEREIGN_AGENT_FEED_URL=https://agents.zaplit.com\n",
+                srv_pallets,
+            ),
+            "CLEAN-SEP-NO-PHANTOM-AGENT-SUBDOMAINS-001",
+        ),
+        (
+            "EVADE-R119-EDGE-PUBLIC-STATELESS-LOOP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r119/edge/worker.js"),
+                "async function handleIndependentEntityFetch(request, url, host) { if (!isAgentWebhook && STATELESS_GCP_FALLBACK[host]) { return proxyToFallback(); } }\n",
+                srv_pallets,
+            ),
+            "EDGE-AGENT-PUBLIC-PATHS-NO-STATELESS-LOOP-001",
+        ),
+        (
+            "EVADE-R119-TWILIO-STATIC-HOST",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r119/twilio.rs"),
+                "async fn webhook_twilio_sms() { let full_url = \"https://webhooks.freshcredit.com/webhooks/twilio/sms\"; let _ = verify_twilio_webhook_signature(e, t, &full_url, &form, sig, sid, &r, now); }\n",
+                core_pallets,
+            ),
+            "TWILIO-WEBHOOK-HOST-AWARE-HMAC-001",
+        ),
+        (
+            "EVADE-R119-STAGE24-NO-SUPPRESSION",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r119/crm.rs"),
+                "pub fn stage_next_lead_nurture_task() { let _ = store.upsert_lead_nurture_stage(id, em, 2, \"ACTIVE\", now); }\n",
+                core_pallets,
+            ),
+            "NURTURE-STAGE24-SUPPRESSION-AND-TWENTY-OPTOUT-SYNC-001",
+        ),
+        (
+            "EVADE-R119-MEETING-NO-ENTITY-WHERE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r119/cell.rs"),
+                "pub fn list_upcoming_scheduled_meetings(&self) { let _ = conn.prepare(\"SELECT booking_uid FROM scheduled_meetings WHERE status='ACCEPTED'\"); }\n",
+                core_pallets,
+            ),
+            "CELL-STORE-MEETING-ENTITY-GUARD-001",
+        ),
+        (
+            "EVADE-R119-BANDIT-TWO-STAGE-OR-SNIPS-LEN",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r119/sweeps.rs"),
+                "fn phipson_smyth_platform_pvals() { const REFINEMENT_GATE: usize = 5; }\n",
+                core_pallets,
+            ),
+            "BANDIT-SEQ-PERM-SUPERUNIFORM-AND-FDR-COUNT-001",
+        ),
+        (
+            "EVADE-R119-SOCIAL-UNCLIPPED-X-OR-IG",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r119/social.rs"),
+                "async fn publish_x() { if text.contains(url) { text.to_string() } else { format!(\"{text}\\n{url}\") } }\n",
+                core_pallets,
+            ),
+            "SOCIAL-PUBLISH-URL-SAFE-CLIP-AND-IG-READY-001",
+        ),
+        (
+            "EVADE-R119-SWEEPS-GLOBAL-ENV-OR-SIM",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r119/sweeps_env.rs"),
+                "pub async fn sweep_research_and_event_intel() { if let Ok(u) = std::env::var(\"OPENALEX_AUTHORS_URL\") {} }\n",
+                core_pallets,
+            ),
+            "CLEAN-SEP-SWEEPS-KEYRING-AND-ACTIVE-REPOS-001",
+        ),
+        (
+            "EVADE-R120-VAULT-BACKUP-NO-AAD",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r120/js/vault-backup.js"),
+                "var MAGIC = 'FCVB1'; async function sealVaultBackupPayload() { return crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plaintext); }\n",
+                fc_pallets,
+            ),
+            "CLIENT-VAULT-BACKUP-AAD-AND-ALLOWLIST-001",
+        ),
+        (
+            "EVADE-R120-SATELLITE-AUTH-LEN-MIN",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("apps/service/vote/src/unseen_r120.rs"),
+                "fn verify_secret_header(s: &str, p: &str) -> bool { let sb = s.as_bytes(); let pb = p.as_bytes(); for i in 0..sb.len().min(pb.len()) {} true }\n",
+                fc_pallets,
+            ),
+            "SATELLITE-AUTH-CT-DIGEST-AND-RFC8725-001",
+        ),
+        (
+            "EVADE-R120-BLOCKCHAIN-JWT-NO-NBF",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("apps/product/blockchain/src/unseen_r120.rs"),
+                "pub fn validate_jwt(token: &str) -> bool { let validation = Validation::new(Algorithm::HS256); let _ = BLOCKCHAIN_JWT_ISSUER; true }\n",
+                fc_pallets,
+            ),
+            "SATELLITE-AUTH-CT-DIGEST-AND-RFC8725-001",
+        ),
+        (
+            "EVADE-R120-AB-SHRUNK-FAMILY-OR-RAW-HARM",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("apps/product/engine/src/usecases/unseen_r120_ab.rs"),
+                "pub fn evaluate_ab_test_summary(results: &[OfferAbTestResult]) { let active_arms = active_treatment_arms(results, None); let _ = holm_adjust_p_values(&[]); }\n",
+                fc_pallets,
+            ),
+            "BIOSTAT-AB-MULTIARM-HOLM-AND-CV-METRICS-001",
+        ),
+        (
+            "EVADE-R120-CV-METRICS-CLAMP-AND-PARTIAL-CMP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/sim-service/src/validation/cross_validation/unseen_r120.rs"),
+                "impl RegressionMetrics { pub fn explained_variance(p: &Predictions) -> f64 { let var_res = 2.0; let var_tot = 1.0; (1.0 - (var_res / var_tot)).clamp(0.0, 1.0) } }\n",
+                res_pallets,
+            ),
+            "BIOSTAT-AB-MULTIARM-HOLM-AND-CV-METRICS-001",
         ),
     ]);
 }
@@ -12638,6 +12768,109 @@ mod tests {
             .any(|f| {
                 f.rule_code == "CLEAN-SEP-ENRICH-NO-HARDCODED-ENTITY-AND-POSTFIX-SENDER-SASL-001"
             }));
+        }
+    }
+
+    #[test]
+    fn test_live_cross_workspace_subtractive_autoresearch_power_r120() {
+        let fc_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../freshcredit")
+            .canonicalize()
+            .unwrap_or_else(|_| {
+                Path::new("/Users/devonshigaki/Developer/freshcredit").to_path_buf()
+            });
+        let sim_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../research/simulator")
+            .canonicalize()
+            .unwrap_or_else(|_| {
+                Path::new("/Users/devonshigaki/Developer/research/simulator").to_path_buf()
+            });
+        let vb_rel = ["apps/", "product/app/static/js/vault-backup.js"].concat();
+        let vote_rel = ["apps/", "service/vote/src/auth.rs"].concat();
+        let bc_hlp_rel = ["apps/", "product/blockchain/src/helpers.rs"].concat();
+        let ab_rel = ["apps/", "product/engine/src/usecases/ab_testing.rs"].concat();
+        let cv_rel = "crates/sim-service/src/validation/cross_validation/metrics.rs";
+
+        if fc_root.join(&vb_rel).is_file() {
+            let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+            let cases = [
+                (
+                    vb_rel.as_str(),
+                    "additionalData: aad,",
+                    "// stripped AAD",
+                    "CLIENT-VAULT-BACKUP-AAD-AND-ALLOWLIST-001",
+                ),
+                (
+                    vote_rel.as_str(),
+                    "shared_wiring::constant_time_secret_eq(&secret, provided)",
+                    "(0..secret.len().min(provided.len())).all(|i| secret.as_bytes()[i] == provided.as_bytes()[i])",
+                    "SATELLITE-AUTH-CT-DIGEST-AND-RFC8725-001",
+                ),
+                (
+                    bc_hlp_rel.as_str(),
+                    "validation.validate_nbf = true;",
+                    "validation.validate_nbf = false;",
+                    "SATELLITE-AUTH-CT-DIGEST-AND-RFC8725-001",
+                ),
+                (
+                    ab_rel.as_str(),
+                    "for arm_name in &active_arms {",
+                    "for arm_name in &[] as &[String] {",
+                    "BIOSTAT-AB-MULTIARM-HOLM-AND-CV-METRICS-001",
+                ),
+            ];
+            for (rel, needle, repl, expected_rule) in cases {
+                let src = std::fs::read_to_string(fc_root.join(rel)).expect("read fc file");
+                let clean = crate::boundary_rules::scan_file_boundaries(
+                    &fc_root,
+                    Path::new(rel),
+                    &src,
+                    &fc_pallets,
+                );
+                assert!(
+                    !clean.iter().any(|f| f.rule_code == expected_rule),
+                    "Clean {rel} triggered {expected_rule}: {clean:?}"
+                );
+                let sabotaged = src.replace(needle, repl);
+                assert_ne!(sabotaged, src, "R120 needle missed {rel}");
+                let hits = crate::boundary_rules::scan_file_boundaries(
+                    &fc_root,
+                    Path::new(rel),
+                    &sabotaged,
+                    &fc_pallets,
+                );
+                assert!(
+                    hits.iter().any(|f| f.rule_code == expected_rule),
+                    "R120 missed {expected_rule} on {rel}"
+                );
+            }
+        }
+
+        if sim_root.join(cv_rel).is_file() {
+            let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+            let src = std::fs::read_to_string(sim_root.join(cv_rel)).expect("read metrics");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &sim_root,
+                Path::new(cv_rel),
+                &src,
+                &res_pallets,
+            );
+            assert!(
+                !clean
+                    .iter()
+                    .any(|f| f.rule_code == "BIOSTAT-AB-MULTIARM-HOLM-AND-CV-METRICS-001"),
+                "Clean metrics.rs triggered R120: {clean:?}"
+            );
+            let bad_ev = src.replace(").min(1.0)", ").clamp(0.0, 1.0)");
+            assert_ne!(bad_ev, src);
+            assert!(crate::boundary_rules::scan_file_boundaries(
+                &sim_root,
+                Path::new(cv_rel),
+                &bad_ev,
+                &res_pallets
+            )
+            .iter()
+            .any(|f| f.rule_code == "BIOSTAT-AB-MULTIARM-HOLM-AND-CV-METRICS-001"));
         }
     }
 }
