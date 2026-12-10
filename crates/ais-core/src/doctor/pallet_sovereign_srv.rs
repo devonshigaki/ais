@@ -3263,3 +3263,72 @@ pub(crate) fn check_dtc_srv_070() -> DiagnosticTroubleCode {
         "One or more Wave-31 SovereignSrv watchmen blind",
     )
 }
+
+pub(crate) fn check_dtc_srv_071() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let http_srv_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-gcp-promoter/src/http.rs"),
+        "async fn route_post() { if path == \"/unwrap-unseal-share\" { write_json_response(s, 200, \"OK\", &json!({\"status\":\"unwrapped\",\"share\":&*share}), true).await; } }\n",
+        &srv_pallets,
+    );
+    let noswap_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/systemd/psi-load-shedder.service"),
+        "[Service]\nType=simple\nExecStart=/usr/local/bin/shigaki-srv shedder\n",
+        &srv_pallets,
+    );
+    let async_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/daemon.rs"),
+        "async fn check_systemd_and_prom_alerts() { let _ = tokio::process::Command::new(\"systemctl\").output().await; }\n",
+        &srv_pallets,
+    );
+    let stdlib_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/gpu_governor.rs"),
+        "fn fix_perm() { let _ = Command::new(\"chown\").arg(\"x\").status(); }\n",
+        &srv_pallets,
+    );
+    let prom_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/09-prometheus.yaml"),
+        "groups:\n  - name: shigaki\n    rules:\n      - alert: UpsOverloadMarginThin\n        expr: shigaki_ups_power_watts > 280\n",
+        &srv_pallets,
+    );
+    let udev_664_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/host-configs/99-apc-ups.rules"),
+        "ACTION==\"add|change\", SUBSYSTEM==\"hidraw\", GROUP=\"nut\", MODE=\"0664\"\n",
+        &srv_pallets,
+    );
+    let pass = http_srv_bad
+        .iter()
+        .any(|f| f.rule_code == "CRYPTO-HTTP-SERVER-SECRET-BUFFER-ZEROIZE-001")
+        && noswap_bad
+            .iter()
+            .any(|f| f.rule_code == "SYSTEMD-CONTROL-PLANE-NOSWAP-001")
+        && async_bad
+            .iter()
+            .any(|f| f.rule_code == "ASYNC-DAEMON-BOUNDED-SUBPROC-AND-STDLIB-FS-001")
+        && stdlib_bad
+            .iter()
+            .any(|f| f.rule_code == "ASYNC-DAEMON-BOUNDED-SUBPROC-AND-STDLIB-FS-001")
+        && prom_bad
+            .iter()
+            .any(|f| f.rule_code == "PROM-UPS-REACHABILITY-AND-KUBELET-SYNC-RELOAD-001")
+        && udev_664_bad
+            .iter()
+            .any(|f| f.rule_code == "UDEV-ZERO-WORLD-WRITABLE-DEVICE-MODE-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-071",
+        "[sovereign-srv] Wave-32 HTTP Server Secret Zeroize, Control-Plane NoSwap, Bounded Async Subproc/Stdlib & UPS Prom/0660 Watchman",
+        "Asserts CRYPTO-HTTP-SERVER-SECRET-BUFFER-ZEROIZE-001, SYSTEMD-CONTROL-PLANE-NOSWAP-001, ASYNC-DAEMON-BOUNDED-SUBPROC-AND-STDLIB-FS-001, PROM-UPS-REACHABILITY-AND-KUBELET-SYNC-RELOAD-001 & 0664 UDEV-ZERO-WORLD-WRITABLE-DEVICE-MODE-001",
+        pass,
+        "All Wave-32 SovereignSrv HTTP-server-zeroize/noswap/async-subproc/prom-ups/udev-0660 watchmen verified",
+        "One or more Wave-32 SovereignSrv watchmen blind",
+    )
+}

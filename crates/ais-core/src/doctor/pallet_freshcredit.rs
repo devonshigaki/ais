@@ -1885,3 +1885,93 @@ pub(super) fn check_dtc_fc_036(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-114 FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_037(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let udb_rel = ["apps/", "product/app/src/services/user_database.rs"].concat();
+    if !ws.join(&udb_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-037",
+            "[freshcredit] Round-117 Extracted-Crate Dedup, Async Shred Guard, Browser Scoped Sync & Meta-DL Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-117 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let del_rel = ["apps/", "product/app/src/services/account_deletion.rs"].concat();
+    let ps_rel = ["apps/", "product/app/src/services/plaid_sync.rs"].concat();
+    let orch_rel = ["apps/", "product/app/src/services/sync_orchestrator.rs"].concat();
+    let rev_rel = [
+        "apps/",
+        "product/scheduler/src/jobs/revery_scores_refresh.rs",
+    ]
+    .concat();
+    let js_common_rel = ["apps/", "product/app/static/js/libsql-sync-common.js"].concat();
+    let js_opfs_rel = ["apps/", "product/app/static/js/libsql-browser-opfs.js"].concat();
+    let js_idb_rel = ["apps/", "product/app/static/js/libsql-browser-indexeddb.js"].concat();
+    let agg_rel = "crates/sim-core/src/meta_analysis/aggregator.rs";
+    let ana_rel = "crates/sim-service/src/validation/meta/analysis.rs";
+    let tokens_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                &udb_rel,
+                &["reject_if_vault_shredded", "is_user_vault_shredded_cached"],
+            ),
+            (
+                &del_rel,
+                &["delete_remote_erasure_databases(state, &subject_ids"],
+            ),
+            (&ps_rel, &["ensure_vault_not_shredded"]),
+            (
+                &orch_rel,
+                &["ensure_not_shredded", "is_user_vault_shredded"],
+            ),
+            (&rev_rel, &["is_user_vault_shredded"]),
+            (
+                &js_common_rel,
+                &["scopedSyncStorageKey", "classifySyncProxyAuthFailure"],
+            ),
+            (
+                &js_opfs_rel,
+                &[
+                    "scopedSyncStorageKey",
+                    "VAULT_SHREDDED",
+                    "handleTerminalVaultShredded",
+                ],
+            ),
+            (
+                &js_idb_rel,
+                &[
+                    "scopedSyncStorageKey",
+                    "VAULT_SHREDDED",
+                    "handleTerminalVaultShredded",
+                ],
+            ),
+            (agg_rel, &["pooled_dl_statistics", "tau_squared"]),
+            (ana_rel, &["mean_fe", "w_fe"]),
+        ],
+    );
+    let no_dup_local_crates = !ws.join("crates/db/libsql/local/Cargo.toml").is_file()
+        && !ws.join("crates/db/libsql/cloud/Cargo.toml").is_file()
+        && !ws.join("crates/db/libsql/common/Cargo.toml").is_file()
+        && !ws.join("crates/core/timing/Cargo.toml").is_file();
+    let sim_app_parity =
+        std::fs::read_to_string(ws.join(["apps/", "product/simulator/Cargo.toml"].concat()))
+            .ok()
+            .zip(
+                std::fs::read_to_string(ws.join("../research/simulator/apps/simulator/Cargo.toml"))
+                    .ok(),
+            )
+            .is_none_or(|(a, b)| !a.contains("FreshCredit") && !b.contains("FreshCredit"));
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-037",
+        "[freshcredit] Round-117 Extracted-Crate Dedup, Async Shred Guard, Browser Scoped Sync & Meta-DL Watchman",
+        "Verifies zero re-duplicated freshprotocol crates, UserDatabaseService + async background shred guards, user-scoped browser cursors + VAULT_SHREDDED halt, and DerSimonian-Laird / Cochran Q_i accuracy",
+        tokens_ok && no_dup_local_crates && sim_app_parity,
+        "Round-117 FreshCredit dedup/async-shred/browser-sync/meta-DL watchmen verified",
+        "One or more Round-117 FreshCredit invariants missing",
+    )
+}

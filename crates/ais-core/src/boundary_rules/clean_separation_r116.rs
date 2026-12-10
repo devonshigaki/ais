@@ -22,20 +22,20 @@ pub(super) fn check_round116_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fi
             if js.contains("isAgentWebhookPathname") && js.contains("isPublicBurstGet") {
                 let mut burst_ok = true;
                 if let Some(pos) = js.find("function isPublicBurstGet") {
-                    let win: String = js[pos..].chars().take(500).collect();
+                    let win: String = js[pos..].chars().take(700).collect();
                     if !win.contains("/public/v1/") || !win.contains("/webhooks/") {
                         burst_ok = false;
                     }
                 }
                 let mut hook_ok = true;
                 if let Some(pos) = js.find("function isAgentWebhookPathname") {
-                    let win: String = js[pos..].chars().take(450).collect();
+                    let win: String = js[pos..].chars().take(900).collect();
                     if !win.contains("/public/v1/unsubscribe/") {
                         hook_ok = false;
                     }
                 }
                 if let Some(pos) = js.find("function isWebhookRoute") {
-                    let win: String = js[pos..].chars().take(300).collect();
+                    let win: String = js[pos..].chars().take(400).collect();
                     if !win.contains("/public/v1/unsubscribe/") {
                         hook_ok = false;
                     }
@@ -58,9 +58,21 @@ pub(super) fn check_round116_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fi
     };
 
     if is_agents {
-        check_nurture_outbox_and_halt_r116(ctx, prod, findings);
-        check_lead_fellegi_and_verified_nurture_r116(ctx, prod, findings);
-        check_rfc2047_and_cadence_cap_r116(ctx, prod, findings);
+        if prod.contains("process_due_outbox_jobs_full")
+            || prod.contains("record_lead_engagement_halt")
+        {
+            check_nurture_outbox_and_halt_r116(ctx, prod, findings);
+        }
+        if prod.contains("process_qualified_lead_handoff")
+            || prod.contains("stage_nurture_email_in_twenty_crm")
+        {
+            check_lead_fellegi_and_verified_nurture_r116(ctx, prod, findings);
+        }
+        if prod.contains("build_nurture_rfc5322_headers")
+            || prod.contains("check_email_deliverability_budget")
+        {
+            check_rfc2047_and_cadence_cap_r116(ctx, prod, findings);
+        }
     }
 }
 

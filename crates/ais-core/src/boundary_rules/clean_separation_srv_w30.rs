@@ -51,6 +51,26 @@ fn check_udev_no_world_writable_w30(ctx: &RoundScanCtx<'_>, findings: &mut Vec<F
             1,
         ));
     }
+    let has_world_read_usb_hid = ctx
+        .raw
+        .lines()
+        .filter(|l| !l.trim_start().starts_with('#'))
+        .any(|line| {
+            (line.contains("hidraw") || line.contains("usb_device"))
+                && (line.contains("MODE=\"0664\"") || line.contains("MODE=\"664\""))
+        });
+    if has_world_read_usb_hid {
+        findings.push(make_finding(
+            "UDEV-ZERO-WORLD-WRITABLE-DEVICE-MODE-001",
+            Severity::High,
+            format!(
+                "{} configures world-readable MODE=\"0664\" on raw USB/HID device; tighten to MODE=\"0660\"",
+                ctx.norm
+            ),
+            ctx.file.to_path_buf(),
+            1,
+        ));
+    }
 }
 
 fn check_udev_sync_trigger_w30(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding>) {

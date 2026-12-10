@@ -117,16 +117,25 @@ fn check_sqlite_cli_isolation_w27(ctx: &RoundScanCtx<'_>, prod: &str, findings: 
                     .or_else(|| chain.find(".status("))
                     .unwrap_or(chain.len());
                 let stmt = &chain[..end];
-                !stmt.contains("\"-batch\"") || !stmt.contains("\"HOME\"")
+                let has_rust_deadline = body.contains("try_wait()") && body.contains("kill()");
+                !stmt.contains("\"-batch\"")
+                    || !stmt.contains("\"HOME\"")
+                    || (!stmt.contains("timeout") && !has_rust_deadline)
             });
+        let timeout_sqlite_bad = body
+            .split("\"sqlite3\"")
+            .skip(1)
+            .any(|_| !body.contains("-batch") || !body.contains("HOME"));
         let wrapper_sqlite_bad = compact_body.contains("run_cmd_checked(\"sqlite3\",")
             || compact_body.contains("run_cmd_checked_bounded(\"sqlite3\",")
             || compact_body.contains("run_cmd_bounded(\"sqlite3\",")
             || compact_body.contains("stream_cmd_to_gzip(\"sqlite3\",");
         let has_setpriv_sqlite = body.contains("setpriv") && body.contains("sqlite3");
-        let setpriv_bad =
-            has_setpriv_sqlite && (!body.contains("sqlite3 -batch") || !body.contains("HOME="));
-        if raw_sqlite_bad || wrapper_sqlite_bad || setpriv_bad {
+        let setpriv_bad = has_setpriv_sqlite
+            && (!body.contains("sqlite3 -batch")
+                || !body.contains("HOME=")
+                || !body.contains("timeout"));
+        if raw_sqlite_bad || timeout_sqlite_bad || wrapper_sqlite_bad || setpriv_bad {
             findings.push(make_finding(
                 "SQLITE-CLI-ISOLATED-HOME-AND-BATCH-001",
                 Severity::High,

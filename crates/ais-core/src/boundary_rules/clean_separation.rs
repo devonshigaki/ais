@@ -34,6 +34,10 @@ mod clean_separation_r114;
 mod clean_separation_r115;
 #[path = "clean_separation_r116.rs"]
 mod clean_separation_r116;
+#[path = "clean_separation_r117.rs"]
+mod clean_separation_r117;
+#[path = "clean_separation_r118.rs"]
+mod clean_separation_r118;
 #[path = "clean_separation_r13.rs"]
 mod clean_separation_r13;
 #[path = "clean_separation_r14.rs"]
@@ -238,6 +242,8 @@ mod clean_separation_srv_w29;
 mod clean_separation_srv_w30;
 #[path = "clean_separation_srv_w31.rs"]
 mod clean_separation_srv_w31;
+#[path = "clean_separation_srv_w32.rs"]
+mod clean_separation_srv_w32;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -520,6 +526,8 @@ pub(super) fn check_all(
         clean_separation_r114::check_round114_rules(&ctx, findings);
         clean_separation_r115::check_round115_rules(&ctx, findings);
         clean_separation_r116::check_round116_rules(&ctx, findings);
+        clean_separation_r117::check_round117_rules(&ctx, findings);
+        clean_separation_r118::check_round118_rules(&ctx, findings);
         clean_separation_srv_w18::check_srv_w18_rules(&ctx, findings);
         clean_separation_srv_w19::check_srv_w19_rules(&ctx, findings);
         clean_separation_srv_w20::check_srv_w20_rules(&ctx, findings);
@@ -534,6 +542,7 @@ pub(super) fn check_all(
         clean_separation_srv_w29::check_srv_w29_rules(&ctx, findings);
         clean_separation_srv_w30::check_srv_w30_rules(&ctx, findings);
         clean_separation_srv_w31::check_srv_w31_rules(&ctx, findings);
+        clean_separation_srv_w32::check_srv_w32_rules(&ctx, findings);
     }
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
@@ -563,6 +572,7 @@ fn is_r78_or_later_rule_file(rel_str: &str) -> bool {
             | "clean_separation_srv_w29.rs"
             | "clean_separation_srv_w30.rs"
             | "clean_separation_srv_w31.rs"
+            | "clean_separation_srv_w32.rs"
     ) {
         return true;
     }
@@ -2418,27 +2428,29 @@ fn collect_rust_fn_spans_in_node(
     }
 }
 
-fn collect_cst_fn_spans<'a>(
+fn collect_cst_fn_span_ranges(
     node: tree_sitter::Node<'_>,
-    prod: &'a str,
-    out: &mut Vec<(&'a str, &'a str)>,
+    prod: &str,
+    out: &mut Vec<(std::ops::Range<usize>, std::ops::Range<usize>)>,
 ) {
     if node.kind() == "function_item" {
         if let Some(name_node) = node.child_by_field_name("name") {
             let nr = name_node.byte_range();
             let fr = node.byte_range();
-            if let (Some(name), Some(body)) = (prod.get(nr), prod.get(fr)) {
-                out.push((name, body));
+            if prod.get(nr.clone()).is_some() && prod.get(fr.clone()).is_some() {
+                out.push((nr, fr));
             }
         }
     }
     let mut cursor = node.walk();
     for child in node.children(&mut cursor) {
-        collect_cst_fn_spans(child, prod, out);
+        collect_cst_fn_span_ranges(child, prod, out);
     }
 }
 
-fn iter_rust_fn_spans_fallback(prod: &str) -> Vec<(&str, &str)> {
+fn iter_rust_fn_spans_fallback_ranges(
+    prod: &str,
+) -> Vec<(std::ops::Range<usize>, std::ops::Range<usize>)> {
     let mut spans = Vec::new();
     let bytes = prod.as_bytes();
     let mut search_from = 0usize;
@@ -2453,11 +2465,12 @@ fn iter_rust_fn_spans_fallback(prod: &str) -> Vec<(&str, &str)> {
         let name_end = after_fn
             .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
             .unwrap_or(0);
-        let name = &after_fn[..name_end];
-        if name.is_empty() {
+        if name_end == 0 {
             search_from = abs + 3;
             continue;
         }
+        let name_start = abs + 3;
+        let name_range = name_start..(name_start + name_end);
         let mut i = abs + 3 + name_end;
         let mut brace_abs = None;
         while i < bytes.len() {
@@ -2502,7 +2515,7 @@ fn iter_rust_fn_spans_fallback(prod: &str) -> Vec<(&str, &str)> {
             }
             j += 1;
         }
-        spans.push((name, &prod[abs..end]));
+        spans.push((name_range, abs..end));
         search_from = b_abs + 1;
     }
     spans
@@ -2512,34 +2525,57 @@ pub(super) fn iter_rust_fn_spans(prod: &str) -> Vec<(&str, &str)> {
     if !prod.contains("fn ") {
         return Vec::new();
     }
+    type SpanRanges = Vec<(std::ops::Range<usize>, std::ops::Range<usize>)>;
     thread_local! {
         static ITER_SPAN_PARSER: std::cell::RefCell<Option<tree_sitter::Parser>> =
             const { std::cell::RefCell::new(None) };
+        static ITER_SPAN_MEMO: std::cell::RefCell<Option<(String, SpanRanges)>> =
+            const { std::cell::RefCell::new(None) };
     }
-    let cst_spans = ITER_SPAN_PARSER.with(|cell| {
-        let mut slot = cell.borrow_mut();
-        if slot.is_none() {
-            let mut p = tree_sitter::Parser::new();
-            if p.set_language(&tree_sitter_rust::language()).is_err() {
-                return Vec::new();
+    let cached_ranges = ITER_SPAN_MEMO.with(|memo| {
+        if let Some((ref prev_in, ref prev_ranges)) = *memo.borrow() {
+            if prev_in == prod {
+                return Some(prev_ranges.clone());
             }
-            *slot = Some(p);
         }
-        let Some(parser) = slot.as_mut() else {
-            return Vec::new();
-        };
-        let Some(tree) = parser.parse(prod, None) else {
-            return Vec::new();
-        };
-        let mut out = Vec::new();
-        collect_cst_fn_spans(tree.root_node(), prod, &mut out);
-        out
+        None
     });
-    if !cst_spans.is_empty() {
-        cst_spans
+    let ranges = if let Some(hit) = cached_ranges {
+        hit
     } else {
-        iter_rust_fn_spans_fallback(prod)
-    }
+        let cst_ranges = ITER_SPAN_PARSER.with(|cell| {
+            let mut slot = cell.borrow_mut();
+            if slot.is_none() {
+                let mut p = tree_sitter::Parser::new();
+                if p.set_language(&tree_sitter_rust::language()).is_err() {
+                    return Vec::new();
+                }
+                *slot = Some(p);
+            }
+            let Some(parser) = slot.as_mut() else {
+                return Vec::new();
+            };
+            let Some(tree) = parser.parse(prod, None) else {
+                return Vec::new();
+            };
+            let mut out = Vec::new();
+            collect_cst_fn_span_ranges(tree.root_node(), prod, &mut out);
+            out
+        });
+        let computed = if !cst_ranges.is_empty() {
+            cst_ranges
+        } else {
+            iter_rust_fn_spans_fallback_ranges(prod)
+        };
+        ITER_SPAN_MEMO.with(|memo| {
+            *memo.borrow_mut() = Some((prod.to_string(), computed.clone()));
+        });
+        computed
+    };
+    ranges
+        .into_iter()
+        .filter_map(|(nr, fr)| Some((prod.get(nr)?, prod.get(fr)?)))
+        .collect()
 }
 
 pub(super) fn extract_all_rust_fn_spans(

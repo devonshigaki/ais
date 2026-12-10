@@ -5269,6 +5269,146 @@ fn collect_ent_probes_batch_6(
             ),
             "EDGE-RFC8058-ONECLICK-BUFFER-AND-PUBLIC-NO-BURST-001",
         ),
+        (
+            "EVADE-W32-STEWARD-DETAILS-ARGV",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/ops/alerts.rs"),
+                "fn handle_alert_conn() { let _ = run_cmd_bounded(\"/usr/local/bin/shigaki-srv\", &[\"ai-steward\", \"--event\", \"prometheus_alert\", \"--details\", &details_json], 150); }\n",
+                srv_pallets,
+            ),
+            "CRYPTO-HTTP-SERVER-SECRET-BUFFER-ZEROIZE-001",
+        ),
+        (
+            "EVADE-W32-DAEMON-NOSWAP-MISSING",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/systemd/sovereign-epoch-heartbeat.service"),
+                "[Service]\nType=simple\nMemorySwapMax=0\nExecStart=/usr/local/bin/shigaki-srv epoch-heartbeat\n",
+                srv_pallets,
+            ),
+            "SYSTEMD-CONTROL-PLANE-NOSWAP-001",
+        ),
+        (
+            "EVADE-W32-SHELL-TRUNCATE-MOUNTPOINT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w32/chassis_vault.rs"),
+                "fn fmt_luks() { let _ = Command::new(\"truncate\").args([\"-s\", \"64M\", \"x\"]).status(); }\n",
+                srv_pallets,
+            ),
+            "ASYNC-DAEMON-BOUNDED-SUBPROC-AND-STDLIB-FS-001",
+        ),
+        (
+            "EVADE-W32-PROM-RELOAD-NO-SYNC",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/ops/host_ops.rs"),
+                "fn sync_live_prometheus_config_and_reload() { let _ = run_cmd_bounded(\"k3s\", &[\"kubectl\", \"apply\"], 30); }\n",
+                srv_pallets,
+            ),
+            "PROM-UPS-REACHABILITY-AND-KUBELET-SYNC-RELOAD-001",
+        ),
+        (
+            "EVADE-W32-UDEV-0664-UPS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/host-configs/99-apc-ups.rules"),
+                "ACTION==\"add|change\", SUBSYSTEM==\"usb\", ENV{DEVTYPE}==\"usb_device\", ATTR{idVendor}==\"051d\", GROUP=\"nut\", MODE=\"0664\"\n",
+                srv_pallets,
+            ),
+            "UDEV-ZERO-WORLD-WRITABLE-DEVICE-MODE-001",
+        ),
+        (
+            "EVADE-R117-EXTRACTED-CRATE-REDUPLICATION",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/dup_timing/Cargo.toml"),
+                "[package]\nname = \"freshcredit-core-types\"\nversion = \"0.1.0\"\n",
+                fc_pallets,
+            ),
+            "CLEAN-SEP-NO-EXTRACTED-CRATE-REDUPLICATION-001",
+        ),
+        (
+            "EVADE-R117-VAULT-CHOKEPOINT-SHRED-BYPASS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r117/user_database.rs"),
+                "impl UserDatabaseService { async fn resolve_vault_connection_info(&self, user_id: &str) { if let Some(info) = self.cached_vault_info(user_id) { return Ok(info); } } }\n",
+                fc_pallets,
+            ),
+            "GDPR-VAULT-CHOKEPOINT-AND-ASYNC-SHRED-001",
+        ),
+        (
+            "EVADE-R117-BROWSER-UNSCOPED-CURSORS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r117/js/libsql-browser-opfs.js"),
+                "async function executeCloudQueryViaProxy() { const x = localStorage.getItem(SYNC_CURSORS_KEY); if (response.status === 401 || response.status === 403) { return null; } }\n",
+                fc_pallets,
+            ),
+            "LOCAL-FIRST-USER-SCOPED-CURSORS-AND-SHRED-HALT-001",
+        ),
+        (
+            "EVADE-R117-META-ZERO-N-WEIGHT-FABRICATION",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/sim-core/src/meta_analysis/aggregator.rs"),
+                "impl MetaAggregator { pub fn aggregate_effect_sizes(&self, metric: &str) -> Option<MetaEffectSize> { let weights: Vec<f64> = sample_sizes.iter().map(|&n| if n > 0 { (n as f64) / 4.0 } else { 1.0 }).collect(); None } }\n",
+                fc_pallets,
+            ),
+            "BIOSTAT-META-DL-HEDGES-AND-COCHRAN-QI-001",
+        ),
+        (
+            "EVADE-R118-BREVO-CAMEL-ONLY",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r118/brevo_wire.rs"),
+                "pub fn update_nurture_delivery_status(ev: &str) { let _ = match ev { \"hardBounce\" => \"HARD_BOUNCE\", _ => \"EVENT\" }; }\n",
+                core_pallets,
+            ),
+            "BREVO-WEBHOOK-WIRE-SNAKE-CASE-AND-IDEMPOTENT-PUT-001",
+        ),
+        (
+            "EVADE-R118-RAW-HALT-NO-BARE-EMAIL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r118/halt.rs"),
+                "pub fn record_lead_engagement_halt(&self, contact_key: &str) { let k = contact_key.trim().to_ascii_lowercase(); }\n",
+                core_pallets,
+            ),
+            "NURTURE-BIDIRECTIONAL-OPTOUT-AND-BARE-EMAIL-REPLY-HALT-001",
+        ),
+        (
+            "EVADE-R118-HARDCODED-FC-ENRICH",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r118/enrich.rs"),
+                "fn build_enriched_person_patch() { let _ = score_lead_deterministically(&LeadScoreInput { entity: EntitySlug::FreshcreditCom }); }\n",
+                core_pallets,
+            ),
+            "CLEAN-SEP-ENRICH-NO-HARDCODED-ENTITY-AND-POSTFIX-SENDER-SASL-001",
+        ),
+        (
+            "EVADE-R118-SUBSTRING-AI-ICP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r118/score.rs"),
+                "pub fn score_lead_deterministically() { let _ = combined.contains(\"ai\"); }\n",
+                core_pallets,
+            ),
+            "LEAD-FELLEGI-NO-DOMAIN-ECHO-AND-WORD-BOUNDARY-ICP-001",
+        ),
+        (
+            "EVADE-R118-UNSUB-NO-ONECLICK-INTENT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r118/unsub_post.rs"),
+                "async fn public_unsubscribe_post() { let _ = record_email_suppression(e, \"OPT_OUT\"); }\n",
+                core_pallets,
+            ),
+            "RFC8058-ONECLICK-BODY-INTENT-AND-SUBDOMAIN-DNS-VERIFY-001",
+        ),
     ]);
 }
 
@@ -11132,8 +11272,8 @@ mod tests {
             ),
             (
                 "crates/shigaki-srv/src/timers/wal_stream.rs",
-                "        .arg(\"-batch\")\n        .arg(out_db)",
-                "        .arg(out_db)",
+                "            \"-batch\",\n            out_db.to_string_lossy().as_ref(),",
+                "            out_db.to_string_lossy().as_ref(),",
                 "SQLITE-CLI-ISOLATED-HOME-AND-BATCH-001",
             ),
             (
@@ -11554,6 +11694,102 @@ mod tests {
             assert!(
                 hits.iter().any(|f| f.rule_code == expected_rule),
                 "Live shigaki-srv w31 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_shigaki_srv_subtractive_autoresearch_power_w32() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        if !srv_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let live_cases = [
+            (
+                "crates/shigaki-gcp-promoter/src/http.rs",
+                "write_secret_json_response_zeroizing(stream, 200, \"OK\", &payload, true).await",
+                "write_json_response(stream, 200, \"OK\", &json!({ \"status\": \"unwrapped\", \"share\": share.as_str() }), true).await",
+                "CRYPTO-HTTP-SERVER-SECRET-BUFFER-ZEROIZE-001",
+            ),
+            (
+                "crates/shigaki-srv/src/gpu_governor.rs",
+                "    let mut raw = zeroize::Zeroizing::new(Vec::with_capacity(2048));",
+                "    let mut raw = Vec::with_capacity(2048);",
+                "CRYPTO-HTTP-SERVER-SECRET-BUFFER-ZEROIZE-001",
+            ),
+            (
+                "infra/systemd/psi-load-shedder.service",
+                "MemorySwapMax=0\nOOMScoreAdjust=-500\n",
+                "",
+                "SYSTEMD-CONTROL-PLANE-NOSWAP-001",
+            ),
+            (
+                "crates/shigaki-srv/src/daemon.rs",
+                "    if let Some(out) =\n        run_async_cmd_bounded(\"systemctl\", &[\"--failed\", \"--plain\", \"--no-legend\"], 5).await",
+                "    if let Ok(out) = tokio::process::Command::new(\"systemctl\").args([\"--failed\", \"--plain\", \"--no-legend\"]).output().await",
+                "ASYNC-DAEMON-BOUNDED-SUBPROC-AND-STDLIB-FS-001",
+            ),
+            (
+                "crates/shigaki-srv/src/psi.rs",
+                "    let _ = crate::daemon::run_cmd_bounded(\n        \"systemctl\",\n        &[\n            \"set-property\",\n            \"--runtime\",\n            \"sovereign-llama.service\",\n            \"CPUQuota=\",\n        ],\n        10,\n    );",
+                "    let _ = std::process::Command::new(\"systemctl\").args([\"set-property\", \"--runtime\", \"sovereign-llama.service\", \"CPUQuota=\"]).status();",
+                "ASYNC-DAEMON-BOUNDED-SUBPROC-AND-STDLIB-FS-001",
+            ),
+            (
+                "crates/shigaki-srv/src/chassis_vault.rs",
+                "        f.set_len(64 * 1024 * 1024)",
+                "        let _ = Command::new(\"truncate\").args([\"-s\", \"64M\", tmp_img]).status(); f.set_len(0)",
+                "ASYNC-DAEMON-BOUNDED-SUBPROC-AND-STDLIB-FS-001",
+            ),
+            (
+                "infra/k8s/09-prometheus.yaml",
+                "          - alert: UpsUnreachable\n            expr: shigaki_ups_reachable == 0\n",
+                "",
+                "PROM-UPS-REACHABILITY-AND-KUBELET-SYNC-RELOAD-001",
+            ),
+            (
+                "infra/host-configs/99-apc-ups.rules",
+                "GROUP=\"nut\", MODE=\"0660\"",
+                "GROUP=\"nut\", MODE=\"0664\"",
+                "UDEV-ZERO-WORLD-WRITABLE-DEVICE-MODE-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(srv_root.join(rel)).expect("read live shigaki-srv file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &live_src,
+                &srv_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            assert_ne!(
+                sabotaged, live_src,
+                "Live shigaki-srv w32 subtractive needle failed to match {rel}"
+            );
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &sabotaged,
+                &srv_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live shigaki-srv w32 subtractive mutation missed {expected_rule} on {rel}"
             );
         }
     }
@@ -12020,6 +12256,236 @@ mod tests {
             )
             .iter()
             .any(|f| f.rule_code == "EDGE-RFC8058-ONECLICK-BUFFER-AND-PUBLIC-NO-BURST-001"));
+        }
+    }
+
+    #[test]
+    fn test_live_cross_workspace_subtractive_autoresearch_power_r117() {
+        let fc_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../freshcredit")
+            .canonicalize()
+            .unwrap_or_else(|_| {
+                Path::new("/Users/devonshigaki/Developer/freshcredit").to_path_buf()
+            });
+        let sim_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../research/simulator")
+            .canonicalize()
+            .unwrap_or_else(|_| {
+                Path::new("/Users/devonshigaki/Developer/research/simulator").to_path_buf()
+            });
+        let udb_rel = ["apps/", "product/app/src/services/user_database.rs"].concat();
+        let del_rel = ["apps/", "product/app/src/services/account_deletion.rs"].concat();
+        let ps_rel = ["apps/", "product/app/src/services/plaid_sync.rs"].concat();
+        let orch_rel = ["apps/", "product/app/src/services/sync_orchestrator.rs"].concat();
+        let rev_rel = [
+            "apps/",
+            "product/scheduler/src/jobs/revery_scores_refresh.rs",
+        ]
+        .concat();
+        let opfs_rel = ["apps/", "product/app/static/js/libsql-browser-opfs.js"].concat();
+        let idb_rel = ["apps/", "product/app/static/js/libsql-browser-indexeddb.js"].concat();
+
+        if fc_root.join(&udb_rel).is_file() {
+            let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+            let cases = [
+                (
+                    udb_rel.as_str(),
+                    "self.reject_if_vault_shredded(user_id).await?;",
+                    "// skipped shred check",
+                    "GDPR-VAULT-CHOKEPOINT-AND-ASYNC-SHRED-001",
+                ),
+                (
+                    del_rel.as_str(),
+                    "delete_remote_erasure_databases(state, &subject_ids,",
+                    "delete_remote_erasure_databases(state, user_id,",
+                    "GDPR-VAULT-CHOKEPOINT-AND-ASYNC-SHRED-001",
+                ),
+                (
+                    ps_rel.as_str(),
+                    "ensure_vault_not_shredded(&commit_shared_conn, user_id).await?;",
+                    "// skipped commit shred check",
+                    "GDPR-VAULT-CHOKEPOINT-AND-ASYNC-SHRED-001",
+                ),
+                (
+                    orch_rel.as_str(),
+                    "self.ensure_not_shredded(user_id).await?;",
+                    "// skipped sync orchestrator shred check",
+                    "GDPR-VAULT-CHOKEPOINT-AND-ASYNC-SHRED-001",
+                ),
+                (
+                    rev_rel.as_str(),
+                    "shared_wiring::vault_keys::is_user_vault_shredded(conn, user_id).await",
+                    "Ok::<bool, anyhow::Error>(false)",
+                    "GDPR-VAULT-CHOKEPOINT-AND-ASYNC-SHRED-001",
+                ),
+                (
+                    opfs_rel.as_str(),
+                    "localStorage.getItem(scopedSyncStorageKey(SYNC_CURSORS_KEY, currentUserId))",
+                    "localStorage.getItem(SYNC_CURSORS_KEY)",
+                    "LOCAL-FIRST-USER-SCOPED-CURSORS-AND-SHRED-HALT-001",
+                ),
+                (
+                    idb_rel.as_str(),
+                    "localStorage.getItem(scopedSyncStorageKey('freshcredit-idb-sync-cursors', currentUserId))",
+                    "localStorage.getItem('freshcredit-idb-sync-cursors')",
+                    "LOCAL-FIRST-USER-SCOPED-CURSORS-AND-SHRED-HALT-001",
+                ),
+            ];
+            for (rel, needle, repl, expected_rule) in cases {
+                let src = std::fs::read_to_string(fc_root.join(rel)).expect("read fc file");
+                let clean = crate::boundary_rules::scan_file_boundaries(
+                    &fc_root,
+                    Path::new(rel),
+                    &src,
+                    &fc_pallets,
+                );
+                assert!(
+                    !clean.iter().any(|f| f.rule_code == expected_rule),
+                    "Clean {rel} triggered {expected_rule}: {clean:?}"
+                );
+                let sabotaged = src.replace(needle, repl);
+                assert_ne!(sabotaged, src, "R117 needle missed {rel}");
+                let hits = crate::boundary_rules::scan_file_boundaries(
+                    &fc_root,
+                    Path::new(rel),
+                    &sabotaged,
+                    &fc_pallets,
+                );
+                assert!(
+                    hits.iter().any(|f| f.rule_code == expected_rule),
+                    "R117 missed {expected_rule} on {rel}"
+                );
+            }
+        }
+        let agg_rel = "crates/sim-core/src/meta_analysis/aggregator.rs";
+        let ana_rel = "crates/sim-service/src/validation/meta/analysis.rs";
+        if sim_root.join(agg_rel).is_file() {
+            let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+            let agg_src = std::fs::read_to_string(sim_root.join(agg_rel)).expect("read agg");
+            let bad_agg = agg_src.replace("tau_squared", "zero_tau_sq");
+            assert_ne!(bad_agg, agg_src);
+            assert!(crate::boundary_rules::scan_file_boundaries(
+                &sim_root,
+                Path::new(agg_rel),
+                &bad_agg,
+                &res_pallets
+            )
+            .iter()
+            .any(|f| f.rule_code == "BIOSTAT-META-DL-HEDGES-AND-COCHRAN-QI-001"));
+            let ana_src = std::fs::read_to_string(sim_root.join(ana_rel)).expect("read ana");
+            let bad_ana = ana_src
+                .replace("mean_fe", "pooled_effect")
+                .replace("w_fe * (s.effect_size", "w * (s.effect_size");
+            assert_ne!(bad_ana, ana_src);
+            assert!(crate::boundary_rules::scan_file_boundaries(
+                &sim_root,
+                Path::new(ana_rel),
+                &bad_ana,
+                &res_pallets
+            )
+            .iter()
+            .any(|f| f.rule_code == "BIOSTAT-META-DL-HEDGES-AND-COCHRAN-QI-001"));
+        }
+    }
+
+    #[test]
+    fn test_live_cross_workspace_subtractive_autoresearch_power_r118() {
+        let ag_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../agents")
+            .canonicalize()
+            .unwrap_or_else(|_| Path::new("/Users/devonshigaki/Developer/agents").to_path_buf());
+        let srv_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../shigaki-srv")
+            .canonicalize()
+            .unwrap_or_else(|_| {
+                Path::new("/Users/devonshigaki/Developer/shigaki-srv").to_path_buf()
+            });
+
+        if ag_root
+            .join("crates/agent-core/src/cell_store.rs")
+            .is_file()
+        {
+            let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+            for rel in [
+                "crates/agent-core/src/cell_store.rs",
+                "crates/agent-mcp/src/crm_analytics.rs",
+                "crates/agent-roles/src/crm_hygiene.rs",
+                "crates/agent-roles/src/lead.rs",
+                "crates/agent-roles/src/support.rs",
+                "crates/agent-service/src/lib.rs",
+            ] {
+                let src = std::fs::read_to_string(ag_root.join(rel)).expect("read ag");
+                assert!(
+                    !crate::boundary_rules::scan_file_boundaries(
+                        &ag_root,
+                        Path::new(rel),
+                        &src,
+                        &ag_pallets
+                    )
+                    .iter()
+                    .any(|f| matches!(
+                        f.rule_code.as_str(),
+                        "BREVO-WEBHOOK-WIRE-SNAKE-CASE-AND-IDEMPOTENT-PUT-001"
+                            | "NURTURE-BIDIRECTIONAL-OPTOUT-AND-BARE-EMAIL-REPLY-HALT-001"
+                            | "CLEAN-SEP-ENRICH-NO-HARDCODED-ENTITY-AND-POSTFIX-SENDER-SASL-001"
+                            | "LEAD-FELLEGI-NO-DOMAIN-ECHO-AND-WORD-BOUNDARY-ICP-001"
+                            | "RFC8058-ONECLICK-BODY-INTENT-AND-SUBDOMAIN-DNS-VERIFY-001"
+                    )),
+                    "Clean {rel} triggered R118 rule"
+                );
+            }
+            let cs_src =
+                std::fs::read_to_string(ag_root.join("crates/agent-core/src/cell_store.rs"))
+                    .expect("cs");
+            let bad_cs = cs_src.replace("\"hard_bounce\"", "\"hardBounceLegacy\"");
+            assert!(crate::boundary_rules::scan_file_boundaries(
+                &ag_root,
+                Path::new("crates/agent-core/src/cell_store.rs"),
+                &bad_cs,
+                &ag_pallets
+            )
+            .iter()
+            .any(|f| f.rule_code == "BREVO-WEBHOOK-WIRE-SNAKE-CASE-AND-IDEMPOTENT-PUT-001"));
+
+            let ana_src =
+                std::fs::read_to_string(ag_root.join("crates/agent-mcp/src/crm_analytics.rs"))
+                    .expect("ana");
+            let bad_ana = ana_src.replace(
+                "text_matches_icp_keyword(&combined, kw)",
+                "combined.contains(kw)",
+            );
+            assert!(crate::boundary_rules::scan_file_boundaries(
+                &ag_root,
+                Path::new("crates/agent-mcp/src/crm_analytics.rs"),
+                &bad_ana,
+                &ag_pallets
+            )
+            .iter()
+            .any(|f| f.rule_code == "LEAD-FELLEGI-NO-DOMAIN-ECHO-AND-WORD-BOUNDARY-ICP-001"));
+        }
+
+        if srv_root
+            .join("crates/shigaki-srv/src/ops/brevo.rs")
+            .is_file()
+        {
+            let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+            let b_src =
+                std::fs::read_to_string(srv_root.join("crates/shigaki-srv/src/ops/brevo.rs"))
+                    .expect("brevo");
+            let bad_b = b_src.replace(
+                "smtp_sender_dependent_authentication",
+                "smtp_legacy_auth_disabled",
+            );
+            assert!(crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new("crates/shigaki-srv/src/ops/brevo.rs"),
+                &bad_b,
+                &srv_pallets
+            )
+            .iter()
+            .any(|f| {
+                f.rule_code == "CLEAN-SEP-ENRICH-NO-HARDCODED-ENTITY-AND-POSTFIX-SENDER-SASL-001"
+            }));
         }
     }
 }

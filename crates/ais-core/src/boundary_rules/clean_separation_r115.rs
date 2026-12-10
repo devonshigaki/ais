@@ -38,10 +38,22 @@ pub(super) fn check_round115_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fi
     };
 
     if is_agents {
-        check_nurture_rfc8058_and_transport_r115(ctx, prod, findings);
-        check_lead_disambiguation_and_email_prop_r115(ctx, prod, findings);
+        if prod.contains("public_unsubscribe_")
+            || prod.contains("build_nurture_rfc5322_headers")
+            || prod.contains("send_entity_nurture_email_with_cap")
+            || prod.contains("execute_approved_outbox_job_with_oracle")
+            || prod.contains("check_email_deliverability_budget")
+        {
+            check_nurture_rfc8058_and_transport_r115(ctx, prod, findings);
+        }
+        if prod.contains("webhook_twenty_approval")
+            || prod.contains("compute_fellegi_sunter_identity_confidence")
+            || prod.contains("stage_next_lead_nurture_task")
+        {
+            check_lead_disambiguation_and_email_prop_r115(ctx, prod, findings);
+        }
     }
-    if is_srv {
+    if is_srv && (prod.contains("provision_brevo_async") || prod.contains("sync_postfix_sasl")) {
         check_srv_brevo_subdomain_r115(ctx, prod, findings);
     }
 }

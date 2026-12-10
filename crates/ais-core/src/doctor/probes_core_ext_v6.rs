@@ -2225,3 +2225,128 @@ pub fn check_dtc_186_v116_outbox_defer_fellegi_domain_rfc2047_and_edge_unsub(
         "One or more AIS v11.6 watchmen failed",
     )
 }
+
+pub fn check_dtc_187_v117_clean_crate_dedup_async_shred_local_sync_and_meta_dl(
+) -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+    let probes = [
+        probe_catches(
+            "crates/unseen117_dup/Cargo.toml",
+            "[package]\nname = \"freshcredit-consistency\"\nversion = \"0.1.0\"\n",
+            &fc_pallets,
+            "CLEAN-SEP-NO-EXTRACTED-CRATE-REDUPLICATION-001",
+        ),
+        probe_catches(
+            "apps/product/app/src/services/unseen117_udb.rs",
+            "impl UserDatabaseService { async fn resolve_vault_connection_info(&self, user_id: &str) { if let Some(info) = self.cached_vault_info(user_id) { return Ok(info); } } }\n",
+            &fc_pallets,
+            "GDPR-VAULT-CHOKEPOINT-AND-ASYNC-SHRED-001",
+        ),
+        probe_catches(
+            "apps/product/app/src/services/unseen117_sync.rs",
+            "impl SyncOrchestrator { pub async fn set_status(&self, user_id: &str) { conn.execute(\"INSERT INTO connection_sync_state\", ()).await; } }\n",
+            &fc_pallets,
+            "GDPR-VAULT-CHOKEPOINT-AND-ASYNC-SHRED-001",
+        ),
+        probe_catches(
+            "relocated/r117/js/libsql-browser-opfs.js",
+            "async function executeCloudQueryViaProxy() { const c = localStorage.getItem(SYNC_CURSORS_KEY); if (response.status === 401 || response.status === 403) { return null; } }\n",
+            &fc_pallets,
+            "LOCAL-FIRST-USER-SCOPED-CURSORS-AND-SHRED-HALT-001",
+        ),
+        probe_catches(
+            "crates/sim-core/src/meta_analysis/unseen117_agg.rs",
+            "impl MetaAggregator { pub fn aggregate_effect_sizes(&self, metric: &str) -> Option<MetaEffectSize> { let w = sample_sizes.iter().map(|&n| if n > 0 { (n as f64) / 4.0 } else { 1.0 }).collect(); None } }\n",
+            &res_pallets,
+            "BIOSTAT-META-DL-HEDGES-AND-COCHRAN-QI-001",
+        ),
+        probe_catches(
+            "crates/sim-service/src/validation/meta/unseen117_ana.rs",
+            "impl MetaAnalyzer { fn build_individual_study_results(studies: &[Study], weights: &[f64], pooled_effect: f64) { let q_contribution = w * (s.effect_size - pooled_effect).powi(2); } }\n",
+            &res_pallets,
+            "BIOSTAT-META-DL-HEDGES-AND-COCHRAN-QI-001",
+        ),
+        [
+            "CLEAN-SEP-NO-EXTRACTED-CRATE-REDUPLICATION-001",
+            "GDPR-VAULT-CHOKEPOINT-AND-ASYNC-SHRED-001",
+            "LOCAL-FIRST-USER-SCOPED-CURSORS-AND-SHRED-HALT-001",
+            "BIOSTAT-META-DL-HEDGES-AND-COCHRAN-QI-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    let pass = probes.into_iter().all(std::convert::identity);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-187",
+        "AIS v11.7 Extracted-Crate Dedup, Chokepoint/Async Shred, User-Scoped Local Sync & Meta-DL/Cochran-Qi Watchman",
+        "Asserts Round-117 zero re-duplication of freshprotocol crates, UserDatabaseService/async-job shred gates, user-scoped browser cursors + VAULT_SHREDDED halt, and DerSimonian-Laird + Cochran Q_i invariants",
+        pass,
+        "AIS v11.7 clean-crate-dedup/async-shred/local-sync/meta-DL watchmen verified",
+        "One or more AIS v11.7 watchmen failed",
+    )
+}
+
+pub fn check_dtc_188_v118_brevo_wire_optout_reply_halt_fellegi_and_rfc8058_intent(
+) -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let probes = [
+        probe_catches(
+            "crates/agent-core/src/unseen118_brevo.rs",
+            "pub fn update_nurture_delivery_status(ev: &str) { let _ = match ev { \"hardBounce\" => \"HARD_BOUNCE\", _ => \"EVENT\" }; }\n",
+            &ag_pallets,
+            "BREVO-WEBHOOK-WIRE-SNAKE-CASE-AND-IDEMPOTENT-PUT-001",
+        ),
+        probe_catches(
+            "crates/agent-core/src/unseen118_halt.rs",
+            "pub fn record_lead_engagement_halt(&self, contact_key: &str) { let k = contact_key.trim().to_ascii_lowercase(); }\n",
+            &ag_pallets,
+            "NURTURE-BIDIRECTIONAL-OPTOUT-AND-BARE-EMAIL-REPLY-HALT-001",
+        ),
+        probe_catches(
+            "crates/agent-mcp/src/unseen118_enrich.rs",
+            "fn build_enriched_person_patch() { let _ = score_lead_deterministically(&LeadScoreInput { entity: EntitySlug::FreshcreditCom }); }\n",
+            &ag_pallets,
+            "CLEAN-SEP-ENRICH-NO-HARDCODED-ENTITY-AND-POSTFIX-SENDER-SASL-001",
+        ),
+        probe_catches(
+            "crates/agent-mcp/src/unseen118_score.rs",
+            "pub fn score_lead_deterministically() { let _ = combined.contains(\"ai\"); }\n",
+            &ag_pallets,
+            "LEAD-FELLEGI-NO-DOMAIN-ECHO-AND-WORD-BOUNDARY-ICP-001",
+        ),
+        probe_catches(
+            "crates/agent-service/src/unseen118_unsub.rs",
+            "async fn public_unsubscribe_post() { let _ = record_email_suppression(e, \"OPT_OUT\"); }\n",
+            &ag_pallets,
+            "RFC8058-ONECLICK-BODY-INTENT-AND-SUBDOMAIN-DNS-VERIFY-001",
+        ),
+        probe_catches(
+            "crates/shigaki-srv/src/ops/unseen118_brevo.rs",
+            "fn sync_postfix_sasl() { let _ = \"/etc/postfix/sasl_passwd\"; }\n",
+            &srv_pallets,
+            "CLEAN-SEP-ENRICH-NO-HARDCODED-ENTITY-AND-POSTFIX-SENDER-SASL-001",
+        ),
+        [
+            "BREVO-WEBHOOK-WIRE-SNAKE-CASE-AND-IDEMPOTENT-PUT-001",
+            "NURTURE-BIDIRECTIONAL-OPTOUT-AND-BARE-EMAIL-REPLY-HALT-001",
+            "CLEAN-SEP-ENRICH-NO-HARDCODED-ENTITY-AND-POSTFIX-SENDER-SASL-001",
+            "LEAD-FELLEGI-NO-DOMAIN-ECHO-AND-WORD-BOUNDARY-ICP-001",
+            "RFC8058-ONECLICK-BODY-INTENT-AND-SUBDOMAIN-DNS-VERIFY-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    let pass = probes.into_iter().all(std::convert::identity);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-188",
+        "AIS v11.8 Brevo Wire Snake-Case/PUT, Bidirectional Opt-Out & Reply Halt, Entity Enrich/SASL, Fellegi Word-Boundary & RFC 8058 Intent Watchman",
+        "Asserts Round-118 Brevo snake_case + idempotent PUT, bare-email reply halt + live Twenty opt-out check, entity-agnostic enrich + Postfix sender SASL, non-tautological Fellegi + word-boundary ICP, and RFC 8058 One-Click body intent + subdomain DNS verification",
+        pass,
+        "AIS v11.8 Brevo-wire/opt-out-reply-halt/entity-SASL/Fellegi/RFC8058-intent watchmen verified",
+        "One or more AIS v11.8 watchmen failed",
+    )
+}
