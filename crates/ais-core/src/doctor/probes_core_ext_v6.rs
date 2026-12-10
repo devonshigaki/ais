@@ -2125,3 +2125,103 @@ pub fn check_dtc_184_v114_gdpr_alias_mcp_shred_secret_digest_causal_backdoor_and
         "One or more AIS v11.4 watchmen failed",
     )
 }
+
+pub fn check_dtc_185_v115_nurture_rfc8058_deliverability_lead_disambiguation_and_brevo_subdomain(
+) -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let probes = [
+        probe_catches(
+            "crates/agent-service/src/unseen115_unsub.rs",
+            "async fn public_unsubscribe_get() { let _ = record_email_suppression(e, \"OPT_OUT\"); }\n",
+            &ag_pallets,
+            "EMAIL-NURTURE-RFC8058-ONECLICK-AND-GET-SAFE-001",
+        ),
+        probe_catches(
+            "crates/agent-roles/src/unseen115_tun.rs",
+            "pub async fn send_entity_nurture_email_with_cap() { let _ = keyring.secretary_email(); }\n",
+            &ag_pallets,
+            "EMAIL-NURTURE-SUBDOMAIN-HITL-AND-DELIVERABILITY-GATE-001",
+        ),
+        probe_catches(
+            "crates/agent-mcp/src/unseen115_ana.rs",
+            "pub fn compute_fellegi_sunter_identity_confidence(ev: &IdentityEvidence) -> f64 { 0.9 }\n",
+            &ag_pallets,
+            "LEAD-ENTITY-RESOLUTION-AND-NURTURE-EMAIL-PROPAGATION-001",
+        ),
+        probe_catches(
+            "crates/shigaki-srv/src/ops/unseen115_brevo.rs",
+            "async fn provision_brevo_async(spec: EntitySpec) { let dom = spec.nurture_subdomain; let _ = format!(\"zones?name={dom}\"); }\n",
+            &srv_pallets,
+            "SRV-BREVO-SUBDOMAIN-CF-ZONE-AND-EDGE-PARITY-001",
+        ),
+        [
+            "EMAIL-NURTURE-RFC8058-ONECLICK-AND-GET-SAFE-001",
+            "EMAIL-NURTURE-SUBDOMAIN-HITL-AND-DELIVERABILITY-GATE-001",
+            "LEAD-ENTITY-RESOLUTION-AND-NURTURE-EMAIL-PROPAGATION-001",
+            "SRV-BREVO-SUBDOMAIN-CF-ZONE-AND-EDGE-PARITY-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    let pass = probes.into_iter().all(std::convert::identity);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-185",
+        "AIS v11.5 Subdomain Nurture RFC 8058, Deliverability Governor, Lead Disambiguation & Brevo Apex Zone Watchman",
+        "Asserts Round-115 prefetch-safe RFC 8058 one-click unsubscribe, @updates. HITL/enclave/deliverability gate, Fellegi-Sunter temporal employment + Stage 2 email propagation, and Brevo apex CF zone + edge parity",
+        pass,
+        "AIS v11.5 nurture-RFC8058/deliverability/lead-disambiguation/Brevo-subdomain watchmen verified",
+        "One or more AIS v11.5 watchmen failed",
+    )
+}
+
+pub fn check_dtc_186_v116_outbox_defer_fellegi_domain_rfc2047_and_edge_unsub(
+) -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let probes = [
+        probe_catches(
+            "crates/agent-service/src/unseen116_sched.rs",
+            "async fn process_due_outbox_jobs_full() { if job.kind == \"NURTURE_EMAIL\" { let _ = store.mark_failed(); } }\n",
+            &ag_pallets,
+            "NURTURE-OUTBOX-RATE-DEFER-AND-HALT-001",
+        ),
+        probe_catches(
+            "crates/agent-roles/src/unseen116_handoff.rs",
+            "async fn process_qualified_lead_handoff() { let ev = IdentityEvidence { match_confidence: if is_apollo_saved { \"high\" } else { \"medium\" }, apollo_primary_domain: &email_domain }; stage_nurture_email_in_twenty_crm().await; }\n",
+            &ag_pallets,
+            "LEAD-FELLEGI-DOMAIN-AND-VERIFIED-NURTURE-001",
+        ),
+        probe_catches(
+            "crates/agent-roles/src/unseen116_rfc2047.rs",
+            "pub fn build_nurture_rfc5322_headers() -> (String, String) { let s = format!(\"From: \\\"{d}\\\"\\r\\nSubject: {subj}\"); (\"m\".into(), s) }\n",
+            &ag_pallets,
+            "EMAIL-RFC2047-7BIT-AND-CADENCE-CAP-001",
+        ),
+        probe_catches(
+            "infra/cloudflare/failover-worker.js",
+            "function isPublicBurstGet(h, m, p) { return true; }\nfunction isAgentWebhookPathname(p) { return p.startsWith(\"/webhooks/brevo/\"); }\nfunction isWebhookRoute(h, m, p) { return p.startsWith(\"/webhooks/\"); }\n",
+            &srv_pallets,
+            "EDGE-RFC8058-ONECLICK-BUFFER-AND-PUBLIC-NO-BURST-001",
+        ),
+        [
+            "NURTURE-OUTBOX-RATE-DEFER-AND-HALT-001",
+            "LEAD-FELLEGI-DOMAIN-AND-VERIFIED-NURTURE-001",
+            "EMAIL-RFC2047-7BIT-AND-CADENCE-CAP-001",
+            "EDGE-RFC8058-ONECLICK-BUFFER-AND-PUBLIC-NO-BURST-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    let pass = probes.into_iter().all(std::convert::identity);
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-186",
+        "AIS v11.6 Nurture Outbox Defer/Halt, Fellegi Domain Purity, RFC 2047 + Cadence Cap & Edge RFC 8058 Watchman",
+        "Asserts Round-116 transient warmup/cooldown outbox deferral + halt cancel, independent apollo_primary_domain + verified cold nurture + dedup, 7-bit RFC 2047 headers + 72h/4-touch cap, and edge RFC 8058 buffer + no-burst",
+        pass,
+        "AIS v11.6 nurture-defer/Fellegi-domain/RFC2047-cadence/edge-RFC8058 watchmen verified",
+        "One or more AIS v11.6 watchmen failed",
+    )
+}

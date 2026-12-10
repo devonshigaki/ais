@@ -73,17 +73,37 @@ pub(super) fn check_srv_w26_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fin
         }
     }
 
-    for fn_name in ["cmd_stdout", "pg_psql", "pg_psql_result"] {
-        for span in extract_all_rust_fn_spans(prod, None, fn_name) {
-            if span.contains("Command::new(") {
+    if ctx.norm.ends_with("ai_gsd.rs") || ctx.norm.contains("relocated/w26/ai_gsd") {
+        for (fn_name, body) in iter_rust_fn_spans(prod) {
+            let compact: String = body.chars().filter(|c| !c.is_whitespace()).collect();
+            let has_non_timeout_cmd = compact
+                .split("Command::new(")
+                .skip(1)
+                .any(|arg| !arg.starts_with("\"timeout\""));
+            if has_non_timeout_cmd {
                 findings.push(make_finding(
                     "AI-GSD-BOUNDED-SUBPROCESS-HELPERS-001",
                     Severity::High,
-                    format!("{fn_name} must route subprocesses through daemon::run_cmd_bounded instead of raw untimed Command::new("),
+                    format!("{fn_name} in ai_gsd.rs must route subprocesses through daemon::run_cmd_bounded or Command::new(\"timeout\")"),
                     ctx.file.to_path_buf(),
                     1,
                 ));
                 break;
+            }
+        }
+    } else {
+        for fn_name in ["cmd_stdout", "pg_psql", "pg_psql_result"] {
+            for span in extract_all_rust_fn_spans(prod, None, fn_name) {
+                if span.contains("Command::new(") {
+                    findings.push(make_finding(
+                        "AI-GSD-BOUNDED-SUBPROCESS-HELPERS-001",
+                        Severity::High,
+                        format!("{fn_name} must route subprocesses through daemon::run_cmd_bounded instead of raw untimed Command::new("),
+                        ctx.file.to_path_buf(),
+                        1,
+                    ));
+                    break;
+                }
             }
         }
     }

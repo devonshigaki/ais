@@ -212,21 +212,24 @@ fn check_dr_worm_integrity_w27(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mu
 fn check_verify_fail_closed_w27(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding>) {
     let is_verify_target = ctx.norm.contains("crates/shigaki-srv/src/verify/")
         || ctx.norm.contains("relocated/w27/verify_")
-        || ctx.norm.contains("relocated/w28/verify_");
+        || ctx.norm.contains("relocated/w28/verify_")
+        || ctx.norm.contains("relocated/w31/verify_");
     if !is_verify_target {
         return;
     }
 
     for (fn_name, body) in iter_rust_fn_spans(prod) {
-        if !body.contains("errs") {
-            continue;
-        }
         let compact: String = body.chars().filter(|c| !c.is_whitespace()).collect();
-        if compact.contains("ifletOk(") && body.contains("Command::new(") {
+        let has_raw_non_timeout_cmd = compact
+            .split("Command::new(")
+            .skip(1)
+            .any(|arg| !arg.starts_with("\"timeout\""));
+        let fail_open_ok = compact.contains("ifletOk(") && body.contains("Command::new(");
+        if (body.contains("errs") && fail_open_ok) || has_raw_non_timeout_cmd {
             findings.push(make_finding(
                 "VERIFY-NO-FAIL-OPEN-RAW-COMMAND-001",
                 Severity::High,
-                format!("{fn_name} uses fail-open `if let Ok(...) = Command::new(...)` instead of run_verify_cmd / run_verify_cmd_checked"),
+                format!("{fn_name} uses untimed/fail-open raw Command::new(...) instead of run_verify_cmd / run_verify_cmd_checked / run_cmd_bounded"),
                 ctx.file.to_path_buf(),
                 1,
             ));

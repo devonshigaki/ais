@@ -3203,3 +3203,63 @@ pub(super) fn check_dtc_srv_069() -> DiagnosticTroubleCode {
         "One or more Wave-30 SovereignSrv watchmen blind",
     )
 }
+
+pub(crate) fn check_dtc_srv_070() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let svc_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/systemd/sovereign-mail-cert-sync.service"),
+        "[Service]\nType=oneshot\nExecStart=/usr/local/bin/shigaki-srv sync-mail-cert\nProtectSystem=strict\nReadWritePaths=-/home/shigaki89/mail-cfg/ssl -/run\n",
+        &srv_pallets,
+    );
+    let http_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/mod.rs"),
+        "pub(crate) fn http_sync_request(bearer: Option<&str>) { let bearer_owned = bearer.map(str::to_string); }\n",
+        &srv_pallets,
+    );
+    let fault_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/hw_telemetry.rs"),
+        "fn poll_aio() { let _ = Command::new(\"liquidctl\").output(); }\n",
+        &srv_pallets,
+    );
+    let ups_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/timers/ups.rs"),
+        "pub fn run_ups_metrics() -> bool { let _ = format_ups_unreachable_prom(); true }\n",
+        &srv_pallets,
+    );
+    let verify_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/verify/workloads.rs"),
+        "fn check_vap() { let _ = Command::new(\"k3s\").output(); }\n",
+        &srv_pallets,
+    );
+    let pass = svc_bad
+        .iter()
+        .any(|f| f.rule_code == "SYSTEMD-ONESHOT-TIMEOUT-AND-STRICT-RWPATHS-001")
+        && http_bad
+            .iter()
+            .any(|f| f.rule_code == "CRYPTO-SYNC-HTTP-ZEROIZE-AND-COMMON-SSOT-001")
+        && fault_bad
+            .iter()
+            .any(|f| f.rule_code == "FAULT-PATH-BOUNDED-SUBPROC-AND-LOCK-001")
+        && ups_bad
+            .iter()
+            .any(|f| f.rule_code == "TELEMETRY-UPS-ZOH-AND-SABLIER-DIFF-001")
+        && verify_bad
+            .iter()
+            .any(|f| f.rule_code == "VERIFY-NO-FAIL-OPEN-RAW-COMMAND-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-070",
+        "[sovereign-srv] Wave-31 Oneshot Systemd Timeout/RWPaths, Sync HTTP Zeroize SSOT, Total Bounded Subprocs & UPS ZOH/Sablier Diff Watchman",
+        "Asserts SYSTEMD-ONESHOT-TIMEOUT-AND-STRICT-RWPATHS-001, CRYPTO-SYNC-HTTP-ZEROIZE-AND-COMMON-SSOT-001, FAULT-PATH-BOUNDED-SUBPROC-AND-LOCK-001, TELEMETRY-UPS-ZOH-AND-SABLIER-DIFF-001 & whole-module VERIFY-NO-FAIL-OPEN-RAW-COMMAND-001",
+        pass,
+        "All Wave-31 SovereignSrv systemd/zeroize-ssot/fault-subproc/ups-zoh/verify-totality watchmen verified",
+        "One or more Wave-31 SovereignSrv watchmen blind",
+    )
+}

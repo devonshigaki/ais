@@ -30,6 +30,10 @@ mod clean_separation_r112;
 mod clean_separation_r113;
 #[path = "clean_separation_r114.rs"]
 mod clean_separation_r114;
+#[path = "clean_separation_r115.rs"]
+mod clean_separation_r115;
+#[path = "clean_separation_r116.rs"]
+mod clean_separation_r116;
 #[path = "clean_separation_r13.rs"]
 mod clean_separation_r13;
 #[path = "clean_separation_r14.rs"]
@@ -232,6 +236,8 @@ mod clean_separation_srv_w28;
 mod clean_separation_srv_w29;
 #[path = "clean_separation_srv_w30.rs"]
 mod clean_separation_srv_w30;
+#[path = "clean_separation_srv_w31.rs"]
+mod clean_separation_srv_w31;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -512,6 +518,8 @@ pub(super) fn check_all(
         clean_separation_r112::check_round112_rules(&ctx, findings);
         clean_separation_r113::check_round113_rules(&ctx, findings);
         clean_separation_r114::check_round114_rules(&ctx, findings);
+        clean_separation_r115::check_round115_rules(&ctx, findings);
+        clean_separation_r116::check_round116_rules(&ctx, findings);
         clean_separation_srv_w18::check_srv_w18_rules(&ctx, findings);
         clean_separation_srv_w19::check_srv_w19_rules(&ctx, findings);
         clean_separation_srv_w20::check_srv_w20_rules(&ctx, findings);
@@ -525,6 +533,7 @@ pub(super) fn check_all(
         clean_separation_srv_w28::check_srv_w28_rules(&ctx, findings);
         clean_separation_srv_w29::check_srv_w29_rules(&ctx, findings);
         clean_separation_srv_w30::check_srv_w30_rules(&ctx, findings);
+        clean_separation_srv_w31::check_srv_w31_rules(&ctx, findings);
     }
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
@@ -553,6 +562,7 @@ fn is_r78_or_later_rule_file(rel_str: &str) -> bool {
             | "clean_separation_srv_w28.rs"
             | "clean_separation_srv_w29.rs"
             | "clean_separation_srv_w30.rs"
+            | "clean_separation_srv_w31.rs"
     ) {
         return true;
     }
@@ -1727,6 +1737,7 @@ fn check_v1_2_webhook_auth(file: &Path, rel_str: &str, prod: &str, findings: &mu
                 || span.contains("verify_github_webhook_with_replay")
                 || span.contains("verify_cal_webhook")
                 || span.contains("verify_twilio_webhook_signature")
+                || span.contains("verify_brevo_webhook_with_replay")
                 || (span.contains("ReplayGuard") && span.contains("verify_"))
                 || apollo_inner_attested;
             if !has_auth {

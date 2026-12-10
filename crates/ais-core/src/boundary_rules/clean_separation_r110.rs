@@ -80,21 +80,23 @@ fn check_gdpr_fk_safe_and_fail_closed(
     prod: &str,
     findings: &mut Vec<Finding>,
 ) {
-    for (fn_name, body) in iter_rust_fn_spans(prod) {
-        let c = compact_ws(body);
-        let direct_pepper_fallback = c.contains("resolve_identity_pepper().unwrap_or");
-        let dp_pepper_bypass = c.contains("dp_erased")
-            && ((c.contains("resolve_identity_pepper") && c.contains("unwrap_or"))
-                || c.contains("hex::encode([0u8;32])"));
-        if direct_pepper_fallback || dp_pepper_bypass {
-            findings.push(make_finding(
-                "GDPR-FK-SAFE-SSOT-AND-FAIL-CLOSED-001",
-                Severity::Critical,
-                format!("{fn_name} must fail closed on resolve_identity_pepper() and never fall back to a static pepper or all-zero HMAC"),
-                ctx.file.to_path_buf(),
-                1,
-            ));
-            return;
+    if prod.contains("resolve_identity_pepper") || prod.contains("dp_erased") {
+        for (fn_name, body) in iter_rust_fn_spans(prod) {
+            let c = compact_ws(body);
+            let direct_pepper_fallback = c.contains("resolve_identity_pepper().unwrap_or");
+            let dp_pepper_bypass = c.contains("dp_erased")
+                && ((c.contains("resolve_identity_pepper") && c.contains("unwrap_or"))
+                    || c.contains("hex::encode([0u8;32])"));
+            if direct_pepper_fallback || dp_pepper_bypass {
+                findings.push(make_finding(
+                    "GDPR-FK-SAFE-SSOT-AND-FAIL-CLOSED-001",
+                    Severity::Critical,
+                    format!("{fn_name} must fail closed on resolve_identity_pepper() and never fall back to a static pepper or all-zero HMAC"),
+                    ctx.file.to_path_buf(),
+                    1,
+                ));
+                return;
+            }
         }
     }
     if prod.contains("STAGING_USER_SCOPED_DELETE_SQL") {
@@ -147,6 +149,10 @@ fn check_gdpr_erasure_ordering_and_cache(
     prod: &str,
     findings: &mut Vec<Finding>,
 ) {
+    if !prod.contains("purge_user_staging_data") && !prod.contains("purge_shared_user_tables_ssot")
+    {
+        return;
+    }
     for (fn_name, _) in iter_rust_fn_spans(prod) {
         for fn_body in extract_all_rust_fn_spans_with_1hop_helpers(prod, None, fn_name) {
             if fn_body.contains("purge_user_staging_data")
@@ -197,6 +203,9 @@ fn check_gdpr_erasure_ordering_and_cache(
     }
 }
 fn check_hotpath_uncached_ddl(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding>) {
+    if !prod.contains("connect_shared_hardened") && !prod.contains("process_trust_ledger_events") {
+        return;
+    }
     for (fn_name, body) in iter_rust_fn_spans(prod) {
         let is_state_hotpath =
             body.contains("state: &AppState") && body.contains("connect_shared_hardened");
@@ -238,6 +247,13 @@ fn check_biostat_dimensional_bessel_mm(
     prod: &str,
     findings: &mut Vec<Finding>,
 ) {
+    if !prod.contains("entropy_history")
+        && !prod.contains("history.len()")
+        && !prod.contains("population.len()")
+        && !prod.contains("personal_finance_category_primary")
+    {
+        return;
+    }
     for (fn_name, body) in iter_rust_fn_spans(prod) {
         let c = compact_ws(body);
         if (c.contains("entropy_history") || c.contains("_entropy_history"))

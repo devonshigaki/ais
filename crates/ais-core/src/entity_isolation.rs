@@ -14,6 +14,7 @@ pub enum LegalEntity {
     FreshCreditInc,
     FreshCreditOrg,
     FreshCreditXyz,
+    FreshProtocolDao,
     ZaplitInc,
     DevonPersonal,
 }
@@ -26,6 +27,7 @@ pub fn domain_legal_entity(domain: &str) -> Option<LegalEntity> {
         }
         "freshcredit.org" => Some(LegalEntity::FreshCreditOrg),
         "freshcredit.xyz" => Some(LegalEntity::FreshCreditXyz),
+        "freshprotocol.org" => Some(LegalEntity::FreshProtocolDao),
         "zaplit.com" | "zaplit.org" => Some(LegalEntity::ZaplitInc),
         "tism.ing" | "devonshigaki.com" => Some(LegalEntity::DevonPersonal),
         _ => None,
@@ -70,6 +72,7 @@ fn service_namespace_legal_entity(url: &str) -> Option<LegalEntity> {
         "freshcredit" | "freshcredit-com" => Some(LegalEntity::FreshCreditInc),
         "freshcredit-org" => Some(LegalEntity::FreshCreditOrg),
         "freshcredit-xyz" => Some(LegalEntity::FreshCreditXyz),
+        "freshprotocol" | "freshprotocol-dao" => Some(LegalEntity::FreshProtocolDao),
         "zaplit" => Some(LegalEntity::ZaplitInc),
         "personal-tism" => Some(LegalEntity::DevonPersonal),
         _ => None,
@@ -198,7 +201,7 @@ pub fn check_postfix_virtual_content(path: &Path, content: &str) -> Vec<Finding>
         let Some(rhs_dom) = rhs.split('@').nth(1) else {
             continue;
         };
-        if let (Some(e1), Some(e2)) = (domain_legal_entity(lhs_dom), domain_legal_entity(rhs_dom)) {
+        if let (Some(e1), Some(e2)) = (host_legal_entity(lhs_dom), host_legal_entity(rhs_dom)) {
             if e1 != e2 {
                 findings.push(
                     Finding::new(
@@ -1124,8 +1127,18 @@ mod tests {
         assert_eq!(f.len(), 1);
         assert_eq!(f[0].rule_code, "BND-ENT-002");
 
+        let bad_sub = "nurture@updates.freshcredit.xyz hello@freshcredit.com\n";
+        let f_sub = check_postfix_virtual_content(Path::new("postfix-virtual.cf"), bad_sub);
+        assert_eq!(f_sub.len(), 1);
+        assert_eq!(f_sub[0].rule_code, "BND-ENT-002");
+
+        let bad_dao = "sec@freshprotocol.org hello@freshcredit.com\n";
+        let f_dao = check_postfix_virtual_content(Path::new("postfix-virtual.cf"), bad_dao);
+        assert_eq!(f_dao.len(), 1);
+        assert_eq!(f_dao[0].rule_code, "BND-ENT-002");
+
         let good =
-            "hudson@freshcredit.xyz hello@freshcredit.xyz\npostmaster@tism.ing admin@tism.ing\n";
+            "hudson@freshcredit.xyz hello@freshcredit.xyz\npostmaster@tism.ing admin@tism.ing\nnurture@updates.freshcredit.xyz hello@freshcredit.xyz\n";
         assert!(check_postfix_virtual_content(Path::new("postfix-virtual.cf"), good).is_empty());
     }
 
