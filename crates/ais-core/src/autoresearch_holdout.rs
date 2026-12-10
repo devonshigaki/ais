@@ -1169,6 +1169,21 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V125-COOLER-RED-AND-PROM-SYMPTOMS" => {
                 "STEWARD-HUE-OPTIONAL-ETC-FALLBACK-AND-PROM-SYMPTOMS-001"
             }
+            "HOLD-V126-STAGE-DIR-NO-CREATE-DIR-ALL" => {
+                "FS-STAGE-DIR-ATOMIC-0700-NO-CREATE-DIR-ALL-001"
+            }
+            "HOLD-V126-FD-OR-SHA256-SSOT-DRIFT" => "CLEAN-SEP-FD-ATTEST-AND-SHA256-COMMON-SSOT-001",
+            "HOLD-V126-STEWARD-CAT-OR-NO-DEDUP" => {
+                "STEWARD-ALERT-CANONICAL-DEDUP-AND-SHORT-ISO-001"
+            }
+            "HOLD-V126-REQWEST-ERR-URL-LEAK" | "HOLD-V126-REQWEST-MATCH-URL-LEAK" => {
+                "REQWEST-UNIVERSAL-SRV-WITHOUT-URL-001"
+            }
+            "HOLD-V127-AI-SLOT-FLOOR-OR-TOOLS" => "AI-LOCAL-TOOL-COMPACT-AND-SLOT-FLOOR-001",
+            "HOLD-V127-OPENDKIM-OMIT-UNSUB" => "MAIL-RFC8058-OPENDKIM-UNSUB-AND-SUBDOMAIN-SIGN-001",
+            "HOLD-V127-GITHUB-404-OR-NXDOMAIN" => "CLEAN-SEP-GITHUB-REPO-SSOT-NO-404-SLUGS-001",
+            "HOLD-V127-EDGE-REPLAY-PREFLIGHT" => "EDGE-REPLAY-SECRET-DEPLOY-PREFLIGHT-001",
+            "HOLD-V127-SABLIER-WAKE-OR-DRAFT" => "AGENT-SABLIER-WAKE-AND-DRAFT-HYGIENE-001",
             _ => "",
         };
         let _ = op;
@@ -1657,6 +1672,21 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V125-COOLER-RED-AND-PROM-SYMPTOMS" => {
                 "STEWARD-HUE-OPTIONAL-ETC-FALLBACK-AND-PROM-SYMPTOMS-001"
             }
+            "HOLD-V126-STAGE-DIR-NO-CREATE-DIR-ALL" => {
+                "FS-STAGE-DIR-ATOMIC-0700-NO-CREATE-DIR-ALL-001"
+            }
+            "HOLD-V126-FD-OR-SHA256-SSOT-DRIFT" => "CLEAN-SEP-FD-ATTEST-AND-SHA256-COMMON-SSOT-001",
+            "HOLD-V126-STEWARD-CAT-OR-NO-DEDUP" => {
+                "STEWARD-ALERT-CANONICAL-DEDUP-AND-SHORT-ISO-001"
+            }
+            "HOLD-V126-REQWEST-ERR-URL-LEAK" | "HOLD-V126-REQWEST-MATCH-URL-LEAK" => {
+                "REQWEST-UNIVERSAL-SRV-WITHOUT-URL-001"
+            }
+            "HOLD-V127-AI-SLOT-FLOOR-OR-TOOLS" => "AI-LOCAL-TOOL-COMPACT-AND-SLOT-FLOOR-001",
+            "HOLD-V127-OPENDKIM-OMIT-UNSUB" => "MAIL-RFC8058-OPENDKIM-UNSUB-AND-SUBDOMAIN-SIGN-001",
+            "HOLD-V127-GITHUB-404-OR-NXDOMAIN" => "CLEAN-SEP-GITHUB-REPO-SSOT-NO-404-SLUGS-001",
+            "HOLD-V127-EDGE-REPLAY-PREFLIGHT" => "EDGE-REPLAY-SECRET-DEPLOY-PREFLIGHT-001",
+            "HOLD-V127-SABLIER-WAKE-OR-DRAFT" => "AGENT-SABLIER-WAKE-AND-DRAFT-HYGIENE-001",
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -7626,6 +7656,76 @@ fn holdout_cases_batch_33(
             "crates/shigaki-srv/src/ops/unseen_w35_steward.rs",
             "pub fn run_hue_flash_red() -> bool { let _ = resolve_hue_token(); set_cooler_led_hex(\"ff0000\"); true }\n",
             srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V126-STAGE-DIR-NO-CREATE-DIR-ALL",
+            "relocated/w36/dr_mod.rs",
+            "pub struct RamStageGuard(pub PathBuf);\nimpl RamStageGuard { pub fn create(p: &str) { let _ = fs::create_dir_all(\"/dev/shm/x\"); } }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V126-FD-OR-SHA256-SSOT-DRIFT",
+            "relocated/w36/ops_mod.rs",
+            "pub(crate) fn read_secret_fd_zeroizing(fd: i32, _m: usize) -> Result<String, String> { Ok(fd.to_string()) }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V126-STEWARD-CAT-OR-NO-DEDUP",
+            "relocated/w36/steward.rs",
+            "pub fn record_steward_event(ev: &str, details_obj: Value) -> bool { let _ = (ev, details_obj); true }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V126-REQWEST-ERR-URL-LEAK",
+            "crates/shigaki-srv/src/unseen_w36_cf.rs",
+            "async fn req(c: &reqwest::Client) -> Result<(), String> {\n let _ = c.get(\"https://x\").send().await.map_err(|e| format!(\"cf: {e}\"))?;\n Ok(())\n}\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V126-REQWEST-MATCH-URL-LEAK",
+            "crates/shigaki-gcp-promoter/src/unseen_w36_gcp.rs",
+            "async fn poll(c: &reqwest::Client) -> String {\n match c.get(\"https://x\").send().await { Ok(_) => \"ok\".into(), Err(e) => format!(\"err={e}\") }\n}\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V127-AI-SLOT-FLOOR-OR-TOOLS",
+            "relocated/r123/inference_slot.rs",
+            "pub async fn chat_raw_openai_for() { let slot_budget = 20_000usize.saturating_sub(tools_chars).max(8_000); }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V127-OPENDKIM-OMIT-UNSUB",
+            "infra/mail/user-patches.sh",
+            "#!/usr/bin/env bash\npostconf -e 'smtp_tls_security_level = encrypt'\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::WhitespaceAndCommentSplit,
+        ),
+        (
+            "HOLD-V127-GITHUB-404-OR-NXDOMAIN",
+            "crates/agent-roles/src/unseen_r123_sec.rs",
+            "fn entity_canonical_github_repo(entity: EntitySlug) -> &'static str { \"devonshigaki/tisming\" }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::SplitHandlerAcrossHelper,
+        ),
+        (
+            "HOLD-V127-EDGE-REPLAY-PREFLIGHT",
+            "crates/shigaki-srv/src/ops/unseen_r123_dep.rs",
+            "fn ensure_agent_host_storage_and_secrets() { let _ = \"sovereign-agent-secrets\"; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V127-SABLIER-WAKE-OR-DRAFT",
+            "crates/agent-roles/src/unseen_r123_lead.rs",
+            "async fn stage_campaign() { let _ = governor.wake_satellite_blocking(\"freshcredit-xyz\", \"crm\", \"crm-xyz\", \"5m\").await; }\n",
+            core_pallets.clone(),
             CompositionalEvasionOp::IntraFunctionBodyPadding,
         ),
     ]

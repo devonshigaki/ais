@@ -217,9 +217,10 @@ fn check_reqwest_universal_without_url_w36(
             let seg = &body[start..next_send];
             if !seg.contains("without_url()") {
                 let short = &seg[..seg.len().min(320)];
+                let has_wildcard_err = seg.contains("Err(_) =>") || seg.contains("Err(_)=>");
                 let formats_send_err = short.contains("map_err(|e|")
-                    || seg.contains("Err(e) =>")
-                    || seg.contains("Err(e)=>");
+                    || (!has_wildcard_err
+                        && (seg.contains("Err(e) =>") || seg.contains("Err(e)=>")));
                 if formats_send_err && (seg.contains("{e}") || seg.contains("e.to_string()")) {
                     findings.push(make_finding(
                         "REQWEST-UNIVERSAL-SRV-WITHOUT-URL-001",
