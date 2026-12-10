@@ -5729,6 +5729,46 @@ fn collect_ent_probes_batch_6(
             ),
             "BIOSTAT-CV-STRATIFIED-BOUNDS-META-R2-AND-FINITE-OUTLIERS-001",
         ),
+        (
+            "EVADE-W35-COMMON-ATOMIC-SHA-DUP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/timers/wal_stream.rs"),
+                "pub(crate) fn sha256_file_hex(_p: &Path) -> Result<String, String> { Ok(String::new()) }\n",
+                srv_pallets,
+            ),
+            "CLEAN-SEP-COMMON-ATOMIC-WRITE-AND-SHA256-SSOT-001",
+        ),
+        (
+            "EVADE-W35-UPS-NO-SETTLE-OR-RACY-UDEV",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/host-configs/99-apc-ups.rules"),
+                "ACTION==\"add\", SUBSYSTEM==\"usb\", ENV{DEVTYPE}==\"usb_device\", RUN+=\"/bin/systemctl start --no-block nut-driver@apc.service\"\n",
+                srv_pallets,
+            ),
+            "UPS-NUT-SETTLE-BEFORE-RESTART-AND-BIDIR-UDEV-001",
+        ),
+        (
+            "EVADE-W35-GSD-VERIFIED-WIPED",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/ai_gsd.rs"),
+                "pub fn run_ai_gsd() { let _ = sqlite_exec(\"UPDATE admin_findings SET verified=0 WHERE kind='db_sandbox' AND verified=1;\"); }\n",
+                srv_pallets,
+            ),
+            "AI-GSD-DB-SANDBOX-VERIFIED-PERSISTENCE-001",
+        ),
+        (
+            "EVADE-W35-STEWARD-COOLER-OR-PROM-SYMPTOMS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/k8s/09-prometheus.yaml"),
+                "- alert: UpsOnBattery\n  expr: shigaki_ups_on_battery == 1\n",
+                srv_pallets,
+            ),
+            "STEWARD-HUE-OPTIONAL-ETC-FALLBACK-AND-PROM-SYMPTOMS-001",
+        ),
     ]);
 }
 
@@ -12264,7 +12304,7 @@ mod tests {
             ),
             (
                 "crates/shigaki-srv/src/timers/mod.rs",
-                "pub(crate) use shigaki_srv_common::shigv2::sync_parent_dir;",
+                "pub(crate) use shigaki_srv_common::shigv2::{\n    atomic_write_file_mode as atomic_write_file, sync_parent_dir,\n};",
                 "pub(crate) fn sync_parent_dir(_dest: &Path) -> std::io::Result<()> { Ok(()) }",
                 "CLEAN-SEP-COMMON-PRIMITIVES-SSOT-001",
             ),
@@ -12320,6 +12360,108 @@ mod tests {
             assert!(
                 hits.iter().any(|f| f.rule_code == expected_rule),
                 "Live shigaki-srv w34 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_shigaki_srv_subtractive_autoresearch_power_w35() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        if !srv_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let live_cases = [
+            (
+                "crates/shigaki-srv/src/timers/mod.rs",
+                "atomic_write_file_mode as atomic_write_file,",
+                "",
+                "CLEAN-SEP-COMMON-ATOMIC-WRITE-AND-SHA256-SSOT-001",
+            ),
+            (
+                "crates/shigaki-srv/src/timers/wal_stream.rs",
+                "pub(crate) use shigaki_srv_common::shigv2::sha256_file_hex;",
+                "pub(crate) fn sha256_file_hex(_p: &Path) -> Result<String, String> { Ok(String::new()) }",
+                "CLEAN-SEP-COMMON-ATOMIC-WRITE-AND-SHA256-SSOT-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ops/gcs_vault.rs",
+                "    shigaki_srv_common::shigv2::sha256_hex(s.as_bytes())",
+                "    s.to_string()",
+                "CLEAN-SEP-COMMON-ATOMIC-WRITE-AND-SHA256-SSOT-001",
+            ),
+            (
+                "crates/shigaki-srv/src/timers/ups.rs",
+                "            if wait_for_in_process_usb_reconnect(\n                || inspect_pid_usb_fd_health(pid),\n                22,\n                Duration::from_millis(500),\n            ) {\n                return Ok(());\n            }",
+                "",
+                "UPS-NUT-SETTLE-BEFORE-RESTART-AND-BIDIR-UDEV-001",
+            ),
+            (
+                "crates/shigaki-srv/src/verify/parity.rs",
+                "        for extra in find_untracked_live_udev_rules(&tracked_refs, &live_refs) {",
+                "        for extra in Vec::<String>::new() { let _ = (&tracked_refs, &live_refs);",
+                "UPS-NUT-SETTLE-BEFORE-RESTART-AND-BIDIR-UDEV-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ai_gsd.rs",
+                "        \"UPDATE admin_findings SET verified=0 WHERE kind='db_sandbox' AND verified=1 AND title LIKE 'Verified index on %';",
+                "        \"UPDATE admin_findings SET verified=0 WHERE kind='db_sandbox' AND verified=1;",
+                "AI-GSD-DB-SANDBOX-VERIFIED-PERSISTENCE-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ops/steward.rs",
+                "pub fn run_hue_flash_red() -> bool {\n    set_cooler_led_hex(\"ff0000\");",
+                "pub fn run_hue_flash_red() -> bool {",
+                "STEWARD-HUE-OPTIONAL-ETC-FALLBACK-AND-PROM-SYMPTOMS-001",
+            ),
+            (
+                "crates/shigaki-srv/src/daemon.rs",
+                "    let p = crate::ops::resolve_host_etc_path(\"hue_bridge_ca.pem\");",
+                "    let p = std::path::PathBuf::from(\"/etc/freshcredit/hue_bridge_ca.pem\");",
+                "STEWARD-HUE-OPTIONAL-ETC-FALLBACK-AND-PROM-SYMPTOMS-001",
+            ),
+            (
+                "infra/k8s/09-prometheus.yaml",
+                "          - alert: UpsLowBatteryImminentShutdown",
+                "          - alert: UpsLowBatteryLegacy",
+                "STEWARD-HUE-OPTIONAL-ETC-FALLBACK-AND-PROM-SYMPTOMS-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(srv_root.join(rel)).expect("read live shigaki-srv file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &live_src,
+                &srv_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            assert_ne!(
+                sabotaged, live_src,
+                "Live shigaki-srv w35 subtractive needle failed to match {rel}"
+            );
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &sabotaged,
+                &srv_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live shigaki-srv w35 subtractive mutation missed {expected_rule} on {rel}"
             );
         }
     }
@@ -13168,8 +13310,8 @@ mod tests {
                 ),
                 (
                     uv_rel.as_str(),
-                    "for sid in &subject_ids {\n            for db_name in collect_erasure_share_dbs(&conn, sid).await {",
-                    "let share_dbs = collect_erasure_share_dbs(&conn, user_id).await;\n        if false {\n            for db_name in share_dbs {",
+                    "let share_dbs = collect_erasure_share_dbs_for_subjects(&conn, &subject_ids).await;",
+                    "let share_dbs = collect_erasure_share_dbs(&conn, user_id).await;",
                     "GDPR-API-SHRED-410-AND-VAULT-WRITER-GATE-001",
                 ),
             ];

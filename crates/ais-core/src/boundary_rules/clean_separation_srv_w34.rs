@@ -455,42 +455,54 @@ mod tests {
     fn w34_rules_catch_governor_ssot_zeroizing_debug_bearer_total_cmp_and_gsd_phase() {
         let pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
 
-        let gov_bad = crate::boundary_rules::scan_file_boundaries(
-            Path::new("."),
+        let mut gov_bad = Vec::new();
+        let gov_ctx = RoundScanCtx::new(
             Path::new("crates/shigaki-srv/src/gpu_governor.rs"),
+            "crates/shigaki-srv/src/gpu_governor.rs",
             "pub(crate) async fn is_host_governor_or_slots_busy() -> bool { if g_val[\"active_tickets\"].as_array().is_none_or(|a| !a.is_empty()) { return true; } false }\n",
             &pallets,
-        );
+        )
+        .unwrap();
+        check_srv_w34_rules(&gov_ctx, &mut gov_bad);
         assert!(gov_bad
             .iter()
             .any(|f| f.rule_code == "GOV-STATE-JSON-CONTRACT-AND-PER-LANE-SLEW-001"));
 
-        let ssot_bad = crate::boundary_rules::scan_file_boundaries(
-            Path::new("."),
+        let mut ssot_bad = Vec::new();
+        let ssot_ctx = RoundScanCtx::new(
             Path::new("crates/shigaki-srv/src/timers/mod.rs"),
+            "crates/shigaki-srv/src/timers/mod.rs",
             "pub(crate) fn sync_parent_dir(p: &Path) -> std::io::Result<()> { Ok(()) }\n",
             &pallets,
-        );
+        )
+        .unwrap();
+        check_srv_w34_rules(&ssot_ctx, &mut ssot_bad);
         assert!(ssot_bad
             .iter()
             .any(|f| f.rule_code == "CLEAN-SEP-COMMON-PRIMITIVES-SSOT-001"));
 
-        let dbg_bad = crate::boundary_rules::scan_file_boundaries(
-            Path::new("."),
+        let mut dbg_bad = Vec::new();
+        let dbg_ctx = RoundScanCtx::new(
             Path::new("crates/shigaki-srv/src/dr/azure_push.rs"),
+            "crates/shigaki-srv/src/dr/azure_push.rs",
             "#[derive(Clone, Debug)]\npub struct AzureDrConfig { pub client_secret: Zeroizing<String> }\n",
             &pallets,
-        );
+        )
+        .unwrap();
+        check_srv_w34_rules(&dbg_ctx, &mut dbg_bad);
         assert!(dbg_bad
             .iter()
             .any(|f| f.rule_code == "CRYPTO-NO-DERIVE-DEBUG-ON-ZEROIZING-STRUCT-001"));
 
-        let timer_bad = crate::boundary_rules::scan_file_boundaries(
-            Path::new("."),
+        let mut timer_bad = Vec::new();
+        let timer_ctx = RoundScanCtx::new(
             Path::new("infra/systemd/sovereign-ai-gsd.timer"),
+            "infra/systemd/sovereign-ai-gsd.timer",
             "[Timer]\nOnCalendar=*:00,30:00\n",
             &pallets,
-        );
+        )
+        .unwrap();
+        check_srv_w34_rules(&timer_ctx, &mut timer_bad);
         assert!(timer_bad
             .iter()
             .any(|f| f.rule_code == "CRYPTO-DR-CREDS-BEARER-TOTAL-CMP-AND-GSD-PHASE-001"));
