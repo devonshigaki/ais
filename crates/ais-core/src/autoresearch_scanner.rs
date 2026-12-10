@@ -5859,6 +5859,36 @@ fn collect_ent_probes_batch_6(
             ),
             "REQWEST-UNIVERSAL-SRV-WITHOUT-URL-001",
         ),
+        (
+            "EVADE-W37-UNIVERSAL-SSOT-CLOSURE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/psi.rs"),
+                "fn acquire_k8s_fence_lock() { let _ = unsafe { libc::flock(3, libc::LOCK_EX) }; }\n",
+                srv_pallets,
+            ),
+            "CLEAN-SEP-UNIVERSAL-COMMON-SSOT-CLOSURE-001",
+        ),
+        (
+            "EVADE-W37-SHM-REAP-AND-SPSC-RING",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv-common/src/lib.rs"),
+                "pub struct CacheAlignedSpscRing<T, const N: usize> { a: [T; N] }\nimpl<T: Default, const N: usize> CacheAlignedSpscRing<T, N> { pub fn new() -> Self { todo!() } }\n",
+                srv_pallets,
+            ),
+            "FS-SHM-DEAD-PID-REAP-AND-SPSC-RING-INVARIANT-001",
+        ),
+        (
+            "EVADE-W37-UPS-NYQUIST-POLLINTERVAL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/host-configs/ups.conf"),
+                "[apc]\n    driver = usbhid-ups\n    pollinterval = 10\n    pollfreq = 60\n",
+                srv_pallets,
+            ),
+            "UPS-NUT-NYQUIST-POLLINTERVAL-AND-CONF-PARITY-001",
+        ),
     ]);
 }
 
@@ -11102,8 +11132,8 @@ mod tests {
             ),
             (
                 "crates/shigaki-gcp-promoter/src/bin/hydrate_sqld.rs",
-                "let _ = fs::remove_file(&tmp_epoch);\n    let mut epoch_opts = OpenOptions::new();\n    epoch_opts.write(true).create_new(true);\n    #[cfg(unix)]\n    {\n        use std::os::unix::fs::OpenOptionsExt;\n        epoch_opts.mode(0o600);\n    }\n    let mut ef = epoch_opts\n        .open(&tmp_epoch)",
-                "let mut ef = File::create(&tmp_epoch)",
+                "    let mut f = opts\n        .open(tmp_file)",
+                "    let mut f = File::create(tmp_file)",
                 "FS-ATOMIC-TMP-NO-FILE-CREATE-OR-FS-WRITE-001",
             ),
             (
@@ -11367,7 +11397,7 @@ mod tests {
         let live_cases = [
             (
                 "crates/shigaki-srv/src/dr/pitr.rs",
-                "let mut out = opts\n        .open(dst)",
+                "let mut out = crate::ops::open_trunc_0600_nofollow(dst)",
                 "let mut out = File::create(dst)",
                 "FS-ZERO-FILE-CREATE-MODE-EXPLICIT-001",
             ),
@@ -12490,7 +12520,7 @@ mod tests {
             ),
             (
                 "crates/shigaki-srv/src/timers/ups.rs",
-                "            if wait_for_in_process_usb_reconnect(\n                || inspect_pid_usb_fd_health(pid),\n                22,\n                Duration::from_millis(500),\n            ) {\n                return Ok(());\n            }",
+                "            if wait_for_in_process_usb_reconnect(\n                || inspect_pid_usb_fd_health(pid),\n                32,\n                Duration::from_millis(500),\n            ) {\n                return Ok(());\n            }",
                 "",
                 "UPS-NUT-SETTLE-BEFORE-RESTART-AND-BIDIR-UDEV-001",
             ),
@@ -12660,6 +12690,108 @@ mod tests {
             assert!(
                 hits.iter().any(|f| f.rule_code == expected_rule),
                 "Live shigaki-srv w36 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_shigaki_srv_subtractive_autoresearch_power_w37() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        if !srv_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let live_cases = [
+            (
+                "crates/shigaki-srv/src/psi.rs",
+                "shigaki_srv_common::shigv2::acquire_flock_exclusive_blocking(std::path::Path::new(\n        lock_path,\n    ))",
+                "unsafe { libc::flock(3, libc::LOCK_EX) }; Err(std::io::Error::other(\"x\"))",
+                "CLEAN-SEP-UNIVERSAL-COMMON-SSOT-CLOSURE-001",
+            ),
+            (
+                "crates/shigaki-srv/src/flipper.rs",
+                "shigaki_srv_common::shigv2::sha256_hex(ip.as_bytes())",
+                "format!(\"{:x}\", Sha256::digest(ip.as_bytes()))",
+                "CLEAN-SEP-UNIVERSAL-COMMON-SSOT-CLOSURE-001",
+            ),
+            (
+                "crates/shigaki-gcp-promoter/src/bin/hydrate_sqld.rs",
+                "shigaki_srv_common::shigv2::atomic_write_file_mode(\n        &epoch_file,\n        format!(\"{epoch}\\n\").as_bytes(),\n        0o600,\n    )",
+                "let tmp_epoch = target_dir.join(format!(\".hydrated_epoch.{}.tmp\", 1)); Ok::<(), std::io::Error>(())",
+                "CLEAN-SEP-UNIVERSAL-COMMON-SSOT-CLOSURE-001",
+            ),
+            (
+                "crates/shigaki-srv-common/src/lib.rs",
+                "const {\n            assert!(N >= 2, \"CacheAlignedSpscRing requires N >= 2\");\n        }",
+                "// removed ring bound",
+                "FS-SHM-DEAD-PID-REAP-AND-SPSC-RING-INVARIANT-001",
+            ),
+            (
+                "crates/shigaki-srv-common/src/shigv2.rs",
+                "reap_dead_pid_stage_dirs_in",
+                "skip_reap_stage_dirs",
+                "FS-SHM-DEAD-PID-REAP-AND-SPSC-RING-INVARIANT-001",
+            ),
+            (
+                "infra/host-configs/ups.conf",
+                "pollinterval = 2",
+                "pollinterval = 10",
+                "UPS-NUT-NYQUIST-POLLINTERVAL-AND-CONF-PARITY-001",
+            ),
+            (
+                "crates/shigaki-srv/src/timers/ups.rs",
+                "                32,",
+                "                22,",
+                "UPS-NUT-NYQUIST-POLLINTERVAL-AND-CONF-PARITY-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ops/beta_deploy.rs",
+                "sync_live_nut_ups_conf",
+                "skip_live_nut_ups_conf",
+                "UPS-NUT-NYQUIST-POLLINTERVAL-AND-CONF-PARITY-001",
+            ),
+            (
+                "crates/shigaki-srv/src/verify/security.rs",
+                "(\"/etc/nut\", &[\"ups.conf\"][..]),",
+                "(\"/etc/udev/rules.d\", &[\"99-apc-ups.rules\"][..]),",
+                "UPS-NUT-NYQUIST-POLLINTERVAL-AND-CONF-PARITY-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(srv_root.join(rel)).expect("read live shigaki-srv file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &live_src,
+                &srv_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            assert_ne!(
+                sabotaged, live_src,
+                "Live shigaki-srv w37 subtractive needle failed to match {rel}"
+            );
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &sabotaged,
+                &srv_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live shigaki-srv w37 subtractive mutation missed {expected_rule} on {rel}"
             );
         }
     }

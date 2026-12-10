@@ -347,7 +347,12 @@ fn scan_reqwest_send_map_err(
     path_str: &str,
     violations: &mut Vec<ScmQueryViolation>,
 ) {
-    if !is_canary && !path_str.contains("crates/agent-") && !path_str.contains("holdout_r37_") {
+    if !is_canary
+        && !path_str.contains("crates/agent-")
+        && !path_str.contains("crates/shigaki-srv/")
+        && !path_str.contains("crates/shigaki-gcp-promoter/")
+        && !path_str.contains("holdout_r37_")
+    {
         return;
     }
     let Some(query) = REQWEST_SEND_MAP_ERR_QUERY.as_ref() else {

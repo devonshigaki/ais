@@ -1184,6 +1184,15 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V127-GITHUB-404-OR-NXDOMAIN" => "CLEAN-SEP-GITHUB-REPO-SSOT-NO-404-SLUGS-001",
             "HOLD-V127-EDGE-REPLAY-PREFLIGHT" => "EDGE-REPLAY-SECRET-DEPLOY-PREFLIGHT-001",
             "HOLD-V127-SABLIER-WAKE-OR-DRAFT" => "AGENT-SABLIER-WAKE-AND-DRAFT-HYGIENE-001",
+            "HOLD-V128-UNIVERSAL-SSOT-FLOCK-OR-SHA" => {
+                "CLEAN-SEP-UNIVERSAL-COMMON-SSOT-CLOSURE-001"
+            }
+            "HOLD-V128-SHM-DEAD-PID-OR-SPSC-RING" => {
+                "FS-SHM-DEAD-PID-REAP-AND-SPSC-RING-INVARIANT-001"
+            }
+            "HOLD-V128-UPS-NYQUIST-POLLINTERVAL-OR-PARITY" => {
+                "UPS-NUT-NYQUIST-POLLINTERVAL-AND-CONF-PARITY-001"
+            }
             _ => "",
         };
         let _ = op;
@@ -1687,6 +1696,15 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V127-GITHUB-404-OR-NXDOMAIN" => "CLEAN-SEP-GITHUB-REPO-SSOT-NO-404-SLUGS-001",
             "HOLD-V127-EDGE-REPLAY-PREFLIGHT" => "EDGE-REPLAY-SECRET-DEPLOY-PREFLIGHT-001",
             "HOLD-V127-SABLIER-WAKE-OR-DRAFT" => "AGENT-SABLIER-WAKE-AND-DRAFT-HYGIENE-001",
+            "HOLD-V128-UNIVERSAL-SSOT-FLOCK-OR-SHA" => {
+                "CLEAN-SEP-UNIVERSAL-COMMON-SSOT-CLOSURE-001"
+            }
+            "HOLD-V128-SHM-DEAD-PID-OR-SPSC-RING" => {
+                "FS-SHM-DEAD-PID-REAP-AND-SPSC-RING-INVARIANT-001"
+            }
+            "HOLD-V128-UPS-NYQUIST-POLLINTERVAL-OR-PARITY" => {
+                "UPS-NUT-NYQUIST-POLLINTERVAL-AND-CONF-PARITY-001"
+            }
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
             _ => "",
@@ -7727,6 +7745,27 @@ fn holdout_cases_batch_33(
             "async fn stage_campaign() { let _ = governor.wake_satellite_blocking(\"freshcredit-xyz\", \"crm\", \"crm-xyz\", \"5m\").await; }\n",
             core_pallets.clone(),
             CompositionalEvasionOp::IntraFunctionBodyPadding,
+        ),
+        (
+            "HOLD-V128-UNIVERSAL-SSOT-FLOCK-OR-SHA",
+            "relocated/w37/psi.rs",
+            "fn lock_fence() { let _ = unsafe { libc::flock(fd, libc::LOCK_EX) }; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V128-SHM-DEAD-PID-OR-SPSC-RING",
+            "relocated/w37/common_lib.rs",
+            "pub struct CacheAlignedSpscRing<T, const N: usize> { a: [T; N] }\nimpl<T: Default, const N: usize> CacheAlignedSpscRing<T, N> { pub fn new() -> Self { todo!() } }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V128-UPS-NYQUIST-POLLINTERVAL-OR-PARITY",
+            "relocated/w37/ups_conf",
+            "[apc]\n    driver = usbhid-ups\n    pollinterval = 10\n    pollfreq = 60\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
         ),
     ]
 }

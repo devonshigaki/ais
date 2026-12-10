@@ -3536,3 +3536,42 @@ pub(super) fn check_dtc_srv_075() -> DiagnosticTroubleCode {
         "One or more Wave-36 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_076() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let ssot_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/flipper.rs"),
+        "fn f(b: &[u8]) -> String { format!(\"{:x}\", Sha256::digest(b)) }\n",
+        &srv_pallets,
+    );
+    let ring_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv-common/src/lib.rs"),
+        "pub struct CacheAlignedSpscRing<T, const N: usize> { a: [T; N] }\nimpl<T: Default, const N: usize> CacheAlignedSpscRing<T, N> { pub fn new() -> Self { todo!() } }\n",
+        &srv_pallets,
+    );
+    let ups_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/host-configs/ups.conf"),
+        "[apc]\n    driver = usbhid-ups\n    pollinterval = 10\n    pollfreq = 60\n",
+        &srv_pallets,
+    );
+    let pass = ssot_bad
+        .iter()
+        .any(|f| f.rule_code == "CLEAN-SEP-UNIVERSAL-COMMON-SSOT-CLOSURE-001")
+        && ring_bad
+            .iter()
+            .any(|f| f.rule_code == "FS-SHM-DEAD-PID-REAP-AND-SPSC-RING-INVARIANT-001")
+        && ups_bad
+            .iter()
+            .any(|f| f.rule_code == "UPS-NUT-NYQUIST-POLLINTERVAL-AND-CONF-PARITY-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-076",
+        "[sovereign-srv] Wave-37 Universal SSOT Closure, SHM Dead-PID Reap, SPSC N>=2 & NUT Nyquist Reconnect Watchman",
+        "Asserts CLEAN-SEP-UNIVERSAL-COMMON-SSOT-CLOSURE-001, FS-SHM-DEAD-PID-REAP-AND-SPSC-RING-INVARIANT-001 & UPS-NUT-NYQUIST-POLLINTERVAL-AND-CONF-PARITY-001",
+        pass,
+        "All Wave-37 SovereignSrv universal-ssot/shm-reap-spsc/ups-nyquist watchmen verified",
+        "One or more Wave-37 SovereignSrv watchmen blind",
+    )
+}

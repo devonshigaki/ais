@@ -637,7 +637,7 @@ fn check_srv_gcp_promoter_and_hydrate(
         let prod = crate::ast::strip_cfg_test_blocks(content);
         if prod.contains("fn promote_provider_standby(")
             && (!prod.contains("ciphertext_sha256")
-                || !prod.contains("ConstantTimeEq")
+                || (!prod.contains("ConstantTimeEq") && !prod.contains("constant_time_secret_eq"))
                 || !prod.contains("SHIGV2"))
         {
             findings.push(make_finding(
