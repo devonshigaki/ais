@@ -3623,3 +3623,51 @@ pub(super) fn check_dtc_srv_077() -> DiagnosticTroubleCode {
         "One or more Wave-38 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_078() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let etc_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/systemd/shigaki-srv.service"),
+        "[Service]\nEnvironmentFile=-/etc/freshcredit/governor.env\nExecStart=/usr/local/bin/shigaki-srv\n",
+        &srv_pallets,
+    );
+    let zero_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/chassis_vault.rs"),
+        "pub fn derive_chassis_boot_key(k: &[u8]) -> Zeroizing<String> { let d = hasher.finalize(); let mut hex = String::new(); Zeroizing::new(hex) }\n",
+        &srv_pallets,
+    );
+    let bin_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-gcp-promoter/src/bin/hydrate_sqld.rs"),
+        "fn dl() { let _ = OpenOptions::new().write(true).create_new(true).open(p); }\n",
+        &srv_pallets,
+    );
+    let nut_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/beta_deploy.rs"),
+        "fn sync() { run_cmd_bounded(\"systemctl\", &[\"reload-or-restart\", \"nut-driver@apc.service\"], 15); }\n",
+        &srv_pallets,
+    );
+    let pass = etc_bad
+        .iter()
+        .any(|f| f.rule_code == "CLEAN-SEP-HOST-ETC-RESOLVER-AND-SYSTEMD-DUAL-ENV-001")
+        && zero_bad
+            .iter()
+            .any(|f| f.rule_code == "CRYPTO-ZEROIZE-PROVENANCE-NO-UNZEROIZED-INTERMEDIATE-001")
+        && bin_bad
+            .iter()
+            .any(|f| f.rule_code == "CLEAN-SEP-DOTENV-AND-BIN-RECREATE-COMMON-SSOT-001")
+        && nut_bad
+            .iter()
+            .any(|f| f.rule_code == "UPS-NUT-TRY-RESTART-AND-FLIPPER-GATEKEEPER-FLOCK-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-078",
+        "[sovereign-srv] Wave-39 Host-Etc Resolver, Zeroize Provenance, Dotenv/Bin SSOT & NUT Try-Restart/Flipper Flock Watchman",
+        "Asserts CLEAN-SEP-HOST-ETC-RESOLVER-AND-SYSTEMD-DUAL-ENV-001, CRYPTO-ZEROIZE-PROVENANCE-NO-UNZEROIZED-INTERMEDIATE-001, CLEAN-SEP-DOTENV-AND-BIN-RECREATE-COMMON-SSOT-001 & UPS-NUT-TRY-RESTART-AND-FLIPPER-GATEKEEPER-FLOCK-001",
+        pass,
+        "All Wave-39 SovereignSrv host-etc/zeroize-provenance/bin-dotenv-ssot/nut-flipper watchmen verified",
+        "One or more Wave-39 SovereignSrv watchmen blind",
+    )
+}

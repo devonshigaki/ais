@@ -84,14 +84,16 @@ fn collect_const_secret_idents(prod: &str) -> Vec<String> {
     idents
 }
 
-fn collect_local_secret_idents(body: &str) -> Vec<String> {
+fn collect_local_secret_idents(body: &str, const_idents: &[String]) -> Vec<String> {
     let mut idents = Vec::new();
     for line in body.lines() {
         let t = line.trim();
         if let Some(after_let) = t.strip_prefix("let ") {
             if let Some((lhs, rhs)) = after_let.split_once('=') {
                 let val = rhs.trim().trim_end_matches(';').trim().trim_matches('"');
-                if is_secret_path_literal(val) {
+                if is_secret_path_literal(val)
+                    || const_idents.iter().any(|c| val.contains(c.as_str()))
+                {
                     if let Some(id) = lhs
                         .trim_start_matches("mut ")
                         .split(':')
@@ -181,7 +183,7 @@ fn check_rust_w22(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding
                 .iter()
                 .any(|p| body.contains(p));
             let compact_body: String = body.chars().filter(|c| !c.is_whitespace()).collect();
-            let local_secret_idents = collect_local_secret_idents(body);
+            let local_secret_idents = collect_local_secret_idents(body, &const_secret_idents);
             let taint_secret_read = !body.contains("read_secret_file_zeroizing")
                 && !body.contains("read_secret_bytes_zeroizing")
                 && !body.contains("Zeroizing")

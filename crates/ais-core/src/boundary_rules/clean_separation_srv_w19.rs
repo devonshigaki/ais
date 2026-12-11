@@ -65,10 +65,7 @@ fn check_pipe_stdin_drain_w19(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut
         }
     }
 
-    if prod.contains("write_child_stdin_checked(")
-        && prod.contains("wait_with_output(")
-        && !prod.contains("write_stdin_and_wait_checked(")
-    {
+    if prod.contains("write_child_stdin_checked(") && prod.contains("wait_with_output(") {
         findings.push(make_finding(
             "SRV-PIPE-CONCURRENT-STDIN-DRAIN-001",
             Severity::High,

@@ -33,6 +33,7 @@ fn check_vault_proc_and_http_r59(file: &Path, prod: &str, findings: &mut Vec<Fin
     for fn_name in [
         "find_process_pid_by_comm_and_arg",
         "open_verified_pod_netns",
+        "open_verified_pod_netns_spec",
     ] {
         for fn_body in extract_all_rust_fn_spans(prod, None, fn_name) {
             let scans_proc = fn_body.contains("\"/proc\"") || fn_body.contains("\"comm\"");

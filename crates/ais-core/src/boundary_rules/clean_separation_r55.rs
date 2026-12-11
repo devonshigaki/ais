@@ -148,9 +148,9 @@ fn check_rust_r55(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Findin
             ));
         }
         for fn_body in extract_all_rust_fn_spans(prod, None, "backup_host_configs") {
-            if !fn_body.contains("etc/shigaki-srv")
-                || !fn_body.contains("etc/default/earlyoom")
-                || !fn_body.contains("etc/logrotate.d/shigaki-sovereign")
+            if !fn_body.contains("\"etc/shigaki-srv\"")
+                || !fn_body.contains("\"etc/default/earlyoom\"")
+                || !fn_body.contains("\"etc/logrotate.d/shigaki-sovereign\"")
             {
                 findings.push(make_finding(
                     "DR-COLD-CONFIG-TOTALITY-AND-USB-PROM-FRESH-001",

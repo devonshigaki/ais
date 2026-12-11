@@ -2932,3 +2932,71 @@ pub(super) fn check_dtc_197_v127_integration_lifecycle_and_manifest_parity() -> 
         "One or more AIS v12.7 watchmen failed",
     )
 }
+
+pub(super) fn check_dtc_198_v128_sqld_wire_dr_ingress_crm_cf_and_mail() -> DiagnosticTroubleCode {
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    let core_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let probes = [
+        probe_catches(
+            "relocated/r128/04-libsql.yaml",
+            "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: zaplit-libsql\nspec:\n  template:\n    spec:\n      containers:\n        - name: sqld\n          env:\n            - name: SQLD_ENABLE_NAMESPACES\n              value: \"true\"\n",
+            &srv_pallets,
+            "SQLD-WIRE-HOST-HEADER-AND-ADMIN-PORT-001",
+        ),
+        probe_catches(
+            "relocated/r128/fp.rs",
+            "async fn sqld_hrana_pipeline(client: &Client, url: &str) { let _ = client.post(url).send().await; }\n",
+            &core_pallets,
+            "SQLD-WIRE-HOST-HEADER-AND-ADMIN-PORT-001",
+        ),
+        probe_catches(
+            "relocated/r128/rpo.rs",
+            "fn sync_rpo_sqld() -> Result<(), String> { let _ = sqld_is_ready(); Ok(()) }\n",
+            &srv_pallets,
+            "DR-BACKUP-ALL-ENTITY-SQLD-STORES-001",
+        ),
+        probe_catches(
+            "relocated/r128/dynamic-k8s.yml",
+            "    zaplit-control-plane-https:\n      rule: \"Host(`app.zaplit.com`)\"\n",
+            &srv_pallets,
+            "INGRESS-APP-ZAPLIT-PATH-ALLOWLIST-AND-TENANT-PIN-001",
+        ),
+        probe_catches(
+            "relocated/r128/crm_hygiene.rs",
+            "async fn audit_person_backlog_record() { if resp.status().is_success() { let _ = 1; } }\n",
+            &core_pallets,
+            "CRM-TIER-PERSISTENT-JOIN-AND-ORPHAN-LINK-001",
+        ),
+        probe_catches(
+            "relocated/r128/cf.rs",
+            "async fn run_cf_deploy_worker_async(repo: &Path) -> Result<(), String> { upload_worker_module_content().await?; verify_live_worker_provenance().await }\n",
+            &srv_pallets,
+            "CF-WORKER-DEPLOY-SYNCS-EDGE-REPLAY-SECRET-001",
+        ),
+        probe_catches(
+            "relocated/r128/haproxy-mx.cfg",
+            "frontend ft_brevo_wg_relay\n    bind 10.101.0.1:15870\n",
+            &srv_pallets,
+            "MAIL-NO-DEAD-HAPROXY-SMTP-RELAY-001",
+        ),
+        [
+            "SQLD-WIRE-HOST-HEADER-AND-ADMIN-PORT-001",
+            "DR-BACKUP-ALL-ENTITY-SQLD-STORES-001",
+            "INGRESS-APP-ZAPLIT-PATH-ALLOWLIST-AND-TENANT-PIN-001",
+            "CRM-TIER-PERSISTENT-JOIN-AND-ORPHAN-LINK-001",
+            "CF-WORKER-DEPLOY-SYNCS-EDGE-REPLAY-SECRET-001",
+            "MAIL-NO-DEAD-HAPROXY-SMTP-RELAY-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-198",
+        "AIS v12.8 sqld 0.24.33 Wire Host+EdDSA Auth, Multi-Entity sqld DR, app.zaplit.com Path/Tenant Pinning, Persistent CRM Join, EDGE_REPLAY_SECRET Sync & Mail Cleanup Watchman",
+        "Asserts Round-128 sqld admin port/JWT/Host routing, zaplit-sqld 3-tier DR coverage, dynamic-k8s + zaplit_ui app.zaplit.com path & tenant pinning, persistent CRM join/orphan link, cf-deploy-worker EDGE_REPLAY_SECRET sync, and dead :15870 relay removal",
+        probes.into_iter().all(std::convert::identity),
+        "AIS v12.8 sqld-wire/zaplit-dr/ingress-pin/crm-join/cf-secret/mail-cleanup watchmen verified",
+        "One or more AIS v12.8 watchmen failed",
+    )
+}

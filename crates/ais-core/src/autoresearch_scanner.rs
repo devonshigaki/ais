@@ -351,7 +351,7 @@ fn eval_clean_corpus() -> (usize, usize) {
         ),
         (
             "infra/systemd/sovereign-meet-transcriber.service",
-            "[Unit]\nAfter=sovereign-gpu-governor.service\n[Service]\nUser=shigaki89\nGroup=shigaki89\nMemorySwapMax=0\nNoNewPrivileges=true\nProtectSystem=strict\nRestrictAddressFamilies=AF_INET AF_INET6\nInaccessiblePaths=-/run/docker.sock -/run/containerd -/run/k3s\nEnvironment=AGENT_GOVERNOR_URL=http://127.0.0.1:8097\nEnvironment=MEET_RECORDINGS_DIR=/srv/meet-recordings/recordings\nEnvironment=MEET_ANALYSIS_DIR=/srv/meet-recordings/analysis\nEnvironment=WHISPER_API_URL=http://127.0.0.1:8091/inference\nEnvironment=LLM_CHAT_COMPLETIONS_URL=http://127.0.0.1:8090/v1/chat/completions\nEnvironmentFile=-/etc/freshcredit/governor.env\nEnvironmentFile=-/etc/freshcredit/meet-transcribe.env\n",
+            "[Unit]\nAfter=sovereign-gpu-governor.service\n[Service]\nUser=shigaki89\nGroup=shigaki89\nMemorySwapMax=0\nNoNewPrivileges=true\nProtectSystem=strict\nRestrictAddressFamilies=AF_INET AF_INET6\nInaccessiblePaths=-/run/docker.sock -/run/containerd -/run/k3s\nEnvironment=AGENT_GOVERNOR_URL=http://127.0.0.1:8097\nEnvironment=MEET_RECORDINGS_DIR=/srv/meet-recordings/recordings\nEnvironment=MEET_ANALYSIS_DIR=/srv/meet-recordings/analysis\nEnvironment=WHISPER_API_URL=http://127.0.0.1:8091/inference\nEnvironment=LLM_CHAT_COMPLETIONS_URL=http://127.0.0.1:8090/v1/chat/completions\nEnvironmentFile=-/etc/freshcredit/governor.env\nEnvironmentFile=-/etc/shigaki-srv/governor.env\nEnvironmentFile=-/etc/freshcredit/meet-transcribe.env\nEnvironmentFile=-/etc/shigaki-srv/meet-transcribe.env\n",
             &all_pallets,
         ),
         (
@@ -2001,19 +2001,20 @@ pub fn run_scanner_autoresearch(
             detected: false,
         });
     }
-    let total_tp_all = final_tp + hold_tp;
-    let total_probes_all = final_total + hold_total;
+    let total_tp_all = final_tp + hold_tp + live_workspace_tp;
+    let total_probes_all = final_total + hold_total + live_workspace_total;
+    let total_fp_all = fp + live_workspace_fp;
     let recall = if total_probes_all > 0 {
         total_tp_all as f64 / total_probes_all as f64
     } else {
         1.0
     };
-    let precision = if total_tp_all + fp > 0 {
-        total_tp_all as f64 / (total_tp_all + fp) as f64
+    let precision = if total_tp_all + total_fp_all > 0 {
+        total_tp_all as f64 / (total_tp_all + total_fp_all) as f64
     } else {
         1.0
     };
-    let score = (0.7 * recall + 0.3 * structural_depth_score) - (fp as f64 * 0.5);
+    let score = (0.7 * recall + 0.3 * structural_depth_score) - (total_fp_all as f64 * 0.5);
     let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
     let holdout_co_edited = detect_holdout_rule_co_mutation(root);
 
@@ -6151,6 +6152,106 @@ fn collect_ent_probes_batch_6(
                 fc_pallets,
             ),
             "INTEGRATION-ANDROID-HEALTHCONNECT-MANIFEST-PARITY-001",
+        ),
+        (
+            "EVADE-W39-HOST-ETC-OR-SYSTEMD-DUAL-ENV",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("infra/systemd/shigaki-srv.service"),
+                "[Service]\nEnvironmentFile=-/etc/freshcredit/governor.env\nExecStart=/usr/local/bin/shigaki-srv\n",
+                srv_pallets,
+            ),
+            "CLEAN-SEP-HOST-ETC-RESOLVER-AND-SYSTEMD-DUAL-ENV-001",
+        ),
+        (
+            "EVADE-W39-ZEROIZE-UNZEROIZED-INTERMEDIATE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/chassis_vault.rs"),
+                "pub fn derive_chassis_boot_key(k: &[u8]) -> Zeroizing<String> { let d = hasher.finalize(); let mut hex = String::new(); Zeroizing::new(hex) }\n",
+                srv_pallets,
+            ),
+            "CRYPTO-ZEROIZE-PROVENANCE-NO-UNZEROIZED-INTERMEDIATE-001",
+        ),
+        (
+            "EVADE-W39-BIN-RECREATE-OR-DOTENV-SSOT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-gcp-promoter/src/bin/hydrate_sqld.rs"),
+                "fn dl() { let _ = OpenOptions::new().write(true).create_new(true).open(p); }\n",
+                srv_pallets,
+            ),
+            "CLEAN-SEP-DOTENV-AND-BIN-RECREATE-COMMON-SSOT-001",
+        ),
+        (
+            "EVADE-W39-NUT-SIGUSR1-OR-FLIPPER-RACE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("crates/shigaki-srv/src/flipper.rs"),
+                "fn handle_ssh_lockdown_ctl(action: &str) -> bool { let _ = fs::remove_file(SSH_LOCKDOWN_CONF); true }\n",
+                srv_pallets,
+            ),
+            "UPS-NUT-TRY-RESTART-AND-FLIPPER-GATEKEEPER-FLOCK-001",
+        ),
+        (
+            "EVADE-R128-SQLD-WIRE-HOST-OR-ADMIN",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r128/fp.rs"),
+                "async fn sqld_hrana_pipeline(client: &Client, url: &str) { let _ = client.post(url).send().await; }\n",
+                core_pallets,
+            ),
+            "SQLD-WIRE-HOST-HEADER-AND-ADMIN-PORT-001",
+        ),
+        (
+            "EVADE-R128-DR-ZAPLIT-SQLD-OMIT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r128/rpo.rs"),
+                "fn sync_rpo_sqld() -> Result<(), String> { let _ = sqld_is_ready(); Ok(()) }\n",
+                srv_pallets,
+            ),
+            "DR-BACKUP-ALL-ENTITY-SQLD-STORES-001",
+        ),
+        (
+            "EVADE-R128-INGRESS-APP-ZAPLIT-WILDCARD",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r128/dynamic-k8s.yml"),
+                "    zaplit-control-plane-https:\n      rule: \"Host(`app.zaplit.com`)\"\n",
+                srv_pallets,
+            ),
+            "INGRESS-APP-ZAPLIT-PATH-ALLOWLIST-AND-TENANT-PIN-001",
+        ),
+        (
+            "EVADE-R128-CRM-PERSISTENT-JOIN",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r128/crm_hygiene.rs"),
+                "async fn audit_person_backlog_record() { if resp.status().is_success() { let _ = 1; } }\n",
+                core_pallets,
+            ),
+            "CRM-TIER-PERSISTENT-JOIN-AND-ORPHAN-LINK-001",
+        ),
+        (
+            "EVADE-R128-CF-DEPLOY-NO-REPLAY-SYNC",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r128/cf.rs"),
+                "async fn run_cf_deploy_worker_async(repo: &Path) -> Result<(), String> { upload_worker_module_content().await?; verify_live_worker_provenance().await }\n",
+                srv_pallets,
+            ),
+            "CF-WORKER-DEPLOY-SYNCS-EDGE-REPLAY-SECRET-001",
+        ),
+        (
+            "EVADE-R128-MAIL-DEAD-HAPROXY-RELAY",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r128/haproxy-mx.cfg"),
+                "frontend ft_brevo_wg_relay\n    bind 10.101.0.1:15870\n",
+                srv_pallets,
+            ),
+            "MAIL-NO-DEAD-HAPROXY-SMTP-RELAY-001",
         ),
     ]);
 }
@@ -10582,7 +10683,7 @@ mod tests {
             ),
             (
                 "crates/shigaki-srv/src/psi.rs",
-                "fn read_coord_env() -> Option<(String, zeroize::Zeroizing<String>)> {\n    let env_txt =\n        crate::ops::read_secret_file_zeroizing(std::path::Path::new(COORD_ENV_PATH), 16_384)\n            .ok()?;\n    let mut coord_url = String::new();\n    let mut coord_secret = zeroize::Zeroizing::new(String::new());",
+                "fn read_coord_env() -> Option<(String, zeroize::Zeroizing<String>)> {\n    let env_path = crate::ops::resolve_host_etc_path(COORD_ENV_PATH);\n    let env_txt = crate::ops::read_secret_file_zeroizing(&env_path, 16_384).ok()?;\n    let coord_url = shigaki_srv_common::shigv2::parse_dotenv_value(&env_txt, \"COORDINATOR_URL\")?;\n    let coord_secret =\n        shigaki_srv_common::shigv2::parse_dotenv_secret_zeroizing(&env_txt, \"COORDINATOR_SECRET\")?;",
                 "fn read_coord_env() -> Option<(String, String)> {\n    let env_txt = std::fs::read_to_string(COORD_ENV_PATH).ok()?;\n    let mut coord_url = String::new();\n    let mut coord_secret = String::new();",
                 "SECRET-CONFIG-ZEROIZING-MEMORY-001",
             ),
@@ -10920,7 +11021,7 @@ mod tests {
         let live_cases = [
             (
                 "crates/shigaki-srv/src/dr/crypto_io.rs",
-                "crate::ops::read_secret_file_zeroizing(Path::new(VAULT_TOKEN_FILE), 4096)",
+                "crate::ops::read_secret_file_zeroizing(&vault_tok_path, 4096)",
                 "fs::read_to_string(VAULT_TOKEN_FILE)",
                 "SECRET-FILE-PREALLOC-ZEROIZING-AND-TRANSIT-TAKE-001",
             ),
@@ -11098,14 +11199,14 @@ mod tests {
             ),
             (
                 "crates/shigaki-srv/src/verify/telemetry.rs",
-                "crate::ops::read_secret_file_zeroizing(\n        Path::new(\"/etc/freshcredit/edge_coordinator.env\"),\n        16_384,\n    )",
+                "crate::ops::read_secret_file_zeroizing(&coord_env_path, 16_384)",
                 "zeroize::Zeroizing::new(std::fs::read_to_string(\"/etc/freshcredit/edge_coordinator.env\"))",
                 "SECRET-FILE-PREALLOC-ZEROIZING-AND-TRANSIT-TAKE-001",
             ),
             (
                 "crates/shigaki-srv/src/cf.rs",
-                "let _ = crate::ops::write_stdin_and_wait_checked(\n        child,\n        manifest.as_bytes(),\n        \"k3s kubectl apply traefik-cloudflare-acme\",\n    )?;",
-                "crate::ops::write_child_stdin_checked(&mut child, manifest.as_bytes(), \"k3s\")?; let _ = child.wait_with_output();",
+                "    let _ = crate::ops::write_stdin_and_wait_checked(\n        child,\n        manifest.as_bytes(),\n        \"k3s kubectl apply traefik-cloudflare-acme\",\n    )?;",
+                "    crate::ops::write_child_stdin_checked(&mut child, manifest.as_bytes(), \"k3s\")?; let _ = child.wait_with_output();",
                 "SRV-PIPE-CONCURRENT-STDIN-DRAIN-001",
             ),
             (
@@ -11395,7 +11496,7 @@ mod tests {
             ),
             (
                 "crates/shigaki-gcp-promoter/src/bin/hydrate_sqld.rs",
-                "    let mut f = opts\n        .open(tmp_file)",
+                "    let mut f = shigaki_srv_common::shigv2::recreate_new_0600(tmp_file)",
                 "    let mut f = File::create(tmp_file)",
                 "FS-ATOMIC-TMP-NO-FILE-CREATE-OR-FS-WRITE-001",
             ),
@@ -12003,8 +12104,8 @@ mod tests {
             ),
             (
                 "crates/shigaki-srv/src/chassis_vault.rs",
-                "crate::ops::read_secret_bytes_zeroizing(Path::new(CHASSIS_K_LOCAL_PATH), 4096)",
-                "fs::read(CHASSIS_K_LOCAL_PATH)",
+                "crate::ops::read_secret_bytes_zeroizing(&k_local_path, 4096)",
+                "fs::read(&k_local_path)",
                 "SRV-SECRET-SINK-ZEROIZING-TOTALITY-001",
             ),
             (
@@ -12094,7 +12195,7 @@ mod tests {
             (
                 "crates/shigaki-srv/src/verify/mail.rs",
                 "        match crate::ops::read_secret_file_zeroizing(p, 32_768) {",
-                "        match std::fs::read_to_string(path_str) {",
+                "        match std::fs::read_to_string(&mail_secrets_p) {",
                 "SRV-SECRET-SINK-ZEROIZING-TOTALITY-001",
             ),
             (
@@ -13145,6 +13246,120 @@ mod tests {
             assert!(
                 hits.iter().any(|f| f.rule_code == expected_rule),
                 "Live shigaki-srv w38 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_shigaki_srv_subtractive_autoresearch_power_w39() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        if !srv_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let live_cases = [
+            (
+                "infra/systemd/shigaki-srv.service",
+                "EnvironmentFile=-/etc/shigaki-srv/governor.env\n",
+                "",
+                "CLEAN-SEP-HOST-ETC-RESOLVER-AND-SYSTEMD-DUAL-ENV-001",
+            ),
+            (
+                "crates/shigaki-srv/src/gpu_governor.rs",
+                "Some(0),\n            gid,\n            0o640,",
+                "None,\n            gid,\n            0o640,",
+                "CLEAN-SEP-HOST-ETC-RESOLVER-AND-SYSTEMD-DUAL-ENV-001",
+            ),
+            (
+                "crates/shigaki-srv/src/timers/wal_stream.rs",
+                "let sa_key_path = crate::ops::resolve_host_etc_path(SA_KEY);\n    if !sa_key_path.exists()",
+                "if !Path::new(SA_KEY).exists()",
+                "CLEAN-SEP-HOST-ETC-RESOLVER-AND-SYSTEMD-DUAL-ENV-001",
+            ),
+            (
+                "crates/shigaki-srv/src/chassis_vault.rs",
+                "zeroize::Zeroize::zeroize(digest.as_mut_slice());",
+                "// skipped digest zeroize",
+                "CRYPTO-ZEROIZE-PROVENANCE-NO-UNZEROIZED-INTERMEDIATE-001",
+            ),
+            (
+                "crates/shigaki-srv/src/cf.rs",
+                "shigaki_srv_common::shigv2::env_var_secret_trimmed_zeroizing(\"CLOUDFLARE_API_TOKEN\")",
+                "std::env::var(\"CLOUDFLARE_API_TOKEN\").ok().map(Zeroizing::new)",
+                "CRYPTO-ZEROIZE-PROVENANCE-NO-UNZEROIZED-INTERMEDIATE-001",
+            ),
+            (
+                "crates/shigaki-srv/src/timers/wal_stream.rs",
+                "std::str::from_utf8(&decoded)",
+                "String::from_utf8(decoded.to_vec()).as_deref()",
+                "CRYPTO-ZEROIZE-PROVENANCE-NO-UNZEROIZED-INTERMEDIATE-001",
+            ),
+            (
+                "crates/shigaki-srv/src/verify/telemetry.rs",
+                "shigaki_srv_common::shigv2::parse_dotenv_secret_zeroizing(&env_txt, \"COORDINATOR_SECRET\")",
+                "env_txt.lines().find_map(|l| l.strip_prefix(\"COORDINATOR_SECRET=\")).map(|s| zeroize::Zeroizing::new(s.to_string()))",
+                "CLEAN-SEP-DOTENV-AND-BIN-RECREATE-COMMON-SSOT-001",
+            ),
+            (
+                "crates/shigaki-gcp-promoter/src/bin/hydrate_sqld.rs",
+                "shigaki_srv_common::shigv2::recreate_new_0600(tmp_file)",
+                "OpenOptions::new().write(true).create_new(true).open(tmp_file)",
+                "CLEAN-SEP-DOTENV-AND-BIN-RECREATE-COMMON-SSOT-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ops/beta_deploy.rs",
+                "\"try-restart\", \"nut-driver@apc.service\"",
+                "\"reload-or-restart\", \"nut-driver@apc.service\"",
+                "UPS-NUT-TRY-RESTART-AND-FLIPPER-GATEKEEPER-FLOCK-001",
+            ),
+            (
+                "infra/udev/99-flipper-presence.rules",
+                "SUBSYSTEM==\"usb\", ENV{DEVTYPE}==\"usb_device\", ATTRS{idVendor}==\"0483\", ATTRS{idProduct}==\"5740\", ACTION==\"remove\"",
+                "SUBSYSTEM==\"usb\", ATTRS{idVendor}==\"0483\", ATTRS{idProduct}==\"5740\", ACTION==\"remove\"",
+                "UPS-NUT-TRY-RESTART-AND-FLIPPER-GATEKEEPER-FLOCK-001",
+            ),
+            (
+                "crates/shigaki-srv/src/flipper.rs",
+                "shigaki_srv_common::shigv2::acquire_flock_exclusive_timeout(",
+                "Option::<std::fs::File>::None; // (",
+                "UPS-NUT-TRY-RESTART-AND-FLIPPER-GATEKEEPER-FLOCK-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(srv_root.join(rel)).expect("read live shigaki-srv file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &live_src,
+                &srv_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            assert_ne!(
+                sabotaged, live_src,
+                "Live shigaki-srv w39 subtractive needle failed to match {rel}"
+            );
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &sabotaged,
+                &srv_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live shigaki-srv w39 subtractive mutation missed {expected_rule} on {rel}"
             );
         }
     }

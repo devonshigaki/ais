@@ -100,6 +100,18 @@ fn check_rust_r56(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Findin
                 break;
             }
         }
+        if prod.contains("fn phipson_smyth_platform_pvals")
+            && (prod.contains("const PERMS: usize = 1999;")
+                || !prod.contains("BESAG_CLIFFORD_EXCESS_H"))
+        {
+            findings.push(make_finding(
+                "STAT-BY-FDR-ADAPTIVE-PERM-AND-STRICT-FMT-001",
+                Severity::High,
+                "sweeps_ext must retain BESAG_CLIFFORD_EXCESS_H adaptive permutation refinement rather than fixed PERMS = 1999",
+                file.to_path_buf(),
+                1,
+            ));
+        }
     }
 
     if norm.ends_with("agent-core/src/outbox.rs")

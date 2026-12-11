@@ -55,22 +55,24 @@ fn check_prom_yaml_r62(file: &Path, norm: &str, content: &str, findings: &mut Ve
 }
 
 fn check_netns_fd_and_dr_r62(file: &Path, prod: &str, findings: &mut Vec<Finding>) {
-    for fn_body in extract_all_rust_fn_spans(prod, None, "open_verified_pod_netns") {
-        let scans_proc = fn_body.contains("\"/proc\"") || fn_body.contains("read_dir");
-        if scans_proc
-            && (!(fn_body.contains("openat_file(dir_fd, \"ns/net\"")
-                || fn_body.contains("libc::openat"))
-                || !fn_body.contains("O_DIRECTORY")
-                || !fn_body.contains("PodNetnsHandle"))
-        {
-            findings.push(make_finding(
-                "VAULT-NETNS-FD-ATTEST-NO-PID-TOCTOU-001",
-                Severity::Critical,
-                "open_verified_pod_netns must pin /proc/<pid> with O_DIRECTORY and open ns/net via openat into PodNetnsHandle (CWE-367)",
-                file.to_path_buf(),
-                1,
-            ));
-            break;
+    for fn_name in ["open_verified_pod_netns", "open_verified_pod_netns_spec"] {
+        for fn_body in extract_all_rust_fn_spans(prod, None, fn_name) {
+            let scans_proc = fn_body.contains("\"/proc\"") || fn_body.contains("read_dir");
+            if scans_proc
+                && (!(fn_body.contains("openat_file(dir_fd, \"ns/net\"")
+                    || fn_body.contains("libc::openat"))
+                    || !fn_body.contains("O_DIRECTORY")
+                    || !fn_body.contains("PodNetnsHandle"))
+            {
+                findings.push(make_finding(
+                    "VAULT-NETNS-FD-ATTEST-NO-PID-TOCTOU-001",
+                    Severity::Critical,
+                    "open_verified_pod_netns must pin /proc/<pid> with O_DIRECTORY and open ns/net via openat into PodNetnsHandle (CWE-367)",
+                    file.to_path_buf(),
+                    1,
+                ));
+                break;
+            }
         }
     }
 

@@ -1530,8 +1530,11 @@ fn run_autoresearch(
         !verify_power,
     );
     let passed = report.false_positives == 0
+        && report.live_workspace_fp == 0
         && report.true_positives == report.total_evasion_probes
         && report.holdout_true_positives == report.holdout_total
+        && report.live_workspace_tp == report.live_workspace_total
+        && report.missed_probes.is_empty()
         && (!verify_power || !report.holdout_co_edited);
     if json {
         println!(
