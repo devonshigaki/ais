@@ -1240,6 +1240,26 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V133-ANDROID-HC-MANIFEST" => {
                 "INTEGRATION-ANDROID-HEALTHCONNECT-MANIFEST-PARITY-001"
             }
+            "HOLD-V134-HOST-ETC-OR-SYSTEMD-DUAL-ENV" => {
+                "CLEAN-SEP-HOST-ETC-RESOLVER-AND-SYSTEMD-DUAL-ENV-001"
+            }
+            "HOLD-V134-ZEROIZE-UNZEROIZED-INTERMEDIATE" => {
+                "CRYPTO-ZEROIZE-PROVENANCE-NO-UNZEROIZED-INTERMEDIATE-001"
+            }
+            "HOLD-V134-BIN-RECREATE-OR-DOTENV-SSOT" => {
+                "CLEAN-SEP-DOTENV-AND-BIN-RECREATE-COMMON-SSOT-001"
+            }
+            "HOLD-V134-NUT-SIGUSR1-OR-FLIPPER-RACE" => {
+                "UPS-NUT-TRY-RESTART-AND-FLIPPER-GATEKEEPER-FLOCK-001"
+            }
+            "HOLD-V135-SQLD-WIRE-HOST-OR-ADMIN" => "SQLD-WIRE-HOST-HEADER-AND-ADMIN-PORT-001",
+            "HOLD-V135-DR-ZAPLIT-SQLD-OMIT" => "DR-BACKUP-ALL-ENTITY-SQLD-STORES-001",
+            "HOLD-V135-INGRESS-APP-ZAPLIT-WILDCARD" => {
+                "INGRESS-APP-ZAPLIT-PATH-ALLOWLIST-AND-TENANT-PIN-001"
+            }
+            "HOLD-V135-CRM-PERSISTENT-JOIN" => "CRM-TIER-PERSISTENT-JOIN-AND-ORPHAN-LINK-001",
+            "HOLD-V135-CF-DEPLOY-NO-REPLAY-SYNC" => "CF-WORKER-DEPLOY-SYNCS-EDGE-REPLAY-SECRET-001",
+            "HOLD-V135-MAIL-DEAD-HAPROXY-RELAY" => "MAIL-NO-DEAD-HAPROXY-SMTP-RELAY-001",
 
             _ => "",
         };
@@ -1788,6 +1808,26 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V133-ANDROID-HC-MANIFEST" => {
                 "INTEGRATION-ANDROID-HEALTHCONNECT-MANIFEST-PARITY-001"
             }
+            "HOLD-V134-HOST-ETC-OR-SYSTEMD-DUAL-ENV" => {
+                "CLEAN-SEP-HOST-ETC-RESOLVER-AND-SYSTEMD-DUAL-ENV-001"
+            }
+            "HOLD-V134-ZEROIZE-UNZEROIZED-INTERMEDIATE" => {
+                "CRYPTO-ZEROIZE-PROVENANCE-NO-UNZEROIZED-INTERMEDIATE-001"
+            }
+            "HOLD-V134-BIN-RECREATE-OR-DOTENV-SSOT" => {
+                "CLEAN-SEP-DOTENV-AND-BIN-RECREATE-COMMON-SSOT-001"
+            }
+            "HOLD-V134-NUT-SIGUSR1-OR-FLIPPER-RACE" => {
+                "UPS-NUT-TRY-RESTART-AND-FLIPPER-GATEKEEPER-FLOCK-001"
+            }
+            "HOLD-V135-SQLD-WIRE-HOST-OR-ADMIN" => "SQLD-WIRE-HOST-HEADER-AND-ADMIN-PORT-001",
+            "HOLD-V135-DR-ZAPLIT-SQLD-OMIT" => "DR-BACKUP-ALL-ENTITY-SQLD-STORES-001",
+            "HOLD-V135-INGRESS-APP-ZAPLIT-WILDCARD" => {
+                "INGRESS-APP-ZAPLIT-PATH-ALLOWLIST-AND-TENANT-PIN-001"
+            }
+            "HOLD-V135-CRM-PERSISTENT-JOIN" => "CRM-TIER-PERSISTENT-JOIN-AND-ORPHAN-LINK-001",
+            "HOLD-V135-CF-DEPLOY-NO-REPLAY-SYNC" => "CF-WORKER-DEPLOY-SYNCS-EDGE-REPLAY-SECRET-001",
+            "HOLD-V135-MAIL-DEAD-HAPROXY-RELAY" => "MAIL-NO-DEAD-HAPROXY-SMTP-RELAY-001",
             "HOLD-V128-SHM-DEAD-PID-OR-SPSC-RING" => {
                 "FS-SHM-DEAD-PID-REAP-AND-SPSC-RING-INVARIANT-001"
             }
@@ -8036,6 +8076,76 @@ fn holdout_cases_batch_33(
             "holdout_r127/AndroidManifest.xml",
             "<manifest><uses-permission android:name=\"android.permission.health.READ_HEART_RATE\" /></manifest>\n",
             fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V134-HOST-ETC-OR-SYSTEMD-DUAL-ENV",
+            "relocated/w39/unit.service",
+            "[Service]\nEnvironmentFile=-/etc/freshcredit/governor.env\nExecStart=/usr/local/bin/shigaki-srv\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V134-ZEROIZE-UNZEROIZED-INTERMEDIATE",
+            "relocated/w39/cf.rs",
+            "async fn run_cf_deploy_worker_async() { let t = Zeroizing::new(std::env::var(\"CLOUDFLARE_API_TOKEN\").unwrap().trim().to_string()); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V134-BIN-RECREATE-OR-DOTENV-SSOT",
+            "relocated/w39/hydrate_sqld.rs",
+            "fn stream_db() { let _ = OpenOptions::new().write(true).create_new(true).open(tmp); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V134-NUT-SIGUSR1-OR-FLIPPER-RACE",
+            "relocated/w39/flipper.rules",
+            "SUBSYSTEM==\"usb\", ATTRS{idVendor}==\"0483\", ACTION==\"remove\", RUN+=\"/usr/local/bin/shigaki-srv gatekeeper ssh-lock\"\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V135-SQLD-WIRE-HOST-OR-ADMIN",
+            "holdout_r128/fp_bridge.rs",
+            "pub struct ZaplitUserDbAdapter { remote_sqld_url: Option<String> }\nimpl ZaplitUserDbAdapter { fn url(&self) -> String { \"/v1/namespaces/{ns}/v2/pipeline\".into() } }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V135-DR-ZAPLIT-SQLD-OMIT",
+            "holdout_r128/wal_stream.rs",
+            "async fn ship_sqlite_stores(ctx: &mut StreamCtx) -> Result<(), String> { let _ = sqld_is_ready(); Ok(()) }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V135-INGRESS-APP-ZAPLIT-WILDCARD",
+            "holdout_r128/zaplit_ui.rs",
+            "pub async fn serve_root_dispatch(headers: HeaderMap) { if accept.contains(\"text/html\") { return; } }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V135-CRM-PERSISTENT-JOIN",
+            "holdout_r128/crm_lead.rs",
+            "async fn run_lead_cursor_and_outbound_sweep() { audit_company_backlog_record().await; }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V135-CF-DEPLOY-NO-REPLAY-SYNC",
+            "holdout_r128/cf.rs",
+            "async fn run_cf_deploy_worker_async(repo_dir: &Path) -> Result<(), String> { upload_worker_module_content().await }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V135-MAIL-DEAD-HAPROXY-RELAY",
+            "relocated/r128/haproxy-mx.cfg",
+            "backend bk_brevo_smtp_587\n    server brevo_smtp smtp-relay.brevo.com:587\nfrontend ft_brevo_wg_relay\n    bind 10.101.0.1:15870\n",
+            srv_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]
