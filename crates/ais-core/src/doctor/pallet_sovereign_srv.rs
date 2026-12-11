@@ -3722,3 +3722,54 @@ pub(super) fn check_dtc_srv_079() -> DiagnosticTroubleCode {
         "One or more Wave-40 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_080() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let adm_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/04-libsql.yaml"),
+        "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: freshcredit-libsql\nspec:\n  template:\n    spec:\n      containers:\n        - name: sqld\n          env:\n            - name: SQLD_ENABLE_NAMESPACES\n              value: \"true\"\n            - name: SQLD_MAX_ACTIVE_NAMESPACES\n              value: \"640\"\n          resources:\n            limits:\n              memory: 1792Mi\n",
+        &srv_pallets,
+    );
+    let env_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/04-libsql.yaml"),
+        "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: freshcredit-libsql\nspec:\n  template:\n    spec:\n      containers:\n        - name: sqld\n          env:\n            - name: SQLD_ENABLE_NAMESPACES\n              value: \"true\"\n            - name: SQLD_ADMIN_LISTEN_ADDR\n              value: \"0.0.0.0:8081\"\n            - name: LIBSQL_ADMIN_AUTH_KEY\n              value: \"k\"\n            - name: SQLD_AUTH_JWT_KEY\n              value: \"j\"\n            - name: SQLD_MAX_ACTIVE_NAMESPACES\n              value: \"960\"\n          resources:\n            limits:\n              memory: 128Mi\n",
+        &srv_pallets,
+    );
+    let time_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-gcp-promoter/src/lib.rs"),
+        "pub fn utc_ym_and_iso() -> (String, String) { let secs = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0); let z = (secs / 86400) as i64 + 719_468; (z.to_string(), z.to_string()) }\n",
+        &srv_pallets,
+    );
+    let rel_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/udev/99-flipper-presence.rules"),
+        "ACTION!=\"remove\", SUBSYSTEM==\"usb\", ENV{DEVTYPE}==\"usb_device\", ATTR{idVendor}==\"051d\", ATTR{idProduct}==\"0002\", TEST==\"power/control\", ATTR{power/control}=\"on\"\n",
+        &srv_pallets,
+    );
+    let pass = adm_bad
+        .iter()
+        .any(|f| f.rule_code == "SQLD-MULTI-ENTITY-ADMIN-AUTH-AND-NETPOL-ISOLATION-001")
+        && env_bad
+            .iter()
+            .any(|f| f.rule_code == "SCALE-SQLD-85PCT-CGROUP-ENVELOPE-AND-LEAN-THEOREM18-001")
+        && time_bad
+            .iter()
+            .any(|f| f.rule_code == "CLEAN-SEP-UNIVERSAL-UNIX-TIME-ISO-AND-SQLITE-STAMP-SSOT-001")
+        && rel_bad
+            .iter()
+            .any(|f| f.rule_code == "RELIABILITY-DUAL-CLOUD-L4-UDEV-DOMAIN-SEP-AND-ETC-DAC-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-080",
+        "[sovereign-srv] Wave-41 Sqld Admin/85%-Cgroup, Universal Time/Stamp SSOT & Dual-Cloud L4/Flipper-Remove/DAC Watchman",
+        "Asserts SQLD-MULTI-ENTITY-ADMIN-AUTH-AND-NETPOL-ISOLATION-001, SCALE-SQLD-85PCT-CGROUP-ENVELOPE-AND-LEAN-THEOREM18-001, CLEAN-SEP-UNIVERSAL-UNIX-TIME-ISO-AND-SQLITE-STAMP-SSOT-001 & RELIABILITY-DUAL-CLOUD-L4-UDEV-DOMAIN-SEP-AND-ETC-DAC-001",
+        pass,
+        "All Wave-41 SovereignSrv sqld-admin/85%-cgroup/time-ssot/dual-cloud-udev-dac watchmen verified",
+        "One or more Wave-41 SovereignSrv watchmen blind",
+    )
+}
