@@ -1340,6 +1340,47 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V143-CLOUDRUN-PROJECT-IAM" => {
                 "CLOUDRUN-PER-SECRET-IAM-HCL-VALID-AND-CI-SCRIPTS-001"
             }
+            "HOLD-V144-PER-NS-JWT-OR-FAILBACK" => {
+                "DR-SQLD-PER-NAMESPACE-JWT-AND-FAILBACK-EXPORT-001"
+            }
+            "HOLD-V144-HRANA-BATON-HEAL" => "SQLD-HRANA-BATON-UNFENCE-AND-SELF-HEAL-001",
+            "HOLD-V144-REDIS-OR-DOCUMENSO-JOB" => {
+                "DB-REDIS-NO-DUAL-RDB-AOF-AND-DOCUMENSO-JOB-INDEX-001"
+            }
+            "HOLD-V144-BARE-GET-NAMESPACE" => {
+                "SQLD-ADMIN-API-VALID-ROUTES-NO-BARE-GET-NAMESPACE-001"
+            }
+            "HOLD-V145-IOS-FEDERATED-BRIDGE" => {
+                "IOS-WEBVIEW-FIRST-PARTY-ORIGIN-AND-ASYNC-BRIDGE-001"
+            }
+            "HOLD-V145-JS-DOM-XSS-OR-REDIRECT" => "JS-DOM-SINK-AND-REDIRECT-PARITY-001",
+            "HOLD-V145-STRICT-FOUNDATION-OFF" => "CLEAN-SEP-FOUNDATION-STRICT-DEFAULT-PARITY-001",
+            "HOLD-V145-SIM-STEP-BUCKET-T" => {
+                "CLEAN-SEP-SIM-DIST-SSOT-NO-STEP-BUCKET-OR-DUP-ERF-001"
+            }
+            "HOLD-V145-META-AIC-JUMP-OR-TY-RSS" => {
+                "BIOSTAT-META-MODELFIT-DF-AND-TY-RELATIVE-RSS-001"
+            }
+            "HOLD-V146-JWT-SSOT" => "CLEAN-SEP-COMMON-SQLD-JWT-SSOT-001",
+            "HOLD-V146-INGRESS-COREDNS" => "INGRESS-LIBSQL-NO-PUBLIC-PIPELINE-AND-COREDNS-001",
+            "HOLD-V146-FAILBACK-ATTEST" => "DR-FAILBACK-RECONCILE-ATTESTED-001",
+            "HOLD-V146-PG-VACUUM-FULL" => "PG-NO-AUTO-VACUUM-FULL-001",
+            "HOLD-V146-SYSTEMONE-SRV" => "SRV-SYSTEMONE-THEOREM8-CPU-001",
+            "HOLD-V146-FC-PORT-SPLIT" => "FC-SQLD-SUBDOMAIN-AND-PORT-SPLIT-001",
+            "HOLD-V146-FC-CACHE-BOUND" => "FC-USER-DB-CACHE-BOUND-001",
+            "HOLD-V146-AGT-SYSTEMONE" => "AGT-SYSTEMONE-SERIALIZED-TIMEOUT-001",
+            "HOLD-V147-PROMOTER-LEX-OFFSET" => {
+                "PROMOTER-SQLD-NO-LEX-OFFSET-AND-MULTI-ENTITY-NS-001"
+            }
+            "HOLD-V147-SELFHOST-DOCKERFILE-ENV" => {
+                "SELFHOST-DOCKERFILE-LOCKED-NONROOT-AND-ENV-PARITY-001"
+            }
+            "HOLD-V147-SQLD-ADMIN-RAW-BASIC" => {
+                "SQLD-ADMIN-BASIC-NORMALIZE-AND-FAILCLOSED-PROVISION-001"
+            }
+            "HOLD-V147-ZAPLIT-N8N-UI-CSS" => {
+                "CLEAN-SEP-ZAPLIT-ZERO-N8N-DASHBOARDS-AND-UI-POSTCSS-001"
+            }
 
             _ => "",
         };
@@ -1987,6 +2028,47 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V143-FORMS-RAW-JSON" => "CLEAN-SEP-ZAPLIT-FORMS-SSOT-AND-SAFE-JSON-001",
             "HOLD-V143-CLOUDRUN-PROJECT-IAM" => {
                 "CLOUDRUN-PER-SECRET-IAM-HCL-VALID-AND-CI-SCRIPTS-001"
+            }
+            "HOLD-V144-PER-NS-JWT-OR-FAILBACK" => {
+                "DR-SQLD-PER-NAMESPACE-JWT-AND-FAILBACK-EXPORT-001"
+            }
+            "HOLD-V144-HRANA-BATON-HEAL" => "SQLD-HRANA-BATON-UNFENCE-AND-SELF-HEAL-001",
+            "HOLD-V144-REDIS-OR-DOCUMENSO-JOB" => {
+                "DB-REDIS-NO-DUAL-RDB-AOF-AND-DOCUMENSO-JOB-INDEX-001"
+            }
+            "HOLD-V144-BARE-GET-NAMESPACE" => {
+                "SQLD-ADMIN-API-VALID-ROUTES-NO-BARE-GET-NAMESPACE-001"
+            }
+            "HOLD-V145-IOS-FEDERATED-BRIDGE" => {
+                "IOS-WEBVIEW-FIRST-PARTY-ORIGIN-AND-ASYNC-BRIDGE-001"
+            }
+            "HOLD-V145-JS-DOM-XSS-OR-REDIRECT" => "JS-DOM-SINK-AND-REDIRECT-PARITY-001",
+            "HOLD-V145-STRICT-FOUNDATION-OFF" => "CLEAN-SEP-FOUNDATION-STRICT-DEFAULT-PARITY-001",
+            "HOLD-V145-SIM-STEP-BUCKET-T" => {
+                "CLEAN-SEP-SIM-DIST-SSOT-NO-STEP-BUCKET-OR-DUP-ERF-001"
+            }
+            "HOLD-V145-META-AIC-JUMP-OR-TY-RSS" => {
+                "BIOSTAT-META-MODELFIT-DF-AND-TY-RELATIVE-RSS-001"
+            }
+            "HOLD-V146-JWT-SSOT" => "CLEAN-SEP-COMMON-SQLD-JWT-SSOT-001",
+            "HOLD-V146-INGRESS-COREDNS" => "INGRESS-LIBSQL-NO-PUBLIC-PIPELINE-AND-COREDNS-001",
+            "HOLD-V146-FAILBACK-ATTEST" => "DR-FAILBACK-RECONCILE-ATTESTED-001",
+            "HOLD-V146-PG-VACUUM-FULL" => "PG-NO-AUTO-VACUUM-FULL-001",
+            "HOLD-V146-SYSTEMONE-SRV" => "SRV-SYSTEMONE-THEOREM8-CPU-001",
+            "HOLD-V146-FC-PORT-SPLIT" => "FC-SQLD-SUBDOMAIN-AND-PORT-SPLIT-001",
+            "HOLD-V146-FC-CACHE-BOUND" => "FC-USER-DB-CACHE-BOUND-001",
+            "HOLD-V146-AGT-SYSTEMONE" => "AGT-SYSTEMONE-SERIALIZED-TIMEOUT-001",
+            "HOLD-V147-PROMOTER-LEX-OFFSET" => {
+                "PROMOTER-SQLD-NO-LEX-OFFSET-AND-MULTI-ENTITY-NS-001"
+            }
+            "HOLD-V147-SELFHOST-DOCKERFILE-ENV" => {
+                "SELFHOST-DOCKERFILE-LOCKED-NONROOT-AND-ENV-PARITY-001"
+            }
+            "HOLD-V147-SQLD-ADMIN-RAW-BASIC" => {
+                "SQLD-ADMIN-BASIC-NORMALIZE-AND-FAILCLOSED-PROVISION-001"
+            }
+            "HOLD-V147-ZAPLIT-N8N-UI-CSS" => {
+                "CLEAN-SEP-ZAPLIT-ZERO-N8N-DASHBOARDS-AND-UI-POSTCSS-001"
             }
             "HOLD-V128-SHM-DEAD-PID-OR-SPSC-RING" => {
                 "FS-SHM-DEAD-PID-REAP-AND-SPSC-RING-INVARIANT-001"
@@ -8557,6 +8639,153 @@ fn holdout_cases_batch_33(
             "HOLD-V143-CLOUDRUN-PROJECT-IAM",
             "relocated/r133/main.tf",
             "resource \"google_project_iam_member\" \"cloud_run_secret_accessor\" { role = \"roles/secretmanager.secretAccessor\" }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V144-PER-NS-JWT-OR-FAILBACK",
+            "relocated/w43/gcp_export.rs",
+            "pub async fn export_standby_sqlite(state: &AppState, epoch: u64) -> Result<Value, String> { let _ = state.http.get(&dump_url).header(\"Host\", \"default.localhost\"); Ok(Value::Null) }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V144-HRANA-BATON-HEAL",
+            "relocated/w43/vault_unseal.rs",
+            "pub async fn run_vault_unseal() -> Result<(), Box<dyn std::error::Error>> { Ok(()) }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V144-REDIS-OR-DOCUMENSO-JOB",
+            "relocated/w43/pg_integrity.rs",
+            "pub fn run_pg_integrity_check() -> bool { run_kubectl_vacuumdb_analyze(\"a\", \"b\", \"c\").is_ok() }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V144-BARE-GET-NAMESPACE",
+            "relocated/w43/turso_client.rs",
+            "async fn check_db(c: &Client, b: &str, db: &str) { let u = format!(\"{b}/v1/namespaces/{db}\"); let _ = c.get(&u).send().await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V145-IOS-FEDERATED-BRIDGE",
+            "relocated/r134/FreshCreditWebView.swift",
+            "private static let bridgeInitScript = \"var okOrigin = /^(https:\\\\/\\\\/(app|app-staging|auth)\\\\.freshcredit\\\\.com)$/i.test(origin);\"\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V145-JS-DOM-XSS-OR-REDIRECT",
+            "relocated/r134/embed.js",
+            "window.location.href = data.universal_link;\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V145-STRICT-FOUNDATION-OFF",
+            "relocated/r134/sync-foundations.sh",
+            "if [ \"${STRICT_FOUNDATION_PARITY:-0}\" = \"1\" ]; then exit 0; fi\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V145-SIM-STEP-BUCKET-T",
+            "relocated/r134/variance.rs",
+            "pub struct VarianceEstimator;\nimpl VarianceEstimator { fn erf(&self, x: f64) -> f64 { x } }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V145-META-AIC-JUMP-OR-TY-RSS",
+            "relocated/r134/ols.rs",
+            "fn eval_granger_f_test() { if let Some((a, b)) = fit_ols_pair(&y, &r, &u).filter(|(r, _)| r.rss > 1e-8) { let _ = (a, b); } }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V146-JWT-SSOT",
+            "relocated/w44/agent_deploy.rs",
+            "pub fn ensure_zaplit_sqld_auth_secrets() -> Result<(), String> { let _ = Ed25519KeyPair::from_seed_unchecked(&seed); Ok(()) }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V146-INGRESS-COREDNS",
+            "relocated/w44/00-coredns-custom.yaml",
+            "data:\n  mail-internal.server: |\n    mail.freshcredit.com:53 {}\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V146-FAILBACK-ATTEST",
+            "relocated/w44/dr_helpers.rs",
+            "pub fn install_reconciled_sqld_namespaces(db_root: &Path, staged: &[(String, PathBuf)], uid: Option<(u32, u32)>) -> Result<usize, String> { Ok(1) }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V146-PG-VACUUM-FULL",
+            "relocated/w44/pg_integrity.rs",
+            "fn maintain() { let _ = \"VACUUM (FULL, ANALYZE) note;\"; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V146-SYSTEMONE-SRV",
+            "relocated/w44/verify_telemetry.rs",
+            "fn check_baton_and_node_exporter(errs: &mut Vec<String>) { let _ = errs; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V146-FC-PORT-SPLIT",
+            "relocated/w44/turso_sync.rs",
+            "fn build_hrana_http_request(url: &str) { if url.contains(\"/v1/namespaces/\") { let _ = client.post(url); } }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V146-FC-CACHE-BOUND",
+            "relocated/w44/user_database.rs",
+            "pub struct SchemaReadinessCache { ready_keys: StdMutex<std::collections::HashSet<String>> }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V146-AGT-SYSTEMONE",
+            "relocated/w44/inference.rs",
+            "impl H { pub async fn evaluate_systemone_triage(&self) { let _ = self.client.post(u).timeout(Duration::from_secs(15)).send().await; } }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V147-PROMOTER-LEX-OFFSET",
+            "relocated/r135/promoter_cloud.rs",
+            "pub async fn promote_provider_standby(state: &AppState) -> Result<Value, String> { let _ = state; Ok(json!({\"namespaces\":{}})) }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V147-SELFHOST-DOCKERFILE-ENV",
+            "relocated/r135/selfhost.env.example",
+            "OUTBOUND_EXTERNAL_CONTACT_ENABLED=true\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::Agents]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V147-SQLD-ADMIN-RAW-BASIC",
+            "relocated/r135/freshprotocol_bridge.rs",
+            "pub struct ZaplitUserDbAdapter { admin_auth_key: Option<String> }\nimpl ZaplitUserDbAdapter { pub async fn provision(&self, u: &str) -> Result<(), String> { if let Some(c) = self.namespace_create_url(u)? { let _ = format!(\"Basic {}\", c); } Ok(()) } }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::Agents]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V147-ZAPLIT-N8N-UI-CSS",
+            "relocated/r135/monitoring/dashboard.json",
+            "{\"panels\":[{\"targets\":[{\"expr\":\"sum(rate(n8n_execution_failed_total[5m]))\"}]}]}\n",
             core_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
