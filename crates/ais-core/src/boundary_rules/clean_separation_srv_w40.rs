@@ -277,6 +277,21 @@ fn check_scale_beta_deploy_and_wal_lrf_w40(
             }
         }
     }
+
+    if ctx.norm.ends_with("dr/rpo.rs") || ctx.norm.contains("relocated/w40/rpo.rs") {
+        for span in extract_all_rust_fn_spans(prod, None, "sync_rpo_sqld") {
+            if !span.contains("should_dump_sqld_rpo") {
+                findings.push(make_finding(
+                    "SCALE-SQLD-ACTIVE-NS-CLOUDFLARED-GOMEMLIMIT-AND-SKMEM-001",
+                    Severity::High,
+                    "sync_rpo_sqld must pre-check should_dump_sqld_rpo (mtime/len stamp) before calling dump_sqld_namespace on idle user namespaces",
+                    ctx.file.to_path_buf(),
+                    1,
+                ));
+                break;
+            }
+        }
+    }
 }
 
 fn check_usb_mode_verifier_w40(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding>) {
