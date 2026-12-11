@@ -312,6 +312,11 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext_v6::check_dtc_196_v126_didkey_hrana_crm_tier_csp_eve_and_postfix(),
         probes_core_ext_v6::check_dtc_197_v127_integration_lifecycle_and_manifest_parity(),
         probes_core_ext_v6::check_dtc_198_v128_sqld_wire_dr_ingress_crm_cf_and_mail(),
+        probes_core_ext_v6::check_dtc_199_v129_sync_revoke_oauth_env_and_biostat(),
+        probes_core_ext_v6::check_dtc_200_v130_selfhost_multistage_and_freshprotocol_isolation(),
+        probes_core_ext_v6::check_dtc_201_v131_separation_webview_redirect_and_biostat(),
+        probes_core_ext_v6::check_dtc_202_v132_did_seed_dr_ui_keyring_telemetry_and_zaplit_cleanup(),
+        probes_core_ext_v6::check_dtc_203_v133_apollo_tx_dr_restore_forms_ssot_and_cloudrun_iam(),
     ] {
         report.record(dtc);
     }
@@ -397,6 +402,8 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_sovereign_srv::check_dtc_srv_077(),
             pallet_sovereign_srv::check_dtc_srv_078(),
             pallet_sovereign_srv::check_dtc_srv_079(),
+            pallet_sovereign_srv::check_dtc_srv_080(),
+            pallet_sovereign_srv::check_dtc_srv_081(),
         ] {
             report.record(dtc);
         }
@@ -444,6 +451,8 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_freshcredit::check_dtc_fc_038(root),
             pallet_freshcredit::check_dtc_fc_039(root),
             pallet_freshcredit::check_dtc_fc_040(root),
+            pallet_freshcredit::check_dtc_fc_041(root),
+            pallet_freshcredit::check_dtc_fc_042(root),
         ] {
             report.record(dtc);
         }

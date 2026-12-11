@@ -3000,3 +3000,324 @@ pub(super) fn check_dtc_198_v128_sqld_wire_dr_ingress_crm_cf_and_mail() -> Diagn
         "One or more AIS v12.8 watchmen failed",
     )
 }
+
+pub(super) fn check_dtc_199_v129_sync_revoke_oauth_env_and_biostat() -> DiagnosticTroubleCode {
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+    let probes = [
+        probe_catches(
+            "relocated/r129/sync.rs",
+            "async fn discover_sources(&self, user_id: &str) { let _ = conn.query(\"SELECT COUNT(*) FROM accounts WHERE user_id = ?1 AND plaid_access_token IS NOT NULL\", params![user_id]).await; }\n",
+            &fc_pallets,
+            "SYNC-DISCOVER-SHARED-DB-BROWSER-TABLE-001",
+        ),
+        probe_catches(
+            "relocated/r129/vault.rs",
+            "async fn revoke(c: &Connection) { let _ = c.execute(\"UPDATE vault_credentials SET status = 'revoked', access_token_ciphertext = NULL, refresh_token_ciphertext = NULL WHERE user_id = ?1\", ()).await; }\n",
+            &fc_pallets,
+            "SECURITY-VAULT-REVOKE-COMPLETE-CIPHERTEXT-ZEROIZE-001",
+        ),
+        probe_catches(
+            "relocated/r129/oauth.rs",
+            "const LEGACY_OAUTH_REFRESH_TABLE: &[(&str, &str)] = &[(\"ramp\", \"https://demo-api.ramp.com/developer/v1/token\")];\n",
+            &fc_pallets,
+            "INTEGRATION-OAUTH-HARDCODED-SANDBOX-TOKEN-URL-001",
+        ),
+        probe_catches(
+            "relocated/r129/metrics.rs",
+            "pub fn r2(ss_res: f64, ss_tot: f64) -> f64 { (1.0 - (ss_res / ss_tot)).clamp(-1.0, 1.0) }\n",
+            &res_pallets,
+            "BIOSTAT-OUT-OF-SAMPLE-R2-LOWER-CLAMP-001",
+        ),
+        probe_catches(
+            "relocated/r129/bias.rs",
+            "pub fn begg_test(n: usize) -> f64 { let var_tau = (2.0 * (2.0 * n as f64 + 5.0)) / (9.0 * n as f64 * (n as f64 - 1.0)); var_tau }\n",
+            &res_pallets,
+            "BIOSTAT-KENDALL-TAU-UNTIED-VARIANCE-001",
+        ),
+        [
+            "SYNC-DISCOVER-SHARED-DB-BROWSER-TABLE-001",
+            "SECURITY-VAULT-REVOKE-COMPLETE-CIPHERTEXT-ZEROIZE-001",
+            "INTEGRATION-OAUTH-HARDCODED-SANDBOX-TOKEN-URL-001",
+            "BIOSTAT-OUT-OF-SAMPLE-R2-LOWER-CLAMP-001",
+            "BIOSTAT-KENDALL-TAU-UNTIED-VARIANCE-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-199",
+        "AIS v12.9 Shared-DB Plaid Discovery, Complete Vault Zeroize, Env OAuth URLs & Biostat R2/Kendall Watchman",
+        "Asserts Round-129 shared-DB Plaid discovery, complete vault_credentials ciphertext zeroization, env-dispatched OAuth refresh URLs, unclamped out-of-sample R^2, and tie-adjusted Kendall tau-b variance",
+        probes.into_iter().all(std::convert::identity),
+        "AIS v12.9 sync-discovery/vault-zeroize/oauth-env/r2-kendall watchmen verified",
+        "One or more AIS v12.9 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_200_v130_selfhost_multistage_and_freshprotocol_isolation(
+) -> DiagnosticTroubleCode {
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let probes = [
+        probe_catches(
+            "relocated/r130/docker-compose.yml",
+            "services:\n  zaplit-agent:\n    build:\n      dockerfile: infra/Dockerfile.sovereign\n",
+            &ag_pallets,
+            "SELFHOST-COMPOSE-MULTISTAGE-AND-SQLD-AUTH-001",
+        ),
+        probe_catches(
+            "relocated/r130/.dockerignore",
+            "target\ncrates\n",
+            &ag_pallets,
+            "SELFHOST-COMPOSE-MULTISTAGE-AND-SQLD-AUTH-001",
+        ),
+        probe_catches(
+            "relocated/r130/freshprotocol_bridge.rs",
+            "pub struct ZaplitUserDbAdapter { root_dir: PathBuf }\nimpl ZaplitUserDbAdapter { fn namespace_name(user_id: &str) -> Result<String, AdapterError> { Ok(user_id.to_ascii_lowercase().replace(['.', '_'], \"-\")) } }\n",
+            &ag_pallets,
+            "FRESHPROTOCOL-USERDB-NAMESPACE-COLLISION-AND-BACKUP-001",
+        ),
+        probe_catches(
+            "relocated/r130/freshprotocol_bridge.rs",
+            "pub struct ZaplitUserDbAdapter { root_dir: PathBuf }\nimpl UserDbAdapter for ZaplitUserDbAdapter { async fn backup_export(&self, user_id: &str) -> Result<BackupArchive, AdapterError> { let path = self.db_path_for(user_id)?; let bytes = std::fs::read(&path)?; Ok(BackupArchive { filename: String::new(), bytes, sha256: String::new() }) } }\n",
+            &ag_pallets,
+            "FRESHPROTOCOL-USERDB-NAMESPACE-COLLISION-AND-BACKUP-001",
+        ),
+        [
+            "SELFHOST-COMPOSE-MULTISTAGE-AND-SQLD-AUTH-001",
+            "FRESHPROTOCOL-USERDB-NAMESPACE-COLLISION-AND-BACKUP-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-200",
+        "AIS v13.0 Self-Host Multi-Stage Docker/sqld Auth & FreshProtocol Namespace/VACUUM Backup Isolation Watchman",
+        "Asserts Round-130 self-host multi-stage compose + sqld auth and FreshProtocol SHA-256 <=63B namespace isolation, VACUUM INTO + COMMIT;-verified /dump backup export, remote-first anchor reconciliation, and JWT connection_info",
+        probes.into_iter().all(std::convert::identity),
+        "AIS v13.0 selfhost-multistage & freshprotocol-namespace/backup watchmen verified",
+        "One or more AIS v13.0 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_201_v131_separation_webview_redirect_and_biostat() -> DiagnosticTroubleCode
+{
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+    let legacy_mod = ["plaid", "_legacy"].concat();
+    let probes = [
+        probe_catches(
+            "relocated/r131/staging.rs",
+            &format!("pub mod {legacy_mod};\n"),
+            &fc_pallets,
+            "CLEAN-SEP-NO-LEGACY-TOPLEVEL-STAGING-DIR-001",
+        ),
+        probe_catches(
+            "relocated/r131/mcp.rs",
+            "pub fn validate_service_category(c: &str) -> bool { [\"crm\", \"payment\", \"rewards\"].contains(&c) }\n",
+            &fc_pallets,
+            "MCP-CATEGORY-SCHEMA-VALIDATOR-PARITY-001",
+        ),
+        probe_catches(
+            "relocated/r131/oauth.rs",
+            "async fn persist_wearable_vault_credentials(c: &Connection) { let _ = upsert_vault_oauth_record(c).await; }\n",
+            &fc_pallets,
+            "GDPR-VAULT-OAUTH-UPSERT-SHRED-GATE-001",
+        ),
+        probe_catches(
+            "relocated/r131/FreshCreditWebView.kt",
+            "fun onPermissionRequest(r: PermissionRequest) { if (!AllowedOrigins.isAllowed(o)) r.deny() }\n",
+            &fc_pallets,
+            "ANDROID-WEBVIEW-FIRST-PARTY-BRIDGE-AND-FRAME-ORIGIN-001",
+        ),
+        probe_catches(
+            "relocated/r131/connect-oauth.js",
+            "if (isStagingRedirectUrl(redirectUrl)) { window.location.href = redirectUrl; } else if (redirectUrl) { window.location.href = redirectUrl; }\n",
+            &fc_pallets,
+            "JS-OPEN-REDIRECT-SAME-ORIGIN-GUARD-001",
+        ),
+        probe_catches(
+            "relocated/r131/hypothesis.rs",
+            "pub fn generate_from_correlations_with_n(&mut self, c: &[f32]) { let valid: Vec<_> = c.iter().filter(|x| x.abs() >= self.config.correlation_threshold).collect(); let m = valid.len(); }\n",
+            &res_pallets,
+            "BIOSTAT-FDR-PRE-FILTER-FAMILY-SIZE-001",
+        ),
+        probe_catches(
+            "relocated/r131/stats.rs",
+            "pub fn bca_bootstrap_ci() { let f = |d: f64| { if d <= 0.0 { 1.0 } else { 0.5 } }; }\n",
+            &res_pallets,
+            "BIOSTAT-BCA-DENOM-SIGN-AND-EXACT-RANK-TIES-001",
+        ),
+        probe_catches(
+            "relocated/r131/dist.rs",
+            "pub fn chi_square_cdf(x: f64, df: f64) -> f64 { let nu = (df.round() as usize).max(1); nu as f64 }\n",
+            &res_pallets,
+            "BIOSTAT-EXACT-GAMMA-CHI2-AND-TTEST-POWER-DF-001",
+        ),
+        [
+            "CLEAN-SEP-NO-LEGACY-TOPLEVEL-STAGING-DIR-001",
+            "MCP-CATEGORY-SCHEMA-VALIDATOR-PARITY-001",
+            "GDPR-VAULT-OAUTH-UPSERT-SHRED-GATE-001",
+            "ANDROID-WEBVIEW-FIRST-PARTY-BRIDGE-AND-FRAME-ORIGIN-001",
+            "JS-OPEN-REDIRECT-SAME-ORIGIN-GUARD-001",
+            "BIOSTAT-FDR-PRE-FILTER-FAMILY-SIZE-001",
+            "BIOSTAT-BCA-DENOM-SIGN-AND-EXACT-RANK-TIES-001",
+            "BIOSTAT-EXACT-GAMMA-CHI2-AND-TTEST-POWER-DF-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-201",
+        "AIS v13.1 Cleanup/Migration Lock, Android First-Party Bridge, Same-Origin JS Redirects & Biostat Rigor Watchman",
+        "Asserts Round-131 legacy staging removal, MCP analytics schema parity, OAuth upsert shred gate, Android first-party origin + WebMessageListener bridge, JS same-origin redirect guards, pre-filter FDR family size, BCa denom sign + scale-invariant rank ties, and exact gamma chi2 + non-central t power",
+        probes.into_iter().all(std::convert::identity),
+        "AIS v13.1 cleanup/webview/redirect/shred/biostat watchmen verified",
+        "One or more AIS v13.1 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_202_v132_did_seed_dr_ui_keyring_telemetry_and_zaplit_cleanup(
+) -> DiagnosticTroubleCode {
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    let core_pallets = BTreeSet::from([PalletKind::Core]);
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let probes = [
+        probe_catches(
+            "relocated/r132/helpers.rs",
+            "pub(crate) fn backup_sqlite_stores(stage: &Path, snap_dir: &Path) -> Result<(), String> { backup_prefixed_sqlite_dir(stage, snap_dir, \"sovereign_agent__\"); Ok(()) }\n",
+            &srv_pallets,
+            "DR-ENCLAVE-DID-SEED-3TIER-BACKUP-001",
+        ),
+        probe_catches(
+            "relocated/r132/zaplit_app.html",
+            "<select id=\"entitySel\"><option value=\"freshcredit-com\">freshcredit-com</option></select>\n",
+            &ag_pallets,
+            "ZAPLIT-CONTROL-PLANE-TENANT-DOM-NOSTORE-AND-KEYRING-001",
+        ),
+        probe_catches(
+            "relocated/r132/zaplit_app.js",
+            "sessionStorage.getItem('zaplit_reports_token'); document.getElementById('reportsList').innerHTML = 'x';\n",
+            &ag_pallets,
+            "ZAPLIT-CONTROL-PLANE-TENANT-DOM-NOSTORE-AND-KEYRING-001",
+        ),
+        probe_catches(
+            "relocated/r132/crypto.rs",
+            "pub fn constant_time_compare_secrets(a: &str, b: &str) -> bool { let d_a = Sha256::digest(a.as_bytes()); let d_b = Sha256::digest(b.as_bytes()); d_a == d_b }\n",
+            &ag_pallets,
+            "ZAPLIT-CONTROL-PLANE-TENANT-DOM-NOSTORE-AND-KEYRING-001",
+        ),
+        probe_catches(
+            "relocated/r132/sweeps_ext.rs",
+            "pub async fn sweep_platform_health() { let _ = std::env::var(\"SUBSTRATE_RPC_URL_COM\"); }\n",
+            &ag_pallets,
+            "TELEMETRY-ZAPLIT-FINALITY-AND-SELFHOST-SQLD-BOUNDS-001",
+        ),
+        probe_catches(
+            "relocated/r132/sovereign-dlq-relay.ts",
+            "const BLOCKED_RELAY_PREFIXES = ['10.', '192.168.', '[::'];\n",
+            &core_pallets,
+            "CLEAN-SEP-ZAPLIT-DLQ-IPV6-DOCKERFILE-VARIANT-AND-NO-N8N-MON-001",
+        ),
+        probe_catches(
+            "relocated/r132/monitoring/alert-rules.yml",
+            "groups:\n  - name: n8n\n    rules:\n      - alert: x\n        labels:\n          service: n8n\n",
+            &core_pallets,
+            "CLEAN-SEP-ZAPLIT-DLQ-IPV6-DOCKERFILE-VARIANT-AND-NO-N8N-MON-001",
+        ),
+        [
+            "DR-ENCLAVE-DID-SEED-3TIER-BACKUP-001",
+            "ZAPLIT-CONTROL-PLANE-TENANT-DOM-NOSTORE-AND-KEYRING-001",
+            "TELEMETRY-ZAPLIT-FINALITY-AND-SELFHOST-SQLD-BOUNDS-001",
+            "CLEAN-SEP-ZAPLIT-DLQ-IPV6-DOCKERFILE-VARIANT-AND-NO-N8N-MON-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-202",
+        "AIS v13.2 DID Seed 3-Tier DR, Zaplit DOM/Cache/Keyring/Zeroize, Zaplit Telemetry & Repo Cleanup Watchman",
+        "Asserts Round-132 32B did_authority_seed DR archiving, Zaplit HTML/JS/API tenant DOM + no-store + Sec-Fetch-Site + keyring + SHA-256 zeroize, ZaplitInc finality/sqld sweeps + compose bounds, and DLQ IPv6 + Dockerfile.* digest + monitoring n8n cleanup",
+        probes.into_iter().all(std::convert::identity),
+        "AIS v13.2 did-seed-dr/zaplit-ui-keyring/telemetry/repo-cleanup watchmen verified",
+        "One or more AIS v13.2 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_203_v133_apollo_tx_dr_restore_forms_ssot_and_cloudrun_iam(
+) -> DiagnosticTroubleCode {
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    let core_pallets = BTreeSet::from([PalletKind::Core]);
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let probes = [
+        probe_catches(
+            "relocated/r133/cell_store.rs",
+            "impl OutboxStore { pub fn try_consume_daily_apollo_person_credit(&self, utc_day: u64, daily_cap: u64, now_unix: u64) -> Result<(bool, u64), String> { let used = self.load_daily_apollo_person_credits_used(utc_day); let _ = used; Ok((true, 1)) } }\n",
+            &ag_pallets,
+            "APOLLO-CREDIT-CAP-IMMEDIATE-TX-FAILCLOSED-001",
+        ),
+        probe_catches(
+            "relocated/r133/crm_hygiene.rs",
+            "async fn audit_person_backlog_record() { match d { EligibleForStageC { origin_class } => { let _ = store.try_consume_daily_apollo_person_credit(utc_day, cap, now_unix); } } }\n",
+            &ag_pallets,
+            "APOLLO-CREDIT-CAP-IMMEDIATE-TX-FAILCLOSED-001",
+        ),
+        probe_catches(
+            "relocated/r133/freshprotocol_bridge.rs",
+            "impl ZaplitDidAuthority { pub fn from_enclave_entity_dir(issuer_tag: &str, entity_tag: &str, state_dir: &Path) -> Result<(), ()> { let s: String = entity_tag.chars().collect(); Ok(()) } }\n",
+            &ag_pallets,
+            "DR-ENCLAVE-STATE-BIJECTIVE-RESTORE-AND-SAFE-TAG-001",
+        ),
+        probe_catches(
+            "relocated/r133/dr_verify.rs",
+            "fn verify_sqlite_component(stage: &Path) -> Result<(), String> { let _ = stage; Ok(()) }\n",
+            &srv_pallets,
+            "DR-ENCLAVE-STATE-BIJECTIVE-RESTORE-AND-SAFE-TAG-001",
+        ),
+        probe_catches(
+            "relocated/r133/hooks/index.ts",
+            "export { useFormSubmission } from './use-form-submission';\n",
+            &core_pallets,
+            "CLEAN-SEP-ZAPLIT-FORMS-SSOT-AND-SAFE-JSON-001",
+        ),
+        probe_catches(
+            "relocated/r133/submission.ts",
+            "export async function submitFormDirect(p: unknown) { const response = await fetch(\"/api/submit-form\", { method: \"POST\" }); const data = await response.json(); return data; }\n",
+            &core_pallets,
+            "CLEAN-SEP-ZAPLIT-FORMS-SSOT-AND-SAFE-JSON-001",
+        ),
+        probe_catches(
+            "relocated/r133/main.tf",
+            "resource \"google_project_iam_member\" \"cloud_run_secret_accessor\" { role = \"roles/secretmanager.secretAccessor\" }\n",
+            &core_pallets,
+            "CLOUDRUN-PER-SECRET-IAM-HCL-VALID-AND-CI-SCRIPTS-001",
+        ),
+        probe_catches(
+            "relocated/r133/ci.yml",
+            "jobs:\n  unit-tests:\n    strategy:\n      matrix:\n        app: [com, org]\n    steps:\n      - run: pnpm test:${{ matrix.app }}\n# zaplit-com zaplit-org\n",
+            &core_pallets,
+            "CLOUDRUN-PER-SECRET-IAM-HCL-VALID-AND-CI-SCRIPTS-001",
+        ),
+        [
+            "APOLLO-CREDIT-CAP-IMMEDIATE-TX-FAILCLOSED-001",
+            "DR-ENCLAVE-STATE-BIJECTIVE-RESTORE-AND-SAFE-TAG-001",
+            "CLEAN-SEP-ZAPLIT-FORMS-SSOT-AND-SAFE-JSON-001",
+            "CLOUDRUN-PER-SECRET-IAM-HCL-VALID-AND-CI-SCRIPTS-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-203",
+        "AIS v13.3 Apollo Immediate-TX Quota, Bijective Enclave DR Restore, @zaplit/forms SSOT & Cloud Run Least-Privilege IAM/CI Watchman",
+        "Asserts Round-133 atomic Immediate SQLite Apollo credit cap + pre-flight email check, enclave did_authority_seed separator + bijective DR restore, @zaplit/forms SSOT/safe JSON parsing, and Cloud Run per-secret IAM + scripts-ts CI/deploy parity",
+        probes.into_iter().all(std::convert::identity),
+        "AIS v13.3 apollo-tx/dr-restore/forms-ssot/cloudrun-iam-ci watchmen verified",
+        "One or more AIS v13.3 watchmen failed",
+    )
+}

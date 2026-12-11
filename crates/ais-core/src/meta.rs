@@ -746,6 +746,147 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
             });
         }
     }
+    let r130_132_probes = [
+        (
+            "p_r130_compose",
+            "relocated/r130/docker-compose.yml",
+            "services:\n  zaplit-agent:\n    build:\n      dockerfile: infra/Dockerfile.sovereign\n",
+        ),
+        (
+            "p_r130_fp",
+            "relocated/r130/freshprotocol_bridge.rs",
+            "pub struct ZaplitUserDbAdapter { root_dir: PathBuf }\nimpl ZaplitUserDbAdapter { fn namespace_name(user_id: &str) -> Result<String, AdapterError> { Ok(user_id.to_ascii_lowercase().replace(['.', '_'], \"-\")) } }\n",
+        ),
+        (
+            "p_r132_ui",
+            "relocated/r132/zaplit_app.html",
+            "<select id=\"entitySel\"><option value=\"freshcredit-com\">freshcredit-com</option></select>\n",
+        ),
+        (
+            "p_r132_sweeps",
+            "relocated/r132/sweeps_ext.rs",
+            "pub async fn sweep_platform_health() { let _ = std::env::var(\"SUBSTRATE_RPC_URL_COM\"); }\n",
+        ),
+        (
+            "p_r132_dlq",
+            "relocated/r132/sovereign-dlq-relay.ts",
+            "const BLOCKED_RELAY_PREFIXES = ['10.', '192.168.', '[::'];\n",
+        ),
+    ];
+    let s_r130_comp = collect_ag_pair(
+        &r130_132_probes,
+        "SELFHOST-COMPOSE-MULTISTAGE-AND-SQLD-AUTH-001",
+    );
+    let s_r130_fp = collect_ag_pair(
+        &r130_132_probes,
+        "FRESHPROTOCOL-USERDB-NAMESPACE-COLLISION-AND-BACKUP-001",
+    );
+    let s_r132_ui = collect_ag_pair(
+        &r130_132_probes,
+        "ZAPLIT-CONTROL-PLANE-TENANT-DOM-NOSTORE-AND-KEYRING-001",
+    );
+    let s_r132_sw = collect_ag_pair(
+        &r130_132_probes,
+        "TELEMETRY-ZAPLIT-FINALITY-AND-SELFHOST-SQLD-BOUNDS-001",
+    );
+    let s_r132_dlq = collect_ag_pair(
+        &r130_132_probes,
+        "CLEAN-SEP-ZAPLIT-DLQ-IPV6-DOCKERFILE-VARIANT-AND-NO-N8N-MON-001",
+    );
+    for (ra, sa, rb, sb) in [
+        (
+            "SELFHOST-COMPOSE-MULTISTAGE-AND-SQLD-AUTH-001",
+            &s_r130_comp,
+            "FRESHPROTOCOL-USERDB-NAMESPACE-COLLISION-AND-BACKUP-001",
+            &s_r130_fp,
+        ),
+        (
+            "ZAPLIT-CONTROL-PLANE-TENANT-DOM-NOSTORE-AND-KEYRING-001",
+            &s_r132_ui,
+            "TELEMETRY-ZAPLIT-FINALITY-AND-SELFHOST-SQLD-BOUNDS-001",
+            &s_r132_sw,
+        ),
+        (
+            "ZAPLIT-CONTROL-PLANE-TENANT-DOM-NOSTORE-AND-KEYRING-001",
+            &s_r132_ui,
+            "CLEAN-SEP-ZAPLIT-DLQ-IPV6-DOCKERFILE-VARIANT-AND-NO-N8N-MON-001",
+            &s_r132_dlq,
+        ),
+    ] {
+        if sa.is_empty() || sb.is_empty() || compute_jaccard_overlap(sa, sb) >= 0.25 {
+            conflicts.push(RuleConflict {
+                rule_a: ra.to_string(),
+                rule_b: rb.to_string(),
+                domain: "ROUND130-132-ORTHOGONALITY".to_string(),
+                conflict_description: format!(
+                    "Empirical probe sets for {ra} and {rb} failed disjointness"
+                ),
+            });
+        }
+    }
+    let r133_probes = [
+        (
+            "p_r133_apollo",
+            "relocated/r133/cell_store.rs",
+            "impl OutboxStore { pub fn try_consume_daily_apollo_person_credit(&self, utc_day: u64, daily_cap: u64, now_unix: u64) -> Result<(bool, u64), String> { let used = self.load_daily_apollo_person_credits_used(utc_day); let _ = used; Ok((true, 1)) } }\n",
+        ),
+        (
+            "p_r133_dr",
+            "relocated/r133/dr_verify.rs",
+            "fn verify_sqlite_component(stage: &Path) -> Result<(), String> { let _ = stage; Ok(()) }\n",
+        ),
+        (
+            "p_r133_forms",
+            "relocated/r133/submission.ts",
+            "export async function submitFormDirect(p: unknown) { const response = await fetch(\"/api/submit-form\", { method: \"POST\" }); const data = await response.json(); return data; }\n",
+        ),
+        (
+            "p_r133_iam",
+            "relocated/r133/main.tf",
+            "resource \"google_project_iam_member\" \"cloud_run_secret_accessor\" { role = \"roles/secretmanager.secretAccessor\" }\n",
+        ),
+    ];
+    let s_r133_apollo = collect_ag_pair(
+        &r133_probes,
+        "APOLLO-CREDIT-CAP-IMMEDIATE-TX-FAILCLOSED-001",
+    );
+    let s_r133_dr = collect_ag_pair(
+        &r133_probes,
+        "DR-ENCLAVE-STATE-BIJECTIVE-RESTORE-AND-SAFE-TAG-001",
+    );
+    let s_r133_forms = collect_ag_pair(
+        &r133_probes,
+        "CLEAN-SEP-ZAPLIT-FORMS-SSOT-AND-SAFE-JSON-001",
+    );
+    let s_r133_iam = collect_ag_pair(
+        &r133_probes,
+        "CLOUDRUN-PER-SECRET-IAM-HCL-VALID-AND-CI-SCRIPTS-001",
+    );
+    for (ra, sa, rb, sb) in [
+        (
+            "APOLLO-CREDIT-CAP-IMMEDIATE-TX-FAILCLOSED-001",
+            &s_r133_apollo,
+            "DR-ENCLAVE-STATE-BIJECTIVE-RESTORE-AND-SAFE-TAG-001",
+            &s_r133_dr,
+        ),
+        (
+            "CLEAN-SEP-ZAPLIT-FORMS-SSOT-AND-SAFE-JSON-001",
+            &s_r133_forms,
+            "CLOUDRUN-PER-SECRET-IAM-HCL-VALID-AND-CI-SCRIPTS-001",
+            &s_r133_iam,
+        ),
+    ] {
+        if sa.is_empty() || sb.is_empty() || compute_jaccard_overlap(sa, sb) >= 0.25 {
+            conflicts.push(RuleConflict {
+                rule_a: ra.to_string(),
+                rule_b: rb.to_string(),
+                domain: "ROUND133-ORTHOGONALITY".to_string(),
+                conflict_description: format!(
+                    "Empirical probe sets for {ra} and {rb} failed disjointness"
+                ),
+            });
+        }
+    }
     conflicts
 }
 

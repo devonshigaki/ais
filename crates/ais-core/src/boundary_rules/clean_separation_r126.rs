@@ -68,12 +68,12 @@ fn check_substrate_eve_observer_r126(ctx: &RoundScanCtx<'_>, findings: &mut Vec<
                 .filter_map(|v| v.as_str())
                 .collect();
             if args.iter().any(|&a| a == "--eve" || a == "--validator")
-                || !args.contains(&"--sync=fast")
+                || !args.contains(&"--sync=warp")
             {
                 findings.push(make_finding(
                     "K8S-SUBSTRATE-OBSERVER-NO-VALIDATOR-ALIAS-001",
                     Severity::High,
-                    "substrate-node-eve observer must not pass --eve or --validator and must pass --sync=fast",
+                    "substrate-node-eve observer must not pass --eve or --validator and must pass --sync=warp",
                     ctx.file.to_path_buf(),
                     1,
                 ));

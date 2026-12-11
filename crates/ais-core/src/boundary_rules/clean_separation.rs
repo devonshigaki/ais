@@ -58,8 +58,18 @@ mod clean_separation_r126;
 mod clean_separation_r127;
 #[path = "clean_separation_r128.rs"]
 mod clean_separation_r128;
+#[path = "clean_separation_r129.rs"]
+mod clean_separation_r129;
 #[path = "clean_separation_r13.rs"]
 mod clean_separation_r13;
+#[path = "clean_separation_r130.rs"]
+mod clean_separation_r130;
+#[path = "clean_separation_r131.rs"]
+mod clean_separation_r131;
+#[path = "clean_separation_r132.rs"]
+mod clean_separation_r132;
+#[path = "clean_separation_r133.rs"]
+mod clean_separation_r133;
 #[path = "clean_separation_r14.rs"]
 mod clean_separation_r14;
 #[path = "clean_separation_r15.rs"]
@@ -280,6 +290,10 @@ mod clean_separation_srv_w38;
 mod clean_separation_srv_w39;
 #[path = "clean_separation_srv_w40.rs"]
 mod clean_separation_srv_w40;
+#[path = "clean_separation_srv_w41.rs"]
+mod clean_separation_srv_w41;
+#[path = "clean_separation_srv_w42.rs"]
+mod clean_separation_srv_w42;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -574,6 +588,11 @@ pub(super) fn check_all(
         clean_separation_r126::check_round126_rules(&ctx, findings);
         clean_separation_r127::check_round127_rules(&ctx, findings);
         clean_separation_r128::check_round128_rules(&ctx, findings);
+        clean_separation_r129::check_round129_rules(&ctx, findings);
+        clean_separation_r130::check_round130_rules(root, &ctx, findings);
+        clean_separation_r131::check_round131_rules(&ctx, findings);
+        clean_separation_r132::check_round132_rules(&ctx, findings);
+        clean_separation_r133::check_round133_rules(&ctx, findings);
         clean_separation_srv_w18::check_srv_w18_rules(&ctx, findings);
         clean_separation_srv_w19::check_srv_w19_rules(&ctx, findings);
         clean_separation_srv_w20::check_srv_w20_rules(&ctx, findings);
@@ -597,6 +616,8 @@ pub(super) fn check_all(
         clean_separation_srv_w38::check_srv_w38_rules(&ctx, findings);
         clean_separation_srv_w39::check_srv_w39_rules(&ctx, findings);
         clean_separation_srv_w40::check_srv_w40_rules(&ctx, findings);
+        clean_separation_srv_w41::check_srv_w41_rules(&ctx, findings);
+        clean_separation_srv_w42::check_srv_w42_rules(&ctx, findings);
     }
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
@@ -635,6 +656,8 @@ fn is_r78_or_later_rule_file(rel_str: &str) -> bool {
             | "clean_separation_srv_w38.rs"
             | "clean_separation_srv_w39.rs"
             | "clean_separation_srv_w40.rs"
+            | "clean_separation_srv_w41.rs"
+            | "clean_separation_srv_w42.rs"
     ) {
         return true;
     }

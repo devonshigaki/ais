@@ -1090,6 +1090,11 @@ pub(super) fn check_dtc_fc_024(root: &Path) -> DiagnosticTroubleCode {
         );
     }
     let sync_rel = ["apps/", "product/app/src/services/sync_orchestrator.rs"].concat();
+    let sync_oauth_rel = [
+        "apps/",
+        "product/app/src/services/sync_orchestrator/oauth_fetch.rs",
+    ]
+    .concat();
     let conn_rel = [
         "apps/",
         "product/app/src/routes/consumer/actions/connect.rs",
@@ -1110,12 +1115,13 @@ pub(super) fn check_dtc_fc_024(root: &Path) -> DiagnosticTroubleCode {
     let idb_rel = ["apps/", "product/app/static/js/libsql-browser-indexeddb.js"].concat();
     let xtask_mod_rel = ["xtask/", "src/compliance/rules/mod.rs"].concat();
 
-    let oauth_ok = std::fs::read_to_string(ws.join(&sync_rel)).is_ok_and(|s| {
-        s.contains("https://app.deel.com/oauth2/tokens")
-            && !s.contains("auth.letsdeel.com")
-            && s.contains("validate_fencing")
-            && s.contains("AND refresh_token_ciphertext =")
-    });
+    let sync_text = std::fs::read_to_string(ws.join(&sync_rel)).unwrap_or_default();
+    let sync_oauth_text = std::fs::read_to_string(ws.join(&sync_oauth_rel)).unwrap_or_default();
+    let combined_sync = format!("{sync_text}\n{sync_oauth_text}");
+    let oauth_ok = combined_sync.contains("https://app.deel.com/oauth2/tokens")
+        && !combined_sync.contains("auth.letsdeel.com")
+        && sync_text.contains("validate_fencing")
+        && sync_text.contains("AND refresh_token_ciphertext =");
     let disconnect_ok = [conn_rel, tog_rel, pconn_rel].iter().all(|rel| {
         std::fs::read_to_string(ws.join(rel))
             .is_ok_and(|s| s.contains("revoke_source_credentials_and_purge"))
@@ -1558,16 +1564,49 @@ pub(super) fn check_dtc_fc_030(root: &Path) -> DiagnosticTroubleCode {
     )
 }
 
+fn collect_rs_bijection_drift(
+    local_dir: &Path,
+    up_dir: &Path,
+    label: &str,
+    drifted: &mut Vec<String>,
+) {
+    if !local_dir.is_dir() || !up_dir.is_dir() {
+        return;
+    }
+    for (a, b, tag) in [
+        (up_dir, local_dir, "missing/drift"),
+        (local_dir, up_dir, "orphan"),
+    ] {
+        for entry in walkdir::WalkDir::new(a).into_iter().flatten() {
+            let p = entry.path();
+            if p.extension().and_then(|s| s.to_str()) != Some("rs") {
+                continue;
+            }
+            let Ok(rel) = p.strip_prefix(a) else {
+                continue;
+            };
+            let other = b.join(rel);
+            if tag == "orphan" {
+                if !other.is_file() {
+                    drifted.push(format!("{label}/{} (orphan)", rel.display()));
+                }
+            } else if std::fs::read(&other).ok() != std::fs::read(p).ok() {
+                drifted.push(format!("{label}/{}", rel.display()));
+            }
+        }
+    }
+}
+
 pub(super) fn check_dtc_fc_031(root: &Path) -> DiagnosticTroubleCode {
     let ws = crate::structure::find_workspace_root(root);
     let vendored_src = ws.join("crates/ais-core/src");
     let Some(parent) = ws.parent() else {
         return DiagnosticTroubleCode::from_pass(
             "DTC-FC-031",
-            "[freshcredit] AIS Vendored Crates Source Bijection Watchman",
-            "Skipped without sibling canonical ais repo",
+            "[freshcredit] AIS & Simulator 9-Package Bidirectional Source Bijection Watchman",
+            "Skipped without sibling canonical foundation repos",
             true,
-            "Vendored ais parity probe skipped (no parent dir)",
+            "Vendored foundation parity probe skipped (no parent dir)",
             "",
         );
     };
@@ -1575,36 +1614,69 @@ pub(super) fn check_dtc_fc_031(root: &Path) -> DiagnosticTroubleCode {
     if !vendored_src.is_dir() || !canonical_src.is_dir() {
         return DiagnosticTroubleCode::from_pass(
             "DTC-FC-031",
-            "[freshcredit] AIS Vendored Crates Source Bijection Watchman",
+            "[freshcredit] AIS & Simulator 9-Package Bidirectional Source Bijection Watchman",
             "Skipped outside freshcredit/ais sibling workspace",
             true,
-            "Vendored ais parity probe skipped (sibling canonical ais repo not present)",
+            "Vendored foundation parity probe skipped (sibling canonical ais repo not present)",
             "",
         );
     }
+    let sim_app_rel = ["apps/", "product/simulator/src"].concat();
     let mut drifted = Vec::new();
-    for entry in walkdir::WalkDir::new(&canonical_src).into_iter().flatten() {
-        let p = entry.path();
-        if p.extension().and_then(|s| s.to_str()) != Some("rs") {
-            continue;
-        }
-        let Ok(rel) = p.strip_prefix(&canonical_src) else {
-            continue;
-        };
-        let vp = vendored_src.join(rel);
-        let match_ok = std::fs::read(&vp).ok() == std::fs::read(p).ok();
-        if !match_ok {
-            drifted.push(rel.display().to_string());
-        }
+    collect_rs_bijection_drift(&vendored_src, &canonical_src, "ais-core", &mut drifted);
+    collect_rs_bijection_drift(
+        &ws.join("crates/ais-cli/src"),
+        &parent.join("ais/crates/ais-cli/src"),
+        "ais-cli",
+        &mut drifted,
+    );
+    for (local_rel, up_rel, lbl) in [
+        (
+            "crates/sim-core/src",
+            "research/simulator/crates/sim-core/src",
+            "sim-core",
+        ),
+        (
+            "crates/sim-artifacts/src",
+            "research/simulator/crates/sim-artifacts/src",
+            "sim-artifacts",
+        ),
+        (
+            "crates/sim-report/src",
+            "research/simulator/crates/sim-report/src",
+            "sim-report",
+        ),
+        (
+            "crates/sim-runner/src",
+            "research/simulator/crates/sim-runner/src",
+            "sim-runner",
+        ),
+        (
+            "crates/sim-service/src",
+            "research/simulator/crates/sim-service/src",
+            "sim-service",
+        ),
+        (
+            "crates/testnet-agent-bridge/src",
+            "research/simulator/crates/testnet-agent-bridge/src",
+            "testnet-agent-bridge",
+        ),
+        (
+            sim_app_rel.as_str(),
+            "research/simulator/apps/simulator/src",
+            "simulator-app",
+        ),
+    ] {
+        collect_rs_bijection_drift(&ws.join(local_rel), &parent.join(up_rel), lbl, &mut drifted);
     }
     let _ = "AIS-VENDORED-CRATES-SOURCE-BIJECTION-001";
     DiagnosticTroubleCode::from_pass(
         "DTC-FC-031",
-        "[freshcredit] AIS Vendored Crates Source Bijection Watchman",
-        "Verifies freshcredit/crates/ais-core/src maintains 100% source bijection with canonical ais/crates/ais-core/src",
+        "[freshcredit] AIS & Simulator 9-Package Bidirectional Source Bijection Watchman",
+        "Verifies freshcredit/crates/{ais-core,ais-cli,sim-*} maintains 100% bidirectional .rs source bijection with canonical ais and research/simulator",
         drifted.is_empty(),
-        "Vendored ais-core/src 100% source parity with canonical ais verified",
-        &format!("Vendored ais-core/src drift detected: {:?}", &drifted[..drifted.len().min(5)]),
+        "9-package AIS & simulator source bijection verified",
+        &format!("Foundation source drift detected: {:?}", &drifted[..drifted.len().min(5)]),
     )
 }
 
@@ -2178,5 +2250,184 @@ pub(super) fn check_dtc_fc_040(root: &Path) -> DiagnosticTroubleCode {
         tokens_ok && sync_ok,
         "Round-124/125 FreshCredit blockchain-BOLA/503-shred/browser-cursors/biostat/sync watchmen verified",
         "One or more Round-124/125 FreshCredit invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_041(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let sync_rel = ["apps/", "product/app/src/services/sync_orchestrator.rs"].concat();
+    if !ws.join(&sync_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-041",
+            "[freshcredit] Round-129 Plaid Discovery, Env OAuth URLs, MCP Analytics, Vault Zeroize & Biostat Exactness Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-129 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let oauth_rel = [
+        "apps/",
+        "product/app/src/services/sync_orchestrator/oauth_fetch.rs",
+    ]
+    .concat();
+    let wear_rel = ["apps/", "product/app/src/routes/staging/wearables_oauth.rs"].concat();
+    let mcp_rel = ["apps/", "product/mcp/src/integrations.rs"].concat();
+    let cv_rel = ["apps/", "product/app/src/services/credential_vault.rs"].concat();
+    let fin_rel = ["apps/", "product/app/src/routes/staging/finalize.rs"].concat();
+    let gdpr_rel = ["crates/shared", "-wiring/src/gdpr_erasure.rs"].concat();
+    let metrics_rel = "crates/sim-service/src/validation/cross_validation/metrics.rs";
+    let bias_rel = "crates/sim-service/src/validation/meta/bias.rs";
+    let runner_stats_rel = "crates/sim-runner/src/stats.rs";
+
+    let tokens_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                &sync_rel,
+                &["has_plaid_connection", "plaid_items", "plaid_connections"],
+            ),
+            (&wear_rel, &["RAMP_API_BASE_URL", "PAYPAL_API_BASE_URL"]),
+            (&mcp_rel, &["\"analytics\""]),
+            (
+                &cv_rel,
+                &[
+                    "revoke_oauth_upstream_best_effort",
+                    "secret_payload_ciphertext = NULL",
+                ],
+            ),
+            (
+                &fin_rel,
+                &[
+                    "ensure_vault_not_shredded_for_finalize",
+                    "is_user_vault_shredded",
+                ],
+            ),
+            (
+                &gdpr_rel,
+                &[
+                    "secret_payload_ciphertext = NULL",
+                    "mcp_consumed_payment_proofs",
+                ],
+            ),
+            (
+                metrics_rel,
+                &[
+                    "(1.0 - (ss_res / ss_tot)).min(1.0)",
+                    "scores[j].0 == scores[i].0",
+                ],
+            ),
+            (
+                bias_rel,
+                &["kendall_tau_b_with_ties", "tie_group_variance_terms"],
+            ),
+            (runner_stats_rel, &["f_distribution_p_value"]),
+        ],
+    );
+    let no_hardcoded_sandbox = std::fs::read_to_string(ws.join(&oauth_rel))
+        .is_ok_and(|s| !s.contains("demo-api.ramp.com") && !s.contains("api-m.sandbox.paypal.com"));
+    let no_r2_clamp = std::fs::read_to_string(ws.join(metrics_rel))
+        .is_ok_and(|s| !s.contains("(1.0 - (ss_res / ss_tot)).clamp(-1.0, 1.0)"));
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-041",
+        "[freshcredit] Round-129 Plaid Discovery, Env OAuth URLs, MCP Analytics, Vault Zeroize & Biostat Exactness Watchman",
+        "Verifies shared-DB Plaid discovery, env-dispatched OAuth refresh URLs, MCP analytics category parity, complete vault_credentials ciphertext zeroization + RFC 7009 revocation + GDPR mcp_consumed_payment_proofs cleanup, finalize shred gate, and unclamped R^2 / exact AUC ties / Kendall tau-b variance / exact Welch Student-t",
+        tokens_ok && no_hardcoded_sandbox && no_r2_clamp,
+        "Round-129 FreshCredit discovery/oauth-env/mcp/vault-zeroize/gdpr/biostat watchmen verified",
+        "One or more Round-129 FreshCredit invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_042(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let orig_rel = [
+        "apps/",
+        "product/native/android/app/src/main/java/com/freshcredit/connect/config/AllowedOrigins.kt",
+    ]
+    .concat();
+    if !ws.join(&orig_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-042",
+            "[freshcredit] Round-131 Android WebView Isolation, Same-Origin JS Redirects, Wearable Shred Gate & Biostat Rigor Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-131 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let wv_rel = [
+        "apps/",
+        "product/native/android/app/src/main/java/com/freshcredit/connect/webview/FreshCreditWebView.kt",
+    ]
+    .concat();
+    let nb_rel = [
+        "apps/",
+        "product/native/android/app/src/main/java/com/freshcredit/connect/bridge/NativeBridge.kt",
+    ]
+    .concat();
+    let ma_rel = [
+        "apps/",
+        "product/native/android/app/src/main/java/com/freshcredit/connect/app/MainActivity.kt",
+    ]
+    .concat();
+    let co_rel = ["apps/", "product/app/static/js/connect-oauth.js"].concat();
+    let no_rel = ["apps/", "product/app/static/js/notifications.js"].concat();
+    let aw_rel = ["apps/", "product/app/static/js/agent-widget.js"].concat();
+    let wo_rel = ["apps/", "product/app/src/routes/staging/wearables_oauth.rs"].concat();
+    let hyp_rel = "crates/sim-core/src/research/hypothesis.rs";
+    let rstats_rel = "crates/sim-runner/src/stats.rs";
+    let smet_rel = "crates/sim-core/src/stats/metrics.rs";
+    let dist_rel = "crates/sim-service/src/validation/meta/dist.rs";
+    let pow_rel = "crates/sim-service/src/validation/power/calculator.rs";
+    let sync_rel = "scripts/sync-foundations.sh";
+    let legacy_dir = ["apps/", "product/app/src/routes/staging/plaid", "_legacy"].concat();
+
+    let tokens_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                &orig_rel,
+                &["isFirstPartyAppOrigin", "firstPartyOriginRules"],
+            ),
+            (&wv_rel, &["isFirstPartyAppOrigin", "__fcNativeTransport"]),
+            (&nb_rel, &["handleWebMessage", "isFirstPartyAppOrigin"]),
+            (&ma_rel, &["addWebMessageListener", "__fcNativeTransport"]),
+            (&co_rel, &["normalizeSafeSameOriginRedirect"]),
+            (
+                &no_rel,
+                &["safeSameOriginNotificationUrl", "keepalive: true"],
+            ),
+            (&aw_rel, &["safeSameOriginRedirect"]),
+            (
+                &wo_rel,
+                &[
+                    "is_user_vault_shredded",
+                    "revoke_source_credentials_and_purge",
+                ],
+            ),
+            (hyp_rel, &["let m = finite_all.len();"]),
+            (
+                rstats_rel,
+                &["0.5 * equal_count", "combined[j].0 == combined[i].0"],
+            ),
+            (smet_rel, &["indexed[j].1 == indexed[i].1"]),
+            (
+                dist_rel,
+                &["regularized_gamma_p", "regularized_incomplete_beta"],
+            ),
+            (pow_rel, &["noncentral_t_power"]),
+            (sync_rel, &["STRICT_FOUNDATION_PARITY:-1"]),
+        ],
+    );
+    let legacy_gone = !ws.join(&legacy_dir).exists();
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-042",
+        "[freshcredit] Round-131 Android WebView Isolation, Same-Origin JS Redirects, Wearable Shred Gate & Biostat Rigor Watchman",
+        "Verifies Android first-party bridge/permission isolation + addWebMessageListener, JS same-origin redirect guards, wearable OAuth shred-race closure, pre-filter BH/BY FDR family size, BCa tie-split & denom sign, scale-invariant ranks, exact gamma/beta CDFs, non-central t power, default STRICT_FOUNDATION_PARITY=1, and plaid_legacy removal",
+        tokens_ok && legacy_gone,
+        "Round-131 FreshCredit webview/redirect/shred/biostat/bijection watchmen verified",
+        "One or more Round-131 FreshCredit invariants missing",
     )
 }

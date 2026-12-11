@@ -41,17 +41,37 @@ fn check_android_healthconnect_manifest_parity(
     if ctx
         .raw
         .contains("android.permission.health.READ_HEART_RATE")
-        && (!ctx.raw.contains("READ_LEAN_BODY_MASS")
-            || !ctx.raw.contains("READ_VO2_MAX")
-            || !ctx.raw.contains("READ_HYDRATION"))
     {
-        findings.push(make_finding(
-            "INTEGRATION-ANDROID-HEALTHCONNECT-MANIFEST-PARITY-001",
-            Severity::High,
-            "AndroidManifest.xml must declare READ_LEAN_BODY_MASS, READ_VO2_MAX, and READ_HYDRATION in parity with HealthConnectManager",
-            ctx.file.to_path_buf(),
-            1,
-        ));
+        let required = [
+            "READ_HEART_RATE_VARIABILITY",
+            "READ_RESTING_HEART_RATE",
+            "READ_HEART_RATE",
+            "READ_SLEEP",
+            "READ_STEPS",
+            "READ_ACTIVE_CALORIES_BURNED",
+            "READ_BLOOD_GLUCOSE",
+            "READ_NUTRITION",
+            "READ_HYDRATION",
+            "READ_BLOOD_PRESSURE",
+            "READ_WEIGHT",
+            "READ_LEAN_BODY_MASS",
+            "READ_VO2_MAX",
+            "READ_BODY_FAT",
+            "READ_OXYGEN_SATURATION",
+            "READ_RESPIRATORY_RATE",
+            "READ_BODY_TEMPERATURE",
+            "READ_SKIN_TEMPERATURE",
+            "READ_EXERCISE",
+        ];
+        if required.iter().any(|perm| !ctx.raw.contains(perm)) {
+            findings.push(make_finding(
+                "INTEGRATION-ANDROID-HEALTHCONNECT-MANIFEST-PARITY-001",
+                Severity::High,
+                "AndroidManifest.xml must declare all 19 Health Connect permissions in parity with HealthConnectManager",
+                ctx.file.to_path_buf(),
+                1,
+            ));
+        }
     }
 }
 
@@ -76,7 +96,10 @@ fn check_plaid_env_and_consent_r127(
             None,
             "fetch_item_investment_payloads",
         ) {
-            if fn_body.contains("get_investments_holdings_with_token")
+            let calls_gated_endpoint = fn_body.contains("get_investments_holdings_with_token")
+                || fn_body.contains("get_investments_transactions_with_token")
+                || fn_body.contains("get_liabilities_with_token");
+            if calls_gated_endpoint
                 && (!fn_body.contains("get_item_with_token")
                     || !fn_body.contains("consented_products"))
             {

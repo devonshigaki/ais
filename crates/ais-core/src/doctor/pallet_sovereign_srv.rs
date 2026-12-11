@@ -3773,3 +3773,54 @@ pub(super) fn check_dtc_srv_080() -> DiagnosticTroubleCode {
         "One or more Wave-41 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_081() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let sec_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/brevo.rs"),
+        "pub fn parse() { let _ = std::env::var(\"BREVO_API_KEY\"); }\n",
+        &srv_pallets,
+    );
+    let sto_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/04-libsql.yaml"),
+        "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: freshcredit-libsql\nspec:\n  template:\n    spec:\n      containers:\n        - name: sqld\n          env:\n            - name: SQLD_MAX_LOG_DURATION\n              value: \"15\"\n",
+        &srv_pallets,
+    );
+    let dr_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-gcp-promoter/src/lib.rs"),
+        "pub const HOURLY_RPO_PG_PREFIX: &str = \"shigaki-srv-dr/hourly_rpo/postgres_2\";\n",
+        &srv_pallets,
+    );
+    let auth_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-core/src/freshprotocol_bridge.rs"),
+        "async fn p(c: &Client, k: &str) { let _ = c.post(\"http://sqld:8081/v1/namespaces/ns/create\").bearer_auth(k).send().await; }\n",
+        &srv_pallets,
+    );
+    let pass = sec_bad
+        .iter()
+        .any(|f| f.rule_code == "CRYPTO-ENV-SECRET-ZEROIZING-WORKSPACE-WIDE-001")
+        && sto_bad
+            .iter()
+            .any(|f| f.rule_code == "STORAGE-ENDURANCE-PG-ARCHIVE-SQLD-LOG-AND-PG-MEMHIGH-001")
+        && dr_bad
+            .iter()
+            .any(|f| f.rule_code == "DR-PROMOTER-MULTI-NAMESPACE-METASTORE-AND-PG-OFFSET-001")
+        && auth_bad
+            .iter()
+            .any(|f| f.rule_code == "SQLD-ADMIN-API-BASIC-AUTH-CONTRACT-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-081",
+        "[sovereign-srv] Wave-42 Workspace Env-Zeroize, SSD Endurance/PG-MemHigh, Multi-Ns Hydrate & Sqld-Admin Basic Auth Watchman",
+        "Asserts CRYPTO-ENV-SECRET-ZEROIZING-WORKSPACE-WIDE-001, STORAGE-ENDURANCE-PG-ARCHIVE-SQLD-LOG-AND-PG-MEMHIGH-001, DR-PROMOTER-MULTI-NAMESPACE-METASTORE-AND-PG-OFFSET-001 & SQLD-ADMIN-API-BASIC-AUTH-CONTRACT-001",
+        pass,
+        "All Wave-42 SovereignSrv env-zeroize/endurance/multi-ns-dr/sqld-admin-auth watchmen verified",
+        "One or more Wave-42 SovereignSrv watchmen blind",
+    )
+}

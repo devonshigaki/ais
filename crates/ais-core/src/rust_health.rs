@@ -278,7 +278,7 @@ fn scan_rust_file_health(content: &str) -> FileHealthCounts {
         if PROD_ASSERT_RE.is_match(&code_only) {
             c.asserts += 1;
         }
-        for cap in DYN_TRAIT_RE.captures_iter(trimmed) {
+        for cap in DYN_TRAIT_RE.captures_iter(&code_only) {
             if let Some(m) = cap.get(1) {
                 let ident = m.as_str();
                 if !is_allowed_dyn_trait(ident) {
