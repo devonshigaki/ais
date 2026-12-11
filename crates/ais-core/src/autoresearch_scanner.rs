@@ -6253,6 +6253,46 @@ fn collect_ent_probes_batch_6(
             ),
             "MAIL-NO-DEAD-HAPROXY-SMTP-RELAY-001",
         ),
+        (
+            "EVADE-W40-SCALE-SQLD-OR-CLOUDFLARED-OR-SKMEM",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w40/99-shigaki-sovereign.conf"),
+                "net.core.rmem_default = 1048576\nnet.core.wmem_default = 1048576\n",
+                srv_pallets,
+            ),
+            "SCALE-SQLD-ACTIVE-NS-CLOUDFLARED-GOMEMLIMIT-AND-SKMEM-001",
+        ),
+        (
+            "EVADE-W40-UDEV-BIND-MODE-CLOBBER",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w40/security.rs"),
+                "fn check_udev_rules_perms(errs: &mut Vec<String>) { let _ = errs; }\n",
+                srv_pallets,
+            ),
+            "UDEV-USB-NO-BIND-MODE-CLOBBER-ACTION-NOT-REMOVE-001",
+        ),
+        (
+            "EVADE-W40-EVE-DB-CACHE-OR-SYNC-VERIFY",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w40/06-blockchain.yaml"),
+                "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: substrate-node-eve\nspec:\n  template:\n    spec:\n      containers:\n        - name: substrate-node\n          args:\n            - \"--sync=fast\"\n            - \"--db-cache=128\"\n",
+                srv_pallets,
+            ),
+            "K8S-SUBSTRATE-OBSERVER-DB-CACHE-AND-SYNC-VERIFY-001",
+        ),
+        (
+            "EVADE-W40-COMMON-TIME-OR-CT-ZEROIZE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w40/dr_verify.rs"),
+                "use crate::timers::wal_stream::{format_utc_iso8601, unix_now_secs};\n",
+                srv_pallets,
+            ),
+            "CLEAN-SEP-COMMON-TIME-NO-WAL-REEXPORT-AND-CT-ZEROIZE-001",
+        ),
     ]);
 }
 
@@ -13360,6 +13400,132 @@ mod tests {
             assert!(
                 hits.iter().any(|f| f.rule_code == expected_rule),
                 "Live shigaki-srv w39 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_shigaki_srv_subtractive_autoresearch_power_w40() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        if !srv_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let live_cases = [
+            (
+                "infra/k8s/04-libsql.yaml",
+                "            - name: SQLD_MAX_ACTIVE_NAMESPACES\n              value: \"512\"\n",
+                "",
+                "SCALE-SQLD-ACTIVE-NS-CLOUDFLARED-GOMEMLIMIT-AND-SKMEM-001",
+            ),
+            (
+                "infra/k8s/08-cloudflared.yaml",
+                "            - name: GOMEMLIMIT\n              value: \"210MiB\"\n",
+                "",
+                "SCALE-SQLD-ACTIVE-NS-CLOUDFLARED-GOMEMLIMIT-AND-SKMEM-001",
+            ),
+            (
+                "infra/host-configs/99-shigaki-sovereign.conf",
+                "net.core.rmem_default = 262144",
+                "net.core.rmem_default = 1048576",
+                "SCALE-SQLD-ACTIVE-NS-CLOUDFLARED-GOMEMLIMIT-AND-SKMEM-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ops/beta_deploy.rs",
+                "\"/etc/sysctl.d/99-shigaki-sovereign.conf\"",
+                "\"/etc/sysctl.d/unused.conf\"",
+                "SCALE-SQLD-ACTIVE-NS-CLOUDFLARED-GOMEMLIMIT-AND-SKMEM-001",
+            ),
+            (
+                "crates/shigaki-srv/src/timers/wal_stream.rs",
+                "MAX_SQLITE_DELTAS_PER_TICK",
+                "usize::MAX",
+                "SCALE-SQLD-ACTIVE-NS-CLOUDFLARED-GOMEMLIMIT-AND-SKMEM-001",
+            ),
+            (
+                "infra/host-configs/99-apc-ups.rules",
+                "ACTION!=\"remove\", SUBSYSTEM==\"usb\", ENV{DEVTYPE}==\"usb_device\", ATTR{idVendor}==\"051d\", ATTR{idProduct}==\"0002\", GROUP=\"nut\", MODE=\"0660\"",
+                "ACTION==\"add|change\", SUBSYSTEM==\"usb\", ENV{DEVTYPE}==\"usb_device\", ATTR{idVendor}==\"051d\", ATTR{idProduct}==\"0002\", GROUP=\"nut\", MODE=\"0660\"",
+                "UDEV-USB-NO-BIND-MODE-CLOBBER-ACTION-NOT-REMOVE-001",
+            ),
+            (
+                "infra/udev/99-flipper-presence.rules",
+                "ACTION!=\"remove\", SUBSYSTEM==\"usb\", ENV{DEVTYPE}==\"usb_device\", ATTR{idVendor}==\"0483\", ATTR{idProduct}==\"5740\", GROUP=\"plugdev\", MODE=\"0660\"",
+                "ACTION==\"add|change\", SUBSYSTEM==\"usb\", ENV{DEVTYPE}==\"usb_device\", ATTRS{idVendor}==\"0483\", ATTRS{idProduct}==\"5740\"",
+                "UDEV-USB-NO-BIND-MODE-CLOBBER-ACTION-NOT-REMOVE-001",
+            ),
+            (
+                "crates/shigaki-srv/src/verify/security.rs",
+                "check_usb_device_node_perms(errs);",
+                "// skip usb node check",
+                "UDEV-USB-NO-BIND-MODE-CLOBBER-ACTION-NOT-REMOVE-001",
+            ),
+            (
+                "infra/k8s/06-blockchain.yaml",
+                "            - \"--db-cache=256\"\n            - \"--trie-cache-size=67108864\"\n            - \"--max-runtime-instances=2\"\n            - \"--state-pruning=256\"\n            - \"--prometheus-external\"\n          env:\n            - name: MALLOC_ARENA_MAX\n              value: \"2\"\n          ports:\n            - containerPort: 9945\n              name: rpc-internal\n            - containerPort: 30333\n              name: p2p\n            - containerPort: 9615\n              name: metrics\n          readinessProbe:",
+                "            - \"--db-cache=128\"\n            - \"--trie-cache-size=67108864\"\n            - \"--max-runtime-instances=2\"\n            - \"--state-pruning=256\"\n            - \"--prometheus-external\"\n          env:\n            - name: MALLOC_ARENA_MAX\n              value: \"2\"\n          ports:\n            - containerPort: 9945\n              name: rpc-internal\n            - containerPort: 30333\n              name: p2p\n            - containerPort: 9615\n              name: metrics\n          readinessProbe:",
+                "K8S-SUBSTRATE-OBSERVER-DB-CACHE-AND-SYNC-VERIFY-001",
+            ),
+            (
+                "crates/shigaki-srv/src/verify/workloads.rs",
+                "parse_substrate_prom_heights(&metrics_raw)",
+                "Some((1i64, 1i64, 1i64))",
+                "K8S-SUBSTRATE-OBSERVER-DB-CACHE-AND-SYNC-VERIFY-001",
+            ),
+            (
+                "crates/shigaki-srv-common/src/security.rs",
+                "ha.as_mut_slice().zeroize();",
+                "// skip zeroize",
+                "CLEAN-SEP-COMMON-TIME-NO-WAL-REEXPORT-AND-CT-ZEROIZE-001",
+            ),
+            (
+                "crates/shigaki-srv/src/dr/verify.rs",
+                "use shigaki_srv_common::format_utc_iso8601;",
+                "use crate::timers::wal_stream::format_utc_iso8601;",
+                "CLEAN-SEP-COMMON-TIME-NO-WAL-REEXPORT-AND-CT-ZEROIZE-001",
+            ),
+            (
+                "crates/shigaki-srv/src/timers/ups.rs",
+                "        0o600,\n    );\n    let _ = crate::daemon::run_cmd_bounded(\"systemctl\", &[\"restart\", \"nut-driver@apc.service\"]",
+                "        0o644,\n    );\n    let _ = crate::daemon::run_cmd_bounded(\"systemctl\", &[\"restart\", \"nut-driver@apc.service\"]",
+                "CLEAN-SEP-COMMON-TIME-NO-WAL-REEXPORT-AND-CT-ZEROIZE-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(srv_root.join(rel)).expect("read live shigaki-srv file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &live_src,
+                &srv_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            assert_ne!(
+                sabotaged, live_src,
+                "Live shigaki-srv w40 subtractive needle failed to match {rel}"
+            );
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &sabotaged,
+                &srv_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live shigaki-srv w40 subtractive mutation missed {expected_rule} on {rel}"
             );
         }
     }

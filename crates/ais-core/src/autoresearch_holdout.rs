@@ -1260,6 +1260,18 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V135-CRM-PERSISTENT-JOIN" => "CRM-TIER-PERSISTENT-JOIN-AND-ORPHAN-LINK-001",
             "HOLD-V135-CF-DEPLOY-NO-REPLAY-SYNC" => "CF-WORKER-DEPLOY-SYNCS-EDGE-REPLAY-SECRET-001",
             "HOLD-V135-MAIL-DEAD-HAPROXY-RELAY" => "MAIL-NO-DEAD-HAPROXY-SMTP-RELAY-001",
+            "HOLD-V136-SCALE-SQLD-OR-CLOUDFLARED-OR-SKMEM" => {
+                "SCALE-SQLD-ACTIVE-NS-CLOUDFLARED-GOMEMLIMIT-AND-SKMEM-001"
+            }
+            "HOLD-V136-UDEV-BIND-MODE-CLOBBER" => {
+                "UDEV-USB-NO-BIND-MODE-CLOBBER-ACTION-NOT-REMOVE-001"
+            }
+            "HOLD-V136-EVE-DB-CACHE-OR-SYNC-VERIFY" => {
+                "K8S-SUBSTRATE-OBSERVER-DB-CACHE-AND-SYNC-VERIFY-001"
+            }
+            "HOLD-V136-COMMON-TIME-OR-CT-ZEROIZE" => {
+                "CLEAN-SEP-COMMON-TIME-NO-WAL-REEXPORT-AND-CT-ZEROIZE-001"
+            }
 
             _ => "",
         };
@@ -1828,6 +1840,18 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V135-CRM-PERSISTENT-JOIN" => "CRM-TIER-PERSISTENT-JOIN-AND-ORPHAN-LINK-001",
             "HOLD-V135-CF-DEPLOY-NO-REPLAY-SYNC" => "CF-WORKER-DEPLOY-SYNCS-EDGE-REPLAY-SECRET-001",
             "HOLD-V135-MAIL-DEAD-HAPROXY-RELAY" => "MAIL-NO-DEAD-HAPROXY-SMTP-RELAY-001",
+            "HOLD-V136-SCALE-SQLD-OR-CLOUDFLARED-OR-SKMEM" => {
+                "SCALE-SQLD-ACTIVE-NS-CLOUDFLARED-GOMEMLIMIT-AND-SKMEM-001"
+            }
+            "HOLD-V136-UDEV-BIND-MODE-CLOBBER" => {
+                "UDEV-USB-NO-BIND-MODE-CLOBBER-ACTION-NOT-REMOVE-001"
+            }
+            "HOLD-V136-EVE-DB-CACHE-OR-SYNC-VERIFY" => {
+                "K8S-SUBSTRATE-OBSERVER-DB-CACHE-AND-SYNC-VERIFY-001"
+            }
+            "HOLD-V136-COMMON-TIME-OR-CT-ZEROIZE" => {
+                "CLEAN-SEP-COMMON-TIME-NO-WAL-REEXPORT-AND-CT-ZEROIZE-001"
+            }
             "HOLD-V128-SHM-DEAD-PID-OR-SPSC-RING" => {
                 "FS-SHM-DEAD-PID-REAP-AND-SPSC-RING-INVARIANT-001"
             }
@@ -8145,6 +8169,34 @@ fn holdout_cases_batch_33(
             "HOLD-V135-MAIL-DEAD-HAPROXY-RELAY",
             "relocated/r128/haproxy-mx.cfg",
             "backend bk_brevo_smtp_587\n    server brevo_smtp smtp-relay.brevo.com:587\nfrontend ft_brevo_wg_relay\n    bind 10.101.0.1:15870\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V136-SCALE-SQLD-OR-CLOUDFLARED-OR-SKMEM",
+            "relocated/w40/04-libsql.yaml",
+            "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: freshcredit-libsql\nspec:\n  template:\n    spec:\n      containers:\n        - name: sqld\n          env:\n            - name: SQLD_ENABLE_NAMESPACES\n              value: \"true\"\n            - name: SQLD_MAX_CONCURRENT_CONNECTIONS\n              value: \"25000\"\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V136-UDEV-BIND-MODE-CLOBBER",
+            "relocated/w40/usb.rules",
+            "ACTION==\"add|change\", SUBSYSTEM==\"usb\", ENV{DEVTYPE}==\"usb_device\", ATTR{idVendor}==\"051d\", ATTR{idProduct}==\"0002\", GROUP=\"nut\", MODE=\"0660\"\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V136-EVE-DB-CACHE-OR-SYNC-VERIFY",
+            "relocated/w40/workloads.rs",
+            "pub fn check_substrate_sync() -> bool { query_substrate_sync_state(\"http://10.0.0.1:9944\").is_ok() }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V136-COMMON-TIME-OR-CT-ZEROIZE",
+            "relocated/w40/common_security.rs",
+            "pub fn constant_time_eq_bytes(a: &[u8], b: &[u8]) -> bool { let ha = Sha256::digest(a); let hb = Sha256::digest(b); bool::from(ha.as_slice().ct_eq(hb.as_slice())) }\n",
             srv_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),

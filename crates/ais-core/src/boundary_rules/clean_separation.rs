@@ -278,6 +278,8 @@ mod clean_separation_srv_w37;
 mod clean_separation_srv_w38;
 #[path = "clean_separation_srv_w39.rs"]
 mod clean_separation_srv_w39;
+#[path = "clean_separation_srv_w40.rs"]
+mod clean_separation_srv_w40;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -594,6 +596,7 @@ pub(super) fn check_all(
         clean_separation_srv_w37::check_srv_w37_rules(&ctx, findings);
         clean_separation_srv_w38::check_srv_w38_rules(&ctx, findings);
         clean_separation_srv_w39::check_srv_w39_rules(&ctx, findings);
+        clean_separation_srv_w40::check_srv_w40_rules(&ctx, findings);
     }
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
@@ -631,6 +634,7 @@ fn is_r78_or_later_rule_file(rel_str: &str) -> bool {
             | "clean_separation_srv_w37.rs"
             | "clean_separation_srv_w38.rs"
             | "clean_separation_srv_w39.rs"
+            | "clean_separation_srv_w40.rs"
     ) {
         return true;
     }

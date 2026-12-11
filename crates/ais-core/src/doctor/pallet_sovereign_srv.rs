@@ -3671,3 +3671,54 @@ pub(super) fn check_dtc_srv_078() -> DiagnosticTroubleCode {
         "One or more Wave-39 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_079() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let scale_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/08-cloudflared.yaml"),
+        "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: cloudflared\nspec:\n  template:\n    spec:\n      containers:\n        - name: cloudflared\n          image: cloudflare/cloudflared\n",
+        &srv_pallets,
+    );
+    let udev_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/host-configs/99-apc-ups.rules"),
+        "ACTION==\"add|change\", SUBSYSTEM==\"usb\", ENV{DEVTYPE}==\"usb_device\", ATTR{idVendor}==\"051d\", ATTR{idProduct}==\"0002\", GROUP=\"nut\", MODE=\"0660\"\n",
+        &srv_pallets,
+    );
+    let eve_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/06-blockchain.yaml"),
+        "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: substrate-node-eve\nspec:\n  template:\n    spec:\n      containers:\n        - name: substrate-node\n          args:\n            - \"--sync=fast\"\n            - \"--db-cache=128\"\n",
+        &srv_pallets,
+    );
+    let ct_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv-common/src/security.rs"),
+        "pub fn constant_time_eq_bytes(a: &[u8], b: &[u8]) -> bool { let ha = Sha256::digest(a); let hb = Sha256::digest(b); bool::from(ha.as_slice().ct_eq(hb.as_slice())) }\n",
+        &srv_pallets,
+    );
+    let pass = scale_bad
+        .iter()
+        .any(|f| f.rule_code == "SCALE-SQLD-ACTIVE-NS-CLOUDFLARED-GOMEMLIMIT-AND-SKMEM-001")
+        && udev_bad
+            .iter()
+            .any(|f| f.rule_code == "UDEV-USB-NO-BIND-MODE-CLOBBER-ACTION-NOT-REMOVE-001")
+        && eve_bad
+            .iter()
+            .any(|f| f.rule_code == "K8S-SUBSTRATE-OBSERVER-DB-CACHE-AND-SYNC-VERIFY-001")
+        && ct_bad
+            .iter()
+            .any(|f| f.rule_code == "CLEAN-SEP-COMMON-TIME-NO-WAL-REEXPORT-AND-CT-ZEROIZE-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-079",
+        "[sovereign-srv] Wave-40 Capacity Scaling, Udev No-Bind Clobber, Eve DB-Cache & Common Time/CT-Zeroize Watchman",
+        "Asserts SCALE-SQLD-ACTIVE-NS-CLOUDFLARED-GOMEMLIMIT-AND-SKMEM-001, UDEV-USB-NO-BIND-MODE-CLOBBER-ACTION-NOT-REMOVE-001, K8S-SUBSTRATE-OBSERVER-DB-CACHE-AND-SYNC-VERIFY-001 & CLEAN-SEP-COMMON-TIME-NO-WAL-REEXPORT-AND-CT-ZEROIZE-001",
+        pass,
+        "All Wave-40 SovereignSrv scaling/udev-bind/eve-cache/common-time-zeroize watchmen verified",
+        "One or more Wave-40 SovereignSrv watchmen blind",
+    )
+}
