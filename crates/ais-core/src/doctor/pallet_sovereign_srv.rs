@@ -3824,3 +3824,161 @@ pub(super) fn check_dtc_srv_081() -> DiagnosticTroubleCode {
         "One or more Wave-42 SovereignSrv watchmen blind",
     )
 }
+
+pub(super) fn check_dtc_srv_082() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let dr_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/dr/rpo.rs"),
+        "fn sync_rpo_sqld() { let t = fetch_turso_auth_token()?; dump_sqld_namespace(&sqld, ns, &t, &out)?; }\n",
+        &srv_pallets,
+    );
+    let heal_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/workloads_cfg.rs"),
+        "fn d() { dep(\"freshcredit-com\", \"freshcredit-scheduler\", 1, false, false); }\n",
+        &srv_pallets,
+    );
+    let db_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/03-databases.yaml"),
+        "args: ['exec redis-server --appendonly yes --maxmemory 2gb']\n",
+        &srv_pallets,
+    );
+    let route_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("src/services/turso_platform.rs"),
+        "async fn exists(c: &Client, db: &str) { let u = format!(\"{}/v1/namespaces/{}\", base, db); let _ = c.get(&u).send().await; }\n",
+        &std::collections::BTreeSet::from([crate::pallets::PalletKind::FreshCredit]),
+    );
+    let pass = dr_bad
+        .iter()
+        .any(|f| f.rule_code == "DR-SQLD-PER-NAMESPACE-JWT-AND-FAILBACK-EXPORT-001")
+        && heal_bad
+            .iter()
+            .any(|f| f.rule_code == "SQLD-HRANA-BATON-UNFENCE-AND-SELF-HEAL-001")
+        && db_bad
+            .iter()
+            .any(|f| f.rule_code == "DB-REDIS-NO-DUAL-RDB-AOF-AND-DOCUMENSO-JOB-INDEX-001")
+        && route_bad
+            .iter()
+            .any(|f| f.rule_code == "SQLD-ADMIN-API-VALID-ROUTES-NO-BARE-GET-NAMESPACE-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-082",
+        "[sovereign-srv] Wave-43 Per-NS Sqld JWT/Failback, Hrana Baton Heal, Redis/Documenso Hygiene & Admin-Route Watchman",
+        "Asserts DR-SQLD-PER-NAMESPACE-JWT-AND-FAILBACK-EXPORT-001, SQLD-HRANA-BATON-UNFENCE-AND-SELF-HEAL-001, DB-REDIS-NO-DUAL-RDB-AOF-AND-DOCUMENSO-JOB-INDEX-001 & SQLD-ADMIN-API-VALID-ROUTES-NO-BARE-GET-NAMESPACE-001",
+        pass,
+        "All Wave-43 SovereignSrv per-ns-jwt/hrana-heal/redis-documenso/admin-route watchmen verified",
+        "One or more Wave-43 SovereignSrv watchmen blind",
+    )
+}
+
+pub(super) fn check_dtc_srv_083() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let fc_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+
+    let jwt_ssot_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/timers/wal_stream.rs"),
+        "fn mint() { let _ = Ed25519KeyPair::from_seed_unchecked(&seed); }\n",
+        &srv_pallets,
+    );
+    let ingress_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/dynamic-k8s.yml"),
+        "  routers:\n    libsql-http:\n      rule: \"Host(`libsql.freshcredit.com`) && PathPrefix(`/v2/pipeline`)\"\n",
+        &srv_pallets,
+    );
+    let coredns_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/00-coredns-custom.yaml"),
+        "data:\n  mail-internal.server: |\n    mail.freshcredit.com:53 {}\n",
+        &srv_pallets,
+    );
+    let failback_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/psi.rs"),
+        "pub fn run_failback(_a: &[String]) -> bool { eprintln!(\"gs://b/promoted/latest_sqld_default.db\"); false }\n",
+        &srv_pallets,
+    );
+    let pg_vac_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/pg_integrity.rs"),
+        "fn run() { let _ = \"VACUUM (FULL, ANALYZE) note;\"; }\n",
+        &srv_pallets,
+    );
+    let sys1_srv_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/systemd/sovereign-systemone.service"),
+        "[Service]\nExecStart=/srv/ai/bin/llama-server-vulkan --device Vulkan0 -ngl 99 -ctk q8_0\n",
+        &srv_pallets,
+    );
+    let fc_port_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("apps/product/app/src/services/turso_platform.rs"),
+        "fn is_internal_cluster_base(_o: &str, b: &str) -> bool { b.contains(\":8080\") }\n",
+        &fc_pallets,
+    );
+    let fc_cache_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("apps/product/app/src/services/user_database.rs"),
+        "pub struct UserDatabaseService { vault_info_cache: Arc<StdMutex<HashMap<String, VaultConnectionInfo>>> }\n",
+        &fc_pallets,
+    );
+    let ag_sys1_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-core/src/inference.rs"),
+        "impl H { pub async fn evaluate_systemone_triage(&self) { let _ = self.client.post(u).timeout(Duration::from_secs(12)).send().await; } }\n",
+        &ag_pallets,
+    );
+
+    let pass = jwt_ssot_bad
+        .iter()
+        .any(|f| f.rule_code == "CLEAN-SEP-COMMON-SQLD-JWT-SSOT-001")
+        && ingress_bad
+            .iter()
+            .any(|f| f.rule_code == "INGRESS-LIBSQL-NO-PUBLIC-PIPELINE-AND-COREDNS-001")
+        && coredns_bad
+            .iter()
+            .any(|f| f.rule_code == "INGRESS-LIBSQL-NO-PUBLIC-PIPELINE-AND-COREDNS-001")
+        && failback_bad
+            .iter()
+            .any(|f| f.rule_code == "DR-FAILBACK-RECONCILE-ATTESTED-001")
+        && pg_vac_bad
+            .iter()
+            .any(|f| f.rule_code == "PG-NO-AUTO-VACUUM-FULL-001")
+        && sys1_srv_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-SYSTEMONE-THEOREM8-CPU-001")
+        && fc_port_bad
+            .iter()
+            .any(|f| f.rule_code == "FC-SQLD-SUBDOMAIN-AND-PORT-SPLIT-001")
+        && fc_cache_bad
+            .iter()
+            .any(|f| f.rule_code == "FC-USER-DB-CACHE-BOUND-001")
+        && ag_sys1_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-SYSTEMONE-SERIALIZED-TIMEOUT-001");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-083",
+        "[sovereign-srv] Wave-44 Common JWT SSOT, CoreDNS/Ingress Gate, Attested Failback, PG-Safe Bloat, SystemOne Theorem-8 & FC Cutover Watchman",
+        "Asserts CLEAN-SEP-COMMON-SQLD-JWT-SSOT-001, INGRESS-LIBSQL-NO-PUBLIC-PIPELINE-AND-COREDNS-001, DR-FAILBACK-RECONCILE-ATTESTED-001, PG-NO-AUTO-VACUUM-FULL-001, SRV-SYSTEMONE-THEOREM8-CPU-001, FC-SQLD-SUBDOMAIN-AND-PORT-SPLIT-001, FC-USER-DB-CACHE-BOUND-001 & AGT-SYSTEMONE-SERIALIZED-TIMEOUT-001",
+        pass,
+        "All Wave-44 SovereignSrv/FreshCredit/Agents watchmen verified",
+        "One or more Wave-44 watchmen failed",
+    )
+}

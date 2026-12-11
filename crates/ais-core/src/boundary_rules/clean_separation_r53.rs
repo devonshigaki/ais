@@ -1,4 +1,7 @@
-use super::{extract_all_rust_fn_spans, make_finding, strip_rust_line_comments_quote_aware};
+use super::{
+    extract_all_rust_fn_spans, extract_all_rust_fn_spans_with_1hop_helpers, make_finding,
+    strip_rust_line_comments_quote_aware,
+};
 use crate::findings::{Finding, Severity};
 use crate::pallets::PalletKind;
 use std::collections::BTreeSet;
@@ -165,19 +168,21 @@ fn check_rust_r53(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Findin
     }
 
     if norm.ends_with("ops/agent_deploy.rs") || norm.contains("holdout_r53_deploy.rs") {
-        for fn_body in extract_all_rust_fn_spans(prod, None, "run_agent_deploy") {
-            if fn_body.contains("\"rollout\"")
-                && fn_body.contains("\"restart\"")
-                && !fn_body.contains("\"status\"")
-            {
-                findings.push(make_finding(
-                    "DOCKER-CONTEXT-IGNORE-AND-AGENT-ROLLOUT-STATUS-001",
-                    Severity::High,
-                    "agent_deploy.rs must verify `kubectl rollout status` after restarting sovereign-agent",
-                    file.to_path_buf(),
-                    1,
-                ));
-                break;
+        for fn_name in ["run_agent_deploy", "build_and_rollout_agent_image"] {
+            for fn_body in extract_all_rust_fn_spans_with_1hop_helpers(prod, None, fn_name) {
+                if fn_body.contains("\"rollout\"")
+                    && fn_body.contains("\"restart\"")
+                    && !fn_body.contains("\"status\"")
+                {
+                    findings.push(make_finding(
+                        "DOCKER-CONTEXT-IGNORE-AND-AGENT-ROLLOUT-STATUS-001",
+                        Severity::High,
+                        "agent_deploy.rs must verify `kubectl rollout status` after restarting sovereign-agent",
+                        file.to_path_buf(),
+                        1,
+                    ));
+                    return;
+                }
             }
         }
     }

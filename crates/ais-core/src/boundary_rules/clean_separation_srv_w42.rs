@@ -14,6 +14,7 @@ pub(super) fn check_srv_w42_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fin
 
     if (ctx.pallets.contains(&PalletKind::SovereignSrv)
         || ctx.pallets.contains(&PalletKind::Core)
+        || ctx.pallets.contains(&PalletKind::Agents)
         || ctx.pallets.contains(&PalletKind::FreshCredit))
         && ctx.raw.contains("/v1/namespaces/")
     {
@@ -62,14 +63,45 @@ fn check_sqld_admin_api_basic_auth_w42(ctx: &RoundScanCtx<'_>, findings: &mut Ve
         if !line.contains("/v1/namespaces/") {
             continue;
         }
+        // Skip Hrana user data-plane queries (which require Bearer JWT) and passive URL string checks/builders.
+        if line.contains("/v2/pipeline")
+            || line.contains("/v3/pipeline")
+            || line.contains("/dump")
+            || line.contains(".contains(\"/v1/namespaces/\")")
+            || line.contains(".split(\"/v1/namespaces/\")")
+        {
+            continue;
+        }
         let win_start = idx.saturating_sub(10);
-        let win_end = (idx + 25).min(lines.len());
+        let mut win_end = (idx + 22).min(lines.len());
+        for (offset, l) in lines[idx..win_end].iter().enumerate() {
+            if offset > 0
+                && (l.contains("/organizations/")
+                    || l.trim_start().starts_with("fn ")
+                    || l.trim_start().starts_with("pub fn ")
+                    || l.trim_start().starts_with("async fn ")
+                    || l.trim_start().starts_with("pub async fn "))
+            {
+                win_end = idx + offset;
+                break;
+            }
+        }
         let window = lines[win_start..win_end].join("\n");
+        if window.contains("/v2/pipeline") || window.contains("/v3/pipeline") {
+            continue;
+        }
+        let is_admin_target = window.contains("/create")
+            || window.contains("/stats")
+            || window.contains("/config")
+            || window.contains("/fork")
+            || window.contains("/checkpoint")
+            || window.contains(".delete(");
         let is_http_call = window.contains(".post(")
             || window.contains(".delete(")
             || window.contains(".patch(")
+            || window.contains(".get(")
             || window.contains("fetch(");
-        if !is_http_call {
+        if !is_admin_target || !is_http_call {
             continue;
         }
         if window.contains(".bearer_auth(")
@@ -87,8 +119,12 @@ fn check_sqld_admin_api_basic_auth_w42(ctx: &RoundScanCtx<'_>, findings: &mut Ve
             ));
             return;
         }
-        // Also ensure Authorization Basic is present somewhere in the file if not a pure helper
-        if !haystack.contains("Basic ") && !haystack.contains("basic ") {
+        if !haystack.contains("Basic ")
+            && !haystack.contains("basic ")
+            && !haystack.contains("attach_sqld_admin_auth")
+            && !haystack.contains("format_sqld_admin_auth_header")
+            && !haystack.contains("format_sqld_admin_basic_auth")
+        {
             findings.push(make_finding(
                 "SQLD-ADMIN-API-BASIC-AUTH-CONTRACT-001",
                 Severity::High,

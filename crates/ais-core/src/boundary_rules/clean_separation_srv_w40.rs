@@ -1,4 +1,7 @@
-use super::{extract_all_rust_fn_spans, make_finding, parse_yaml_docs, RoundScanCtx};
+use super::{
+    extract_all_rust_fn_spans, extract_all_rust_fn_spans_with_1hop_helpers, make_finding,
+    parse_yaml_docs, RoundScanCtx,
+};
 use crate::findings::{Finding, Severity};
 use crate::pallets::PalletKind;
 
@@ -262,7 +265,7 @@ fn check_scale_beta_deploy_and_wal_lrf_w40(
     if ctx.norm.ends_with("timers/wal_stream.rs")
         || ctx.norm.contains("relocated/w40/wal_stream.rs")
     {
-        for span in extract_all_rust_fn_spans(prod, None, "ship_sqlite_stores") {
+        for span in extract_all_rust_fn_spans_with_1hop_helpers(prod, None, "ship_sqlite_stores") {
             if !span.contains("MAX_SQLITE_DELTAS_PER_TICK")
                 || !span.contains("collect_sqld_delta_candidates")
             {

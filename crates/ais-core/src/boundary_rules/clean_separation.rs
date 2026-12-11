@@ -70,6 +70,10 @@ mod clean_separation_r131;
 mod clean_separation_r132;
 #[path = "clean_separation_r133.rs"]
 mod clean_separation_r133;
+#[path = "clean_separation_r134.rs"]
+mod clean_separation_r134;
+#[path = "clean_separation_r135.rs"]
+mod clean_separation_r135;
 #[path = "clean_separation_r14.rs"]
 mod clean_separation_r14;
 #[path = "clean_separation_r15.rs"]
@@ -294,6 +298,10 @@ mod clean_separation_srv_w40;
 mod clean_separation_srv_w41;
 #[path = "clean_separation_srv_w42.rs"]
 mod clean_separation_srv_w42;
+#[path = "clean_separation_srv_w43.rs"]
+mod clean_separation_srv_w43;
+#[path = "clean_separation_srv_w44.rs"]
+mod clean_separation_srv_w44;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -593,6 +601,8 @@ pub(super) fn check_all(
         clean_separation_r131::check_round131_rules(&ctx, findings);
         clean_separation_r132::check_round132_rules(&ctx, findings);
         clean_separation_r133::check_round133_rules(&ctx, findings);
+        clean_separation_r134::check_round134_rules(&ctx, findings);
+        clean_separation_r135::check_round135_rules(&ctx, findings);
         clean_separation_srv_w18::check_srv_w18_rules(&ctx, findings);
         clean_separation_srv_w19::check_srv_w19_rules(&ctx, findings);
         clean_separation_srv_w20::check_srv_w20_rules(&ctx, findings);
@@ -618,6 +628,8 @@ pub(super) fn check_all(
         clean_separation_srv_w40::check_srv_w40_rules(&ctx, findings);
         clean_separation_srv_w41::check_srv_w41_rules(&ctx, findings);
         clean_separation_srv_w42::check_srv_w42_rules(&ctx, findings);
+        clean_separation_srv_w43::check_srv_w43_rules(&ctx, findings);
+        clean_separation_srv_w44::check_srv_w44_rules(&ctx, findings);
     }
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
@@ -658,6 +670,8 @@ fn is_r78_or_later_rule_file(rel_str: &str) -> bool {
             | "clean_separation_srv_w40.rs"
             | "clean_separation_srv_w41.rs"
             | "clean_separation_srv_w42.rs"
+            | "clean_separation_srv_w43.rs"
+            | "clean_separation_srv_w44.rs"
     ) {
         return true;
     }

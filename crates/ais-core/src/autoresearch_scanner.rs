@@ -549,6 +549,26 @@ fn eval_clean_corpus() -> (usize, usize) {
             "pub async fn ensure_tbl(conn: &libsql::Connection) { let _ = conn.execute(\"CREATE TABLE IF NOT EXISTS t (id TEXT PRIMARY KEY, created_at TEXT NOT NULL DEFAULT (datetime('now')))\", ()).await; let _ = conn.query(\"PRAGMA table_info('t')\", ()).await; let _ = conn.execute(\"ALTER TABLE t ADD COLUMN created_at TEXT\", ()).await; }\n",
             &all_pallets,
         ),
+        (
+            "crates/shigaki-srv-common/src/sqld_jwt.rs",
+            "pub fn mint_sqld_namespace_jwt(seed: &[u8; 32], ns: &str) -> Result<String, String> { let _kp = Ed25519KeyPair::from_seed_unchecked(seed).map_err(|_| \"bad\")?; Ok(String::new()) }\n",
+            &all_pallets,
+        ),
+        (
+            "infra/k8s/00-coredns-custom.yaml",
+            "apiVersion: v1\nkind: ConfigMap\ndata:\n  mail-internal.server: |\n    mail.freshcredit.com:53 { hosts { 10.101.0.2 mail.freshcredit.com } }\n  sqld-namespaces.override: |\n    rewrite stop {\n      name regex ^([a-z0-9_-]{1,63})\\.sqld\\.freshcredit-com\\.svc\\.cluster\\.local\\.?$ sqld.freshcredit-com.svc.cluster.local.\n      answer auto\n    }\n",
+            &all_pallets,
+        ),
+        (
+            "infra/systemd/sovereign-systemone.service",
+            "[Service]\nExecStart=/srv/ai/bin/llama-server-vulkan -m /srv/samsung_raid0/ai/models/Kev-0.8B-Q8_0.gguf --host 127.0.0.1 --port 8095 --device none -ngl 0\nMemoryMax=1536M\nMemorySwapMax=0\nNoNewPrivileges=yes\nProtectHome=yes\nProtectSystem=strict\nIPAddressAllow=127.0.0.1/32\nIPAddressDeny=any\n",
+            &all_pallets,
+        ),
+        (
+            "apps/product/app/src/services/user_database.rs",
+            "pub struct SchemaReadinessCache { shared_keys: StdMutex<HashSet<&'static str>>, user_keys: StdMutex<LruCache<String, ()>> }\npub struct UserDatabaseService { shared_pool: Arc<ConnectionPool>, vault_info_cache: Arc<StdMutex<LruCache<String, VaultConnectionInfo>>>, vault_client_cache: Arc<StdMutex<LruCache<String, (Arc<CloudClient>, Instant)>>> }\nimpl UserDatabaseService { pub fn shared_pool(&self) -> &Arc<ConnectionPool> { &self.shared_pool } pub fn shared_db_for_daemons(&self) {} pub async fn connect_shared_hardened(&self) -> Result<Connection, Error> { self.shared_pool.get_connection().await } }\n",
+            &all_pallets,
+        ),
     ];
 
     let mut false_positives = 0usize;
@@ -1953,6 +1973,48 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
             "resource \"google_project_iam_member\" \"cloud_run_secret_accessor\"",
             "CLOUDRUN-PER-SECRET-IAM-HCL-VALID-AND-CI-SCRIPTS-001",
         ),
+        (
+            "crates/shigaki-srv-common/src/sqld_jwt.rs",
+            "ns.len() <= 63",
+            "ns.len() <= 64",
+            "PROMOTER-SQLD-NO-LEX-OFFSET-AND-MULTI-ENTITY-NS-001",
+        ),
+        (
+            "crates/shigaki-gcp-promoter/src/lib.rs",
+            "pub const LIVE_WAL_ZAPLIT_SQLD_NS_PREFIX",
+            "pub const LIVE_WAL_UNUSED_NS_PREFIX",
+            "PROMOTER-SQLD-NO-LEX-OFFSET-AND-MULTI-ENTITY-NS-001",
+        ),
+        (
+            "crates/shigaki-gcp-promoter/src/gcp.rs",
+            "let hourly = gcs_list_keys(state, HOURLY_RPO_SQLD_NS_PREFIX, None).await?;",
+            "let (ym, _) = utc_ym_and_iso(); let hourly = gcs_list_keys(state, HOURLY_RPO_SQLD_NS_PREFIX, Some(&format!(\"{HOURLY_RPO_SQLD_NS_PREFIX}{ym}\"))).await?;",
+            "PROMOTER-SQLD-NO-LEX-OFFSET-AND-MULTI-ENTITY-NS-001",
+        ),
+        (
+            "infra/selfhost/Dockerfile",
+            "USER 10001:10001",
+            "USER 0:0",
+            "SELFHOST-DOCKERFILE-LOCKED-NONROOT-AND-ENV-PARITY-001",
+        ),
+        (
+            "crates/agent-core/src/freshprotocol_bridge.rs",
+            "let auth_hdr = format_sqld_admin_basic_auth(adm.as_str())?;\n                req = req.header(\"Authorization\", auth_hdr.as_str());",
+            "req = req.header(\"Authorization\", format!(\"Basic {}\", adm.as_str()));",
+            "SQLD-ADMIN-BASIC-NORMALIZE-AND-FAILCLOSED-PROVISION-001",
+        ),
+        (
+            "monitoring/loki/config/alert-rules-loki.yml",
+            "- alert: SovereignAgentHighErrorRate",
+            "- alert: N8nHighErrorRate",
+            "CLEAN-SEP-ZAPLIT-ZERO-N8N-DASHBOARDS-AND-UI-POSTCSS-001",
+        ),
+        (
+            "packages/@zaplit/ui/package.json",
+            "\"build:css\": \"node ./scripts/build-css.mjs\"",
+            "\"build:css\": \"npx tailwindcss -i ./src/styles/globals.css -o ./dist/styles.css --minify\"",
+            "CLEAN-SEP-ZAPLIT-ZERO-N8N-DASHBOARDS-AND-UI-POSTCSS-001",
+        ),
     ];
 
     let sibling_parent = root
@@ -1973,7 +2035,11 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
                     || *rel == ".dockerignore"
                 {
                     ("agents", PalletKind::Agents)
-                } else if rel.starts_with("crates/shigaki-srv/") || rel.starts_with("infra/k8s/") {
+                } else if rel.starts_with("crates/shigaki-srv/")
+                    || rel.starts_with("crates/shigaki-srv-common/")
+                    || rel.starts_with("crates/shigaki-gcp-promoter/")
+                    || rel.starts_with("infra/k8s/")
+                {
                     ("shigaki-srv", PalletKind::SovereignSrv)
                 } else if rel.starts_with("apps/") || rel.starts_with("crates/fl/") {
                     ("freshcredit", PalletKind::FreshCredit)
@@ -6760,6 +6826,136 @@ fn collect_ent_probes_batch_6(
             ),
             "SQLD-ADMIN-API-BASIC-AUTH-CONTRACT-001",
         ),
+        (
+            "EVADE-W43-PER-NS-JWT-OR-FAILBACK",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w43/rpo.rs"),
+                "fn sync_rpo_sqld() { let t = fetch_turso_auth_token()?; dump_sqld_namespace(&sqld, ns, &t, &out)?; }\n",
+                srv_pallets,
+            ),
+            "DR-SQLD-PER-NAMESPACE-JWT-AND-FAILBACK-EXPORT-001",
+        ),
+        (
+            "EVADE-W43-HRANA-BATON-HEAL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w43/verify_telemetry.rs"),
+                "fn check_baton_and_node_exporter(errs: &mut Vec<String>) { let _ = errs; }\n",
+                srv_pallets,
+            ),
+            "SQLD-HRANA-BATON-UNFENCE-AND-SELF-HEAL-001",
+        ),
+        (
+            "EVADE-W43-REDIS-OR-DOCUMENSO-JOB",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w43/03-databases.yaml"),
+                "args: ['exec redis-server --appendonly yes --maxmemory 2gb']\n",
+                srv_pallets,
+            ),
+            "DB-REDIS-NO-DUAL-RDB-AOF-AND-DOCUMENSO-JOB-INDEX-001",
+        ),
+        (
+            "EVADE-W43-BARE-GET-NAMESPACE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w43/turso_client.rs"),
+                "async fn exists(c: &Client, b: &str, db: &str) { let u = format!(\"{b}/v1/namespaces/{db}\"); let _ = c.get(&u).send().await; }\n",
+                fc_pallets,
+            ),
+            "SQLD-ADMIN-API-VALID-ROUTES-NO-BARE-GET-NAMESPACE-001",
+        ),
+        (
+            "EVADE-R134-IOS-FEDERATED-OR-ASYNC-TOCTOU",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r134/FreshCreditWebView.swift"),
+                "private static let firstPartyOrigins = [URL(string: \"https://auth.freshcredit.com\")!]\nprivate static let federatedIdpOrigins = []\n",
+                fc_pallets,
+            ),
+            "IOS-WEBVIEW-FIRST-PARTY-ORIGIN-AND-ASYNC-BRIDGE-001",
+        ),
+        (
+            "EVADE-R134-JS-DOM-XSS-OR-REDIRECT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r134/role-switcher.js"),
+                "if (response.success) { window.location.href = response.redirect_url; } else { el.innerHTML = `<p>${response.message}</p>`; }\n",
+                fc_pallets,
+            ),
+            "JS-DOM-SINK-AND-REDIRECT-PARITY-001",
+        ),
+        (
+            "EVADE-R134-STRICT-FOUNDATION-PARITY-OFF",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r134/sync-foundations.sh"),
+                "if [ \"${STRICT_FOUNDATION_PARITY:-0}\" = \"1\" ]; then echo hi; fi\n",
+                fc_pallets,
+            ),
+            "CLEAN-SEP-FOUNDATION-STRICT-DEFAULT-PARITY-001",
+        ),
+        (
+            "EVADE-R134-SIM-STEP-BUCKET-T",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r134/stability.rs"),
+                "fn student_t_crit_95(df: usize) -> f64 { match df { 10..=14 => 2.201, _ => 1.96 } }\n",
+                res_pallets,
+            ),
+            "CLEAN-SEP-SIM-DIST-SSOT-NO-STEP-BUCKET-OR-DUP-ERF-001",
+        ),
+        (
+            "EVADE-R134-META-AIC-JUMP-OR-TY-RSS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r134/heterogeneity.rs"),
+                "pub fn calculate_model_fit() { let p = if tau_squared > 0.0 { 2.0 } else { 1.0 }; let _ = p; }\n",
+                res_pallets,
+            ),
+            "BIOSTAT-META-MODELFIT-DF-AND-TY-RELATIVE-RSS-001",
+        ),
+        (
+            "EVADE-R135-PROMOTER-LEX-OFFSET",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r135/promoter_gcp.rs"),
+                "async fn find_latest_sqld_key_blobs_by_namespace(state: &AppState) -> Result<(), String> { let _ = gcs_list_keys(state, HOURLY_RPO_SQLD_NS_PREFIX, Some(&format!(\"{HOURLY_RPO_SQLD_NS_PREFIX}{ym}\"))).await?; Ok(()) }\n",
+                srv_pallets,
+            ),
+            "PROMOTER-SQLD-NO-LEX-OFFSET-AND-MULTI-ENTITY-NS-001",
+        ),
+        (
+            "EVADE-R135-SELFHOST-DOCKERFILE-FLOAT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r135/selfhost.Dockerfile"),
+                "FROM rust:1.91-bookworm AS builder\nRUN cargo build --release --bin agent-service\n",
+                &BTreeSet::from([PalletKind::Core, PalletKind::Agents]),
+            ),
+            "SELFHOST-DOCKERFILE-LOCKED-NONROOT-AND-ENV-PARITY-001",
+        ),
+        (
+            "EVADE-R135-SQLD-ADMIN-RAW-BASIC",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r135/freshprotocol_bridge.rs"),
+                "pub struct ZaplitUserDbAdapter { root_dir: PathBuf }\nimpl ZaplitUserDbAdapter { async fn provision(&self, user_id: &str) -> Result<(), ()> { if let Some(u) = self.namespace_create_url(user_id)? { let _ = self.http_client.post(&u); } Ok(()) } }\n",
+                &BTreeSet::from([PalletKind::Core, PalletKind::Agents]),
+            ),
+            "SQLD-ADMIN-BASIC-NORMALIZE-AND-FAILCLOSED-PROVISION-001",
+        ),
+        (
+            "EVADE-R135-ZAPLIT-N8N-OR-UI-CLI",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r135/ui.package.json"),
+                "{\"scripts\":{\"build:css\":\"npx tailwindcss -i a -o b\"},\"devDependencies\":{\"tailwindcss\":\"^4.2.0\"}}\n",
+                core_pallets,
+            ),
+            "CLEAN-SEP-ZAPLIT-ZERO-N8N-DASHBOARDS-AND-UI-POSTCSS-001",
+        ),
     ]);
 }
 
@@ -10052,6 +10248,69 @@ fn collect_boundary_probes_batch_15<'a>(
             "pub fn evaluate_kepler_thermal_state(max_temp_c: f64) { if max_temp_c >= 70.0 { return; } }\nfn try_rent_slot(&mut self) { let m = self.current_thermal_mode(0); }\n",
             ctx.srv_pallets,
             "KEPLER-GOVERNOR-TJMAX-HYSTERESIS-PARITY-001",
+        ),
+        (
+            "EVADE-W44-SQLD-JWT-DUP",
+            "relocated/w44/wal_stream.rs",
+            "fn mint_jwt() { let _ = Ed25519KeyPair::from_seed_unchecked(&seed); }\n",
+            ctx.srv_pallets,
+            "CLEAN-SEP-COMMON-SQLD-JWT-SSOT-001",
+        ),
+        (
+            "EVADE-W44-PUBLIC-LIBSQL-PIPELINE",
+            "relocated/w44/dynamic-k8s.yml",
+            "  routers:\n    libsql-http:\n      rule: \"Host(`libsql.freshcredit.com`) && PathPrefix(`/v2/pipeline`)\"\n",
+            ctx.srv_pallets,
+            "INGRESS-LIBSQL-NO-PUBLIC-PIPELINE-AND-COREDNS-001",
+        ),
+        (
+            "EVADE-W44-COREDNS-MISSING-SQLD",
+            "relocated/w44/00-coredns-custom.yaml",
+            "data:\n  mail-internal.server: |\n    mail.freshcredit.com:53 {}\n",
+            ctx.srv_pallets,
+            "INGRESS-LIBSQL-NO-PUBLIC-PIPELINE-AND-COREDNS-001",
+        ),
+        (
+            "EVADE-W44-FAILBACK-UNATTESTED",
+            "relocated/w44/psi.rs",
+            "pub fn run_failback(_a: &[String]) -> bool { eprintln!(\"promoted/latest_sqld_default.db\"); false }\n",
+            ctx.srv_pallets,
+            "DR-FAILBACK-RECONCILE-ATTESTED-001",
+        ),
+        (
+            "EVADE-W44-PG-AUTO-VACUUM-FULL",
+            "relocated/w44/pg_integrity.rs",
+            "fn maintain() { let _ = \"VACUUM FULL workspace.note;\"; }\n",
+            ctx.srv_pallets,
+            "PG-NO-AUTO-VACUUM-FULL-001",
+        ),
+        (
+            "EVADE-W44-SYSTEMONE-GPU0-VIOLATION",
+            "relocated/w44/sovereign-systemone.service",
+            "[Service]\nExecStart=/srv/ai/bin/llama-server-vulkan --device Vulkan0 -ngl 99\n",
+            ctx.srv_pallets,
+            "SRV-SYSTEMONE-THEOREM8-CPU-001",
+        ),
+        (
+            "EVADE-W44-FC-PORT-SPLIT",
+            "relocated/w44/turso_platform.rs",
+            "fn is_internal_cluster_base(_o: &str, b: &str) -> bool { b.contains(\":8080\") }\n",
+            ctx.fc_pallets,
+            "FC-SQLD-SUBDOMAIN-AND-PORT-SPLIT-001",
+        ),
+        (
+            "EVADE-W44-FC-CACHE-UNBOUNDED",
+            "relocated/w44/user_database.rs",
+            "pub struct UserDatabaseService { vault_client_cache: Arc<StdMutex<HashMap<String, (Arc<CloudClient>, Instant)>>> }\n",
+            ctx.fc_pallets,
+            "FC-USER-DB-CACHE-BOUND-001",
+        ),
+        (
+            "EVADE-W44-AGENTS-SYSTEMONE-TIMEOUT",
+            "relocated/w44/inference.rs",
+            "impl H { pub async fn evaluate_systemone_triage(&self) { let _ = self.client.post(u).timeout(Duration::from_secs(12)).send().await; } }\n",
+            ctx.core_pallets,
+            "AGT-SYSTEMONE-SERIALIZED-TIMEOUT-001",
         ),
     ]);
 }
@@ -14220,6 +14479,108 @@ mod tests {
     }
 
     #[test]
+    fn test_live_shigaki_srv_subtractive_autoresearch_power_w43() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        if !srv_root.join("Cargo.toml").is_file() {
+            return;
+        }
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let live_cases = [
+            (
+                "crates/shigaki-srv/src/timers/wal_stream.rs",
+                "let tok = mint_core_sqld_jwt(&cand.ns, \"ro\")?;",
+                "let tok = fetch_turso_auth_token_cached()?;",
+                "DR-SQLD-PER-NAMESPACE-JWT-AND-FAILBACK-EXPORT-001",
+            ),
+            (
+                "crates/shigaki-srv/src/dr/rpo.rs",
+                "let tok = mint_core_sqld_jwt(ns, \"ro\")?;",
+                "let tok = fetch_turso_auth_token()?;",
+                "DR-SQLD-PER-NAMESPACE-JWT-AND-FAILBACK-EXPORT-001",
+            ),
+            (
+                "crates/shigaki-srv/src/dr/helpers.rs",
+                "|ns| mint_core_sqld_jwt(ns, \"ro\").map(|z| z.to_string()),",
+                "|_| fetch_turso_auth_token().map(|z| z.to_string()),",
+                "DR-SQLD-PER-NAMESPACE-JWT-AND-FAILBACK-EXPORT-001",
+            ),
+            (
+                "crates/shigaki-gcp-promoter/src/gcp.rs",
+                "\"namespace_exports\": namespace_exports,",
+                "\"legacy_only\": true,",
+                "DR-SQLD-PER-NAMESPACE-JWT-AND-FAILBACK-EXPORT-001",
+            ),
+            (
+                "crates/shigaki-srv/src/workloads_cfg.rs",
+                "dep(\"freshcredit-com\", \"freshcredit-scheduler\", 1, false, true)",
+                "dep(\"freshcredit-com\", \"freshcredit-scheduler\", 1, false, false)",
+                "SQLD-HRANA-BATON-UNFENCE-AND-SELF-HEAL-001",
+            ),
+            (
+                "crates/shigaki-srv/src/timers/vault_unseal.rs",
+                "let _ = tokio::task::spawn_blocking(heal_stale_hrana_baton_clients).await;",
+                "// skipped heal",
+                "SQLD-HRANA-BATON-UNFENCE-AND-SELF-HEAL-001",
+            ),
+            (
+                "crates/shigaki-srv/src/verify/telemetry.rs",
+                "(\"freshcredit-com\", \"deploy/freshcredit-libsql\"),",
+                "// skipped freshcredit-libsql baton check",
+                "SQLD-HRANA-BATON-UNFENCE-AND-SELF-HEAL-001",
+            ),
+            (
+                "infra/k8s/03-databases.yaml",
+                "--save \"\" --auto-aof-rewrite-min-size 256mb --auto-aof-rewrite-percentage 100 ",
+                "",
+                "DB-REDIS-NO-DUAL-RDB-AOF-AND-DOCUMENSO-JOB-INDEX-001",
+            ),
+            (
+                "crates/shigaki-srv/src/ops/pg_integrity.rs",
+                "maintain_documenso_background_jobs(&pg.namespace, &target, &pg.user);",
+                "// skip backgroundjob maintenance",
+                "DB-REDIS-NO-DUAL-RDB-AOF-AND-DOCUMENSO-JOB-INDEX-001",
+            ),
+        ];
+        for (rel, needle, repl, expected_rule) in live_cases {
+            let live_src =
+                std::fs::read_to_string(srv_root.join(rel)).expect("read live shigaki-srv file");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &live_src,
+                &srv_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| f.rule_code == expected_rule),
+                "Clean live file {rel} unexpectedly triggered {expected_rule}: {clean:?}"
+            );
+            let sabotaged = live_src.replace(needle, repl);
+            assert_ne!(
+                sabotaged, live_src,
+                "Live shigaki-srv w43 subtractive needle failed to match {rel}"
+            );
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &srv_root,
+                Path::new(rel),
+                &sabotaged,
+                &srv_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| f.rule_code == expected_rule),
+                "Live shigaki-srv w43 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+    }
+
+    #[test]
     fn test_live_freshcredit_subtractive_autoresearch_power_r112() {
         let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
         let Some(dev_root) = manifest_dir
@@ -15657,6 +16018,111 @@ mod tests {
                 "SERVICE_NAME=zaplit-com,",
                 "",
                 "CLOUDRUN-PER-SECRET-IAM-HCL-VALID-AND-CI-SCRIPTS-001",
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_cross_workspace_subtractive_autoresearch_power_r135() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let ag_root = dev_root.join("agents");
+        let srv_root = dev_root.join("shigaki-srv");
+        let zap_root = dev_root.join("zaplit");
+        let assert_mut = |root: &Path,
+                          pallets: &BTreeSet<PalletKind>,
+                          rel: &str,
+                          needle: &str,
+                          repl: &str,
+                          rule: &str| {
+            let src = std::fs::read_to_string(root.join(rel)).expect("read live file");
+            assert!(
+                !crate::boundary_rules::scan_file_boundaries(root, Path::new(rel), &src, pallets)
+                    .iter()
+                    .any(|f| f.rule_code == rule),
+                "Clean {rel} triggered {rule}"
+            );
+            let bad = src.replace(needle, repl);
+            assert_ne!(bad, src, "R135 needle missed {rel}");
+            assert!(
+                crate::boundary_rules::scan_file_boundaries(root, Path::new(rel), &bad, pallets)
+                    .iter()
+                    .any(|f| f.rule_code == rule),
+                "R135 missed {rule} on {rel}"
+            );
+        };
+        let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let core_pallets = BTreeSet::from([PalletKind::Core]);
+        if ag_root.join("infra/selfhost/Dockerfile").is_file() {
+            assert_mut(
+                &ag_root,
+                &ag_pallets,
+                "infra/selfhost/Dockerfile",
+                "USER 10001:10001",
+                "USER 0:0",
+                "SELFHOST-DOCKERFILE-LOCKED-NONROOT-AND-ENV-PARITY-001",
+            );
+            assert_mut(
+                &ag_root,
+                &ag_pallets,
+                "crates/agent-core/src/freshprotocol_bridge.rs",
+                "let auth_hdr = format_sqld_admin_basic_auth(adm.as_str())?;\n                req = req.header(\"Authorization\", auth_hdr.as_str());",
+                "req = req.header(\"Authorization\", format!(\"Basic {}\", adm.as_str()));",
+                "SQLD-ADMIN-BASIC-NORMALIZE-AND-FAILCLOSED-PROVISION-001",
+            );
+        }
+        if srv_root
+            .join("crates/shigaki-gcp-promoter/src/gcp.rs")
+            .is_file()
+        {
+            assert_mut(
+                &srv_root,
+                &srv_pallets,
+                "crates/shigaki-srv-common/src/sqld_jwt.rs",
+                "ns.len() <= 63",
+                "ns.len() <= 64",
+                "PROMOTER-SQLD-NO-LEX-OFFSET-AND-MULTI-ENTITY-NS-001",
+            );
+            assert_mut(
+                &srv_root,
+                &srv_pallets,
+                "crates/shigaki-gcp-promoter/src/lib.rs",
+                "pub const LIVE_WAL_ZAPLIT_SQLD_NS_PREFIX",
+                "pub const LIVE_WAL_UNUSED_NS_PREFIX",
+                "PROMOTER-SQLD-NO-LEX-OFFSET-AND-MULTI-ENTITY-NS-001",
+            );
+            assert_mut(
+                &srv_root,
+                &srv_pallets,
+                "crates/shigaki-gcp-promoter/src/gcp.rs",
+                "let hourly = gcs_list_keys(state, HOURLY_RPO_SQLD_NS_PREFIX, None).await?;",
+                "let (ym, _) = utc_ym_and_iso(); let hourly = gcs_list_keys(state, HOURLY_RPO_SQLD_NS_PREFIX, Some(&format!(\"{HOURLY_RPO_SQLD_NS_PREFIX}{ym}\"))).await?;",
+                "PROMOTER-SQLD-NO-LEX-OFFSET-AND-MULTI-ENTITY-NS-001",
+            );
+        }
+        if zap_root.join("packages/@zaplit/ui/package.json").is_file() {
+            assert_mut(
+                &zap_root,
+                &core_pallets,
+                "monitoring/grafana/dashboards/unified-observability.json",
+                "sovereign_agent_execution_failed_total",
+                "n8n_execution_failed_total",
+                "CLEAN-SEP-ZAPLIT-ZERO-N8N-DASHBOARDS-AND-UI-POSTCSS-001",
+            );
+            assert_mut(
+                &zap_root,
+                &core_pallets,
+                "packages/@zaplit/ui/package.json",
+                "\"build:css\": \"node ./scripts/build-css.mjs\"",
+                "\"build:css\": \"npx tailwindcss -i ./src/styles/globals.css -o ./dist/styles.css --minify\"",
+                "CLEAN-SEP-ZAPLIT-ZERO-N8N-DASHBOARDS-AND-UI-POSTCSS-001",
             );
         }
     }

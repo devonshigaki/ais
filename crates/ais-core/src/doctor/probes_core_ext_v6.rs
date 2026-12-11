@@ -3321,3 +3321,120 @@ pub(super) fn check_dtc_203_v133_apollo_tx_dr_restore_forms_ssot_and_cloudrun_ia
         "One or more AIS v13.3 watchmen failed",
     )
 }
+
+pub(super) fn check_dtc_204_v134_ios_js_sqld_and_biostat_ssot() -> DiagnosticTroubleCode {
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+    let probes = [
+        probe_catches(
+            "relocated/r134/FreshCreditWebView.swift",
+            "private static let firstPartyOrigins = [URL(string: \"https://auth.freshcredit.com\")!]\nprivate static let federatedIdpOrigins = []\n",
+            &fc_pallets,
+            "IOS-WEBVIEW-FIRST-PARTY-ORIGIN-AND-ASYNC-BRIDGE-001",
+        ),
+        probe_catches(
+            "relocated/r134/role-switcher.js",
+            "if (response.success) { window.location.href = response.redirect_url; } else { el.innerHTML = `<p>${response.message}</p>`; }\n",
+            &fc_pallets,
+            "JS-DOM-SINK-AND-REDIRECT-PARITY-001",
+        ),
+        probe_catches(
+            "relocated/r134/sync-foundations.sh",
+            "if [ \"${STRICT_FOUNDATION_PARITY:-0}\" = \"1\" ]; then echo hi; fi\n",
+            &fc_pallets,
+            "CLEAN-SEP-FOUNDATION-STRICT-DEFAULT-PARITY-001",
+        ),
+        probe_catches(
+            "relocated/r134/stability.rs",
+            "fn student_t_crit_95(df: usize) -> f64 { match df { 10..=14 => 2.201, _ => 1.96 } }\n",
+            &res_pallets,
+            "CLEAN-SEP-SIM-DIST-SSOT-NO-STEP-BUCKET-OR-DUP-ERF-001",
+        ),
+        probe_catches(
+            "relocated/r134/heterogeneity.rs",
+            "pub fn calculate_model_fit() { let p = if tau_squared > 0.0 { 2.0 } else { 1.0 }; let _ = p; }\n",
+            &res_pallets,
+            "BIOSTAT-META-MODELFIT-DF-AND-TY-RELATIVE-RSS-001",
+        ),
+        [
+            "IOS-WEBVIEW-FIRST-PARTY-ORIGIN-AND-ASYNC-BRIDGE-001",
+            "JS-DOM-SINK-AND-REDIRECT-PARITY-001",
+            "CLEAN-SEP-FOUNDATION-STRICT-DEFAULT-PARITY-001",
+            "CLEAN-SEP-SIM-DIST-SSOT-NO-STEP-BUCKET-OR-DUP-ERF-001",
+            "BIOSTAT-META-MODELFIT-DF-AND-TY-RELATIVE-RSS-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-204",
+        "AIS v13.4 iOS First-Party Bridge, JS DOM/Redirect Parity, Strict Foundation Default & Biostat SSOT Watchman",
+        "Asserts Round-134 iOS first-party origin isolation + async eval re-check, JS role-switcher/embed DOM & bridge parity, strict foundation parity default, removal of step-bucket t-tables/duplicate erf, and continuous meta model-fit / TSS-scaled Toda-Yamamoto guards",
+        probes.into_iter().all(std::convert::identity),
+        "AIS v13.4 ios-bridge/js-dom/strict-foundation/biostat-ssot watchmen verified",
+        "One or more AIS v13.4 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_205_v135_promoter_lex_selfhost_sqld_norm_and_zaplit_n8n(
+) -> DiagnosticTroubleCode {
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    let core_pallets = BTreeSet::from([PalletKind::Core]);
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let probes = [
+        probe_catches(
+            "relocated/r135/promoter_gcp.rs",
+            "async fn find_latest_sqld_key_blobs_by_namespace(state: &AppState) -> Result<(), String> { let _ = gcs_list_keys(state, HOURLY_RPO_SQLD_NS_PREFIX, Some(&format!(\"{HOURLY_RPO_SQLD_NS_PREFIX}{ym}\"))).await?; Ok(()) }\n",
+            &srv_pallets,
+            "PROMOTER-SQLD-NO-LEX-OFFSET-AND-MULTI-ENTITY-NS-001",
+        ),
+        probe_catches(
+            "relocated/r135/promoter_lib.rs",
+            "pub fn is_valid_sqld_namespace(ns: &str) -> bool { !ns.is_empty() && ns.len() <= 64 }\n",
+            &srv_pallets,
+            "PROMOTER-SQLD-NO-LEX-OFFSET-AND-MULTI-ENTITY-NS-001",
+        ),
+        probe_catches(
+            "relocated/r135/selfhost.Dockerfile",
+            "FROM rust:1.91-bookworm AS builder\nRUN cargo build --release --bin agent-service\n",
+            &ag_pallets,
+            "SELFHOST-DOCKERFILE-LOCKED-NONROOT-AND-ENV-PARITY-001",
+        ),
+        probe_catches(
+            "relocated/r135/freshprotocol_bridge.rs",
+            "pub struct ZaplitUserDbAdapter { root_dir: PathBuf }\nimpl ZaplitUserDbAdapter { async fn provision(&self, user_id: &str) -> Result<(), ()> { if let Some(u) = self.namespace_create_url(user_id)? { let _ = self.http_client.post(&u); } Ok(()) } }\n",
+            &ag_pallets,
+            "SQLD-ADMIN-BASIC-NORMALIZE-AND-FAILCLOSED-PROVISION-001",
+        ),
+        probe_catches(
+            "relocated/r135/monitoring/alert-rules.yml",
+            "groups:\n  - name: alerts\n    rules:\n      - alert: N8nHighErrorRate\n",
+            &core_pallets,
+            "CLEAN-SEP-ZAPLIT-ZERO-N8N-DASHBOARDS-AND-UI-POSTCSS-001",
+        ),
+        probe_catches(
+            "relocated/r135/ui.package.json",
+            "{\"scripts\":{\"build:css\":\"npx tailwindcss -i a -o b\"},\"devDependencies\":{\"tailwindcss\":\"^4.2.0\"}}\n",
+            &core_pallets,
+            "CLEAN-SEP-ZAPLIT-ZERO-N8N-DASHBOARDS-AND-UI-POSTCSS-001",
+        ),
+        [
+            "PROMOTER-SQLD-NO-LEX-OFFSET-AND-MULTI-ENTITY-NS-001",
+            "SELFHOST-DOCKERFILE-LOCKED-NONROOT-AND-ENV-PARITY-001",
+            "SQLD-ADMIN-BASIC-NORMALIZE-AND-FAILCLOSED-PROVISION-001",
+            "CLEAN-SEP-ZAPLIT-ZERO-N8N-DASHBOARDS-AND-UI-POSTCSS-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-205",
+        "AIS v13.5 Promoter No-Lex-Offset & Zaplit Multi-Entity, Selfhost Dockerfile, sqld Basic Auth Norm & Zaplit N8n/UI-CSS Watchman",
+        "Asserts Round-135 zero lexicographic startOffset on sqld RPO listing + zaplit_sqld_* promotion, selfhost Dockerfile @sha256/--locked/USER 10001 + context parity, ZaplitUserDbAdapter::provision Basic normalization & fail-closed remote check, and Zaplit zero-n8n dashboards + PostCSS v4 UI build",
+        probes.into_iter().all(std::convert::identity),
+        "AIS v13.5 promoter-lex/selfhost/sqld-norm/zaplit-n8n-ui watchmen verified",
+        "One or more AIS v13.5 watchmen failed",
+    )
+}

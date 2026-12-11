@@ -887,6 +887,69 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
             });
         }
     }
+    let r135_probes = [
+        (
+            "p_r135_prom",
+            "relocated/r135/promoter_lib.rs",
+            "pub fn is_valid_sqld_namespace(ns: &str) -> bool { !ns.is_empty() && ns.len() <= 64 }\n",
+        ),
+        (
+            "p_r135_self",
+            "relocated/r135/selfhost.Dockerfile",
+            "FROM rust:1.91-bookworm AS builder\nRUN cargo build --release --bin agent-service\n",
+        ),
+        (
+            "p_r135_norm",
+            "relocated/r135/freshprotocol_bridge.rs",
+            "pub struct ZaplitUserDbAdapter { root_dir: PathBuf }\nimpl ZaplitUserDbAdapter { async fn provision(&self, user_id: &str) -> Result<(), ()> { if let Some(u) = self.namespace_create_url(user_id)? { let _ = self.http_client.post(&u); } Ok(()) } }\n",
+        ),
+        (
+            "p_r135_ui",
+            "relocated/r135/ui.package.json",
+            "{\"scripts\":{\"build:css\":\"npx tailwindcss -i a -o b\"},\"devDependencies\":{\"tailwindcss\":\"^4.2.0\"}}\n",
+        ),
+    ];
+    let s_r135_prom = collect_ag_pair(
+        &r135_probes,
+        "PROMOTER-SQLD-NO-LEX-OFFSET-AND-MULTI-ENTITY-NS-001",
+    );
+    let s_r135_self = collect_ag_pair(
+        &r135_probes,
+        "SELFHOST-DOCKERFILE-LOCKED-NONROOT-AND-ENV-PARITY-001",
+    );
+    let s_r135_norm = collect_ag_pair(
+        &r135_probes,
+        "SQLD-ADMIN-BASIC-NORMALIZE-AND-FAILCLOSED-PROVISION-001",
+    );
+    let s_r135_ui = collect_ag_pair(
+        &r135_probes,
+        "CLEAN-SEP-ZAPLIT-ZERO-N8N-DASHBOARDS-AND-UI-POSTCSS-001",
+    );
+    for (ra, sa, rb, sb) in [
+        (
+            "PROMOTER-SQLD-NO-LEX-OFFSET-AND-MULTI-ENTITY-NS-001",
+            &s_r135_prom,
+            "SELFHOST-DOCKERFILE-LOCKED-NONROOT-AND-ENV-PARITY-001",
+            &s_r135_self,
+        ),
+        (
+            "SQLD-ADMIN-BASIC-NORMALIZE-AND-FAILCLOSED-PROVISION-001",
+            &s_r135_norm,
+            "CLEAN-SEP-ZAPLIT-ZERO-N8N-DASHBOARDS-AND-UI-POSTCSS-001",
+            &s_r135_ui,
+        ),
+    ] {
+        if sa.is_empty() || sb.is_empty() || compute_jaccard_overlap(sa, sb) >= 0.25 {
+            conflicts.push(RuleConflict {
+                rule_a: ra.to_string(),
+                rule_b: rb.to_string(),
+                domain: "ROUND135-ORTHOGONALITY".to_string(),
+                conflict_description: format!(
+                    "Empirical probe sets for {ra} and {rb} failed disjointness"
+                ),
+            });
+        }
+    }
     conflicts
 }
 

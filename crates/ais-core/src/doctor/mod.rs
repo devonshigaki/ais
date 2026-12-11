@@ -317,6 +317,8 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext_v6::check_dtc_201_v131_separation_webview_redirect_and_biostat(),
         probes_core_ext_v6::check_dtc_202_v132_did_seed_dr_ui_keyring_telemetry_and_zaplit_cleanup(),
         probes_core_ext_v6::check_dtc_203_v133_apollo_tx_dr_restore_forms_ssot_and_cloudrun_iam(),
+        probes_core_ext_v6::check_dtc_204_v134_ios_js_sqld_and_biostat_ssot(),
+        probes_core_ext_v6::check_dtc_205_v135_promoter_lex_selfhost_sqld_norm_and_zaplit_n8n(),
     ] {
         report.record(dtc);
     }
@@ -404,6 +406,8 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_sovereign_srv::check_dtc_srv_079(),
             pallet_sovereign_srv::check_dtc_srv_080(),
             pallet_sovereign_srv::check_dtc_srv_081(),
+            pallet_sovereign_srv::check_dtc_srv_082(),
+            pallet_sovereign_srv::check_dtc_srv_083(),
         ] {
             report.record(dtc);
         }
@@ -453,6 +457,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_freshcredit::check_dtc_fc_040(root),
             pallet_freshcredit::check_dtc_fc_041(root),
             pallet_freshcredit::check_dtc_fc_042(root),
+            pallet_freshcredit::check_dtc_fc_043(root),
         ] {
             report.record(dtc);
         }
@@ -494,11 +499,8 @@ mod tests {
         let root = Path::new(".");
         let core_only = BTreeSet::from([PalletKind::Core]);
         let report = run_ais_doctor_diagnostics_with_pallets(root, &core_only);
-        assert_eq!(
-            report.failed_tests, 0,
-            "Core DTCs failed: {:?}",
-            report.dtcs
-        );
+        let tripped: Vec<_> = report.dtcs.iter().filter(|d| d.tripped).collect();
+        assert_eq!(report.failed_tests, 0, "Core DTCs failed: {tripped:?}");
         assert_eq!(report.passed_tests, report.total_tests);
         assert!(report.total_tests >= 113);
         assert!(!report
@@ -520,10 +522,10 @@ mod tests {
         let root = Path::new(".");
         let all = crate::pallets::all_pallets();
         let report = run_ais_doctor_diagnostics_with_pallets(root, &all);
+        let tripped: Vec<_> = report.dtcs.iter().filter(|d| d.tripped).collect();
         assert_eq!(
             report.failed_tests, 0,
-            "All-pallet DTCs failed: {:?}",
-            report.dtcs
+            "All-pallet DTCs failed: {tripped:?}"
         );
         assert_eq!(report.passed_tests, report.total_tests);
         assert!(report.total_tests >= 186);

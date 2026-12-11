@@ -2431,3 +2431,73 @@ pub(super) fn check_dtc_fc_042(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-131 FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_043(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let sqld_rel = "crates/adapters/sqld-adapter/src/lib.rs";
+    if !ws.join(sqld_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-043",
+            "[freshcredit] Round-134 sqld Basic Admin Auth, iOS Async Origin Guard, JS DOM/Redirect & Biostat SSOT Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-134 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let tp_rel = ["apps/", "product/app/src/services/turso_platform.rs"].concat();
+    let uv_rel = ["apps/", "product/api/src/services/user_vault.rs"].concat();
+    let ios_wv = [
+        "apps/",
+        "product/native/ios/FreshCreditConnect/WebView/FreshCreditWebView.swift",
+    ]
+    .concat();
+    let ios_sess = [
+        "apps/",
+        "product/native/ios/FreshCreditConnect/Bridge/OAuthSessionManager.swift",
+    ]
+    .concat();
+    let and_nb = [
+        "apps/",
+        "product/native/android/app/src/main/java/com/freshcredit/connect/bridge/NativeBridge.kt",
+    ]
+    .concat();
+    let rs_js = ["apps/", "product/app/static/js/role-switcher.js"].concat();
+    let em_js = ["apps/", "product/app/static/js/embed-overlay-runtime.js"].concat();
+    let stab_rel = "crates/sim-service/src/validation/reproducibility/stability.rs";
+    let var_rel = "crates/sim-service/src/validation/reproducibility/variance.rs";
+    let het_rel = "crates/sim-service/src/validation/meta/heterogeneity.rs";
+    let cmp_rel = "crates/sim-service/src/validation/meta/comparison.rs";
+    let ols_rel = "crates/sim-core/src/wetlab_calibration/ols.rs";
+
+    let tokens_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (sqld_rel, &["format_sqld_admin_auth_header"]),
+            (&tp_rel, &["attach_sqld_admin_auth", "/stats"]),
+            (&uv_rel, &["attach_sqld_admin_auth"]),
+            (&ios_wv, &["isFirstPartyOrigin(currentUrl)"]),
+            (&ios_sess, &["callback: .https(host:"]),
+            (&and_nb, &["isFirstPartyAppOrigin(currentUrl)"]),
+            (
+                &rs_js,
+                &["renderRoleSwitchFailure", "safeSameOriginRedirect"],
+            ),
+            (&em_js, &["safeUniversalLink", "weather.getCurrentContext"]),
+            (stab_rel, &["student_t_quantile(0.975"]),
+            (var_rel, &["PowerCalculator::new()"]),
+            (het_rel, &["calculate_model_fit_with_config"]),
+            (cmp_rel, &["sim_meta.heterogeneity.tau"]),
+            (ols_rel, &["ty_y_tss"]),
+        ],
+    );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-043",
+        "[freshcredit] Round-134 sqld Basic Admin Auth, iOS Async Origin Guard, JS DOM/Redirect & Biostat SSOT Watchman",
+        "Verifies sqld admin Basic auth + /stats existence probe, iOS/Android async bridge origin re-verification, role-switcher XSS/redirect fix, embed-overlay bridge alignment, continuous meta/stability Student-t + REML fit, and TSS-scaled Toda-Yamamoto RSS guard",
+        tokens_ok,
+        "Round-134 FreshCredit sqld-admin/ios-bridge/js-dom/biostat-ssot watchmen verified",
+        "One or more Round-134 FreshCredit invariants missing",
+    )
+}
