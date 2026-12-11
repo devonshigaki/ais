@@ -1272,6 +1272,74 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V136-COMMON-TIME-OR-CT-ZEROIZE" => {
                 "CLEAN-SEP-COMMON-TIME-NO-WAL-REEXPORT-AND-CT-ZEROIZE-001"
             }
+            "HOLD-V137-SYNC-DISCOVER-ACCOUNTS" => "SYNC-DISCOVER-SHARED-DB-BROWSER-TABLE-001",
+            "HOLD-V137-VAULT-REVOKE-PARTIAL" => {
+                "SECURITY-VAULT-REVOKE-COMPLETE-CIPHERTEXT-ZEROIZE-001"
+            }
+            "HOLD-V137-OAUTH-SANDBOX-HARDCODED" => {
+                "INTEGRATION-OAUTH-HARDCODED-SANDBOX-TOKEN-URL-001"
+            }
+            "HOLD-V137-BIOSTAT-R2-CLAMP" => "BIOSTAT-OUT-OF-SAMPLE-R2-LOWER-CLAMP-001",
+            "HOLD-V137-BIOSTAT-KENDALL-UNTIED" => "BIOSTAT-KENDALL-TAU-UNTIED-VARIANCE-001",
+            "HOLD-V138-SELFHOST-PREBUILT-OR-SQLD-UNAUTH" => {
+                "SELFHOST-COMPOSE-MULTISTAGE-AND-SQLD-AUTH-001"
+            }
+            "HOLD-V138-FRESHPROTOCOL-NS-COLLISION" => {
+                "FRESHPROTOCOL-USERDB-NAMESPACE-COLLISION-AND-BACKUP-001"
+            }
+            "HOLD-V138-FRESHPROTOCOL-SILENT-RECONCILE" => {
+                "FRESHPROTOCOL-USERDB-NAMESPACE-COLLISION-AND-BACKUP-001"
+            }
+            "HOLD-V139-LEGACY-STAGING-MOD" => "CLEAN-SEP-NO-LEGACY-TOPLEVEL-STAGING-DIR-001",
+            "HOLD-V139-MCP-ANALYTICS-MISSING" => "MCP-CATEGORY-SCHEMA-VALIDATOR-PARITY-001",
+            "HOLD-V139-OAUTH-UPSERT-UNSHREDDED" => "GDPR-VAULT-OAUTH-UPSERT-SHRED-GATE-001",
+            "HOLD-V139-ANDROID-FEDERATED-BRIDGE" => {
+                "ANDROID-WEBVIEW-FIRST-PARTY-BRIDGE-AND-FRAME-ORIGIN-001"
+            }
+            "HOLD-V139-JS-OPEN-REDIRECT" => "JS-OPEN-REDIRECT-SAME-ORIGIN-GUARD-001",
+            "HOLD-V139-FDR-POST-FILTER" => "BIOSTAT-FDR-PRE-FILTER-FAMILY-SIZE-001",
+            "HOLD-V139-BCA-DENOM-OR-RANK-TIE" => "BIOSTAT-BCA-DENOM-SIGN-AND-EXACT-RANK-TIES-001",
+            "HOLD-V139-CHI2-ROUND-OR-TTEST-NORM" => {
+                "BIOSTAT-EXACT-GAMMA-CHI2-AND-TTEST-POWER-DF-001"
+            }
+            "HOLD-V140-SQLD-ADMIN-OR-NETPOL" => {
+                "SQLD-MULTI-ENTITY-ADMIN-AUTH-AND-NETPOL-ISOLATION-001"
+            }
+            "HOLD-V140-SQLD-85PCT-CGROUP-OR-LEAN" => {
+                "SCALE-SQLD-85PCT-CGROUP-ENVELOPE-AND-LEAN-THEOREM18-001"
+            }
+            "HOLD-V140-TIME-ISO-OR-STAMP-SSOT" => {
+                "CLEAN-SEP-UNIVERSAL-UNIX-TIME-ISO-AND-SQLITE-STAMP-SSOT-001"
+            }
+            "HOLD-V140-DUAL-L4-UDEV-OR-DAC" => {
+                "RELIABILITY-DUAL-CLOUD-L4-UDEV-DOMAIN-SEP-AND-ETC-DAC-001"
+            }
+            "HOLD-V141-DID-SEED-DR-OMIT" => "DR-ENCLAVE-DID-SEED-3TIER-BACKUP-001",
+            "HOLD-V141-ZAPLIT-UI-DOM-OR-KEYRING" => {
+                "ZAPLIT-CONTROL-PLANE-TENANT-DOM-NOSTORE-AND-KEYRING-001"
+            }
+            "HOLD-V141-ZAPLIT-TELEMETRY-OR-COMPOSE" => {
+                "TELEMETRY-ZAPLIT-FINALITY-AND-SELFHOST-SQLD-BOUNDS-001"
+            }
+            "HOLD-V141-ZAPLIT-CLEANUP-OR-DLQ-IPV6" => {
+                "CLEAN-SEP-ZAPLIT-DLQ-IPV6-DOCKERFILE-VARIANT-AND-NO-N8N-MON-001"
+            }
+            "HOLD-V142-ENV-SECRET-ZEROIZE" => "CRYPTO-ENV-SECRET-ZEROIZING-WORKSPACE-WIDE-001",
+            "HOLD-V142-STORAGE-ENDURANCE-MEMHIGH" => {
+                "STORAGE-ENDURANCE-PG-ARCHIVE-SQLD-LOG-AND-PG-MEMHIGH-001"
+            }
+            "HOLD-V142-PROMOTER-MULTI-NS-METASTORE" => {
+                "DR-PROMOTER-MULTI-NAMESPACE-METASTORE-AND-PG-OFFSET-001"
+            }
+            "HOLD-V142-SQLD-ADMIN-BASIC-AUTH" => "SQLD-ADMIN-API-BASIC-AUTH-CONTRACT-001",
+            "HOLD-V143-APOLLO-UNLOCKED-QUOTA" => "APOLLO-CREDIT-CAP-IMMEDIATE-TX-FAILCLOSED-001",
+            "HOLD-V143-DR-VERIFY-SKIP-RESTORE" => {
+                "DR-ENCLAVE-STATE-BIJECTIVE-RESTORE-AND-SAFE-TAG-001"
+            }
+            "HOLD-V143-FORMS-RAW-JSON" => "CLEAN-SEP-ZAPLIT-FORMS-SSOT-AND-SAFE-JSON-001",
+            "HOLD-V143-CLOUDRUN-PROJECT-IAM" => {
+                "CLOUDRUN-PER-SECRET-IAM-HCL-VALID-AND-CI-SCRIPTS-001"
+            }
 
             _ => "",
         };
@@ -1851,6 +1919,74 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             }
             "HOLD-V136-COMMON-TIME-OR-CT-ZEROIZE" => {
                 "CLEAN-SEP-COMMON-TIME-NO-WAL-REEXPORT-AND-CT-ZEROIZE-001"
+            }
+            "HOLD-V137-SYNC-DISCOVER-ACCOUNTS" => "SYNC-DISCOVER-SHARED-DB-BROWSER-TABLE-001",
+            "HOLD-V137-VAULT-REVOKE-PARTIAL" => {
+                "SECURITY-VAULT-REVOKE-COMPLETE-CIPHERTEXT-ZEROIZE-001"
+            }
+            "HOLD-V137-OAUTH-SANDBOX-HARDCODED" => {
+                "INTEGRATION-OAUTH-HARDCODED-SANDBOX-TOKEN-URL-001"
+            }
+            "HOLD-V137-BIOSTAT-R2-CLAMP" => "BIOSTAT-OUT-OF-SAMPLE-R2-LOWER-CLAMP-001",
+            "HOLD-V137-BIOSTAT-KENDALL-UNTIED" => "BIOSTAT-KENDALL-TAU-UNTIED-VARIANCE-001",
+            "HOLD-V138-SELFHOST-PREBUILT-OR-SQLD-UNAUTH" => {
+                "SELFHOST-COMPOSE-MULTISTAGE-AND-SQLD-AUTH-001"
+            }
+            "HOLD-V138-FRESHPROTOCOL-NS-COLLISION" => {
+                "FRESHPROTOCOL-USERDB-NAMESPACE-COLLISION-AND-BACKUP-001"
+            }
+            "HOLD-V138-FRESHPROTOCOL-SILENT-RECONCILE" => {
+                "FRESHPROTOCOL-USERDB-NAMESPACE-COLLISION-AND-BACKUP-001"
+            }
+            "HOLD-V139-LEGACY-STAGING-MOD" => "CLEAN-SEP-NO-LEGACY-TOPLEVEL-STAGING-DIR-001",
+            "HOLD-V139-MCP-ANALYTICS-MISSING" => "MCP-CATEGORY-SCHEMA-VALIDATOR-PARITY-001",
+            "HOLD-V139-OAUTH-UPSERT-UNSHREDDED" => "GDPR-VAULT-OAUTH-UPSERT-SHRED-GATE-001",
+            "HOLD-V139-ANDROID-FEDERATED-BRIDGE" => {
+                "ANDROID-WEBVIEW-FIRST-PARTY-BRIDGE-AND-FRAME-ORIGIN-001"
+            }
+            "HOLD-V139-JS-OPEN-REDIRECT" => "JS-OPEN-REDIRECT-SAME-ORIGIN-GUARD-001",
+            "HOLD-V139-FDR-POST-FILTER" => "BIOSTAT-FDR-PRE-FILTER-FAMILY-SIZE-001",
+            "HOLD-V139-BCA-DENOM-OR-RANK-TIE" => "BIOSTAT-BCA-DENOM-SIGN-AND-EXACT-RANK-TIES-001",
+            "HOLD-V139-CHI2-ROUND-OR-TTEST-NORM" => {
+                "BIOSTAT-EXACT-GAMMA-CHI2-AND-TTEST-POWER-DF-001"
+            }
+            "HOLD-V140-SQLD-ADMIN-OR-NETPOL" => {
+                "SQLD-MULTI-ENTITY-ADMIN-AUTH-AND-NETPOL-ISOLATION-001"
+            }
+            "HOLD-V140-SQLD-85PCT-CGROUP-OR-LEAN" => {
+                "SCALE-SQLD-85PCT-CGROUP-ENVELOPE-AND-LEAN-THEOREM18-001"
+            }
+            "HOLD-V140-TIME-ISO-OR-STAMP-SSOT" => {
+                "CLEAN-SEP-UNIVERSAL-UNIX-TIME-ISO-AND-SQLITE-STAMP-SSOT-001"
+            }
+            "HOLD-V140-DUAL-L4-UDEV-OR-DAC" => {
+                "RELIABILITY-DUAL-CLOUD-L4-UDEV-DOMAIN-SEP-AND-ETC-DAC-001"
+            }
+            "HOLD-V141-DID-SEED-DR-OMIT" => "DR-ENCLAVE-DID-SEED-3TIER-BACKUP-001",
+            "HOLD-V141-ZAPLIT-UI-DOM-OR-KEYRING" => {
+                "ZAPLIT-CONTROL-PLANE-TENANT-DOM-NOSTORE-AND-KEYRING-001"
+            }
+            "HOLD-V141-ZAPLIT-TELEMETRY-OR-COMPOSE" => {
+                "TELEMETRY-ZAPLIT-FINALITY-AND-SELFHOST-SQLD-BOUNDS-001"
+            }
+            "HOLD-V141-ZAPLIT-CLEANUP-OR-DLQ-IPV6" => {
+                "CLEAN-SEP-ZAPLIT-DLQ-IPV6-DOCKERFILE-VARIANT-AND-NO-N8N-MON-001"
+            }
+            "HOLD-V142-ENV-SECRET-ZEROIZE" => "CRYPTO-ENV-SECRET-ZEROIZING-WORKSPACE-WIDE-001",
+            "HOLD-V142-STORAGE-ENDURANCE-MEMHIGH" => {
+                "STORAGE-ENDURANCE-PG-ARCHIVE-SQLD-LOG-AND-PG-MEMHIGH-001"
+            }
+            "HOLD-V142-PROMOTER-MULTI-NS-METASTORE" => {
+                "DR-PROMOTER-MULTI-NAMESPACE-METASTORE-AND-PG-OFFSET-001"
+            }
+            "HOLD-V142-SQLD-ADMIN-BASIC-AUTH" => "SQLD-ADMIN-API-BASIC-AUTH-CONTRACT-001",
+            "HOLD-V143-APOLLO-UNLOCKED-QUOTA" => "APOLLO-CREDIT-CAP-IMMEDIATE-TX-FAILCLOSED-001",
+            "HOLD-V143-DR-VERIFY-SKIP-RESTORE" => {
+                "DR-ENCLAVE-STATE-BIJECTIVE-RESTORE-AND-SAFE-TAG-001"
+            }
+            "HOLD-V143-FORMS-RAW-JSON" => "CLEAN-SEP-ZAPLIT-FORMS-SSOT-AND-SAFE-JSON-001",
+            "HOLD-V143-CLOUDRUN-PROJECT-IAM" => {
+                "CLOUDRUN-PER-SECRET-IAM-HCL-VALID-AND-CI-SCRIPTS-001"
             }
             "HOLD-V128-SHM-DEAD-PID-OR-SPSC-RING" => {
                 "FS-SHM-DEAD-PID-REAP-AND-SPSC-RING-INVARIANT-001"
@@ -8198,6 +8334,230 @@ fn holdout_cases_batch_33(
             "relocated/w40/common_security.rs",
             "pub fn constant_time_eq_bytes(a: &[u8], b: &[u8]) -> bool { let ha = Sha256::digest(a); let hb = Sha256::digest(b); bool::from(ha.as_slice().ct_eq(hb.as_slice())) }\n",
             srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V137-SYNC-DISCOVER-ACCOUNTS",
+            "relocated/r129/sync.rs",
+            "async fn discover_sources(&self, user_id: &str) { let _ = conn.query(\"SELECT COUNT(*) FROM accounts WHERE user_id = ?1 AND plaid_access_token IS NOT NULL\", params![user_id]).await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V137-VAULT-REVOKE-PARTIAL",
+            "relocated/r129/vault.rs",
+            "async fn revoke(c: &Connection) { let _ = c.execute(\"UPDATE vault_credentials SET status = 'revoked', access_token_ciphertext = NULL, refresh_token_ciphertext = NULL WHERE user_id = ?1\", ()).await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V137-OAUTH-SANDBOX-HARDCODED",
+            "relocated/r129/oauth.rs",
+            "const LEGACY_OAUTH_REFRESH_TABLE: &[(&str, &str)] = &[(\"ramp\", \"https://demo-api.ramp.com/developer/v1/token\")];\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V137-BIOSTAT-R2-CLAMP",
+            "relocated/r129/metrics.rs",
+            "pub fn r2(ss_res: f64, ss_tot: f64) -> f64 { (1.0 - (ss_res / ss_tot)).clamp(-1.0, 1.0) }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V137-BIOSTAT-KENDALL-UNTIED",
+            "relocated/r129/bias.rs",
+            "pub fn begg_test(n: usize) -> f64 { let var_tau = (2.0 * (2.0 * n as f64 + 5.0)) / (9.0 * n as f64 * (n as f64 - 1.0)); var_tau }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V138-SELFHOST-PREBUILT-OR-SQLD-UNAUTH",
+            "relocated/r130/docker-compose.yml",
+            "services:\n  zaplit-agent:\n    build:\n      dockerfile: infra/selfhost/Dockerfile\n  zaplit-libsql:\n    environment:\n      SQLD_ENABLE_NAMESPACES: \"true\"\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V138-FRESHPROTOCOL-NS-COLLISION",
+            "relocated/r130/fp_ns.rs",
+            "pub struct ZaplitUserDbAdapter { root_dir: PathBuf }\nimpl ZaplitUserDbAdapter { fn namespace_name(user_id: &str) -> Result<String, AdapterError> { Ok(user_id.to_ascii_lowercase().replace(['.', '_'], \"-\")) } }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V138-FRESHPROTOCOL-SILENT-RECONCILE",
+            "relocated/r130/fp_rec.rs",
+            "pub struct ZaplitUserDbAdapter { root_dir: PathBuf }\nimpl ZaplitUserDbAdapter { pub async fn reconcile_pending_anchors_with_substrate(&self) { let _ = sqld_hrana_pipeline(); } }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V139-LEGACY-STAGING-MOD",
+            "relocated/r131/staging.rs",
+            "pub mod plaid_legacy;\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V139-MCP-ANALYTICS-MISSING",
+            "relocated/r131/mcp.rs",
+            "pub fn validate_service_category(c: &str) -> bool { [\"crm\", \"payment\"].contains(&c) }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V139-OAUTH-UPSERT-UNSHREDDED",
+            "relocated/r131/wearables.rs",
+            "async fn persist_wearable_vault_credentials(c: &Connection) { let _ = upsert_vault_oauth_record(c).await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V139-ANDROID-FEDERATED-BRIDGE",
+            "relocated/r131/Bridge.kt",
+            "class NativeBridge { fun postMessage(m: String) { if (!AllowedOrigins.isAllowed(url)) return } }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V139-JS-OPEN-REDIRECT",
+            "relocated/r131/connect-oauth.js",
+            "if (ok(redirectUrl)) { window.location.href = redirectUrl; } else if (redirectUrl) { window.location.href = redirectUrl; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V139-FDR-POST-FILTER",
+            "relocated/r131/hyp.rs",
+            "pub fn generate_from_correlations_with_n(&mut self, c: &[f32]) { let valid: Vec<_> = c.iter().filter(|x| x.abs() >= self.config.correlation_threshold).collect(); let m = valid.len(); }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V139-BCA-DENOM-OR-RANK-TIE",
+            "relocated/r131/stats.rs",
+            "pub fn rank_data_f64(data: &[f64]) { while (indexed[j].1 - indexed[i].1).abs() < f64::EPSILON { j += 1; } }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V139-CHI2-ROUND-OR-TTEST-NORM",
+            "relocated/r131/dist.rs",
+            "pub fn chi_square_cdf(x: f64, df: f64) -> f64 { let nu = (df.round() as usize).max(1); nu as f64 }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V140-SQLD-ADMIN-OR-NETPOL",
+            "relocated/w41/02-network-policies.yaml",
+            "apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: protect-libsql\nspec:\n  ingress:\n    - from:\n        - podSelector:\n            matchLabels:\n              app: traefik\n      ports:\n        - protocol: TCP\n          port: 8081\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V140-SQLD-85PCT-CGROUP-OR-LEAN",
+            "relocated/w41/SovereignServerMath.lean",
+            "def freshcreditActiveNs : Nat := 640\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V140-TIME-ISO-OR-STAMP-SSOT",
+            "relocated/w41/time_dup.rs",
+            "fn unix_ts() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V140-DUAL-L4-UDEV-OR-DAC",
+            "relocated/w41/flipper.rules",
+            "SUBSYSTEM==\"usb\", ENV{DEVTYPE}==\"usb_device\", ATTRS{idVendor}==\"0483\", ATTRS{idProduct}==\"5740\", ACTION==\"remove\", RUN+=\"/usr/local/bin/shigaki-srv gatekeeper ssh-lock\"\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V141-DID-SEED-DR-OMIT",
+            "relocated/r132/wal_stream.rs",
+            "async fn ship_sqlite_stores(ctx: &mut StreamCtx) -> Result<(), String> { let _ = collect_fc_db_files; Ok(()) }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V141-ZAPLIT-UI-DOM-OR-KEYRING",
+            "relocated/r132/zaplit_ui.rs",
+            "pub async fn zaplit_overview_api(headers: HeaderMap) { let _ = std::env::var(format!(\"SQLD_URL_{}\", \"ZAPLIT\")); }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V141-ZAPLIT-TELEMETRY-OR-COMPOSE",
+            "relocated/r132/docker-compose.yml",
+            "services:\n  zaplit-libsql:\n    environment:\n      SQLD_ENABLE_NAMESPACES: \"true\"\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V141-ZAPLIT-CLEANUP-OR-DLQ-IPV6",
+            "relocated/r132/monitoring/promtail.yml",
+            "scrape_configs:\n  - job_name: n8n-containers\n    static_configs:\n      - labels:\n          service: n8n\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V142-ENV-SECRET-ZEROIZE",
+            "relocated/w42/governor_dup.rs",
+            "fn read_tok() -> String { std::env::var(\"GOVERNOR_API_TOKEN\").unwrap_or_default() }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V142-STORAGE-ENDURANCE-MEMHIGH",
+            "relocated/w42/03-entity-databases.yaml",
+            "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: entity-postgres\nspec:\n  template:\n    spec:\n      containers:\n        - name: postgres\n          resources:\n            limits:\n              memory: 512Mi\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V142-PROMOTER-MULTI-NS-METASTORE",
+            "relocated/w42/hydrate_sqld.rs",
+            "async fn hydrate_standby(client: &Client, cfg: &HydrateConfig) -> Result<u64, String> { let _ = cfg.db_root.join(\"dbs/default\"); Ok(0) }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V142-SQLD-ADMIN-BASIC-AUTH",
+            "relocated/w42/turso_platform.ts",
+            "async function createNs(ns, key) { return fetch(`http://sqld:8081/v1/namespaces/${ns}/create`, { method: 'POST', headers: { Authorization: `Bearer ${key}` } }); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V143-APOLLO-UNLOCKED-QUOTA",
+            "relocated/r133/cell_store.rs",
+            "impl OutboxStore { pub fn try_consume_daily_apollo_person_credit(&self, utc_day: u64, daily_cap: u64, now_unix: u64) -> Result<(bool, u64), String> { let used = self.load_daily_apollo_person_credits_used(utc_day); let _ = used; Ok((true, 1)) } }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::Agents]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V143-DR-VERIFY-SKIP-RESTORE",
+            "relocated/r133/dr_verify.rs",
+            "fn verify_sqlite_component(stage: &Path) -> Result<(), String> { let _ = stage; Ok(()) }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V143-FORMS-RAW-JSON",
+            "relocated/r133/submission.ts",
+            "export async function submitFormDirect(p: unknown) { const response = await fetch(\"/api/submit-form\", { method: \"POST\" }); const data = await response.json(); return data; }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V143-CLOUDRUN-PROJECT-IAM",
+            "relocated/r133/main.tf",
+            "resource \"google_project_iam_member\" \"cloud_run_secret_accessor\" { role = \"roles/secretmanager.secretAccessor\" }\n",
+            core_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]
