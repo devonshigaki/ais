@@ -7356,6 +7356,176 @@ fn collect_ent_probes_batch_6(
             ),
             "SRV-UPS-MULTIVENDOR-PEUKERT-SCALING-001",
         ),
+        (
+            "EVADE-R142-FC-PLATFORM-MEDIA",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r142_fc/offer_media.rs"),
+                "pub async fn get_offer_image_client() {}\n",
+                fc_pallets,
+            ),
+            "PLATFORM-DB-AND-OFFER-MEDIA-SHARED-DB-001",
+        ),
+        (
+            "EVADE-R142-FC-EDGE-ARRAYBUFFER",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r142_fc/edge_worker.js"),
+                "export default { async fetch(r) { const b = await r.arrayBuffer(); return new Response(b); } }\n",
+                fc_pallets,
+            ),
+            "EDGE-WORKER-STREAMING-PASS-THROUGH-001",
+        ),
+        (
+            "EVADE-R142-FC-UA-TTL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r142_fc/auth_helpers.rs"),
+                "pub fn session_ttl_for(h: &HeaderMap) -> i64 { if h.contains_key(USER_AGENT) { 2592000 } else { 3600 } }\n",
+                fc_pallets,
+            ),
+            "AUTH-NO-USER-AGENT-TTL-ESCALATION-001",
+        ),
+        (
+            "EVADE-R142-FC-BIOSTAT-SCALE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r142_fc/bayesian.rs"),
+                "fn geyer_ips_ess(s: &[f64], m: f64, variance: f64) -> f64 { if variance <= 1e-12 { 1.0 } else { 2.0 } }\n",
+                res_pallets,
+            ),
+            "BIOSTAT-OLAP-BAYESIAN-STABILITY-SCALE-EQUIV-001",
+        ),
+        (
+            "EVADE-R145-PAID-CANARY-TIER",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r145/gemini.rs"),
+                "pub struct GeminiClient; impl GeminiClient { pub async fn verify_paid_tier_canary(&self) {} }\n",
+                core_pallets,
+            ),
+            "AI-HYBRID-PAID-CANARY-TIER-AND-SPEND-001",
+        ),
+        (
+            "EVADE-R145-MORNING-REPORT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r145/autocode.rs"),
+                "pub async fn run_autocode_cycle() {}\n",
+                core_pallets,
+            ),
+            "AI-MORNING-REPORT-AND-BUDGET-LEDGER-001",
+        ),
+        (
+            "EVADE-R145-SYSTEMD-RW-PATHS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r145/sovereign-autocode.service"),
+                "[Service]\nReadWritePaths=/srv/samsung_raid0/cargo_target/autocode\n",
+                core_pallets,
+            ),
+            "SRV-SYSTEMD-OPTIONAL-RW-PATHS-001",
+        ),
+        (
+            "EVADE-R143-FC-SPLIT-BRAIN-WIRING",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r143_fc/wiring.rs"),
+                "async fn build() { let _ = create_legacy_report_repo(&c).await; }\n",
+                fc_pallets,
+            ),
+            "COMPOSITION-ROOT-NO-SPLIT-BRAIN-LOCAL-DB-001",
+        ),
+        (
+            "EVADE-R143-FC-GDPR-CLOSURE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r143_fc/gdpr_erasure.rs"),
+                "pub const SHARED_USER_ERASE_SQL: &[(&str, &str)] = &[(\"user_profile\", \"DELETE FROM user_profile\")];\n",
+                fc_pallets,
+            ),
+            "GDPR-SHARED-DB-SCHEMA-CLOSURE-001",
+        ),
+        (
+            "EVADE-R143-FC-SIGNED-LIMIT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r143_fc/http_limit.rs"),
+                "pub async fn list(Query(q): Query<Q>) { let limit = q.limit.unwrap_or(50); let mut v = Vec::with_capacity(limit as usize); }\n",
+                fc_pallets,
+            ),
+            "HTTP-SIGNED-LIMIT-VEC-CAPACITY-AND-SQLITE-BOUND-001",
+        ),
+        (
+            "EVADE-R143-FC-INLINE-HTML-CSP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r143_fc/http_html.rs"),
+                "fn dl(id: &str) { let h = [(header::CONTENT_TYPE, \"text/html\"), (header::CONTENT_DISPOSITION, \"inline\")]; }\n",
+                fc_pallets,
+            ),
+            "HTTP-INLINE-HTML-CSP-AND-CONTENT-DISPOSITION-001",
+        ),
+        (
+            "EVADE-R143-FC-OLAP-CHAN",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r143_fc/olap_leaf.rs"),
+                "fn reduce_variance(m: &LeafMetrics) -> f64 { compute_variance_value(m.total_sum, m.total_sum_sq, m.total_count) }\n",
+                res_pallets,
+            ),
+            "BIOSTAT-OLAP-CHAN-VARIANCE-NO-TEXTBOOK-CANCELLATION-001",
+        ),
+        (
+            "EVADE-R143-FC-HONEST-R2",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r143_fc/sim_stats.rs"),
+                "pub fn compute_r2(a: &[f32], p: &[f32]) -> Option<f32> { Some((1.0 - ss_res / ss_tot).clamp(0.0, 1.0)) }\n",
+                res_pallets,
+            ),
+            "BIOSTAT-HONEST-R2-NO-SYNTHETIC-METRIC-CLAMP-001",
+        ),
+        (
+            "EVADE-R146-PORTFOLIO-CURSOR",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r146/agent_loop_main.rs"),
+                "fn cmd_autocode() { let p = \"--portfolio\"; }\n",
+                core_pallets,
+            ),
+            "AI-AUTOCODE-CURSOR-CAP-AND-STALL-001",
+        ),
+        (
+            "EVADE-R146-AGENT-WAL-SLUG",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r146/agent_store.rs"),
+                "pub struct AgentStore { conn: i32 }\n",
+                core_pallets,
+            ),
+            "AI-AGENT-ISOLATED-WAL-STORE-AND-DR-SLUG-001",
+        ),
+        (
+            "EVADE-R146-ZAPLIT-AGENT-AUTH",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r146/zaplit_ui.rs"),
+                "pub async fn zaplit_agents_list_api() -> i32 { 0 }\n",
+                core_pallets,
+            ),
+            "ZAPLIT-CONTROL-PLANE-AGENT-HITL-AUTH-001",
+        ),
+        (
+            "EVADE-R146-QWEN4-ENGRAM",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r146/host_ops.rs"),
+                "pub fn run_rtx3060_cutover() -> bool { true }\n",
+                srv_pallets,
+            ),
+            "SRV-QWEN4-ENGRAM-MMAP-AND-CUTOVER-001",
+        ),
     ]);
 }
 

@@ -334,6 +334,8 @@ pub fn check_workspace_layout_boundaries(
 ) {
     let manifest_name = fs::read_to_string(root.join("Cargo.toml")).unwrap_or_default();
     let is_canonical_ais = manifest_name.contains("name = \"ais-core\"")
+        || (manifest_name.contains("\"crates/ais-core\"")
+            && manifest_name.contains("\"crates/ais-cli\""))
         || root.file_name().and_then(|n| n.to_str()) == Some("ais");
     let is_managed_mirror = root.join("scripts/sync-foundations.sh").is_file();
     if !is_canonical_ais && !is_managed_mirror && root.join("crates/ais-core/src/lib.rs").is_file()

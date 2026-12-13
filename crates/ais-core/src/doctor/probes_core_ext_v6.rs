@@ -4175,3 +4175,227 @@ pub(super) fn check_dtc_217() -> DiagnosticTroubleCode {
         "One or more AIS v14.4 watchmen failed",
     )
 }
+
+pub(super) fn check_dtc_219() -> DiagnosticTroubleCode {
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let gem_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r145/gemini.rs"),
+        "pub struct GeminiClient; impl GeminiClient { pub async fn verify_paid_tier_canary(&self) {} }\n",
+        &ag_pallets,
+    );
+    let rep_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r145/autocode.rs"),
+        "pub async fn run_autocode_cycle() {}\n",
+        &ag_pallets,
+    );
+    let unit_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/autocode/sovereign-autocode.service"),
+        "[Service]\nReadWritePaths=/srv/samsung_raid0/cargo_target/autocode\n",
+        &ag_pallets,
+    );
+    let pass = gem_bad
+        .iter()
+        .any(|f| f.rule_code == "AI-HYBRID-PAID-CANARY-TIER-AND-SPEND-001")
+        && rep_bad
+            .iter()
+            .any(|f| f.rule_code == "AI-MORNING-REPORT-AND-BUDGET-LEDGER-001")
+        && unit_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-SYSTEMD-OPTIONAL-RW-PATHS-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-219",
+        "AIS v14.5 Paid-Tier Service Check, Dynamic Burst Model, Morning Report & Systemd RW-Path Watchman",
+        "Asserts Round-145 service_tier verification, /v1/models burst resolution, generate_morning_report, and optional ReadWritePaths=- guard",
+        pass,
+        "AIS v14.5 watchmen verified",
+        "One or more AIS v14.5 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_218() -> DiagnosticTroubleCode {
+    let fc_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+    let res_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Research,
+    ]);
+
+    let plat_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r142_fc/platform_db.rs"),
+        "pub fn user_meta_db_path(&self, id: &str) -> PathBuf { PathBuf::from(\"/app/data\").join(\"platform-meta.db\") }\n",
+        &fc_pallets,
+    );
+    let edge_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r142_fc/edge_worker.js"),
+        "export default { async fetch(r) { const b = await r.arrayBuffer(); return new Response(b); } }\n",
+        &fc_pallets,
+    );
+    let auth_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r142_fc/auth_helpers.rs"),
+        "const NATIVE_SESSION_TTL_SECS: i64 = 30 * 24 * 60 * 60;\npub fn session_ttl_for(h: &HeaderMap) -> i64 { NATIVE_SESSION_TTL_SECS }\n",
+        &fc_pallets,
+    );
+    let bio_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r142_fc/stability.rs"),
+        "fn calculate_r_hat(&self, v: &[f64]) -> f64 { if var_within > 1e-12 { 1.0 } else { 1.0 } }\n",
+        &res_pallets,
+    );
+    let pass = plat_bad
+        .iter()
+        .any(|f| f.rule_code == "PLATFORM-DB-AND-OFFER-MEDIA-SHARED-DB-001")
+        && edge_bad
+            .iter()
+            .any(|f| f.rule_code == "EDGE-WORKER-STREAMING-PASS-THROUGH-001")
+        && auth_bad
+            .iter()
+            .any(|f| f.rule_code == "AUTH-NO-USER-AGENT-TTL-ESCALATION-001")
+        && bio_bad
+            .iter()
+            .any(|f| f.rule_code == "BIOSTAT-OLAP-BAYESIAN-STABILITY-SCALE-EQUIV-001");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-218",
+        "AIS v14.2-FC Platform/Media shared_db, Edge Streaming, Zero-UA TTL & Scale-Equiv Biostat/DP Watchman",
+        "Asserts Round-142-FC shared_db platform/media/session storage, ReadableStream edge pass-through, no User-Agent JWT TTL escalation, and scale-equivariant OLAP/Bayesian/Stability/DP",
+        pass,
+        "AIS v14.2-FC watchmen verified",
+        "One or more AIS v14.2-FC watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_220() -> DiagnosticTroubleCode {
+    let fc_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+    let res_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Research,
+    ]);
+
+    let wiring_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r143_fc/wiring.rs"),
+        "async fn build() { let _ = create_legacy_report_repo(&c).await; }\n",
+        &fc_pallets,
+    );
+    let limit_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r143_fc/http_limit.rs"),
+        "pub async fn list(Query(q): Query<Q>) { let limit = q.limit.unwrap_or(50); let mut v = Vec::with_capacity(limit as usize); }\n",
+        &fc_pallets,
+    );
+    let html_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r143_fc/http_html.rs"),
+        "fn dl(id: &str) { let h = [(header::CONTENT_TYPE, \"text/html\"), (header::CONTENT_DISPOSITION, \"inline\")]; }\n",
+        &fc_pallets,
+    );
+    let olap_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r143_fc/olap_leaf.rs"),
+        "fn reduce_variance(m: &LeafMetrics) -> f64 { compute_variance_value(m.total_sum, m.total_sum_sq, m.total_count) }\n",
+        &res_pallets,
+    );
+    let r2_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r143_fc/sim_stats.rs"),
+        "pub fn compute_r2(a: &[f32], p: &[f32]) -> Option<f32> { Some((1.0 - ss_res / ss_tot).clamp(0.0, 1.0)) }\n",
+        &res_pallets,
+    );
+
+    let pass = wiring_bad
+        .iter()
+        .any(|f| f.rule_code == "COMPOSITION-ROOT-NO-SPLIT-BRAIN-LOCAL-DB-001")
+        && limit_bad
+            .iter()
+            .any(|f| f.rule_code == "HTTP-SIGNED-LIMIT-VEC-CAPACITY-AND-SQLITE-BOUND-001")
+        && html_bad
+            .iter()
+            .any(|f| f.rule_code == "HTTP-INLINE-HTML-CSP-AND-CONTENT-DISPOSITION-001")
+        && olap_bad
+            .iter()
+            .any(|f| f.rule_code == "BIOSTAT-OLAP-CHAN-VARIANCE-NO-TEXTBOOK-CANCELLATION-001")
+        && r2_bad
+            .iter()
+            .any(|f| f.rule_code == "BIOSTAT-HONEST-R2-NO-SYNTHETIC-METRIC-CLAMP-001");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-220",
+        "AIS v14.3-FC Composition Root, GDPR Schema Closure, Signed Limit/CSP, Chan OLAP & Honest R2 Watchman",
+        "Asserts Round-143-FC split-brain DB elimination, GDPR shared_db closure, signed limit/CSP guards, Chan-Golub-LeVeque OLAP variance, and unfalsified R2/metrics",
+        pass,
+        "AIS v14.3-FC watchmen verified",
+        "One or more AIS v14.3-FC watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_221() -> DiagnosticTroubleCode {
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+
+    let cur_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r146/agent_loop_main.rs"),
+        "fn cmd_autocode() { let p = \"--portfolio\"; }\n",
+        &ag_pallets,
+    );
+    let st_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r146/agent_store.rs"),
+        "pub struct AgentStore { conn: i32 }\n",
+        &ag_pallets,
+    );
+    let ui_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r146/zaplit_ui.rs"),
+        "pub async fn zaplit_agents_list_api() -> i32 { 0 }\n",
+        &ag_pallets,
+    );
+    let q4_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r146/host_ops.rs"),
+        "pub fn run_rtx3060_cutover() -> bool { true }\n",
+        &srv_pallets,
+    );
+
+    let pass = cur_bad
+        .iter()
+        .any(|f| f.rule_code == "AI-AUTOCODE-CURSOR-CAP-AND-STALL-001")
+        && st_bad
+            .iter()
+            .any(|f| f.rule_code == "AI-AGENT-ISOLATED-WAL-STORE-AND-DR-SLUG-001")
+        && ui_bad
+            .iter()
+            .any(|f| f.rule_code == "ZAPLIT-CONTROL-PLANE-AGENT-HITL-AUTH-001")
+        && q4_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-QWEN4-ENGRAM-MMAP-AND-CUTOVER-001");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-221",
+        "AIS v14.6 Portfolio Cursor/USD Cap/StallDetector, Isolated WAL AgentStore, Zaplit Agent/HITL Auth & Qwen4 Engram Watchman",
+        "Asserts Round-146 1-repo-per-tick cursor + daily USD cap + StallDetector, per-agent WAL/FTS5/DR-slug store, Zaplit agent/HITL API guards, and Qwen4 Engram mmap cutover",
+        pass,
+        "AIS v14.6 watchmen verified",
+        "One or more AIS v14.6 watchmen failed",
+    )
+}

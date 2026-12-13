@@ -265,13 +265,15 @@ fn extract_path_header_body_bindings(sig: &str) -> Vec<String> {
 
 fn has_ident_bound_check(arg_span: &str, ident: &str) -> bool {
     let bytes = arg_span.as_bytes();
-    for suffix in [".len()", ".contains(", " >", " <"] {
+    for suffix in [".len()", ".is_empty()", ".trim()", ".contains(", " >", " <"] {
         let pat = format!("{ident}{suffix}");
         let mut start = 0usize;
         while let Some(pos) = arg_span[start..].find(&pat) {
             let abs = start + pos;
-            let prev_ok =
-                abs == 0 || (!bytes[abs - 1].is_ascii_alphanumeric() && bytes[abs - 1] != b'_');
+            let prev_ok = abs == 0
+                || (!bytes[abs - 1].is_ascii_alphanumeric()
+                    && bytes[abs - 1] != b'_'
+                    && bytes[abs - 1] != b'.');
             if prev_ok {
                 return true;
             }

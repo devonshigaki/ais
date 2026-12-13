@@ -2705,7 +2705,7 @@ pub(super) fn check_dtc_fc_046(root: &Path) -> DiagnosticTroubleCode {
                 sw_rel,
                 &["open_remote_replica_with_namespace", "SyncProtocol::V1"],
             ),
-            (&pd_ops, &["open_remote_replica_with_namespace"]),
+            (&pd_ops, &["shared_conn"]),
             (
                 &vq_rel,
                 &["vault_get_user_preferences", "vault_save_user_preferences"],
@@ -2952,5 +2952,123 @@ pub(super) fn check_dtc_fc_049(root: &Path) -> DiagnosticTroubleCode {
         tokens_ok,
         "Round-141-FC FreshCredit LocalClient/vault_backup/AiMetrics/NIST/FL watchmen verified",
         "One or more Round-141-FC FreshCredit invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_050(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let plat_impls = "apps/product/app/src/services/platform_database/impls.rs";
+    if !ws.join(plat_impls).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-050",
+            "[freshcredit] Round-142-FC shared_db Platform/Media/Session, Edge Streaming, Zero-UA TTL & Scale-Equiv Biostat/DP Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-142-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let media_rel = "apps/product/app/src/routes/provider/actions/offers/media.rs";
+    let offers_rel = "apps/product/app/src/routes/router/protected/shared/offers.rs";
+    let sess_rel = "apps/product/app/src/wiring_legacy/state/session.rs";
+    let edge_rel = "infra/cloudflare/worker/src/index.js";
+    let auth_rel = "apps/product/app/src/middleware/auth/helpers.rs";
+    let olap_rel = "apps/product/engine/src/usecases/data_plane/olap_leaf.rs";
+    let bayes_rel = "crates/sim-core/src/research/bayesian.rs";
+    let stab_rel = "crates/sim-service/src/validation/reproducibility/stability.rs";
+    let priv_rel = "crates/sim-core/src/privacy.rs";
+
+    let plat_clean = std::fs::read_to_string(ws.join(plat_impls))
+        .is_ok_and(|s| !s.contains("platform-meta.db") && !s.contains("FRESHCREDIT_DATA_DIR"));
+    let edge_clean =
+        std::fs::read_to_string(ws.join(edge_rel)).is_ok_and(|s| !s.contains(".arrayBuffer("));
+    let auth_clean = std::fs::read_to_string(ws.join(auth_rel)).is_ok_and(|s| {
+        !s.contains("NATIVE_SESSION_TTL_SECS") && !s.contains("is_native_app_request")
+    });
+
+    let tokens_ok = plat_clean
+        && edge_clean
+        && auth_clean
+        && r97_files_have_tokens(
+            &ws,
+            &[
+                (plat_impls, &["connect_shared_hardened"]),
+                (media_rel, &["detect_offer_image_mime", "offer_images"]),
+                (offers_rel, &["nosniff", "offer_images"]),
+                (sess_rel, &["connect_hardened(&shared_db)"]),
+                (edge_rel, &["readBoundedReplayBody", "request.body"]),
+                (olap_rel, &["diff <= f64::EPSILON * total_sum_sq"]),
+                (bayes_rel, &["w_floor", "var_floor"]),
+                (stab_rel, &["var_floor", "se_sq_sq"]),
+                (priv_rel, &["let eff_eps = if epsilon.is_finite()"]),
+            ],
+        );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-050",
+        "[freshcredit] Round-142-FC shared_db Platform/Media/Session, Edge Streaming, Zero-UA TTL & Scale-Equiv Biostat/DP Watchman",
+        "Verifies shared_db platform/media/session storage, ReadableStream edge pass-through, User-Agent TTL removal, and scale-equivariant OLAP/Bayesian/Stability/DP invariants",
+        tokens_ok,
+        "Round-142-FC FreshCredit shared_db/edge/auth/biostat/dp watchmen verified",
+        "One or more Round-142-FC FreshCredit invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_051(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let state_mod = "apps/product/app/src/wiring_legacy/state/mod.rs";
+    if !ws.join(state_mod).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-051",
+            "[freshcredit] Round-143-FC Unified shared_db Wiring, GDPR Closure, Signed Limit/CSP, Chan OLAP & Honest R2 Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-143-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let sched_rel = "apps/product/scheduler/src/main.rs";
+    let gdpr_rel = "crates/shared-wiring/src/gdpr_erasure.rs";
+    let dl_rel = "apps/product/app/src/routes/reports/handlers/pages/download.rs";
+    let comp_rel = "apps/product/api/src/routes/compliance.rs";
+    let olap_rel = "apps/product/engine/src/usecases/data_plane/olap_leaf.rs";
+    let stats_rel = "crates/sim-runner/src/experiment/stats.rs";
+
+    let wiring_clean = std::fs::read_to_string(ws.join(state_mod)).is_ok_and(|s| {
+        !s.contains("create_legacy_report_repo") && s.contains("LibSqlReportRepo::new")
+    });
+    let tokens_ok = wiring_clean
+        && r97_files_have_tokens(
+            &ws,
+            &[
+                (
+                    sched_rel,
+                    &["resolve_scheduler_database_config_with", "is_hosted"],
+                ),
+                (
+                    gdpr_rel,
+                    &["workflow_runs", "payment_methods", "gtt_physio_stream"],
+                ),
+                (
+                    dl_rel,
+                    &[
+                        "REPORT_HTML_CSP",
+                        "sanitize_disposition_token",
+                        "X_CONTENT_TYPE_OPTIONS",
+                    ],
+                ),
+                (comp_rel, &["!(1..=1000).contains(&limit)"]),
+                (olap_rel, &["compute_variance_from_m2", "has_centered_m2"]),
+                (stats_rel, &["f32::EPSILON * max_sq", ".min(1.0)"]),
+            ],
+        );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-051",
+        "[freshcredit] Round-143-FC Unified shared_db Wiring, GDPR Closure, Signed Limit/CSP, Chan OLAP & Honest R2 Watchman",
+        "Verifies single shared_db composition root, SchemaManager->GDPR erasure closure, signed limit/CSP guards, Chan-Golub-LeVeque OLAP variance, and honest R2",
+        tokens_ok,
+        "Round-143-FC FreshCredit wiring/gdpr/http/olap/r2 watchmen verified",
+        "One or more Round-143-FC FreshCredit invariants missing",
     )
 }

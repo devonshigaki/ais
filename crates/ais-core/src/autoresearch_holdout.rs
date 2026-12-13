@@ -313,6 +313,30 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &res_pallets,
         &fc_pallets,
     ));
+    cases.extend(holdout_cases_batch_45(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_46(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_47(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_48(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1539,6 +1563,29 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V160-TELEMETRY-GATE" => "SEC-UNTRUSTED-ISSUE-AND-TELEMETRY-GATE-001",
             "HOLD-V160-COHESIVE-CLI" => "AIS-COHESIVE-CONTEXT-PACK-AND-TELEMETRY-001",
             "HOLD-V160-MULTIVENDOR-UPS" => "SRV-UPS-MULTIVENDOR-PEUKERT-SCALING-001",
+            "HOLD-V161-PLATFORM-SHARED-DB" | "HOLD-V161-OFFER-MEDIA-LOCAL" => {
+                "PLATFORM-DB-AND-OFFER-MEDIA-SHARED-DB-001"
+            }
+            "HOLD-V161-EDGE-ARRAYBUFFER" => "EDGE-WORKER-STREAMING-PASS-THROUGH-001",
+            "HOLD-V161-AUTH-UA-TTL" => "AUTH-NO-USER-AGENT-TTL-ESCALATION-001",
+            "HOLD-V161-BIOSTAT-SCALE-EQUIV" => "BIOSTAT-OLAP-BAYESIAN-STABILITY-SCALE-EQUIV-001",
+            "HOLD-V162-PAID-CANARY-TIER" => "AI-HYBRID-PAID-CANARY-TIER-AND-SPEND-001",
+            "HOLD-V162-MORNING-REPORT" => "AI-MORNING-REPORT-AND-BUDGET-LEDGER-001",
+            "HOLD-V162-SYSTEMD-RW-PATHS" => "SRV-SYSTEMD-OPTIONAL-RW-PATHS-001",
+            "HOLD-V163-SPLIT-BRAIN-WIRING" => "COMPOSITION-ROOT-NO-SPLIT-BRAIN-LOCAL-DB-001",
+            "HOLD-V163-GDPR-CLOSURE" => "GDPR-SHARED-DB-SCHEMA-CLOSURE-001",
+            "HOLD-V163-SIGNED-LIMIT" => "HTTP-SIGNED-LIMIT-VEC-CAPACITY-AND-SQLITE-BOUND-001",
+            "HOLD-V163-INLINE-HTML-CSP" => "HTTP-INLINE-HTML-CSP-AND-CONTENT-DISPOSITION-001",
+            "HOLD-V163-OLAP-CHAN" => "BIOSTAT-OLAP-CHAN-VARIANCE-NO-TEXTBOOK-CANCELLATION-001",
+            "HOLD-V163-HONEST-R2" => "BIOSTAT-HONEST-R2-NO-SYNTHETIC-METRIC-CLAMP-001",
+            "HOLD-V164-PORTFOLIO-CURSOR" | "HOLD-V164-AUTOCODE-CAP-STALL" => {
+                "AI-AUTOCODE-CURSOR-CAP-AND-STALL-001"
+            }
+            "HOLD-V164-AGENT-WAL-SLUG" => "AI-AGENT-ISOLATED-WAL-STORE-AND-DR-SLUG-001",
+            "HOLD-V164-ZAPLIT-AGENT-AUTH" | "HOLD-V164-SCHED-UNSTARVE" => {
+                "ZAPLIT-CONTROL-PLANE-AGENT-HITL-AUTH-001"
+            }
+            "HOLD-V164-QWEN4-ENGRAM" => "SRV-QWEN4-ENGRAM-MMAP-AND-CUTOVER-001",
 
             _ => "",
         };
@@ -1642,6 +1689,30 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
         &fc_pallets,
     ));
     cases.extend(holdout_cases_batch_44(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_45(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_46(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_47(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_48(
         &core_pallets,
         &srv_pallets,
         &res_pallets,
@@ -2400,6 +2471,29 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V160-TELEMETRY-GATE" => "SEC-UNTRUSTED-ISSUE-AND-TELEMETRY-GATE-001",
             "HOLD-V160-COHESIVE-CLI" => "AIS-COHESIVE-CONTEXT-PACK-AND-TELEMETRY-001",
             "HOLD-V160-MULTIVENDOR-UPS" => "SRV-UPS-MULTIVENDOR-PEUKERT-SCALING-001",
+            "HOLD-V161-PLATFORM-SHARED-DB" | "HOLD-V161-OFFER-MEDIA-LOCAL" => {
+                "PLATFORM-DB-AND-OFFER-MEDIA-SHARED-DB-001"
+            }
+            "HOLD-V161-EDGE-ARRAYBUFFER" => "EDGE-WORKER-STREAMING-PASS-THROUGH-001",
+            "HOLD-V161-AUTH-UA-TTL" => "AUTH-NO-USER-AGENT-TTL-ESCALATION-001",
+            "HOLD-V161-BIOSTAT-SCALE-EQUIV" => "BIOSTAT-OLAP-BAYESIAN-STABILITY-SCALE-EQUIV-001",
+            "HOLD-V162-PAID-CANARY-TIER" => "AI-HYBRID-PAID-CANARY-TIER-AND-SPEND-001",
+            "HOLD-V162-MORNING-REPORT" => "AI-MORNING-REPORT-AND-BUDGET-LEDGER-001",
+            "HOLD-V162-SYSTEMD-RW-PATHS" => "SRV-SYSTEMD-OPTIONAL-RW-PATHS-001",
+            "HOLD-V163-SPLIT-BRAIN-WIRING" => "COMPOSITION-ROOT-NO-SPLIT-BRAIN-LOCAL-DB-001",
+            "HOLD-V163-GDPR-CLOSURE" => "GDPR-SHARED-DB-SCHEMA-CLOSURE-001",
+            "HOLD-V163-SIGNED-LIMIT" => "HTTP-SIGNED-LIMIT-VEC-CAPACITY-AND-SQLITE-BOUND-001",
+            "HOLD-V163-INLINE-HTML-CSP" => "HTTP-INLINE-HTML-CSP-AND-CONTENT-DISPOSITION-001",
+            "HOLD-V163-OLAP-CHAN" => "BIOSTAT-OLAP-CHAN-VARIANCE-NO-TEXTBOOK-CANCELLATION-001",
+            "HOLD-V163-HONEST-R2" => "BIOSTAT-HONEST-R2-NO-SYNTHETIC-METRIC-CLAMP-001",
+            "HOLD-V164-PORTFOLIO-CURSOR" | "HOLD-V164-AUTOCODE-CAP-STALL" => {
+                "AI-AUTOCODE-CURSOR-CAP-AND-STALL-001"
+            }
+            "HOLD-V164-AGENT-WAL-SLUG" => "AI-AGENT-ISOLATED-WAL-STORE-AND-DR-SLUG-001",
+            "HOLD-V164-ZAPLIT-AGENT-AUTH" | "HOLD-V164-SCHED-UNSTARVE" => {
+                "ZAPLIT-CONTROL-PLANE-AGENT-HITL-AUTH-001"
+            }
+            "HOLD-V164-QWEN4-ENGRAM" => "SRV-QWEN4-ENGRAM-MMAP-AND-CUTOVER-001",
             _ => "",
         };
         if hits.iter().any(|f| f.rule_code == expected) {
@@ -9698,6 +9792,210 @@ fn holdout_cases_batch_44(
             "HOLD-V160-MULTIVENDOR-UPS",
             "relocated/r144/ups.rs",
             "pub fn estimate_peukert_runtime_secs() -> f64 { 0.0 }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_45(
+    _core_pallets: &BTreeSet<PalletKind>,
+    _srv_pallets: &BTreeSet<PalletKind>,
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V161-PLATFORM-SHARED-DB",
+            "relocated/r142_fc/platform_db.rs",
+            "pub fn user_meta_db_path(&self, id: &str) -> PathBuf { PathBuf::from(\"/app/data\").join(\"platform-meta.db\") }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V161-OFFER-MEDIA-LOCAL",
+            "relocated/r142_fc/offer_media.rs",
+            "pub async fn serve_offer_image() -> HeaderMap { HeaderMap::new() }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V161-EDGE-ARRAYBUFFER",
+            "relocated/r142_fc/edge_worker.js",
+            "export default { async fetch(r) { const b = await r.arrayBuffer(); return new Response(b); } }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V161-AUTH-UA-TTL",
+            "relocated/r142_fc/auth_helpers.rs",
+            "const NATIVE_SESSION_TTL_SECS: i64 = 2592000;\npub fn session_ttl_for(h: &HeaderMap) -> i64 { NATIVE_SESSION_TTL_SECS }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V161-BIOSTAT-SCALE-EQUIV",
+            "relocated/r142_fc/sim_privacy.rs",
+            "pub fn private_mean(&mut self, true_mean: f32, c: u32) -> Result<f32, PrivacyError> { if !true_mean.is_finite() { return Ok(0.0); } if !self.can_consume_budget() { return Err(PrivacyError::BudgetExhausted); } Ok(1.0) }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_46(
+    core_pallets: &BTreeSet<PalletKind>,
+    _srv_pallets: &BTreeSet<PalletKind>,
+    _res_pallets: &BTreeSet<PalletKind>,
+    _fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V162-PAID-CANARY-TIER",
+            "relocated/r145/gemini.rs",
+            "pub struct GeminiClient; impl GeminiClient { pub async fn verify_paid_tier_canary(&self) {} }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V162-MORNING-REPORT",
+            "relocated/r145/autocode.rs",
+            "pub async fn run_autocode_cycle() {}\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V162-SYSTEMD-RW-PATHS",
+            "relocated/r145/sovereign-autocode.service",
+            "[Service]\nReadWritePaths=/srv/samsung_raid0/cargo_target/autocode\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_47(
+    _core_pallets: &BTreeSet<PalletKind>,
+    _srv_pallets: &BTreeSet<PalletKind>,
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V163-SPLIT-BRAIN-WIRING",
+            "relocated/r143_fc/wiring.rs",
+            "async fn build() { let _ = create_legacy_report_repo(&c).await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V163-GDPR-CLOSURE",
+            "relocated/r143_fc/gdpr_erasure.rs",
+            "pub const SHARED_USER_ERASE_SQL: &[(&str, &str)] = &[(\"user_profile\", \"DELETE FROM user_profile\")];\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V163-SIGNED-LIMIT",
+            "relocated/r143_fc/http_limit.rs",
+            "pub async fn list(Query(q): Query<Q>) { let limit = q.limit.unwrap_or(50); let mut v = Vec::with_capacity(limit as usize); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V163-INLINE-HTML-CSP",
+            "relocated/r143_fc/http_html.rs",
+            "fn dl(id: &str) { let h = [(header::CONTENT_TYPE, \"text/html\"), (header::CONTENT_DISPOSITION, \"inline\")]; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V163-OLAP-CHAN",
+            "relocated/r143_fc/olap_compiler.rs",
+            "fn build_leaf_sql(kind: AggregateKind, expr: &str, tbl: &str) -> String { match kind { AggregateKind::Variance => format!(\"SELECT SUM(CAST({expr} AS REAL) * CAST({expr} AS REAL)) FROM {tbl}\"), _ => String::new() } }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V163-HONEST-R2",
+            "relocated/r143_fc/sim_extractors.rs",
+            "fn extract_emotion_metrics() { let r2 = compute_r2(&a, &b).filter(|&r| r > 0.1).unwrap_or(0.82); }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_48(
+    core_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+    _res_pallets: &BTreeSet<PalletKind>,
+    _fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V164-PORTFOLIO-CURSOR",
+            "relocated/r146/agent_loop_main.rs",
+            "fn cmd_autocode() { let p = \"--portfolio\"; }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V164-AUTOCODE-CAP-STALL",
+            "relocated/r146/autocode.rs",
+            "pub async fn run_autocode_cycle() { let _ = 1; }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V164-AGENT-WAL-SLUG",
+            "relocated/r146/agent_store.rs",
+            "pub struct AgentStore { conn: i32 }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V164-ZAPLIT-AGENT-AUTH",
+            "relocated/r146/zaplit_ui.rs",
+            "pub async fn zaplit_review_decision_api() -> i32 { 0 }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V164-SCHED-UNSTARVE",
+            "relocated/r146/scheduler.rs",
+            "pub fn spawn_background_workers() {}\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V164-QWEN4-ENGRAM",
+            "relocated/r146/host_ops.rs",
+            "pub fn run_rtx3060_cutover() -> bool { true }\n",
             srv_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
