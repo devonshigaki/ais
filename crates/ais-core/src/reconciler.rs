@@ -446,6 +446,10 @@ const SECURITY_RULE_PREFIXES_A: &[&str] = &[
     "AI-HYBRID-ESCALATION-",
     "SRV-GPU-SINGLE-AMPERE-",
     "AIS-LIVING-BACKLOG-",
+    "AI-SOVEREIGN-LOCAL-",
+    "AIS-BACKLOG-OPPORTUNITY-",
+    "AI-PROMPT-MANIFEST-",
+    "SRV-AMPERE-NOMMAP-",
 ];
 
 fn is_security_rule_a(rule_code: &str) -> bool {
@@ -1780,6 +1784,10 @@ mod tests {
             "AI-HYBRID-ESCALATION-AND-FAILURE-CLASSIFIER-001",
             "SRV-GPU-SINGLE-AMPERE-AND-UPS330W-CAP-001",
             "AIS-LIVING-BACKLOG-SORTED-SCHEMA-001",
+            "AI-SOVEREIGN-LOCAL-ZERO-GEMINI-FALLBACK-001",
+            "AIS-BACKLOG-OPPORTUNITY-AND-SYMBOL-SPAN-001",
+            "AI-PROMPT-MANIFEST-NO-TAIL-LOSS-001",
+            "SRV-AMPERE-NOMMAP-AND-HEARTBEAT-LEASE-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

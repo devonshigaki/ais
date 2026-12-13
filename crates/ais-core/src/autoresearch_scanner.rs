@@ -7266,6 +7266,46 @@ fn collect_ent_probes_batch_6(
             ),
             "AIS-LIVING-BACKLOG-SORTED-SCHEMA-001",
         ),
+        (
+            "EVADE-R143-SOVEREIGN-LOCAL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r143/autocode.rs"),
+                "pub async fn run_autocode_cycle() {}\n",
+                core_pallets,
+            ),
+            "AI-SOVEREIGN-LOCAL-ZERO-GEMINI-FALLBACK-001",
+        ),
+        (
+            "EVADE-R143-PROMPT-MANIFEST",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r143/prompts.rs"),
+                "pub fn extract_confirmed_findings(s: &str) -> String { s.to_string() }\n",
+                core_pallets,
+            ),
+            "AI-PROMPT-MANIFEST-NO-TAIL-LOSS-001",
+        ),
+        (
+            "EVADE-R143-BACKLOG-OPP-SPAN",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r143/ais_cli.rs"),
+                "fn run_backlog() {}\n",
+                core_pallets,
+            ),
+            "AIS-BACKLOG-OPPORTUNITY-AND-SYMBOL-SPAN-001",
+        ),
+        (
+            "EVADE-R143-AMPERE-NOMMAP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r143/host_ops.rs"),
+                "pub fn run_rtx3060_cutover() {}\n",
+                srv_pallets,
+            ),
+            "SRV-AMPERE-NOMMAP-AND-HEARTBEAT-LEASE-001",
+        ),
     ]);
 }
 

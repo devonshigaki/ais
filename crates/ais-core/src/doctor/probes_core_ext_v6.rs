@@ -4052,3 +4052,60 @@ pub(super) fn check_dtc_215() -> DiagnosticTroubleCode {
         "One or more AIS v14.2 watchmen failed",
     )
 }
+
+pub(super) fn check_dtc_216() -> DiagnosticTroubleCode {
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+
+    let sov_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r143/autocode.rs"),
+        "pub async fn run_autocode_cycle() { let _ = GeminiClient::from_env(); }\n",
+        &ag_pallets,
+    );
+    let pr_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r143/prompts.rs"),
+        "pub fn extract_confirmed_findings(s: &str) -> String { s.to_string() }\n",
+        &ag_pallets,
+    );
+    let opp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r143/ais_cli.rs"),
+        "fn run_backlog() { let _ = 1; }\n",
+        &core_pallets,
+    );
+    let mm_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r143/host_ops.rs"),
+        "pub fn run_rtx3060_cutover() { let _ = \"-c 32768\"; }\n",
+        &srv_pallets,
+    );
+    let pass = sov_bad
+        .iter()
+        .any(|f| f.rule_code == "AI-SOVEREIGN-LOCAL-ZERO-GEMINI-FALLBACK-001")
+        && pr_bad
+            .iter()
+            .any(|f| f.rule_code == "AI-PROMPT-MANIFEST-NO-TAIL-LOSS-001")
+        && opp_bad
+            .iter()
+            .any(|f| f.rule_code == "AIS-BACKLOG-OPPORTUNITY-AND-SYMBOL-SPAN-001")
+        && mm_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-AMPERE-NOMMAP-AND-HEARTBEAT-LEASE-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-216",
+        "AIS v14.3 Sovereign-Local Zero-Gemini, Manifest No-Tail-Loss, OPP/Symbol-Span Backlog & no-mmap/Heartbeat Watchman",
+        "Asserts Round-143 SovereignLocal mode, ratified manifest preservation, OPP-*/symbol-span backlog enrichment, and aiops.slice no-mmap + heartbeat guards",
+        pass,
+        "AIS v14.3 watchmen verified",
+        "One or more AIS v14.3 watchmen failed",
+    )
+}

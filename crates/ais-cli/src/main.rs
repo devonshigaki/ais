@@ -479,7 +479,41 @@ fn collect_workspace_findings(root: &Path) -> Vec<Finding> {
     }
     let metrics = scan_codebase_metrics(root);
     for f in &metrics.files_above_ccn_goal {
-        findings.push(Finding::new(
+        let abs = if f.path.is_absolute() {
+            f.path.clone()
+        } else {
+            root.join(&f.path)
+        };
+        let hint = std::fs::read_to_string(&abs).ok().and_then(|raw| {
+            let lang = ais_core::ast::SupportedLanguage::from_path(&abs);
+            let mut fns: Vec<(String, usize, usize, usize)> =
+                ais_core::ast::extract_named_declarations(&raw, lang)
+                    .into_iter()
+                    .filter(|d| {
+                        matches!(
+                            d.kind,
+                            ais_core::ast::NodeKind::Function | ais_core::ast::NodeKind::Method
+                        )
+                    })
+                    .filter_map(|d| {
+                        let name = d.name?;
+                        let lines: Vec<&str> = raw.lines().collect();
+                        let s = d.start_line.saturating_sub(1);
+                        let e = d.end_line.min(lines.len());
+                        let snippet = lines.get(s..e)?.join("\n");
+                        let ccn = ais_core::metrics::compute_ccn(&snippet);
+                        Some((name, d.start_line, d.end_line, ccn))
+                    })
+                    .collect();
+            fns.sort_by(|a, b| b.3.cmp(&a.3));
+            let top: Vec<String> = fns
+                .into_iter()
+                .take(3)
+                .map(|(n, s, e, c)| format!("{n} (L{s}..{e}, CCN={c})"))
+                .collect();
+            (!top.is_empty()).then(|| format!("Top complex functions: {}", top.join(", ")))
+        });
+        let mut finding = Finding::new(
             "METRIC-CCN-001",
             ais_core::Severity::Medium,
             format!(
@@ -489,7 +523,9 @@ fn collect_workspace_findings(root: &Path) -> Vec<Finding> {
             ),
             f.path.clone(),
             1,
-        ));
+        );
+        finding.hint = hint;
+        findings.push(finding);
     }
     for f in &metrics.files_below_mi_goal {
         findings.push(Finding::new(
@@ -1305,6 +1341,21 @@ fn run_backlog(root: &Path, json: bool, limit: usize) -> ExitCode {
             g.path.clone(),
             1,
         ));
+    }
+    let opps = ais_core::opportunities::scan_all_workspace_opportunities(root);
+    for opp in opps.top_opportunities.iter().take(5) {
+        let mut f = Finding::new(
+            &opp.signal_code,
+            ais_core::Severity::Low,
+            format!(
+                "{} (ROCE={:.1}, gain={}): {}",
+                opp.title, opp.roi.roce_score, opp.potential_gain, opp.deterministic_recipe
+            ),
+            opp.file.clone(),
+            opp.line.max(1),
+        );
+        f.hint = Some(opp.deterministic_recipe.clone());
+        findings.push(f);
     }
 
     let mut assessments: Vec<_> = findings.iter().map(ais_core::evaluate_risk).collect();

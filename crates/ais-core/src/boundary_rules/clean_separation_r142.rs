@@ -90,7 +90,12 @@ fn check_ai_hybrid_escalation_r142(
         let strict_safe = extract_all_rust_fn_spans(prod, None, "select_ai_route")
             .into_iter()
             .all(|b| {
-                !b.contains("LatencySla::LocalOnlyStrict =>") || !b.contains("ExternalFastApi")
+                !b.split("LatencySla::LocalOnlyStrict")
+                    .nth(1)
+                    .and_then(|s| s.split("LatencySla::").next())
+                    .is_some_and(|arm| {
+                        arm.contains("ExternalFastApi") || arm.contains("ExternalDeepReasoningApi")
+                    })
             });
         if !has_sla || !strict_safe {
             findings.push(make_finding(
