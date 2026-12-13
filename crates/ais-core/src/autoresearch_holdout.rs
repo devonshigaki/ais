@@ -349,6 +349,18 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &res_pallets,
         &fc_pallets,
     ));
+    cases.extend(holdout_cases_batch_51(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_52(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1616,6 +1628,22 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V166-UNGATED-CELL" | "HOLD-V166-SCHED-RED-BLUE" => {
                 "AGENT-LOOPS-NO-VACUOUS-SWEEP-OR-UNGATED-SUPERVISOR-001"
             }
+            "HOLD-V167-STAGING-SPLIT-BRAIN" => "STAGING-DB-SHARED-OR-HOSTED-VALIDATED-001",
+            "HOLD-V167-SHARED-WIRING-SQLD-NS" => "SHARED-WIRING-SQLD-NAMESPACE-URL-PARITY-001",
+            "HOLD-V167-CSV-CWE1236-SORT" => "CSV-CWE1236-LOCALE-SEMICOLON-AND-WHITESPACE-001",
+            "HOLD-V167-PLAID-CLEARTEXT-HTTP" => "DEBUG-DB-DOWNLOAD-ADMIN-AND-NOSNIFF-001",
+            "HOLD-V167-BAYLOR-FAKE-JITTER" => "BIOSTAT-NO-FAKE-BOOTSTRAP-OR-BIO-TAUTOLOGY-001",
+            "HOLD-V167-BESSEL-POP-DIVISOR" => "BIOSTAT-PHIPSON-SMYTH-AND-BESSEL-SUMMARY-001",
+            "HOLD-V168-BACKLOG-TELEMETRY" => {
+                "AIS-BACKLOG-TOTAL-CONVERGENCE-AND-TELEMETRY-RULECODE-001"
+            }
+            "HOLD-V168-AUTOCODE-700-CAP" => {
+                "AI-AUTOCODE-700USD-CONTINUOUS-CARBON-HYDROGEN-AND-RATCHET-001"
+            }
+            "HOLD-V168-SENSORS-FEEDERS" => "AI-CHAOS-MONKEY-AND-SCREENSHOT-INBOX-TO-BACKLOG-001",
+            "HOLD-V168-MODEL-VAULT" => {
+                "SRV-SOVEREIGN-MODEL-VAULT-GGUF-MAGIC-AND-ARCHIVE-MIRROR-001"
+            }
 
             _ => "",
         };
@@ -1755,6 +1783,18 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
         &fc_pallets,
     ));
     cases.extend(holdout_cases_batch_50(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_51(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_52(
         &core_pallets,
         &srv_pallets,
         &res_pallets,
@@ -2554,6 +2594,22 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V165-SIM-PAGINATION" => "HTTP-UNBOUNDED-PAGINATION-LIMIT-CLAMP-001",
             "HOLD-V165-BIOSTAT-SSTOT" => "BIOSTAT-CENTERED-SSTOT-AND-HONEST-EXTRACTOR-001",
             "HOLD-V165-LEAN-SIGNED-R2" => "LEAN-SIGNED-R2-AND-DETERMINISTIC-BASELINE-001",
+            "HOLD-V167-STAGING-SPLIT-BRAIN" => "STAGING-DB-SHARED-OR-HOSTED-VALIDATED-001",
+            "HOLD-V167-SHARED-WIRING-SQLD-NS" => "SHARED-WIRING-SQLD-NAMESPACE-URL-PARITY-001",
+            "HOLD-V167-CSV-CWE1236-SORT" => "CSV-CWE1236-LOCALE-SEMICOLON-AND-WHITESPACE-001",
+            "HOLD-V167-PLAID-CLEARTEXT-HTTP" => "DEBUG-DB-DOWNLOAD-ADMIN-AND-NOSNIFF-001",
+            "HOLD-V167-BAYLOR-FAKE-JITTER" => "BIOSTAT-NO-FAKE-BOOTSTRAP-OR-BIO-TAUTOLOGY-001",
+            "HOLD-V167-BESSEL-POP-DIVISOR" => "BIOSTAT-PHIPSON-SMYTH-AND-BESSEL-SUMMARY-001",
+            "HOLD-V168-BACKLOG-TELEMETRY" => {
+                "AIS-BACKLOG-TOTAL-CONVERGENCE-AND-TELEMETRY-RULECODE-001"
+            }
+            "HOLD-V168-AUTOCODE-700-CAP" => {
+                "AI-AUTOCODE-700USD-CONTINUOUS-CARBON-HYDROGEN-AND-RATCHET-001"
+            }
+            "HOLD-V168-SENSORS-FEEDERS" => "AI-CHAOS-MONKEY-AND-SCREENSHOT-INBOX-TO-BACKLOG-001",
+            "HOLD-V168-MODEL-VAULT" => {
+                "SRV-SOVEREIGN-MODEL-VAULT-GGUF-MAGIC-AND-ARCHIVE-MIRROR-001"
+            }
             _ => "",
         };
         if hits.iter().any(|f| f.rule_code == expected) {
@@ -10147,46 +10203,148 @@ fn holdout_cases_batch_49(
     CompositionalEvasionOp,
 )> {
     vec![
+            (
+                "HOLD-V165-HOSTED-DB-ALL",
+                "relocated/r147_fc/data_plane.rs",
+                "fn resolve_vault_entry_path(uid: &str, dir: Option<&str>, url: Option<&str>) -> Option<String> { Some(\":memory:\".to_string()) }\n",
+                fc_pallets.clone(),
+                CompositionalEvasionOp::RelocatedPath,
+            ),
+            (
+                "HOLD-V165-MCP-ALLOWLIST",
+                "relocated/r147_fc/mcp_dataplane.rs",
+                "pub async fn verify_blockchain_anchor(mcp: &Mcp) { if !auth.has_scope(\"read:dataplane\") { return; } }\n",
+                fc_pallets.clone(),
+                CompositionalEvasionOp::RelocatedPath,
+            ),
+            (
+                "HOLD-V165-CSV-DEFANG",
+                "relocated/r147_fc/csv_export.rs",
+                "fn csv_escape(cell: &str) -> String { cell.to_string() }\n",
+                res_pallets.clone(),
+                CompositionalEvasionOp::RelocatedPath,
+            ),
+            (
+                "HOLD-V165-SIM-PAGINATION",
+                "relocated/r147_fc/sim_page.rs",
+                "pub async fn search_literature(Query(params): Query<Q>) { let limit = params.limit.unwrap_or(10); }\n",
+                res_pallets.clone(),
+                CompositionalEvasionOp::RelocatedPath,
+            ),
+            (
+                "HOLD-V165-BIOSTAT-SSTOT",
+                "relocated/r147_fc/biostat_ext.rs",
+                "fn extract_cultural_quadrants_metrics() { let r2 = compute_r2_f64(&a, &p).unwrap_or(0.87); metrics.insert(\"quadrant_r2\".to_string(), r2.clamp(0.0, 1.0)); }\n",
+                res_pallets.clone(),
+                CompositionalEvasionOp::RelocatedPath,
+            ),
+            (
+                "HOLD-V165-LEAN-SIGNED-R2",
+                "relocated/r147_fc/visual_hash.rs",
+                "fn hash_vp() { let mut h = std::collections::hash_map::DefaultHasher::new(); }\n",
+                fc_pallets.clone(),
+                CompositionalEvasionOp::RelocatedPath,
+            ),
+        ]
+}
+
+fn holdout_cases_batch_51(
+    _core_pallets: &BTreeSet<PalletKind>,
+    _srv_pallets: &BTreeSet<PalletKind>,
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
         (
-            "HOLD-V165-HOSTED-DB-ALL",
-            "relocated/r147_fc/data_plane.rs",
-            "fn resolve_vault_entry_path(uid: &str, dir: Option<&str>, url: Option<&str>) -> Option<String> { Some(\":memory:\".to_string()) }\n",
+            "HOLD-V167-STAGING-SPLIT-BRAIN",
+            "relocated/r148_fc/adapters_db.rs",
+            "pub fn from_env() -> Result<Self> { Self::from_env_with(|_| None) }\nfn from_env_with<F>(_: F) -> Result<Self> { Ok(Self) }\n",
             fc_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
         (
-            "HOLD-V165-MCP-ALLOWLIST",
-            "relocated/r147_fc/mcp_dataplane.rs",
-            "pub async fn verify_blockchain_anchor(mcp: &Mcp) { if !auth.has_scope(\"read:dataplane\") { return; } }\n",
+            "HOLD-V167-SHARED-WIRING-SQLD-NS",
+            "relocated/r148_fc/shared_wiring_ns.rs",
+            "pub async fn open_remote_libsql_with_namespace(url: &str, auth_token: &str) { let _ = split_sqld_namespace_url(url); }\n",
             fc_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
         (
-            "HOLD-V165-CSV-DEFANG",
-            "relocated/r147_fc/csv_export.rs",
-            "fn csv_escape(cell: &str) -> String { cell.to_string() }\n",
+            "HOLD-V167-CSV-CWE1236-SORT",
+            "relocated/r148_fc/sim_to_csv.rs",
+            "pub fn to_csv(&self) -> String { let metric_keys: Vec<String> = first.metrics.keys().cloned().collect(); header.extend(metric_keys); String::new() }\n",
             res_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
         (
-            "HOLD-V165-SIM-PAGINATION",
-            "relocated/r147_fc/sim_page.rs",
-            "pub async fn search_literature(Query(params): Query<Q>) { let limit = params.limit.unwrap_or(10); }\n",
-            res_pallets.clone(),
-            CompositionalEvasionOp::RelocatedPath,
-        ),
-        (
-            "HOLD-V165-BIOSTAT-SSTOT",
-            "relocated/r147_fc/biostat_ext.rs",
-            "fn extract_cultural_quadrants_metrics() { let r2 = compute_r2_f64(&a, &p).unwrap_or(0.87); metrics.insert(\"quadrant_r2\".to_string(), r2.clamp(0.0, 1.0)); }\n",
-            res_pallets.clone(),
-            CompositionalEvasionOp::RelocatedPath,
-        ),
-        (
-            "HOLD-V165-LEAN-SIGNED-R2",
-            "relocated/r147_fc/visual_hash.rs",
-            "fn hash_vp() { let mut h = std::collections::hash_map::DefaultHasher::new(); }\n",
+            "HOLD-V167-PLAID-CLEARTEXT-HTTP",
+            "relocated/r148_fc/plaid_url.rs",
+            "pub fn get_base_url(&self) -> &str { if self.environment.starts_with(\"http://\") { return &self.environment; } \"\" }\n",
             fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V167-BAYLOR-FAKE-JITTER",
+            "relocated/r148_fc/bio_tautology.rs",
+            "fn extract_baylor_gating() { let deltas = vec![waking_delta_uptake as f64 - 0.01, waking_delta_uptake as f64]; }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V167-BESSEL-POP-DIVISOR",
+            "relocated/r148_fc/perm_bessel.rs",
+            "fn compute_single_metric_stats(values: &[f64]) { let variance = values.iter().sum::<f64>() / values.len() as f64; }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_52(
+    core_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+    _res_pallets: &BTreeSet<PalletKind>,
+    _fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V168-BACKLOG-TELEMETRY",
+            "relocated/r148/ais_cli_main.rs",
+            "fn run_backlog() { findings.extend(rep.findings.into_iter().take(10)); }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V168-AUTOCODE-700-CAP",
+            "relocated/r148/sandbox.rs",
+            "pub struct ParityVector { pub compile_errors: u32, pub ais_findings: u32 }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V168-SENSORS-FEEDERS",
+            "relocated/r148/security.rs",
+            "pub async fn run_entity_red_team_probe() -> bool { true }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V168-MODEL-VAULT",
+            "relocated/r148/host_ops.rs",
+            "pub fn run_model_vault_sync() -> bool { true }\n",
+            srv_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]
