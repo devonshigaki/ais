@@ -102,58 +102,90 @@ impl RemediationPatch {
     }
 }
 
-/// Query Google AI Studio (Gemini 2.5 Flash / Gemini 2.5 Pro) to synthesize patch for complex finding
+/// Query Google AI Studio Interactions API (`gemini-4-carbon` / `gemini-4-hydrogen` / `gemini-4-argon`)
 pub fn call_gemini_api(prompt: &str, model: &str, api_key: &str) -> Result<String, String> {
-    let url = format!(
-        "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent",
-        model
-    );
+    let url = "https://generativelanguage.googleapis.com/v1beta/interactions";
+    let thinking_level = if model.contains("carbon") {
+        "high"
+    } else if model.contains("hydrogen") {
+        "medium"
+    } else {
+        "low"
+    };
 
     let payload = serde_json::json!({
-        "contents": [{
-            "parts": [{ "text": prompt }]
-        }],
-        "generationConfig": {
-            "temperature": 0.1,
-            "maxOutputTokens": 2048
-        }
+        "model": model,
+        "input": prompt,
+        "generation_config": {
+            "thinking_level": thinking_level,
+            "max_output_tokens": 4096
+        },
+        "store": false
     });
 
     // CLI/dev-time healer uses a blocking Gemini client.
     #[allow(clippy::disallowed_methods)]
     let client = reqwest::blocking::Client::builder()
-        .timeout(std::time::Duration::from_secs(30))
+        .timeout(std::time::Duration::from_secs(60))
         .build()
         .map_err(|e| format!("Failed to create reqwest client: {e}"))?;
 
     let resp = client
-        .post(&url)
+        .post(url)
         .header("x-goog-api-key", api_key)
         .json(&payload)
         .send()
-        .map_err(|e| format!("Gemini API request failed: {e}"))?;
+        .map_err(|e| format!("Gemini Interactions API request failed: {e}"))?;
 
     if !resp.status().is_success() {
-        return Err(format!("Gemini API returned status {}", resp.status()));
+        return Err(format!(
+            "Gemini Interactions API returned status {}",
+            resp.status()
+        ));
     }
 
-    const MAX_GEMINI_RESP_BYTES: u64 = 1_048_576;
+    const MAX_GEMINI_RESP_BYTES: u64 = 2 * 1024 * 1024;
     if resp
         .content_length()
         .is_some_and(|len| len > MAX_GEMINI_RESP_BYTES)
     {
-        return Err("Gemini API response exceeded 1 MiB safety limit".to_string());
+        return Err("Gemini API response exceeded 2 MiB safety limit".to_string());
     }
     let mut bounded_reader = std::io::Read::take(resp, MAX_GEMINI_RESP_BYTES);
     let json_val: serde_json::Value = serde_json::from_reader(&mut bounded_reader)
         .map_err(|e| format!("Failed to parse Gemini response JSON: {e}"))?;
 
-    let text = json_val
-        .pointer("/candidates/0/content/parts/0/text")
-        .and_then(|v| v.as_str())
-        .ok_or_else(|| "Missing candidates text in Gemini response".to_string())?;
+    extract_interaction_text(&json_val)
+        .ok_or_else(|| "Missing model_output text in Gemini Interactions response".to_string())
+}
 
-    Ok(text.to_string())
+fn extract_interaction_text(val: &serde_json::Value) -> Option<String> {
+    let mut out = String::new();
+    if let Some(steps) = val
+        .get("steps")
+        .or_else(|| val.get("outputs"))
+        .and_then(|v| v.as_array())
+    {
+        for step in steps {
+            if step.get("type").and_then(|v| v.as_str()) == Some("model_output") {
+                if let Some(items) = step.get("content").and_then(|v| v.as_array()) {
+                    for item in items {
+                        if item.get("type").and_then(|v| v.as_str()) == Some("text") {
+                            if let Some(t) = item.get("text").and_then(|v| v.as_str()) {
+                                out.push_str(t);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if !out.is_empty() {
+        return Some(out);
+    }
+    val.pointer("/candidates/0/content/parts/0/text")
+        .and_then(|v| v.as_str())
+        .map(str::to_string)
 }
 
 pub fn plan_remediations(findings: &[Finding]) -> Vec<RemediationPatch> {

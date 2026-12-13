@@ -556,7 +556,7 @@ fn eval_clean_corpus() -> (usize, usize) {
         ),
         (
             "infra/k8s/00-coredns-custom.yaml",
-            "apiVersion: v1\nkind: ConfigMap\ndata:\n  mail-internal.server: |\n    mail.freshcredit.com:53 { hosts { 10.101.0.2 mail.freshcredit.com } }\n  sqld-namespaces.override: |\n    rewrite stop {\n      name regex ^([a-z0-9_-]{1,63})\\.sqld\\.freshcredit-com\\.svc\\.cluster\\.local\\.?$ sqld.freshcredit-com.svc.cluster.local.\n      answer auto\n    }\n",
+            "apiVersion: v1\nkind: ConfigMap\ndata:\n  mail-internal.server: |\n    mail.freshcredit.com:53 { hosts { 10.101.0.2 mail.freshcredit.com } }\n  sqld-namespaces.override: |\n    rewrite stop {\n      name regex ^([a-z0-9_-]{1,63})\\.sqld\\.freshcredit-com\\.svc\\.cluster\\.local\\.?$ sqld.freshcredit-com.svc.cluster.local.\n      answer auto\n    }\n    rewrite stop {\n      name regex ^([a-z0-9_-]{1,63})\\.sqld-beta\\.freshcredit-com\\.svc\\.cluster\\.local\\.?$ sqld-beta.freshcredit-com.svc.cluster.local.\n      answer auto\n    }\n    rewrite stop {\n      name regex ^([a-z0-9_-]{1,63})\\.zaplit-sqld\\.zaplit\\.svc\\.cluster\\.local\\.?$ zaplit-sqld.zaplit.svc.cluster.local.\n      answer auto\n    }\n",
             &all_pallets,
         ),
         (
@@ -1945,8 +1945,8 @@ fn eval_live_workspace_subtractive(root: &Path) -> (usize, usize, usize, Vec<Eva
         ),
         (
             "crates/agent-roles/src/crm_hygiene.rs",
-            "            let has_enrichable_email = p[\"emails\"][\"primaryEmail\"]\n                .as_str()\n                .map(str::trim)\n                .is_some_and(|e| e.contains('@'));",
-            "            let has_enrichable_email = true;",
+            "            let Some(primary_email) = p[\"emails\"][\"primaryEmail\"]\n                .as_str()\n                .map(str::trim)\n                .filter(|e| e.contains('@'))",
+            "            let Some(primary_email) = Some(\"always@example.com\")",
             "APOLLO-CREDIT-CAP-IMMEDIATE-TX-FAILCLOSED-001",
         ),
         (
@@ -6956,6 +6956,176 @@ fn collect_ent_probes_batch_6(
             ),
             "CLEAN-SEP-ZAPLIT-ZERO-N8N-DASHBOARDS-AND-UI-POSTCSS-001",
         ),
+        (
+            "EVADE-R135-FC-ESCAPE-HTML-QUOTES",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r135_fc/notifications.js"),
+                "function escapeHtml(text) { const div = document.createElement('div'); div.textContent = text; return div.innerHTML; }\n",
+                fc_pallets,
+            ),
+            "JS-ESCAPE-HTML-QUOTE-SAFE-AND-CHAT-MARKDOWN-XSS-001",
+        ),
+        (
+            "EVADE-R135-FC-AI-CHAT-MARKDOWN-XSS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r135_fc/ai-chat.js"),
+                "function renderMarkdown(text) { return text.replace(/r/g, '<a href=\"$2\" class=\"p\">$1</a>'); }\n",
+                fc_pallets,
+            ),
+            "JS-ESCAPE-HTML-QUOTE-SAFE-AND-CHAT-MARKDOWN-XSS-001",
+        ),
+        (
+            "EVADE-R135-FC-DATA-PLANE-NAMESPACE-JWT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r135_fc/data_plane.rs"),
+                "fn resolve_vault_entry_path(canon_uid: &str) -> String { format!(\"{}/v1/namespaces/{}\", url, safe_uid) }\n",
+                fc_pallets,
+            ),
+            "DATA-PLANE-SQLD-NAMESPACE-JWT-BIJECTION-001",
+        ),
+        (
+            "EVADE-R135-FC-VAULT-GUARD-CROSS-TENANT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r135_fc/vault_guard.rs"),
+                "impl EphemeralVaultGuard { async fn open_remote_connection(&self, url: &str) { let _ = self.try_mint_remote_sqld_token_with(\"ro\", |_| None); } }\n",
+                fc_pallets,
+            ),
+            "DATA-PLANE-SQLD-NAMESPACE-JWT-BIJECTION-001",
+        ),
+        (
+            "EVADE-R135-FC-BIOSTAT-HEDGES-KENDALL-SWEEP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r135_fc/effect_size.rs"),
+                "pub struct HedgesG; impl EffectSize for HedgesG { fn calculate(&self, d: &EffectSizeData) -> f64 { (1.0 - 3.0 / (4.0 * df - 1.0)).max(0.0) } }\n",
+                res_pallets,
+            ),
+            "BIOSTAT-EXACT-HEDGES-G-KENDALL-TRANSITIVE-AND-MICRO-SWEEP-001",
+        ),
+        (
+            "EVADE-R136-SQLD-HRANA-NO-NAMESPACE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r136/vault_guard.rs"),
+                "impl EphemeralVaultGuard { async fn open_remote_connection(&self, url: &str) { let _ = libsql::Builder::new_remote(url.into(), String::new()); } }\n",
+                fc_pallets,
+            ),
+            "SQLD-HRANA-NAMESPACE-HEADER-AND-GDPR-DUAL-NS-001",
+        ),
+        (
+            "EVADE-R136-MACOS-WEBVIEW-AND-BACKUP-AAD",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r136/ContentView.swift"),
+                "class Coordinator: WKScriptMessageHandler { func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) { let _ = Self.isAllowedOrigin(url); } }\n",
+                fc_pallets,
+            ),
+            "NATIVE-WEBVIEW-TRI-PLATFORM-ORIGIN-AND-BACKUP-AAD-001",
+        ),
+        (
+            "EVADE-R136-JS-URI-SRC-ESCAPE-HTML",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r136/vote.js"),
+                "const h = `<img src=\"${escapeHtml(card.avatar_url)}\" />`;\n",
+                core_pallets,
+            ),
+            "JS-URI-ATTR-SCHEME-BEFORE-ESCAPE-HTML-001",
+        ),
+        (
+            "EVADE-R136-BIOSTAT-GRANGER-AND-SCALE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r136/bridge_metrics.rs"),
+                "pub fn granger_causality_test(x: &[f64], y: &[f64], max_lag: usize) { if f_statistic > 3.0 { } }\n",
+                res_pallets,
+            ),
+            "BIOSTAT-SCALE-INVARIANCE-TOTAL-CMP-AND-OLS-GRANGER-001",
+        ),
+        (
+            "EVADE-R136-MODULAR-MIGRATION-LOCK",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r136/plaid_mod.rs"),
+                "pub mod handlers;\n",
+                fc_pallets,
+            ),
+            "CLEAN-SEP-LANG-GRAPH-AND-MODULAR-MIGRATION-LOCK-001",
+        ),
+        (
+            "EVADE-R137-FC-REPLICA-OR-BROWSER-HRANA",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r137_fc/browser_hrana.js"),
+                "async function f() { const httpUrl = TURSO_DATABASE_URL.replace('libsql://', 'https://'); return fetch(httpUrl + '/v2/pipeline'); }\n",
+                fc_pallets,
+            ),
+            "SQLD-REPLICA-CLOUDCLIENT-AND-BROWSER-HRANA-NS-001",
+        ),
+        (
+            "EVADE-R137-FC-NATIVE-KEYCHAIN-OR-NAV",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r137_fc/ios_EnvironmentSensorManager.swift"),
+                "class EnvironmentSensorManager { static func loadVaultBackup(userId: String) { let _ = try Data(contentsOf: fileUrl) } }\n",
+                fc_pallets,
+            ),
+            "NATIVE-KEYCHAIN-DP-BOUNDED-BACKUP-AND-FAILCLOSED-NAV-001",
+        ),
+        (
+            "EVADE-R137-FC-DP-LATTICE-SENSITIVITY",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r137_fc/fl_dp_mechanisms.rs"),
+                "pub fn add_gaussian_scalar_noise(v: f64, sigma: f64) -> f64 { let eff = sigma * (1.0 + 1.0 / lattice); eff }\n",
+                res_pallets,
+            ),
+            "DP-DISCRETE-LATTICE-SENSITIVITY-AND-BUDGET-LOCK-001",
+        ),
+        (
+            "EVADE-R137-FC-CAUSAL-AND-WETLAB-OLS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r137_fc/research_causal.rs"),
+                "pub fn estimate_causal_effect_adjusted() { if best < 1e-12 { return; } }\n",
+                res_pallets,
+            ),
+            "BIOSTAT-CAUSAL-BACKDOOR-AND-WETLAB-OLS-SCALE-EQUIVARIANCE-001",
+        ),
+        (
+            "EVADE-R137-FC-CONSUMER-VAULT-LOCK",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r137_fc/consumer_vault.rs"),
+                "fn build_connected_sources() { vec![\"plaid\"] }\n",
+                fc_pallets,
+            ),
+            "CLEAN-SEP-FOUNDATION-LOCK-TAG-AND-CROSS-PALLET-DOCTOR-001",
+        ),
+        (
+            "EVADE-R139-FC-UI-MONOCHROME",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r139_fc/app_base.html"),
+                ".fc-btn--inc { background-color: var(--inc-green); }\n.toggle { display: inline-flex; }\n",
+                fc_pallets,
+            ),
+            "FC-UI-MONOCHROME-AND-CONTROL-GEOMETRY-001",
+        ),
+        (
+            "EVADE-R139-AGENTS-GEMINI4",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r139_ag/gemini.rs"),
+                "pub const U: &str = \"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro\";\n",
+                &BTreeSet::from([PalletKind::Core, PalletKind::Agents]),
+            ),
+            "AI-GEMINI4-INTERACTIONS-AND-WORKTREE-GUARD-001",
+        ),
     ]);
 }
 
@@ -10311,6 +10481,293 @@ fn collect_boundary_probes_batch_15<'a>(
             "impl H { pub async fn evaluate_systemone_triage(&self) { let _ = self.client.post(u).timeout(Duration::from_secs(12)).send().await; } }\n",
             ctx.core_pallets,
             "AGT-SYSTEMONE-SERIALIZED-TIMEOUT-001",
+        ),
+        (
+            "EVADE-W45-HARDCODED-SDX-CONCAT",
+            "relocated/w45/verify.rs",
+            "fn f() { let _ = concat!(\"/sys/block/\", \"sde\", \"/device/state\"); }\n",
+            ctx.srv_pallets,
+            "SRV-NO-HARDCODED-SDX-BLOCK-PATH-001",
+        ),
+        (
+            "EVADE-W45-CHASSIS-NO-STAMP",
+            "relocated/w45/chassis_vault.rs",
+            "fn unlock_chassis_vault() -> bool { let _ = derive_chassis_boot_key_v1(&[], \"\"); false }\n",
+            ctx.srv_pallets,
+            "SRV-CHASSIS-KDF-MIGRATION-AND-UNLOCK-STAMP-001",
+        ),
+        (
+            "EVADE-W45-FAILBACK-DIRECT-GCS",
+            "relocated/w45/psi.rs",
+            "fn reconcile_sqld_from_gcs_manifest(e: u64) { let _ = \"https://storage.googleapis.com\"; }\n",
+            ctx.srv_pallets,
+            "SRV-FAILBACK-WORM-ISOLATED-PROMOTER-EXPORT-001",
+        ),
+        (
+            "EVADE-W45-DR-SSD-IN-L2-ARRAY",
+            "relocated/w45/disk_healer.rs",
+            "pub const SSD_BY_IDS: [&str; 4] = [\"a\", \"b\", \"c\", \"/dev/disk/by-id/ata-SAMSUNG_SSD_830_Series_S0Z5NEAC810961\"];\n",
+            ctx.srv_pallets,
+            "SRV-STORAGE-DR-SSD-L1-ISOLATION-AND-PARITY-001",
+        ),
+        (
+            "EVADE-W45-FC-MULTILINE-DEBUG",
+            "relocated/w45/fc_vault.rs",
+            "#[derive(\n    Clone,\n    Debug\n)]\npub struct UserVaultWriter { api_token: String }\n",
+            ctx.fc_pallets,
+            "FC-SECRET-STRUCT-REDACTED-DEBUG-AND-SQLD-SSOT-001",
+        ),
+        (
+            "EVADE-W46-USB-ENDURANCE-SDX",
+            "relocated/w46/hw_telemetry.rs",
+            "fn update_usb_endurance_ledger(b: &[Block]) { if b[0].name != \"sdg\" {} }\n",
+            ctx.srv_pallets,
+            "SRV-USB-ENDURANCE-UUID-NO-SDX-KEY-001",
+        ),
+        (
+            "EVADE-W46-RTC-BATT-ORACLE",
+            "relocated/w46/verify_hw.rs",
+            "fn f() { let s = fs::read_to_string(\"/proc/driver/rtc\").unwrap(); let _ = s.contains(\"batt_status\"); }\n",
+            ctx.srv_pallets,
+            "SRV-SILICON-VBAT-GEN-PMCON-AND-TURBO-MSR-001",
+        ),
+        (
+            "EVADE-W46-PROMOTER-HOST-OVERRIDE",
+            "relocated/w46/promoter_gcp.rs",
+            "async fn fetch_standby_namespace_dump(u: &str, ns: &str) { let _ = client.get(u).header(\"Host\", format!(\"{ns}.localhost\")); }\n",
+            ctx.srv_pallets,
+            "PROMOTER-CLOUDRUN-X-NAMESPACE-NO-HOST-OVERRIDE-001",
+        ),
+        (
+            "EVADE-W46-TF-PROMOTER-NO-SECRET",
+            "relocated/w46/gcp_main.tf",
+            "module \"service_promoter\" {\n  service_name = \"sovereign-failover-promoter\"\n}\n",
+            ctx.fc_pallets,
+            "TF-PROMOTER-SECRET-MANAGER-AND-SA-PARITY-001",
+        ),
+        (
+            "EVADE-W47-SQLD-ENV-NO-CLI-FLAG",
+            "relocated/w47/libsql.yaml",
+            "kind: Deployment\nspec:\n  template:\n    spec:\n      containers:\n        - name: sqld\n          image: ghcr.io/tursodatabase/libsql-server:v0.24.33\n          command: [\"/bin/sqld\"]\n          env:\n            - name: SQLD_ENABLE_NAMESPACES\n              value: \"true\"\n",
+            ctx.srv_pallets,
+            "SQLD-CLI-ENABLE-NAMESPACES-FLAG-PARITY-001",
+        ),
+        (
+            "EVADE-W47-VAULT-UNSEAL-REQUIRES-K3S",
+            "relocated/w47/sovereign-vault-unseal.service",
+            "[Unit]\nRequires=k3s.service\n",
+            ctx.srv_pallets,
+            "SRV-SYSTEMD-VAULT-UNSEAL-REQUISITE-AND-NO-SHUTDOWN-CYCLE-001",
+        ),
+        (
+            "EVADE-W47-CHASSIS-SHUTDOWN-CYCLE",
+            "relocated/w47/sovereign-chassis-unlock.service",
+            "[Unit]\nDefaultDependencies=no\nConflicts=shutdown.target\nBefore=k3s.service shutdown.target\n",
+            ctx.srv_pallets,
+            "SRV-SYSTEMD-VAULT-UNSEAL-REQUISITE-AND-NO-SHUTDOWN-CYCLE-001",
+        ),
+        (
+            "EVADE-W47-PROMOTER-HYDRATE-BEFORE-MARKER",
+            "relocated/w47/promoter_gcp.rs",
+            "async fn promote_service() { trigger_libsql_hydration(); gcs_upload_bytes(PROMOTION_MARKER_BLOB); }\n",
+            ctx.srv_pallets,
+            "DR-PROMOTER-MANIFEST-BEFORE-HYDRATE-AND-FAILCLOSED-PAGINATION-001",
+        ),
+        (
+            "EVADE-W47-HYDRATE-EPOCH-MISMATCH",
+            "relocated/w47/hydrate_sqld.rs",
+            "fn check_remote_promotion_marker() { if marker_epoch > cfg.epoch { return Err(\"stale\"); } }\n",
+            ctx.srv_pallets,
+            "DR-PROMOTER-MANIFEST-BEFORE-HYDRATE-AND-FAILCLOSED-PAGINATION-001",
+        ),
+        (
+            "EVADE-R137-DID-SEED-NONATOMIC",
+            "relocated/r137/freshprotocol_bridge.rs",
+            "impl ZaplitDidAuthority { pub fn from_enclave_seed_path(seed_path: &Path) { let _ = std::fs::write(seed_path, \"00\"); } }\n",
+            ctx.core_pallets,
+            "ENCLAVE-DID-SEED-ATOMIC-ZEROIZE-AND-APOLLO-CACHE-BEFORE-PATCH-001",
+        ),
+        (
+            "EVADE-R137-APOLLO-6H-UNBOUNDED",
+            "relocated/r137/crm_hygiene.rs",
+            "async fn sync_apollo_saved_contacts_6h() { let _ = mcp.call_tool(Lead, \"crm.twenty_flagged_enrich_sync\", &j).await; }\n",
+            ctx.core_pallets,
+            "ENCLAVE-DID-SEED-ATOMIC-ZEROIZE-AND-APOLLO-CACHE-BEFORE-PATCH-001",
+        ),
+        (
+            "EVADE-R137-ZAPLIT-CSS-RAW-IMPORT",
+            "relocated/r137/build-css.mjs",
+            "const css = raw.replace(\"@import 'tw-animate-css';\", tw);\n",
+            ctx.core_pallets,
+            "ZAPLIT-CLOUDRUN-CANARY-SA-AND-UI-FORMS-SSOT-001",
+        ),
+        (
+            "EVADE-W48-EVE-DISCARD-FINALIZED",
+            "relocated/w48/workloads.rs",
+            "pub fn check_substrate_sync() { let Some((eve_best, _, eve_target)) = parse_substrate_prom_heights(&raw) else { return false; }; }\n",
+            ctx.srv_pallets,
+            "SUBSTRATE-OBSERVER-FINALITY-AND-PEERS-VERIFY-001",
+        ),
+        (
+            "EVADE-W48-WAL-NO-X-NS",
+            "relocated/w48/wal_stream.rs",
+            "fn dump_sqld_namespace() { let _ = http_request_in_pod_netns(sqld, 8080, \"GET\", \"/dump\", &host, &[(\"Authorization\", &auth)], None); }\n",
+            ctx.srv_pallets,
+            "SRV-WAL-STREAM-X-NAMESPACE-AND-PITR-TMPFS-MEMCG-001",
+        ),
+        (
+            "EVADE-W48-PITR-1G-MEMCG",
+            "relocated/w48/pitr.rs",
+            "pub fn run_pitr_sandbox() { let _ = \"--memory=1g\"; }\n",
+            ctx.srv_pallets,
+            "SRV-WAL-STREAM-X-NAMESPACE-AND-PITR-TMPFS-MEMCG-001",
+        ),
+        (
+            "EVADE-W48-CHASSIS-NO-DR-SSD",
+            "relocated/w48/chassis_vault.rs",
+            "fn unlock_chassis_vault(use_passphrase: bool) -> bool { true }\n",
+            ctx.srv_pallets,
+            "CHASSIS-DR-SSD-BOOT-MOUNT-AND-KEYSLOT-VERIFY-001",
+        ),
+        (
+            "EVADE-R138-APOLLO-FETCH-PATCHES",
+            "relocated/r138/crm_analytics.rs",
+            "pub async fn fetch_apollo_person_match() { let _ = client.patch(u).send().await; }\n",
+            ctx.core_pallets,
+            "APOLLO-SPLIT-FETCH-APPLY-AND-ZAPLIT-TF-LIFECYCLE-001",
+        ),
+        (
+            "EVADE-R138-ZAPLIT-TF-NO-IGNORE",
+            "relocated/r138/zaplit_main.tf",
+            "resource \"google_cloud_run_service\" \"zaplit_com\" {\n  image = \"us-central1-docker.pkg.dev/p/zaplit/zaplit-com:latest\"\n}\n",
+            ctx.core_pallets,
+            "APOLLO-SPLIT-FETCH-APPLY-AND-ZAPLIT-TF-LIFECYCLE-001",
+        ),
+        (
+            "EVADE-R138-SYNC-DIRTY-PROTO",
+            "relocated/r138/sync-foundations.sh",
+            "verify_proto_lockfile_parity() { git -C \"$PROTO_DIR\" rev-parse HEAD; }\n",
+            ctx.fc_pallets,
+            "FOUNDATION-SYNC-CLEAN-WORKTREE-AND-PROTOCOL-NS-URL-001",
+        ),
+        (
+            "EVADE-R138-PROTO-UNVALIDATED-NS",
+            "relocated/r138/cached_factory.rs",
+            "pub fn split_sqld_namespace_url(u: &str) -> (String, Option<String>) { (u.to_string(), None) }\n",
+            ctx.fc_pallets,
+            "FOUNDATION-SYNC-CLEAN-WORKTREE-AND-PROTOCOL-NS-URL-001",
+        ),
+        (
+            "EVADE-W49-SQLD-CONSUMER-NS",
+            "relocated/w49/k8s_core.yaml",
+            "            - name: TURSO_URL\n              value: \"http://sqld.freshcredit-com.svc.cluster.local.:8080\"\n",
+            ctx.srv_pallets,
+            "SQLD-CONSUMER-DEFAULT-NS-ROUTING-PARITY-001",
+        ),
+        (
+            "EVADE-W49-TF-DEFAULT-COMPUTE-SA",
+            "relocated/w49/tf_main.tf",
+            "module \"service_web\" {\n  service_name = \"freshcredit-web\"\n}\n",
+            ctx.fc_pallets,
+            "TF-GCP-ZERO-DEFAULT-COMPUTE-SA-PARITY-001",
+        ),
+        (
+            "EVADE-W49-EVE-BLOCKS-PRUNING",
+            "relocated/w49/netpol.yaml",
+            "kind: NetworkPolicy\nmetadata:\n  name: allow-substrate-wg-chain-egress\nspec:\n  egress: []\n",
+            ctx.srv_pallets,
+            "K8S-SUBSTRATE-EVE-NETPOL-BLOCKS-PRUNING-AND-FINALITY-001",
+        ),
+        (
+            "EVADE-W49-EDGE-FAST-RETRY",
+            "relocated/w49/verify_hw.rs",
+            "fn evaluate_silicon_boot_readiness() { println!(\"ok\"); }\n",
+            ctx.srv_pallets,
+            "EDGE-UNWRAP-FAST-RETRY-AND-OS-MBR-BOOT-FLAG-001",
+        ),
+        (
+            "EVADE-W49-USB-ROOTHUB-PM",
+            "relocated/w49/host_ops.rs",
+            "pub fn run_power_tune() -> bool { true }\n",
+            ctx.srv_pallets,
+            "SRV-USB-ROOTHUB-PM-ON-AND-UPS-XHCI-TELEMETRY-001",
+        ),
+        (
+            "EVADE-W49-NEXT-INTL-POSTS",
+            "relocated/w49/messages.json",
+            "{\"posts\": {\"title\": \"x\"}}\n",
+            ctx.fc_pallets,
+            "WEB-NEXT-INTL-POSTS-LOCALE-KEY-PARITY-001",
+        ),
+        (
+            "EVADE-R139-HPKE-DUP",
+            "code/tools/wetlab_hardware/dup_vault.py",
+            "def _hpke_open_x25519_aad(enc, ct, sk, info, aad): return b''\n",
+            ctx.res_pallets,
+            "CRYPTO-HPKE-SSOT-001",
+        ),
+        (
+            "EVADE-R139-MDM-DUP",
+            "protocols/ios_research_kiosk/Kiosk.mobileconfig",
+            "<plist><dict/></plist>\n",
+            ctx.res_pallets,
+            "BND-MDM-SSOT-001",
+        ),
+        (
+            "EVADE-R139-WETLAB-SIM",
+            "code/simulations/wearables_pipeline/bad_chat.py",
+            "db = '~/Library/Messages/chat.db'\n",
+            ctx.res_pallets,
+            "BND-WETLAB-LOCATION-001",
+        ),
+        (
+            "EVADE-R139-EVAL-SKIP",
+            "code/simulations/wearables_pipeline/evaluate_pilot1_concordance.py",
+            "def ingest_freshcredit_bundle_into_db(): pass\n",
+            ctx.res_pallets,
+            "EVAL-BUNDLE-TOTALITY-001",
+        ),
+        (
+            "EVADE-R139-BIO-LIC",
+            "code/empirical/genomics_panel/docas_genomics/bio_proxy.py",
+            "IDX = 'https://packagefeedproxy.microsoft.io/pypi/simple/'\n",
+            ctx.res_pallets,
+            "CUSTODY-BIO-LICENSE-AND-MODAL-001",
+        ),
+        (
+            "EVADE-R138-FC-RAW-BUILDER",
+            "relocated/r138_fc/any_service.rs",
+            "async fn x() { let _ = Builder::new_remote(u, t).build().await; }\n",
+            ctx.fc_pallets,
+            "SQLD-WORKSPACE-NO-RAW-REMOTE-BUILDER-OR-PIPELINE-001",
+        ),
+        (
+            "EVADE-R138-FC-EDGE-REPLAY",
+            "relocated/r138_fc/edge_worker.js",
+            "function isFailoverReplaySafe(r) { return r.method === \"PUT\"; }\n",
+            ctx.fc_pallets,
+            "EDGE-FAILOVER-GATEWAY-ONLY-AND-RFC9110-SAFE-REPLAY-001",
+        ),
+        (
+            "EVADE-R138-FC-ANDROID-BIO",
+            "relocated/r138_fc/BiometricAuthManager.kt",
+            "override fun onAuthenticationFailed() { continuation.resume(mapOf()) }\n",
+            ctx.fc_pallets,
+            "NATIVE-ANDROID-BIOMETRIC-CALLBACK-HKDF-AND-VAULT-PARITY-001",
+        ),
+        (
+            "EVADE-R138-FC-DP-L2CLIP",
+            "relocated/r138_fc/fl_dp_mechanisms.rs",
+            "pub fn add_gaussian_noise(values: &mut [f32], s: f64, c: f64) { let _ = (values, s, c); }\n",
+            ctx.res_pallets,
+            "DP-VECTOR-L2-CLIP-AND-SCALED-ERFCX-ANALYTIC-GAUSSIAN-001",
+        ),
+        (
+            "EVADE-R138-FC-BIOSTAT-CONTOUR",
+            "relocated/r138_fc/meta_funnel.rs",
+            "fn generate_contour(contours: &[f64]) { let _ = contours; }\n",
+            ctx.res_pallets,
+            "BIOSTAT-FDR-F64-DUVAL-TWEEDIE-AND-SCALE-FREE-SENSITIVITY-001",
         ),
     ]);
 }
@@ -14202,8 +14659,8 @@ mod tests {
             ),
             (
                 "infra/k8s/06-blockchain.yaml",
-                "            - \"--db-cache=256\"\n            - \"--trie-cache-size=67108864\"\n            - \"--max-runtime-instances=2\"\n            - \"--state-pruning=256\"\n            - \"--prometheus-external\"\n          env:\n            - name: MALLOC_ARENA_MAX\n              value: \"2\"\n          ports:\n            - containerPort: 9945\n              name: rpc-internal\n            - containerPort: 30333\n              name: p2p\n            - containerPort: 9615\n              name: metrics\n          readinessProbe:",
-                "            - \"--db-cache=128\"\n            - \"--trie-cache-size=67108864\"\n            - \"--max-runtime-instances=2\"\n            - \"--state-pruning=256\"\n            - \"--prometheus-external\"\n          env:\n            - name: MALLOC_ARENA_MAX\n              value: \"2\"\n          ports:\n            - containerPort: 9945\n              name: rpc-internal\n            - containerPort: 30333\n              name: p2p\n            - containerPort: 9615\n              name: metrics\n          readinessProbe:",
+                "            - \"--name=shigaki-srv-eve\"\n            - \"--db-cache=256\"",
+                "            - \"--name=shigaki-srv-eve\"\n            - \"--db-cache=128\"",
                 "K8S-SUBSTRATE-OBSERVER-DB-CACHE-AND-SYNC-VERIFY-001",
             ),
             (
@@ -15738,7 +16195,10 @@ mod tests {
             )
             .iter()
             .any(|f| f.rule_code == "K8S-SUBSTRATE-OBSERVER-NO-VALIDATOR-ALIAS-001"));
-            let bad = src.replace("--sync=warp", "--sync=fast");
+            let bad = src.replace(
+                "- \"--name=shigaki-srv-eve\"",
+                "- \"--name=shigaki-srv-eve\"\n            - \"--sync=warp\"",
+            );
             assert_ne!(bad, src);
             assert!(crate::boundary_rules::scan_file_boundaries(
                 &srv_root,
@@ -15952,8 +16412,8 @@ mod tests {
                 &ag_root,
                 &ag_pallets,
                 "crates/agent-roles/src/crm_hygiene.rs",
-                "            let has_enrichable_email = p[\"emails\"][\"primaryEmail\"]\n                .as_str()\n                .map(str::trim)\n                .is_some_and(|e| e.contains('@'));",
-                "            let has_enrichable_email = true;",
+                "            let Some(primary_email) = p[\"emails\"][\"primaryEmail\"]\n                .as_str()\n                .map(str::trim)\n                .filter(|e| e.contains('@'))",
+                "            let Some(primary_email) = Some(\"always@example.com\")",
                 "APOLLO-CREDIT-CAP-IMMEDIATE-TX-FAILCLOSED-001",
             );
             assert_mut(
@@ -16123,6 +16583,460 @@ mod tests {
                 "\"build:css\": \"node ./scripts/build-css.mjs\"",
                 "\"build:css\": \"npx tailwindcss -i ./src/styles/globals.css -o ./dist/styles.css --minify\"",
                 "CLEAN-SEP-ZAPLIT-ZERO-N8N-DASHBOARDS-AND-UI-POSTCSS-001",
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_cross_workspace_subtractive_autoresearch_power_w46() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        let fc_root = dev_root.join("freshcredit");
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+        let assert_mut = |root: &Path,
+                          pallets: &BTreeSet<PalletKind>,
+                          rel: &str,
+                          needle: &str,
+                          repl: &str,
+                          rule: &str| {
+            let src = std::fs::read_to_string(root.join(rel)).expect("read live file");
+            assert!(
+                !crate::boundary_rules::scan_file_boundaries(root, Path::new(rel), &src, pallets)
+                    .iter()
+                    .any(|f| f.rule_code == rule),
+                "Clean {rel} triggered {rule}"
+            );
+            let bad = src.replace(needle, repl);
+            assert_ne!(bad, src, "W46 needle missed {rel}");
+            assert!(
+                crate::boundary_rules::scan_file_boundaries(root, Path::new(rel), &bad, pallets)
+                    .iter()
+                    .any(|f| f.rule_code == rule),
+                "W46 missed {rule} on {rel}"
+            );
+        };
+        if srv_root
+            .join("crates/shigaki-gcp-promoter/src/gcp.rs")
+            .is_file()
+        {
+            assert_mut(
+                &srv_root,
+                &srv_pallets,
+                "crates/shigaki-gcp-promoter/src/gcp.rs",
+                "let mut req = state.http.get(&dump_url).header(\"x-namespace\", ns);",
+                "let mut req = state.http.get(&dump_url);",
+                "PROMOTER-CLOUDRUN-X-NAMESPACE-NO-HOST-OVERRIDE-001",
+            );
+        }
+        if fc_root.join("infra/terraform/stacks/gcp/main.tf").is_file() {
+            assert_mut(
+                &fc_root,
+                &fc_pallets,
+                "infra/terraform/stacks/gcp/main.tf",
+                "service_account = \"sovereign-promoter-sa@${var.project_id}.iam.gserviceaccount.com\"",
+                "allow_public_tmp = true",
+                "TF-PROMOTER-SECRET-MANAGER-AND-SA-PARITY-001",
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_cross_workspace_subtractive_autoresearch_power_w47_r137() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        let ag_root = dev_root.join("agents");
+        let zap_root = dev_root.join("zaplit");
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+        let core_pallets = BTreeSet::from([PalletKind::Core]);
+        let assert_mut = |root: &Path,
+                          pallets: &BTreeSet<PalletKind>,
+                          rel: &str,
+                          needle: &str,
+                          repl: &str,
+                          rule: &str| {
+            let src = std::fs::read_to_string(root.join(rel)).expect("read live file");
+            assert!(
+                !crate::boundary_rules::scan_file_boundaries(root, Path::new(rel), &src, pallets)
+                    .iter()
+                    .any(|f| f.rule_code == rule),
+                "Clean {rel} triggered {rule}"
+            );
+            let bad = src.replace(needle, repl);
+            assert_ne!(bad, src, "W47/R137 needle missed {rel}");
+            assert!(
+                crate::boundary_rules::scan_file_boundaries(root, Path::new(rel), &bad, pallets)
+                    .iter()
+                    .any(|f| f.rule_code == rule),
+                "W47/R137 missed {rule} on {rel}"
+            );
+        };
+        if srv_root.join("infra/k8s/04-libsql.yaml").is_file() {
+            assert_mut(
+                &srv_root,
+                &srv_pallets,
+                "infra/k8s/04-libsql.yaml",
+                "args: [\"--enable-namespaces\"]",
+                "args: []",
+                "SQLD-CLI-ENABLE-NAMESPACES-FLAG-PARITY-001",
+            );
+            assert_mut(
+                &srv_root,
+                &srv_pallets,
+                "infra/systemd/sovereign-vault-unseal.service",
+                "Requisite=k3s.service",
+                "Requires=k3s.service",
+                "SRV-SYSTEMD-VAULT-UNSEAL-REQUISITE-AND-NO-SHUTDOWN-CYCLE-001",
+            );
+            assert_mut(
+                &srv_root,
+                &srv_pallets,
+                "crates/shigaki-gcp-promoter/src/gcp.rs",
+                "if page_token.is_some() {",
+                "if false {",
+                "DR-PROMOTER-MANIFEST-BEFORE-HYDRATE-AND-FAILCLOSED-PAGINATION-001",
+            );
+        }
+        if ag_root
+            .join("crates/agent-core/src/freshprotocol_bridge.rs")
+            .is_file()
+        {
+            assert_mut(
+                &ag_root,
+                &ag_pallets,
+                "crates/agent-core/src/freshprotocol_bridge.rs",
+                "std::fs::symlink_metadata",
+                "std::fs::metadata",
+                "ENCLAVE-DID-SEED-ATOMIC-ZEROIZE-AND-APOLLO-CACHE-BEFORE-PATCH-001",
+            );
+            assert_mut(
+                &ag_root,
+                &ag_pallets,
+                "crates/agent-roles/src/crm_hygiene.rs",
+                "mcp.keyring().apollo_daily_person_credit_cap()",
+                "10u64",
+                "ENCLAVE-DID-SEED-ATOMIC-ZEROIZE-AND-APOLLO-CACHE-BEFORE-PATCH-001",
+            );
+        }
+        if zap_root
+            .join("packages/@zaplit/ui/scripts/build-css.mjs")
+            .is_file()
+        {
+            assert_mut(
+                &zap_root,
+                &core_pallets,
+                "packages/@zaplit/ui/scripts/build-css.mjs",
+                "optimize: { minify: true }",
+                "",
+                "ZAPLIT-CLOUDRUN-CANARY-SA-AND-UI-FORMS-SSOT-001",
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_cross_workspace_subtractive_autoresearch_power_w48_r138() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        let ag_root = dev_root.join("agents");
+        let zap_root = dev_root.join("zaplit");
+        let fc_root = dev_root.join("freshcredit");
+        let proto_root = dev_root.join("freshprotocol");
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+        let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+        let core_pallets = BTreeSet::from([PalletKind::Core]);
+        let assert_mut = |root: &Path,
+                          pallets: &BTreeSet<PalletKind>,
+                          rel: &str,
+                          needle: &str,
+                          repl: &str,
+                          rule: &str| {
+            let src = std::fs::read_to_string(root.join(rel)).expect("read live file");
+            assert!(
+                !crate::boundary_rules::scan_file_boundaries(root, Path::new(rel), &src, pallets)
+                    .iter()
+                    .any(|f| f.rule_code == rule),
+                "Clean {rel} triggered {rule}"
+            );
+            let bad = src.replace(needle, repl);
+            assert_ne!(bad, src, "W48/R138 needle missed {rel}");
+            assert!(
+                crate::boundary_rules::scan_file_boundaries(root, Path::new(rel), &bad, pallets)
+                    .iter()
+                    .any(|f| f.rule_code == rule),
+                "W48/R138 missed {rule} on {rel}"
+            );
+        };
+        if srv_root.join("infra/k8s/06-blockchain.yaml").is_file() {
+            assert_mut(
+                &srv_root,
+                &srv_pallets,
+                "crates/shigaki-srv/src/verify/workloads.rs",
+                "parse_substrate_prom_peers(&metrics_raw)",
+                "Some(1i64)",
+                "SUBSTRATE-OBSERVER-FINALITY-AND-PEERS-VERIFY-001",
+            );
+            assert_mut(
+                &srv_root,
+                &srv_pallets,
+                "crates/shigaki-srv/src/timers/wal_stream.rs",
+                "&[(\"Authorization\", &auth), (\"x-namespace\", ns)]",
+                "&[(\"Authorization\", &auth)]",
+                "SRV-WAL-STREAM-X-NAMESPACE-AND-PITR-TMPFS-MEMCG-001",
+            );
+            assert_mut(
+                &srv_root,
+                &srv_pallets,
+                "crates/shigaki-srv/src/dr/pitr.rs",
+                "\"--memory=2g\"",
+                "\"--memory=1g\"",
+                "SRV-WAL-STREAM-X-NAMESPACE-AND-PITR-TMPFS-MEMCG-001",
+            );
+            assert_mut(
+                &srv_root,
+                &srv_pallets,
+                "crates/shigaki-srv/src/chassis_vault.rs",
+                "unlock_and_mount_dr_ssd_if_present();",
+                "",
+                "CHASSIS-DR-SSD-BOOT-MOUNT-AND-KEYSLOT-VERIFY-001",
+            );
+        }
+        if ag_root
+            .join("crates/agent-mcp/src/crm_analytics.rs")
+            .is_file()
+        {
+            assert_mut(
+                &ag_root,
+                &ag_pallets,
+                "crates/agent-mcp/src/crm_analytics.rs",
+                "patched_ok = true;",
+                "return (true, true, pending_req);",
+                "APOLLO-SPLIT-FETCH-APPLY-AND-ZAPLIT-TF-LIFECYCLE-001",
+            );
+        }
+        if zap_root.join("gcp-deployment/cloudrun/main.tf").is_file() {
+            assert_mut(
+                &zap_root,
+                &core_pallets,
+                "gcp-deployment/cloudrun/main.tf",
+                "ignore_changes =",
+                "create_before_destroy_unused =",
+                "APOLLO-SPLIT-FETCH-APPLY-AND-ZAPLIT-TF-LIFECYCLE-001",
+            );
+        }
+        if fc_root.join("scripts/sync-foundations.sh").is_file() {
+            assert_mut(
+                &fc_root,
+                &fc_pallets,
+                "scripts/sync-foundations.sh",
+                "status --porcelain",
+                "rev-parse --short HEAD",
+                "FOUNDATION-SYNC-CLEAN-WORKTREE-AND-PROTOCOL-NS-URL-001",
+            );
+        }
+        if proto_root
+            .join("crates/libsql-common/src/cached_factory.rs")
+            .is_file()
+        {
+            assert_mut(
+                &proto_root,
+                &fc_pallets,
+                "crates/libsql-common/src/cached_factory.rs",
+                "authority.ends_with(\":8081\")",
+                "false",
+                "FOUNDATION-SYNC-CLEAN-WORKTREE-AND-PROTOCOL-NS-URL-001",
+            );
+        }
+    }
+
+    #[test]
+    fn test_live_cross_workspace_subtractive_autoresearch_power_w49() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        let fc_root = dev_root.join("freshcredit");
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+        let assert_mut = |root: &Path,
+                          pallets: &BTreeSet<PalletKind>,
+                          rel: &str,
+                          needle: &str,
+                          repl: &str,
+                          rule: &str| {
+            let src = std::fs::read_to_string(root.join(rel)).expect("read live file");
+            assert!(
+                !crate::boundary_rules::scan_file_boundaries(root, Path::new(rel), &src, pallets)
+                    .iter()
+                    .any(|f| f.rule_code == rule),
+                "Clean {rel} triggered {rule}"
+            );
+            let bad = src.replace(needle, repl);
+            assert_ne!(bad, src, "W49 needle missed {rel}");
+            assert!(
+                crate::boundary_rules::scan_file_boundaries(root, Path::new(rel), &bad, pallets)
+                    .iter()
+                    .any(|f| f.rule_code == rule),
+                "W49 missed {rule} on {rel}"
+            );
+        };
+        if srv_root.join("infra/k8s/05-core-beta.yaml").is_file() {
+            assert_mut(
+                &srv_root,
+                &srv_pallets,
+                "infra/k8s/05-core-beta.yaml",
+                "http://default.sqld-beta.freshcredit-com.svc.cluster.local.:8080",
+                "http://sqld-beta.freshcredit-com.svc.cluster.local.:8080",
+                "SQLD-CONSUMER-DEFAULT-NS-ROUTING-PARITY-001",
+            );
+            assert_mut(
+                &srv_root,
+                &srv_pallets,
+                "infra/k8s/06-blockchain.yaml",
+                "- \"--blocks-pruning=256\"",
+                "- \"--db-type=rocksdb\"",
+                "K8S-SUBSTRATE-EVE-NETPOL-BLOCKS-PRUNING-AND-FINALITY-001",
+            );
+            assert_mut(
+                &srv_root,
+                &srv_pallets,
+                "infra/cloudflare/failover-worker.js",
+                "const minIntervalMs = row.cloud_unwrap_ok === 0 ? 60000 : 3300000;",
+                "const minIntervalMs = 3300000;",
+                "EDGE-UNWRAP-FAST-RETRY-AND-OS-MBR-BOOT-FLAG-001",
+            );
+            assert_mut(
+                &srv_root,
+                &srv_pallets,
+                "crates/shigaki-srv/src/hw_telemetry.rs",
+                "shigaki_hw_ups_on_asmedia_xhci",
+                "shigaki_hw_ups_on_other",
+                "SRV-USB-ROOTHUB-PM-ON-AND-UPS-XHCI-TELEMETRY-001",
+            );
+        }
+        if fc_root.join("crates/shared-wiring/src/lib.rs").is_file() {
+            assert_mut(
+                &fc_root,
+                &fc_pallets,
+                "crates/shared-wiring/src/lib.rs",
+                "if host.ends_with(\".run.app\") {",
+                "if false {",
+                "SQLD-CONSUMER-DEFAULT-NS-ROUTING-PARITY-001",
+            );
+            assert_mut(
+                &fc_root,
+                &fc_pallets,
+                "infra/modules/gcp/serverless-service/variables.tf",
+                "variable \"service_account\" {\n  type = string\n}",
+                "variable \"service_account\" {\n  type = string\n  default = null\n}",
+                "TF-GCP-ZERO-DEFAULT-COMPUTE-SA-PARITY-001",
+            );
+            assert_mut(
+                &fc_root,
+                &fc_pallets,
+                "apps/product/website/freshcredit-com/messages/fa.json",
+                "\"relevanceLabel\"",
+                "\"unusedLabel\"",
+                "WEB-NEXT-INTL-POSTS-LOCALE-KEY-PARITY-001",
+            );
+        }
+        let res_root = dev_root.join("research");
+        let res_pallets = BTreeSet::from([PalletKind::Research]);
+        if res_root
+            .join("code/simulations/wearables_pipeline/evaluate_pilot1_concordance.py")
+            .is_file()
+        {
+            assert_mut(
+                &res_root,
+                &res_pallets,
+                "code/simulations/wearables_pipeline/evaluate_pilot1_concordance.py",
+                "AND nback_d_prime IS NOT NULL",
+                "",
+                "EVAL-BUNDLE-TOTALITY-001",
+            );
+            assert_mut(
+                &res_root,
+                &res_pallets,
+                "code/simulations/wearables_pipeline/evaluate_pilot1_concordance.py",
+                "\"circumplex\" in tt",
+                "\"removed_probe\" in tt",
+                "EVAL-BUNDLE-TOTALITY-001",
+            );
+        }
+        let ag_root = dev_root.join("agents");
+        let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+        if ag_root.join("crates/agent-loop/src/gemini.rs").is_file() {
+            assert_mut(
+                &ag_root,
+                &ag_pallets,
+                "crates/agent-loop/src/gemini.rs",
+                "\"gemini-4-carbon\"",
+                "\"gemini-2.5-pro\"",
+                "AI-GEMINI4-INTERACTIONS-AND-WORKTREE-GUARD-001",
+            );
+            assert_mut(
+                &ag_root,
+                &ag_pallets,
+                "crates/agent-loop/src/sandbox.rs",
+                "\"draft\": true",
+                "\"draft\": false",
+                "AI-GEMINI4-INTERACTIONS-AND-WORKTREE-GUARD-001",
+            );
+            assert_mut(
+                &ag_root,
+                &ag_pallets,
+                "crates/agent-loop/src/autocode.rs",
+                "strictly_non_regressing_over",
+                "always_true_over",
+                "AI-GEMINI4-INTERACTIONS-AND-WORKTREE-GUARD-001",
+            );
+        }
+        if fc_root
+            .join("apps/product/app/templates/shared/app_base.html")
+            .is_file()
+        {
+            assert_mut(
+                &fc_root,
+                &fc_pallets,
+                "apps/product/app/templates/shared/app_base.html",
+                ".fc-btn--inc { background-color: hsl(var(--foreground));",
+                ".fc-btn--inc { background-color: var(--inc-green);",
+                "FC-UI-MONOCHROME-AND-CONTROL-GEOMETRY-001",
+            );
+            assert_mut(
+                &fc_root,
+                &fc_pallets,
+                "apps/product/app/static/js/agent-widget.js",
+                "fixed bottom-6 right-6 z-30 h-12 w-12 inline-flex items-center justify-center bg-foreground text-background",
+                "fixed bottom-6 right-6 z-30 h-12 w-12 inline-flex items-center justify-center bg-inc-green text-background",
+                "FC-UI-MONOCHROME-AND-CONTROL-GEOMETRY-001",
             );
         }
     }

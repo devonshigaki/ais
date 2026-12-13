@@ -169,6 +169,18 @@ fn check_db_ttl_stat_and_ais_r41(
     prod: &str,
     findings: &mut Vec<Finding>,
 ) {
+    check_db_fk_r41(file, norm_rel, raw_content, prod, findings);
+    check_ttl_r41(file, norm_rel, prod, findings);
+    check_stat_and_ais_r41(file, norm_rel, prod, findings);
+}
+
+fn check_db_fk_r41(
+    file: &Path,
+    norm_rel: &str,
+    raw_content: &str,
+    prod: &str,
+    findings: &mut Vec<Finding>,
+) {
     if norm_rel.ends_with("shared-wiring/src/lib.rs") || norm_rel.contains("holdout_r41_fk") {
         for fn_body in extract_all_rust_fn_spans(prod, None, "connect_hardened") {
             if fn_body.contains("try_enable_foreign_keys")
@@ -204,51 +216,59 @@ fn check_db_ttl_stat_and_ais_r41(
             }
         }
     }
-    if norm_rel.ends_with("ttl_cleanup/src/operations.rs") || norm_rel.contains("holdout_r41_ttl") {
-        if prod.contains("DELETE FROM x402_consumed_proofs") {
+}
+
+fn check_ttl_r41(file: &Path, norm_rel: &str, prod: &str, findings: &mut Vec<Finding>) {
+    if !(norm_rel.ends_with("ttl_cleanup/src/operations.rs")
+        || norm_rel.contains("holdout_r41_ttl"))
+    {
+        return;
+    }
+    if prod.contains("DELETE FROM x402_consumed_proofs") {
+        findings.push(make_finding(
+            "TTL-LIVE-SCHEMA-AND-NULLIFIER-IMMUTABILITY-001",
+            Severity::Critical,
+            "Permanent blockchain payment nullifier table x402_consumed_proofs must never be pruned by TTL cleanup",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    for fn_body in extract_all_rust_fn_spans(prod, None, "cleanup_sessions") {
+        if !(fn_body.contains("data_plane_consumed_jtis")
+            || (fn_body.contains("cleanup_auth_and_replay_tables")
+                && prod.contains("data_plane_consumed_jtis")))
+        {
             findings.push(make_finding(
                 "TTL-LIVE-SCHEMA-AND-NULLIFIER-IMMUTABILITY-001",
-                Severity::Critical,
-                "Permanent blockchain payment nullifier table x402_consumed_proofs must never be pruned by TTL cleanup",
+                Severity::High,
+                "ttl_cleanup::cleanup_sessions must prune expired data_plane_consumed_jtis replay entries",
                 file.to_path_buf(),
                 1,
             ));
+            break;
         }
-        for fn_body in extract_all_rust_fn_spans(prod, None, "cleanup_sessions") {
-            if !(fn_body.contains("data_plane_consumed_jtis")
-                || (fn_body.contains("cleanup_auth_and_replay_tables")
-                    && prod.contains("data_plane_consumed_jtis")))
-            {
+    }
+    for (fn_name, zombie) in [
+        ("cleanup_rate_limits", "\"rate_limits\""),
+        ("cleanup_staged_payloads", "\"staged_payloads\""),
+        ("cleanup_idempotency_keys", "\"idempotency_keys\""),
+    ] {
+        for fn_body in extract_all_rust_fn_spans(prod, None, fn_name) {
+            if fn_body.contains(zombie) {
                 findings.push(make_finding(
                     "TTL-LIVE-SCHEMA-AND-NULLIFIER-IMMUTABILITY-001",
                     Severity::High,
-                    "ttl_cleanup::cleanup_sessions must prune expired data_plane_consumed_jtis replay entries",
+                    "ttl_cleanup must not target retired nonexistent tables",
                     file.to_path_buf(),
                     1,
                 ));
                 break;
             }
         }
-        for (fn_name, zombie) in [
-            ("cleanup_rate_limits", "\"rate_limits\""),
-            ("cleanup_staged_payloads", "\"staged_payloads\""),
-            ("cleanup_idempotency_keys", "\"idempotency_keys\""),
-        ] {
-            for fn_body in extract_all_rust_fn_spans(prod, None, fn_name) {
-                if fn_body.contains(zombie) {
-                    findings.push(make_finding(
-                        "TTL-LIVE-SCHEMA-AND-NULLIFIER-IMMUTABILITY-001",
-                        Severity::High,
-                        "ttl_cleanup must not target retired nonexistent tables",
-                        file.to_path_buf(),
-                        1,
-                    ));
-                    break;
-                }
-            }
-        }
     }
+}
 
+fn check_stat_and_ais_r41(file: &Path, norm_rel: &str, prod: &str, findings: &mut Vec<Finding>) {
     if norm_rel.ends_with("ab_testing.rs") || norm_rel.contains("holdout_r41_ab") {
         for fn_name in [
             "find_sequential_winner_with_allocations",

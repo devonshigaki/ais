@@ -3438,3 +3438,429 @@ pub(super) fn check_dtc_205_v135_promoter_lex_selfhost_sqld_norm_and_zaplit_n8n(
         "One or more AIS v13.5 watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_206_v135_fc_js_xss_sqld_bijection_and_biostat() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let res_pallets = BTreeSet::from([PalletKind::Research, PalletKind::FreshCredit]);
+    let probes = [
+        probe_catches(
+            "relocated/r135_fc/safe-html.js",
+            "function escapeHtml(t) { const div = document.createElement('div'); div.textContent = t; return div.innerHTML; }\n",
+            &fc_pallets,
+            "JS-ESCAPE-HTML-QUOTE-SAFE-AND-CHAT-MARKDOWN-XSS-001",
+        ),
+        probe_catches(
+            "relocated/r135_fc/ai-chat.js",
+            "function renderMarkdown(t) { return t.replace(/x/g, '<a href=\"$2\" class=\"p\">$1</a>'); }\n",
+            &fc_pallets,
+            "JS-ESCAPE-HTML-QUOTE-SAFE-AND-CHAT-MARKDOWN-XSS-001",
+        ),
+        probe_catches(
+            "relocated/r135_fc/data_plane.rs",
+            "fn resolve_vault_entry_path(canon_uid: &str) -> String { format!(\"{}/v1/namespaces/{}\", url, safe_uid) }\n",
+            &fc_pallets,
+            "DATA-PLANE-SQLD-NAMESPACE-JWT-BIJECTION-001",
+        ),
+        probe_catches(
+            "relocated/r135_fc/vault_guard.rs",
+            "impl EphemeralVaultGuard { async fn open_remote_connection(&self, url: &str) { let _ = self.try_mint_remote_sqld_token_with(\"ro\", |_| None); } }\n",
+            &fc_pallets,
+            "DATA-PLANE-SQLD-NAMESPACE-JWT-BIJECTION-001",
+        ),
+        probe_catches(
+            "relocated/r135_fc/bias.rs",
+            "fn tie_group_variance_terms(values: &[f64]) { while j < s.len() && (s[j] - s[i]).abs() < 1e-12 { j += 1; } }\n",
+            &res_pallets,
+            "BIOSTAT-EXACT-HEDGES-G-KENDALL-TRANSITIVE-AND-MICRO-SWEEP-001",
+        ),
+        probe_catches(
+            "relocated/r135_fc/effect_size.rs",
+            "pub struct HedgesG; impl EffectSize for HedgesG { fn calculate(&self, d: &EffectSizeData) -> f64 { (1.0 - 3.0 / (4.0 * df - 1.0)).max(0.0) } }\n",
+            &res_pallets,
+            "BIOSTAT-EXACT-HEDGES-G-KENDALL-TRANSITIVE-AND-MICRO-SWEEP-001",
+        ),
+        probe_catches(
+            "relocated/r135_fc/monte_carlo.rs",
+            "fn sample_parameters(bounds: &[(String, f32, f32)]) { if (max - min).abs() < 1e-6 { continue; } }\n",
+            &res_pallets,
+            "BIOSTAT-EXACT-HEDGES-G-KENDALL-TRANSITIVE-AND-MICRO-SWEEP-001",
+        ),
+        [
+            "JS-ESCAPE-HTML-QUOTE-SAFE-AND-CHAT-MARKDOWN-XSS-001",
+            "DATA-PLANE-SQLD-NAMESPACE-JWT-BIJECTION-001",
+            "BIOSTAT-EXACT-HEDGES-G-KENDALL-TRANSITIVE-AND-MICRO-SWEEP-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-206",
+        "AIS v13.5-FC Quote-Safe escapeHtml & Chat Markdown XSS, Data-Plane sqld Namespace-JWT Bijection & Biostat Exact Hedges/Kendall/Sweep Watchman",
+        "Asserts FreshCredit Round-135 quote-safe escapeHtml + ai-chat.js/image-fallbacks.js XSS guards, data_plane.rs + vault_guard.rs canonical sqld namespace-JWT bijection, and exact meta/bias + HedgesG + micro-scale Monte Carlo sweep invariants",
+        probes.into_iter().all(std::convert::identity),
+        "AIS v13.5-FC JS-XSS / data-plane sqld-JWT bijection / biostat watchmen verified",
+        "One or more AIS v13.5-FC watchmen failed",
+    )
+}
+
+pub(crate) fn check_dtc_207_v136_sqld_hrana_macos_uri_biostat_and_lang_graph(
+) -> DiagnosticTroubleCode {
+    let core_pallets = BTreeSet::from([PalletKind::Core]);
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let res_pallets = BTreeSet::from([PalletKind::Research, PalletKind::FreshCredit]);
+
+    let swift_decls = crate::ast::extract_named_declarations(
+        "import WebKit\nstruct AppView {\n  func handleMsg() {}\n}\n",
+        crate::ast::SupportedLanguage::Swift,
+    );
+    let swift_ok = swift_decls
+        .iter()
+        .any(|d| d.name.as_deref() == Some("handleMsg"));
+
+    let tmp = std::env::temp_dir().join(format!("ais_dtc207_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    let _ = std::fs::create_dir_all(tmp.join("crates/d/src"));
+    let _ = std::fs::create_dir_all(tmp.join("code"));
+    let _ = std::fs::write(
+        tmp.join("Cargo.toml"),
+        "[workspace]\nmembers = [\"crates/d\"]\n",
+    );
+    let _ = std::fs::write(
+        tmp.join("crates/d/Cargo.toml"),
+        "[package]\nname = \"d\"\nversion = \"0.1.0\"\n",
+    );
+    let _ = std::fs::write(tmp.join("crates/d/src/main.rs"), "fn main() {}\n");
+    let _ = std::fs::write(tmp.join("code/test_main.py"), "import main\n");
+    let g = crate::workspace_graph::build_workspace_topology_graph(&tmp, false, 16);
+    let _ = std::fs::remove_dir_all(&tmp);
+    let no_cross_lang_edge = !g.edges.iter().any(|e| {
+        e.kind == crate::workspace_graph::TopologyEdgeKind::Imports
+            && e.source == "file:code/test_main.py"
+            && e.target == "file:crates/d/src/main.rs"
+    });
+
+    let probes = [
+        swift_ok,
+        no_cross_lang_edge,
+        probe_catches(
+            "relocated/r136/vault_guard.rs",
+            "impl EphemeralVaultGuard { async fn open_remote_connection(&self, url: &str) { let _ = libsql::Builder::new_remote(url.into(), String::new()); } }\n",
+            &fc_pallets,
+            "SQLD-HRANA-NAMESPACE-HEADER-AND-GDPR-DUAL-NS-001",
+        ),
+        probe_catches(
+            "relocated/r136/ContentView.swift",
+            "class Coordinator: WKScriptMessageHandler { func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) { let _ = Self.isAllowedOrigin(url); } }\n",
+            &fc_pallets,
+            "NATIVE-WEBVIEW-TRI-PLATFORM-ORIGIN-AND-BACKUP-AAD-001",
+        ),
+        probe_catches(
+            "relocated/r136/vote.js",
+            "const h = `<img src=\"${escapeHtml(card.avatar_url)}\" />`;\n",
+            &core_pallets,
+            "JS-URI-ATTR-SCHEME-BEFORE-ESCAPE-HTML-001",
+        ),
+        probe_catches(
+            "relocated/r136/bridge_metrics.rs",
+            "pub fn granger_causality_test(x: &[f64], y: &[f64], max_lag: usize) { if f_statistic > 3.0 { } }\n",
+            &res_pallets,
+            "BIOSTAT-SCALE-INVARIANCE-TOTAL-CMP-AND-OLS-GRANGER-001",
+        ),
+        probe_catches(
+            "relocated/r136/plaid_mod.rs",
+            "pub mod handlers;\n",
+            &fc_pallets,
+            "CLEAN-SEP-LANG-GRAPH-AND-MODULAR-MIGRATION-LOCK-001",
+        ),
+        [
+            "SQLD-HRANA-NAMESPACE-HEADER-AND-GDPR-DUAL-NS-001",
+            "NATIVE-WEBVIEW-TRI-PLATFORM-ORIGIN-AND-BACKUP-AAD-001",
+            "JS-URI-ATTR-SCHEME-BEFORE-ESCAPE-HTML-001",
+            "BIOSTAT-SCALE-INVARIANCE-TOTAL-CMP-AND-OLS-GRANGER-001",
+            "CLEAN-SEP-LANG-GRAPH-AND-MODULAR-MIGRATION-LOCK-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-207",
+        "AIS v13.6 sqld Hrana .namespace(), macOS Bridge/AAD, URI Src XSS, Scale-Invariant Biostatistics & Lang-Partitioned Graph Watchman",
+        "Asserts Round-136 sqld Hrana x-namespace routing, macOS/iOS bridge + PilotVault AAD, OWASP Rule 5 URI-attribute validation, OLS Granger + scale-invariant sweeps/Sobol/Morris/CV, modular migration locks, Swift/Kotlin AST lens, and zero cross-language graph edges",
+        probes.into_iter().all(std::convert::identity),
+        "AIS v13.6 sqld-hrana / native-aad / uri-src / biostat-scale / lang-graph watchmen verified",
+        "One or more AIS v13.6 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_208() -> DiagnosticTroubleCode {
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let did_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-core/src/freshprotocol_bridge.rs"),
+        "impl ZaplitDidAuthority { pub fn from_enclave_seed_path(seed_path: &Path) { let _ = std::fs::write(seed_path, \"aa\"); } }\n",
+        &ag_pallets,
+    );
+    let apollo_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-roles/src/crm_hygiene.rs"),
+        "async fn sync_apollo_saved_contacts_6h() { let _ = mcp.call_tool(Lead, \"crm.twenty_flagged_enrich_sync\", &j).await; }\n",
+        &ag_pallets,
+    );
+    let zaplit_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new(".github/workflows/deploy-zaplit-org.yml"),
+        "env:\n  SOVEREIGN_AGENT_FORM_URL: x\nrun: gcloud run deploy zaplit-org\n",
+        &core_pallets,
+    );
+    let pass = did_bad.iter().any(|f| {
+        f.rule_code == "ENCLAVE-DID-SEED-ATOMIC-ZEROIZE-AND-APOLLO-CACHE-BEFORE-PATCH-001"
+    }) && apollo_bad.iter().any(|f| {
+        f.rule_code == "ENCLAVE-DID-SEED-ATOMIC-ZEROIZE-AND-APOLLO-CACHE-BEFORE-PATCH-001"
+    }) && zaplit_bad
+        .iter()
+        .any(|f| f.rule_code == "ZAPLIT-CLOUDRUN-CANARY-SA-AND-UI-FORMS-SSOT-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-208",
+        "AIS v13.7 Enclave DID Seed, Apollo Cache/Credit Gate & Zaplit Cloud Run/UI/Forms Watchman",
+        "Asserts Round-137 ENCLAVE-DID-SEED-ATOMIC-ZEROIZE-AND-APOLLO-CACHE-BEFORE-PATCH-001 & ZAPLIT-CLOUDRUN-CANARY-SA-AND-UI-FORMS-SSOT-001",
+        pass,
+        "AIS v13.7 enclave-seed / apollo-cache / zaplit-canary-ssot watchmen verified",
+        "One or more AIS v13.7 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_209() -> DiagnosticTroubleCode {
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    let fc_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+    let res_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Research,
+    ]);
+    let probes = [
+        !crate::boundary_rules::scan_file_boundaries(
+            Path::new("."),
+            Path::new("r137_fc/platform_db.rs"),
+            "async fn init() { let _ = Builder::new_remote_replica(p, u, t).build().await; }\n",
+            &fc_pallets,
+        )
+        .is_empty(),
+        !crate::boundary_rules::scan_file_boundaries(
+            Path::new("."),
+            Path::new("r137_fc/macos_ContentView.swift"),
+            "class Coordinator: WKScriptMessageHandler { func decidePolicyFor(navigationAction: WKNavigationAction) { decisionHandler(.allow) } }\n",
+            &fc_pallets,
+        )
+        .is_empty(),
+        !crate::boundary_rules::scan_file_boundaries(
+            Path::new("."),
+            Path::new("r137_fc/fl_dp_mechanisms.rs"),
+            "pub fn add_gaussian_scalar_noise(v: f64, sigma: f64) -> f64 { let eff_sigma = sigma * (1.0 + 1.0 / lattice); eff_sigma }\n",
+            &res_pallets,
+        )
+        .is_empty(),
+        !crate::boundary_rules::scan_file_boundaries(
+            Path::new("."),
+            Path::new("r137_fc/wetlab_ols.rs"),
+            "fn fit_ols_qr(y: &[f64], x_mat: &[Vec<f64>]) -> Option<Vec<f64>> { if diag.abs() < 1e-12 { return None; } None }\n",
+            &res_pallets,
+        )
+        .is_empty(),
+        !crate::boundary_rules::scan_file_boundaries(
+            Path::new("."),
+            Path::new("r137_fc/consumer_vault.rs"),
+            "fn build_connected_sources() { vec![\"plaid\"] }\n",
+            &fc_pallets,
+        )
+        .is_empty(),
+        [
+            "SQLD-REPLICA-CLOUDCLIENT-AND-BROWSER-HRANA-NS-001",
+            "NATIVE-KEYCHAIN-DP-BOUNDED-BACKUP-AND-FAILCLOSED-NAV-001",
+            "DP-DISCRETE-LATTICE-SENSITIVITY-AND-BUDGET-LOCK-001",
+            "BIOSTAT-CAUSAL-BACKDOOR-AND-WETLAB-OLS-SCALE-EQUIVARIANCE-001",
+            "CLEAN-SEP-FOUNDATION-LOCK-TAG-AND-CROSS-PALLET-DOCTOR-001",
+        ]
+        .into_iter()
+        .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
+    ];
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-209",
+        "AIS v13.7-FC RemoteReplica V1, Native DP Keychain/Nav, Discrete-Lattice DP, Column-Equilibrated OLS & Cross-Pallet Watchman",
+        "Asserts Round-137 RemoteReplica SyncProtocol::V1, browser direct Hrana x-namespace, entitlement-safe DP Keychain + bounded backup reads, CKS lattice sensitivity DP, column-equilibrated OLS/causal/power scale-equivariance, and vault modularization",
+        probes.into_iter().all(std::convert::identity),
+        "AIS v13.7-FC replica-v1 / keychain-dp / cks-dp / biostat-ols / modular watchmen verified",
+        "One or more AIS v13.7-FC watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_210() -> DiagnosticTroubleCode {
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let fc_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let apollo_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-mcp/src/crm_analytics.rs"),
+        "pub async fn fetch_apollo_person_match() { let _ = client.patch(u).send().await; }\n",
+        &ag_pallets,
+    );
+    let tf_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("gcp-deployment/cloudrun/main.tf"),
+        "resource \"google_cloud_run_service\" \"zaplit_com\" {\n  image = \"us-central1-docker.pkg.dev/p/zaplit/zaplit-com:latest\"\n}\n",
+        &core_pallets,
+    );
+    let proto_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/libsql-common/src/cached_factory.rs"),
+        "pub fn split_sqld_namespace_url(u: &str) -> (String, Option<String>) { (u.to_string(), None) }\n",
+        &fc_pallets,
+    );
+    let pass = apollo_bad
+        .iter()
+        .any(|f| f.rule_code == "APOLLO-SPLIT-FETCH-APPLY-AND-ZAPLIT-TF-LIFECYCLE-001")
+        && tf_bad
+            .iter()
+            .any(|f| f.rule_code == "APOLLO-SPLIT-FETCH-APPLY-AND-ZAPLIT-TF-LIFECYCLE-001")
+        && proto_bad
+            .iter()
+            .any(|f| f.rule_code == "FOUNDATION-SYNC-CLEAN-WORKTREE-AND-PROTOCOL-NS-URL-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-210",
+        "AIS v13.8 Apollo Split/Honesty, Zaplit TF Lifecycle & FreshProtocol URL/Sync Parity Watchman",
+        "Asserts Round-138 APOLLO-SPLIT-FETCH-APPLY-AND-ZAPLIT-TF-LIFECYCLE-001 & FOUNDATION-SYNC-CLEAN-WORKTREE-AND-PROTOCOL-NS-URL-001",
+        pass,
+        "AIS v13.8 apollo-split / zaplit-tf-lifecycle / protocol-sync watchmen verified",
+        "One or more AIS v13.8 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_211() -> DiagnosticTroubleCode {
+    let fc_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+    let res_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Research,
+    ]);
+    let sqld_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("apps/product/app/src/routes/any.rs"),
+        "async fn f() { let _ = Builder::new_remote(u, t).build().await; }\n",
+        &fc_pallets,
+    );
+    let edge_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/cloudflare/worker/src/index.js"),
+        "function isFailoverReplaySafe(r) { return r.method === \"PUT\"; }\n",
+        &fc_pallets,
+    );
+    let kt_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("apps/product/native/android/app/src/main/java/com/freshcredit/connect/capabilities/auth/BiometricAuthManager.kt"),
+        "override fun onAuthenticationFailed() { continuation.resume(mapOf()) }\n",
+        &fc_pallets,
+    );
+    let dp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/fl/dp/src/mechanisms.rs"),
+        "pub fn add_gaussian_noise(values: &mut [f32], s: f64, c: f64) { let _ = (values, s, c); }\n",
+        &res_pallets,
+    );
+    let bio_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/sim-service/src/validation/meta/funnel.rs"),
+        "fn generate_contour(contours: &[f64]) { let _ = contours; }\n",
+        &res_pallets,
+    );
+    let pass = sqld_bad
+        .iter()
+        .any(|f| f.rule_code == "SQLD-WORKSPACE-NO-RAW-REMOTE-BUILDER-OR-PIPELINE-001")
+        && edge_bad
+            .iter()
+            .any(|f| f.rule_code == "EDGE-FAILOVER-GATEWAY-ONLY-AND-RFC9110-SAFE-REPLAY-001")
+        && kt_bad
+            .iter()
+            .any(|f| f.rule_code == "NATIVE-ANDROID-BIOMETRIC-CALLBACK-HKDF-AND-VAULT-PARITY-001")
+        && dp_bad
+            .iter()
+            .any(|f| f.rule_code == "DP-VECTOR-L2-CLIP-AND-SCALED-ERFCX-ANALYTIC-GAUSSIAN-001")
+        && bio_bad
+            .iter()
+            .any(|f| f.rule_code == "BIOSTAT-FDR-F64-DUVAL-TWEEDIE-AND-SCALE-FREE-SENSITIVITY-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-211",
+        "AIS v13.8-FC Workspace-Wide sqld/Edge/Android/DP-erfcx/Biostat-FDR Watchman",
+        "Asserts Round-138-FC workspace-wide sqld Builder/CloudClient ban, RFC 9110 edge failover, Android/iOS biometric/HKDF/vault parity, DP L2-clip & scaled-erfcx, and f64 FDR / Duval-Tweedie / scale-free sensitivity",
+        pass,
+        "AIS v13.8-FC workspace-wide sqld / edge / android / dp-erfcx / biostat watchmen verified",
+        "One or more AIS v13.8-FC watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_212() -> DiagnosticTroubleCode {
+    let fc_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let ui_css_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r139_fc/app_base.html"),
+        ".fc-btn--inc { background-color: var(--inc-green); }\n.toggle { display: inline-flex; }\n",
+        &fc_pallets,
+    );
+    let ui_js_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r139_fc/agent-widget.js"),
+        "const fab = el('button', 'fixed bottom-6 right-6 bg-inc-green text-background');\n",
+        &fc_pallets,
+    );
+    let ag_gemini_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r139_ag/gemini.rs"),
+        "pub const U: &str = \"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro\";\n",
+        &ag_pallets,
+    );
+    let ag_sandbox_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r139_ag/sandbox.rs"),
+        "pub fn push() {}\n",
+        &ag_pallets,
+    );
+    let pass = ui_css_bad
+        .iter()
+        .any(|f| f.rule_code == "FC-UI-MONOCHROME-AND-CONTROL-GEOMETRY-001")
+        && ui_js_bad
+            .iter()
+            .any(|f| f.rule_code == "FC-UI-MONOCHROME-AND-CONTROL-GEOMETRY-001")
+        && ag_gemini_bad
+            .iter()
+            .any(|f| f.rule_code == "AI-GEMINI4-INTERACTIONS-AND-WORKTREE-GUARD-001")
+        && ag_sandbox_bad
+            .iter()
+            .any(|f| f.rule_code == "AI-GEMINI4-INTERACTIONS-AND-WORKTREE-GUARD-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-212",
+        "AIS v13.9 FreshCredit Monochrome UI/Toggle/Canvas & Gemini 4 Interactions/Worktree Watchman",
+        "Asserts Round-139 FC-UI-MONOCHROME-AND-CONTROL-GEOMETRY-001 & AI-GEMINI4-INTERACTIONS-AND-WORKTREE-GUARD-001",
+        pass,
+        "AIS v13.9 UI monochrome/geometry and Gemini 4 Interactions/worktree guard watchmen verified",
+        "One or more AIS v13.9 watchmen failed",
+    )
+}

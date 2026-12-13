@@ -3982,3 +3982,288 @@ pub(super) fn check_dtc_srv_083() -> DiagnosticTroubleCode {
         "One or more Wave-44 watchmen failed",
     )
 }
+
+pub(super) fn check_dtc_srv_084() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let fc_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+
+    let sdx_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/dr/verify.rs"),
+        "fn check() { let _ = std::fs::read_to_string(\"/sys/block/sde/device/state\"); }\n",
+        &srv_pallets,
+    );
+    let chassis_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/systemd/sovereign-chassis-unlock.service"),
+        "[Unit]\nDescription=x\n[Service]\nStartLimitIntervalSec=300\nStartLimitBurst=3\n",
+        &srv_pallets,
+    );
+    let failback_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/psi.rs"),
+        "fn reconcile_sqld_from_gcs_manifest(e: u64) { let _ = mint_gcs_access_token_native(); let _ = \"storage.googleapis.com\"; }\n",
+        &srv_pallets,
+    );
+    let dr_ssd_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/disk_healer.rs"),
+        "pub const SSD_BY_IDS: [&str; 4] = [\"a\", \"b\", \"c\", \"S0Z5NEAC810961\"];\n",
+        &srv_pallets,
+    );
+    let fc_dbg_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/adapters/sqld-adapter/src/lib.rs"),
+        "#[derive(Debug, Clone)]\npub struct ReqwestTransport { admin_token: String }\n",
+        &fc_pallets,
+    );
+
+    let pass = sdx_bad
+        .iter()
+        .any(|f| f.rule_code == "SRV-NO-HARDCODED-SDX-BLOCK-PATH-001")
+        && chassis_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-CHASSIS-KDF-MIGRATION-AND-UNLOCK-STAMP-001")
+        && failback_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-FAILBACK-WORM-ISOLATED-PROMOTER-EXPORT-001")
+        && dr_ssd_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-STORAGE-DR-SSD-L1-ISOLATION-AND-PARITY-001")
+        && fc_dbg_bad
+            .iter()
+            .any(|f| f.rule_code == "FC-SECRET-STRUCT-REDACTED-DEBUG-AND-SQLD-SSOT-001");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-084",
+        "[sovereign-srv] Wave-45 Block-Path Freedom, Chassis KDF/Stamp, WORM Failback, DR-SSD L1 Isolation & FC Debug/SSOT Watchman",
+        "Asserts SRV-NO-HARDCODED-SDX-BLOCK-PATH-001, SRV-CHASSIS-KDF-MIGRATION-AND-UNLOCK-STAMP-001, SRV-FAILBACK-WORM-ISOLATED-PROMOTER-EXPORT-001, SRV-STORAGE-DR-SSD-L1-ISOLATION-AND-PARITY-001 & FC-SECRET-STRUCT-REDACTED-DEBUG-AND-SQLD-SSOT-001",
+        pass,
+        "All Wave-45 SovereignSrv/FreshCredit watchmen verified",
+        "One or more Wave-45 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_085() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let fc_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+
+    let usb_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/hw_telemetry.rs"),
+        "fn update_usb_endurance_ledger(b: &[Block]) { if b[0].name != \"sdg\" {} }\n",
+        &srv_pallets,
+    );
+    let rtc_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/verify/hardware.rs"),
+        "fn check() { let s = std::fs::read_to_string(\"/proc/driver/rtc\").unwrap(); let _ = s.contains(\"batt_status\"); }\n",
+        &srv_pallets,
+    );
+    let promoter_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-gcp-promoter/src/gcp.rs"),
+        "async fn fetch_standby_namespace_dump(u: &str, ns: &str) { let _ = client.get(u).header(\"Host\", format!(\"{ns}.localhost\")); }\n",
+        &srv_pallets,
+    );
+    let tf_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/terraform/stacks/gcp/main.tf"),
+        "module \"service_promoter\" {\n  service_name = \"sovereign-failover-promoter\"\n}\n",
+        &fc_pallets,
+    );
+
+    let pass = usb_bad
+        .iter()
+        .any(|f| f.rule_code == "SRV-USB-ENDURANCE-UUID-NO-SDX-KEY-001")
+        && rtc_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-SILICON-VBAT-GEN-PMCON-AND-TURBO-MSR-001")
+        && promoter_bad
+            .iter()
+            .any(|f| f.rule_code == "PROMOTER-CLOUDRUN-X-NAMESPACE-NO-HOST-OVERRIDE-001")
+        && tf_bad
+            .iter()
+            .any(|f| f.rule_code == "TF-PROMOTER-SECRET-MANAGER-AND-SA-PARITY-001");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-085",
+        "[sovereign-srv] Wave-46 USB-UUID Endurance, Silicon VBAT/GEN_PMCON/MSR-0x1AD, CloudRun x-namespace & TF Promoter Secret Watchman",
+        "Asserts SRV-USB-ENDURANCE-UUID-NO-SDX-KEY-001, SRV-SILICON-VBAT-GEN-PMCON-AND-TURBO-MSR-001, PROMOTER-CLOUDRUN-X-NAMESPACE-NO-HOST-OVERRIDE-001 & TF-PROMOTER-SECRET-MANAGER-AND-SA-PARITY-001",
+        pass,
+        "All Wave-46 Silicon/USB-UUID/Promoter/TF watchmen verified",
+        "One or more Wave-46 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_086() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let sqld_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/04-libsql.yaml"),
+        "kind: Deployment\nspec:\n  template:\n    spec:\n      containers:\n        - name: sqld\n          image: ghcr.io/tursodatabase/libsql-server:v0.24.33\n          command: [\"/bin/sqld\"]\n          env:\n            - name: SQLD_ENABLE_NAMESPACES\n              value: \"true\"\n",
+        &srv_pallets,
+    );
+    let systemd_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/systemd/sovereign-vault-unseal.service"),
+        "[Unit]\nRequires=k3s.service\n",
+        &srv_pallets,
+    );
+    let dr_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-gcp-promoter/src/gcp.rs"),
+        "async fn gcs_list_keys() { let mut page_token: Option<String> = None; }\n",
+        &srv_pallets,
+    );
+    let pass = sqld_bad
+        .iter()
+        .any(|f| f.rule_code == "SQLD-CLI-ENABLE-NAMESPACES-FLAG-PARITY-001")
+        && systemd_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-SYSTEMD-VAULT-UNSEAL-REQUISITE-AND-NO-SHUTDOWN-CYCLE-001")
+        && dr_bad.iter().any(|f| {
+            f.rule_code == "DR-PROMOTER-MANIFEST-BEFORE-HYDRATE-AND-FAILCLOSED-PAGINATION-001"
+        });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-086",
+        "[sovereign-srv] Wave-47 sqld --enable-namespaces, Vault-Unseal Requisite & DR Manifest/Pagination Watchman",
+        "Asserts SQLD-CLI-ENABLE-NAMESPACES-FLAG-PARITY-001, SRV-SYSTEMD-VAULT-UNSEAL-REQUISITE-AND-NO-SHUTDOWN-CYCLE-001 & DR-PROMOTER-MANIFEST-BEFORE-HYDRATE-AND-FAILCLOSED-PAGINATION-001",
+        pass,
+        "All Wave-47 sqld/systemd/promoter watchmen verified",
+        "One or more Wave-47 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_087() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let sub_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/verify/workloads.rs"),
+        "pub fn check_substrate_sync() { let Some((eve_best, _, eve_target)) = parse_substrate_prom_heights(&raw) else { return false; }; }\n",
+        &srv_pallets,
+    );
+    let pitr_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/dr/pitr.rs"),
+        "pub fn run_pitr_sandbox() { let _ = \"--memory=1g\"; }\n",
+        &srv_pallets,
+    );
+    let chassis_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/chassis_vault.rs"),
+        "fn unlock_chassis_vault(use_passphrase: bool) -> bool { true }\n",
+        &srv_pallets,
+    );
+    let pass = sub_bad
+        .iter()
+        .any(|f| f.rule_code == "SUBSTRATE-OBSERVER-FINALITY-AND-PEERS-VERIFY-001")
+        && pitr_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-WAL-STREAM-X-NAMESPACE-AND-PITR-TMPFS-MEMCG-001")
+        && chassis_bad
+            .iter()
+            .any(|f| f.rule_code == "CHASSIS-DR-SSD-BOOT-MOUNT-AND-KEYSLOT-VERIFY-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-087",
+        "[sovereign-srv] Wave-48 Substrate Finality/Peers, WAL x-namespace/PITR Memcg & Chassis DR-SSD Watchman",
+        "Asserts SUBSTRATE-OBSERVER-FINALITY-AND-PEERS-VERIFY-001, SRV-WAL-STREAM-X-NAMESPACE-AND-PITR-TMPFS-MEMCG-001 & CHASSIS-DR-SSD-BOOT-MOUNT-AND-KEYSLOT-VERIFY-001",
+        pass,
+        "All Wave-48 substrate/wal/pitr/chassis watchmen verified",
+        "One or more Wave-48 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_088() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let fc_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+
+    let sqld_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/05-core-beta.yaml"),
+        "            - name: TURSO_URL\n              value: \"http://sqld-beta.freshcredit-com.svc.cluster.local.:8080\"\n",
+        &srv_pallets,
+    );
+    let tf_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/modules/gcp/serverless-service/variables.tf"),
+        "variable \"service_account\" {\n  type = string\n  default = null\n}\n",
+        &fc_pallets,
+    );
+    let eve_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/k8s/06-blockchain.yaml"),
+        "kind: Deployment\nmetadata:\n  name: substrate-node-eve\nspec:\n  template:\n    spec:\n      containers:\n        - name: substrate-node\n          args: [\"--sync=warp\", \"--state-pruning=256\"]\n",
+        &srv_pallets,
+    );
+    let edge_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/cloudflare/failover-worker.js"),
+        "async maybeVerifyCloudUnwrap(now) { if (now - lastAt < 3300000) return; }\n",
+        &srv_pallets,
+    );
+    let usb_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/host_ops.rs"),
+        "pub fn run_power_tune() -> bool { true }\n",
+        &srv_pallets,
+    );
+    let intl_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("apps/product/website/freshcredit-com/messages/fa.json"),
+        "{\"posts\": {\"title\": \"x\"}}\n",
+        &fc_pallets,
+    );
+
+    let pass = sqld_bad
+        .iter()
+        .any(|f| f.rule_code == "SQLD-CONSUMER-DEFAULT-NS-ROUTING-PARITY-001")
+        && tf_bad
+            .iter()
+            .any(|f| f.rule_code == "TF-GCP-ZERO-DEFAULT-COMPUTE-SA-PARITY-001")
+        && eve_bad
+            .iter()
+            .any(|f| f.rule_code == "K8S-SUBSTRATE-EVE-NETPOL-BLOCKS-PRUNING-AND-FINALITY-001")
+        && edge_bad
+            .iter()
+            .any(|f| f.rule_code == "EDGE-UNWRAP-FAST-RETRY-AND-OS-MBR-BOOT-FLAG-001")
+        && usb_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-USB-ROOTHUB-PM-ON-AND-UPS-XHCI-TELEMETRY-001")
+        && intl_bad
+            .iter()
+            .any(|f| f.rule_code == "WEB-NEXT-INTL-POSTS-LOCALE-KEY-PARITY-001");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-088",
+        "[sovereign-srv] Wave-49 Sqld Default-NS, Zero-Compute-SA, Eve Blocks-Pruning, Edge Retry, USB-PM & Next-Intl Totality Watchman",
+        "Asserts SQLD-CONSUMER-DEFAULT-NS-ROUTING-PARITY-001, TF-GCP-ZERO-DEFAULT-COMPUTE-SA-PARITY-001, K8S-SUBSTRATE-EVE-NETPOL-BLOCKS-PRUNING-AND-FINALITY-001, EDGE-UNWRAP-FAST-RETRY-AND-OS-MBR-BOOT-FLAG-001, SRV-USB-ROOTHUB-PM-ON-AND-UPS-XHCI-TELEMETRY-001 & WEB-NEXT-INTL-POSTS-LOCALE-KEY-PARITY-001",
+        pass,
+        "All Wave-49 sqld/IAM/Substrate/Edge/USB/i18n watchmen verified",
+        "One or more Wave-49 watchmen failed",
+    )
+}

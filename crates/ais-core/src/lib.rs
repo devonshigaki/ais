@@ -136,7 +136,7 @@ mod tests {
 
         let (model_high, _) = route_model("GOF-001", 16, 85.0);
         let (model_low, _) = route_model("DOC-001", 1, 99.0);
-        assert_eq!(model_high, "gemini-2.5-pro");
+        assert_eq!(model_high, "gemini-4-carbon");
         assert!(!model_low.is_empty());
 
         let code_fixture =

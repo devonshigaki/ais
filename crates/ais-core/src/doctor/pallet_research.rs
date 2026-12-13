@@ -706,3 +706,58 @@ pub(super) fn check_dtc_036_cellgemma_decoder_contract() -> DiagnosticTroubleCod
         "CellGemma Stage-2 decoder contract watchman blind",
     )
 }
+
+pub(super) fn check_dtc_037_r139_ssot_totality_and_bio_license() -> DiagnosticTroubleCode {
+    let res_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Research]);
+    let hpke_dup = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("code/tools/wetlab_hardware/ingest_live_stage1.py"),
+        "def _hpke_open_x25519_aad(enc, ct, sk, info, aad): pass\n",
+        &res_pallets,
+    );
+    let mdm_dup = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("protocols/ios_research_kiosk/Profile.mobileconfig"),
+        "<plist></plist>\n",
+        &res_pallets,
+    );
+    let wetlab_leak = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("code/simulations/wearables_pipeline/bad_sim.py"),
+        "p = 'Library/Messages/chat.db'\n",
+        &res_pallets,
+    );
+    let eval_gap = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("code/simulations/wearables_pipeline/evaluate_pilot1_concordance.py"),
+        "if qc.get(\"artifact_tag\") == \"live_stage1\" and str(qc.get(\"date\")) not in bundle_dates: pass\n",
+        &res_pallets,
+    );
+    let lic_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("code/empirical/genomics_panel/docas_genomics/slow_epigenetic_deconvolution.py"),
+        "from longreadclock import run\n",
+        &res_pallets,
+    );
+    let pass = hpke_dup
+        .iter()
+        .any(|f| f.rule_code == "CRYPTO-HPKE-SSOT-001")
+        && mdm_dup.iter().any(|f| f.rule_code == "BND-MDM-SSOT-001")
+        && wetlab_leak
+            .iter()
+            .any(|f| f.rule_code == "BND-WETLAB-LOCATION-001")
+        && eval_gap
+            .iter()
+            .any(|f| f.rule_code == "EVAL-BUNDLE-TOTALITY-001")
+        && lic_bad
+            .iter()
+            .any(|f| f.rule_code == "CUSTODY-BIO-LICENSE-AND-MODAL-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-RES-037",
+        "[research] HPKE SSOT, MDM/Wetlab Location, Bundle Totality & Bio-License Watchman",
+        "Asserts CRYPTO-HPKE-SSOT-001, BND-MDM-SSOT-001, BND-WETLAB-LOCATION-001, EVAL-BUNDLE-TOTALITY-001, and CUSTODY-BIO-LICENSE-AND-MODAL-001",
+        pass,
+        "HPKE SSOT, MDM/wetlab separation, evaluation totality & bio-license watchman verified",
+        "One or more Round-139 research isolation/evaluation/license watchmen blind",
+    )
+}

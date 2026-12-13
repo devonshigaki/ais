@@ -1045,6 +1045,7 @@ fn scan_libsql_busy_timeout(
                                 || fn_txt.contains("connect_hardened")
                                 || fn_txt.contains("DbExecutor")
                                 || fn_txt.contains("new_remote(")
+                                || fn_txt.contains("open_remote_libsql_with_namespace(")
                             {
                                 hardened = true;
                             }

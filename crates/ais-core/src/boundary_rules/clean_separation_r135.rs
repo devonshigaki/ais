@@ -21,12 +21,21 @@ pub(super) fn check_round135_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fi
     let is_srv =
         ctx.pallets.contains(&PalletKind::SovereignSrv) || ctx.pallets.contains(&PalletKind::Core);
     let is_core = ctx.pallets.contains(&PalletKind::Core);
+    let is_fc =
+        ctx.pallets.contains(&PalletKind::FreshCredit) || ctx.pallets.contains(&PalletKind::Core);
+    let is_res = ctx.pallets.contains(&PalletKind::Research)
+        || ctx.pallets.contains(&PalletKind::FreshCredit);
 
     if is_agents {
         check_selfhost_dockerfile_and_env_r135(ctx, findings);
     }
     if is_core {
         check_zaplit_n8n_monitoring_and_ui_css_r135(ctx, findings);
+    }
+    if is_fc {
+        if let Some(js) = ctx.js_prod.as_deref() {
+            check_js_xss_r135_fc(ctx, js, findings);
+        }
     }
 
     let Some(prod) = ctx.rust_prod.as_deref() else {
@@ -37,6 +46,12 @@ pub(super) fn check_round135_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fi
     }
     if is_srv {
         check_promoter_no_lex_offset_and_zaplit_r135(ctx, prod, findings);
+    }
+    if is_fc {
+        check_olap_namespace_bijection_r135_fc(ctx, prod, findings);
+    }
+    if is_res {
+        check_biostat_r135_fc(ctx, prod, findings);
     }
 }
 
@@ -282,6 +297,163 @@ fn check_promoter_no_lex_offset_and_zaplit_r135(
                 ));
                 return;
             }
+        }
+    }
+}
+
+fn check_js_xss_r135_fc(ctx: &RoundScanCtx<'_>, js: &str, findings: &mut Vec<Finding>) {
+    let has_unsafe_escape = js.contains("function escapeHtml(")
+        && js.contains("div.innerHTML")
+        && (!js.contains("&quot;") || !js.contains("&#39;"));
+    let is_ai_chat = ctx.norm.ends_with("ai-chat.js")
+        || ctx.norm.contains("relocated/r135_fc/ai-chat.js")
+        || js.contains("function renderMarkdown(");
+    let has_chat_xss = is_ai_chat
+        && (js.contains("${msg.content}")
+            || js.contains("${conv.title")
+            || js.contains("data-load-conv=\"${conv.id}\"")
+            || (js.contains("renderMarkdown") && js.contains("<a href=\"$2\""))
+            || (js.contains("<img src=\"${pendingFileData}\"")
+                && !js.contains("isSafeDataImageUrl")));
+    let is_img_fb = ctx.norm.ends_with("image-fallbacks.js")
+        || ctx.norm.contains("relocated/r135_fc/image-fallbacks.js");
+    let has_icon_xss = is_img_fb && js.contains("lucide-sprite.svg#${img.dataset.fallbackIcon}");
+    if has_unsafe_escape || has_chat_xss || has_icon_xss {
+        findings.push(make_finding(
+            "JS-ESCAPE-HTML-QUOTE-SAFE-AND-CHAT-MARKDOWN-XSS-001",
+            Severity::Critical,
+            "JS escapeHtml must quote-escape (&quot;/&#39;) without div.innerHTML, and ai-chat.js/image-fallbacks.js must sanitize markdown links, conversation payloads, and SVG icon IDs",
+            ctx.file.to_path_buf(),
+            1,
+        ));
+    }
+}
+
+fn check_olap_namespace_bijection_r135_fc(
+    ctx: &RoundScanCtx<'_>,
+    prod: &str,
+    findings: &mut Vec<Finding>,
+) {
+    if ctx.norm.ends_with("routes/data_plane.rs")
+        || ctx.norm.contains("relocated/r135_fc/data_plane.rs")
+    {
+        let mut bad_ns =
+            prod.contains("/v1/namespaces/{}") && !prod.contains("canonical_sqld_user_db_name");
+        for span in extract_all_rust_fn_spans(prod, None, "resolve_vault_entry_path") {
+            if span.contains("/v1/namespaces/{}") && !span.contains("canonical_sqld_user_db_name") {
+                bad_ns = true;
+            }
+        }
+        if bad_ns {
+            findings.push(make_finding(
+                "DATA-PLANE-SQLD-NAMESPACE-JWT-BIJECTION-001",
+                Severity::Critical,
+                "data_plane.rs remote sqld namespace routing must use canonical_sqld_user_db_name matching Ed25519 JWT claims.id",
+                ctx.file.to_path_buf(),
+                1,
+            ));
+            return;
+        }
+    }
+
+    if ctx.norm.ends_with("data_plane/vault_guard.rs")
+        || ctx.norm.contains("relocated/r135_fc/vault_guard.rs")
+    {
+        let missing_target_check = extract_all_rust_fn_spans(prod, None, "open_remote_connection")
+            .into_iter()
+            .any(|b| !b.contains("try_mint_remote_sqld_token_for_target_with"));
+        let bare_unvalidated_mint =
+            extract_all_rust_fn_spans(prod, None, "try_mint_remote_sqld_token_with")
+                .into_iter()
+                .any(|b| {
+                    b.contains("namespace_for_user")
+                        && !b.contains("resolve_sqld_namespace_for_target")
+                });
+        if missing_target_check || bare_unvalidated_mint {
+            findings.push(make_finding(
+                "DATA-PLANE-SQLD-NAMESPACE-JWT-BIJECTION-001",
+                Severity::Critical,
+                "EphemeralVaultGuard must bind sqld JWT claims.id to the validated target namespace via resolve_sqld_namespace_for_target and fail closed on cross-tenant URL substitution",
+                ctx.file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+}
+
+fn check_biostat_r135_fc(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding>) {
+    if ctx.norm.ends_with("meta/bias.rs") || ctx.norm.contains("relocated/r135_fc/bias.rs") {
+        let non_transitive = extract_all_rust_fn_spans(prod, None, "tie_group_variance_terms")
+            .into_iter()
+            .chain(extract_all_rust_fn_spans(
+                prod,
+                None,
+                "kendall_tau_b_with_ties",
+            ))
+            .chain(extract_all_rust_fn_spans(
+                prod,
+                None,
+                "count_wilcoxon_signed_rank_sums",
+            ))
+            .any(|b| b.contains(".abs() < 1e-12"));
+        let bad_begg = extract_all_rust_fn_spans(prod, None, "begg_test")
+            .into_iter()
+            .any(|b| b.contains(".max(1e-8)"));
+        if non_transitive || bad_begg {
+            findings.push(make_finding(
+                "BIOSTAT-EXACT-HEDGES-G-KENDALL-TRANSITIVE-AND-MICRO-SWEEP-001",
+                Severity::High,
+                "meta/bias.rs must use transitive total_cmp ties and scale-preserving v_star without 1e-12 buckets or 1e-8 floors",
+                ctx.file.to_path_buf(),
+                1,
+            ));
+            return;
+        }
+    }
+
+    if ctx.norm.ends_with("power/effect_size.rs")
+        || ctx.norm.contains("relocated/r135_fc/effect_size.rs")
+    {
+        let approx_hedges = prod.contains("struct HedgesG")
+            && prod.contains("1.0 - 3.0 / (4.0 * df - 1.0)")
+            && !prod.contains("log_gamma");
+        if approx_hedges {
+            findings.push(make_finding(
+                "BIOSTAT-EXACT-HEDGES-G-KENDALL-TRANSITIVE-AND-MICRO-SWEEP-001",
+                Severity::High,
+                "HedgesG::calculate must use exact log_gamma J(df) bias correction instead of collapsing df=1 to 0.0",
+                ctx.file.to_path_buf(),
+                1,
+            ));
+            return;
+        }
+    }
+
+    if ctx.norm.ends_with("sweep/monte_carlo.rs")
+        || ctx.norm.contains("relocated/r135_fc/monte_carlo.rs")
+    {
+        let bad_sweep = extract_all_rust_fn_spans(prod, None, "sample_standard")
+            .into_iter()
+            .chain(extract_all_rust_fn_spans(prod, None, "sample_lhs"))
+            .chain(extract_all_rust_fn_spans(prod, None, "sample_parameters"))
+            .chain(extract_all_rust_fn_spans(
+                prod,
+                None,
+                "sample_lhs_parameters",
+            ))
+            .any(|b| {
+                b.contains("(max - min).abs() < 1e-6")
+                    || b.contains("interval_start + 1e-6")
+                    || b.contains("min.max(1e-6)")
+            });
+        if bad_sweep {
+            findings.push(make_finding(
+                "BIOSTAT-EXACT-HEDGES-G-KENDALL-TRANSITIVE-AND-MICRO-SWEEP-001",
+                Severity::High,
+                "sweep/monte_carlo.rs must use scale-relative IEEE-754 bounds instead of hardcoded 1e-6 floors",
+                ctx.file.to_path_buf(),
+                1,
+            ));
         }
     }
 }

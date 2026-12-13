@@ -950,6 +950,195 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
             });
         }
     }
+    let w47_r137_probes = [
+        (
+            "p_w47_sqld",
+            "relocated/w47/libsql.yaml",
+            "kind: Deployment\nspec:\n  template:\n    spec:\n      containers:\n        - name: sqld\n          image: ghcr.io/tursodatabase/libsql-server:v0.24.33\n          command: [\"/bin/sqld\"]\n          env:\n            - name: SQLD_ENABLE_NAMESPACES\n              value: \"true\"\n",
+        ),
+        (
+            "p_w47_sysd",
+            "relocated/w47/sovereign-vault-unseal.service",
+            "[Unit]\nRequires=k3s.service\n",
+        ),
+        (
+            "p_w47_dr",
+            "relocated/w47/promoter_gcp.rs",
+            "async fn gcs_list_keys() { let mut page_token: Option<String> = None; }\n",
+        ),
+        (
+            "p_r137_did",
+            "relocated/r137/freshprotocol_bridge.rs",
+            "impl ZaplitDidAuthority { pub fn from_enclave_seed_path(seed_path: &Path) { let _ = std::fs::write(seed_path, \"aa\"); } }\n",
+        ),
+        (
+            "p_r137_zap",
+            "relocated/r137/deploy-zaplit.yml",
+            "env:\n  SOVEREIGN_AGENT_FORM_URL: x\nrun: gcloud run deploy zaplit-org\n",
+        ),
+    ];
+    let s_w47_sqld = collect_ag_pair(
+        &w47_r137_probes,
+        "SQLD-CLI-ENABLE-NAMESPACES-FLAG-PARITY-001",
+    );
+    let s_w47_sysd = collect_ag_pair(
+        &w47_r137_probes,
+        "SRV-SYSTEMD-VAULT-UNSEAL-REQUISITE-AND-NO-SHUTDOWN-CYCLE-001",
+    );
+    let s_w47_dr = collect_ag_pair(
+        &w47_r137_probes,
+        "DR-PROMOTER-MANIFEST-BEFORE-HYDRATE-AND-FAILCLOSED-PAGINATION-001",
+    );
+    let s_r137_did = collect_ag_pair(
+        &w47_r137_probes,
+        "ENCLAVE-DID-SEED-ATOMIC-ZEROIZE-AND-APOLLO-CACHE-BEFORE-PATCH-001",
+    );
+    let s_r137_zap = collect_ag_pair(
+        &w47_r137_probes,
+        "ZAPLIT-CLOUDRUN-CANARY-SA-AND-UI-FORMS-SSOT-001",
+    );
+    for (ra, sa, rb, sb) in [
+        (
+            "SQLD-CLI-ENABLE-NAMESPACES-FLAG-PARITY-001",
+            &s_w47_sqld,
+            "SRV-SYSTEMD-VAULT-UNSEAL-REQUISITE-AND-NO-SHUTDOWN-CYCLE-001",
+            &s_w47_sysd,
+        ),
+        (
+            "DR-PROMOTER-MANIFEST-BEFORE-HYDRATE-AND-FAILCLOSED-PAGINATION-001",
+            &s_w47_dr,
+            "ENCLAVE-DID-SEED-ATOMIC-ZEROIZE-AND-APOLLO-CACHE-BEFORE-PATCH-001",
+            &s_r137_did,
+        ),
+        (
+            "ENCLAVE-DID-SEED-ATOMIC-ZEROIZE-AND-APOLLO-CACHE-BEFORE-PATCH-001",
+            &s_r137_did,
+            "ZAPLIT-CLOUDRUN-CANARY-SA-AND-UI-FORMS-SSOT-001",
+            &s_r137_zap,
+        ),
+    ] {
+        if sa.is_empty() || sb.is_empty() || compute_jaccard_overlap(sa, sb) >= 0.25 {
+            conflicts.push(RuleConflict {
+                rule_a: ra.to_string(),
+                rule_b: rb.to_string(),
+                domain: "WAVE47-ROUND137-ORTHOGONALITY".to_string(),
+                conflict_description: format!(
+                    "Empirical probe sets for {ra} and {rb} failed disjointness"
+                ),
+            });
+        }
+    }
+    let w48_r138_probes = [
+        (
+            "p_w48_sub",
+            "relocated/w48/workloads.rs",
+            "pub fn check_substrate_sync() { let Some((eve_best, _, eve_target)) = parse_substrate_prom_heights(&raw) else { return false; }; }\n",
+        ),
+        (
+            "p_w48_wal",
+            "relocated/w48/wal_stream.rs",
+            "fn dump_sqld_namespace() { let _ = http_request_in_pod_netns(sqld, 8080, \"GET\", \"/dump\", &host, &[(\"Authorization\", &auth)], None); }\n",
+        ),
+        (
+            "p_w48_ch",
+            "relocated/w48/chassis_vault.rs",
+            "fn unlock_chassis_vault(use_passphrase: bool) -> bool { true }\n",
+        ),
+        (
+            "p_r138_ap",
+            "relocated/r138/crm_analytics.rs",
+            "pub async fn fetch_apollo_person_match() { let _ = client.patch(u).send().await; }\n",
+        ),
+        (
+            "p_r138_proto",
+            "relocated/r138/cached_factory.rs",
+            "pub fn split_sqld_namespace_url(u: &str) -> (String, Option<String>) { (u.to_string(), None) }\n",
+        ),
+    ];
+    let s_w48_sub = collect_ag_pair(
+        &w48_r138_probes,
+        "SUBSTRATE-OBSERVER-FINALITY-AND-PEERS-VERIFY-001",
+    );
+    let s_w48_wal = collect_ag_pair(
+        &w48_r138_probes,
+        "SRV-WAL-STREAM-X-NAMESPACE-AND-PITR-TMPFS-MEMCG-001",
+    );
+    let s_w48_ch = collect_ag_pair(
+        &w48_r138_probes,
+        "CHASSIS-DR-SSD-BOOT-MOUNT-AND-KEYSLOT-VERIFY-001",
+    );
+    let s_r138_ap = collect_ag_pair(
+        &w48_r138_probes,
+        "APOLLO-SPLIT-FETCH-APPLY-AND-ZAPLIT-TF-LIFECYCLE-001",
+    );
+    let s_r138_proto = collect_ag_pair(
+        &w48_r138_probes,
+        "FOUNDATION-SYNC-CLEAN-WORKTREE-AND-PROTOCOL-NS-URL-001",
+    );
+    for (ra, sa, rb, sb) in [
+        (
+            "SUBSTRATE-OBSERVER-FINALITY-AND-PEERS-VERIFY-001",
+            &s_w48_sub,
+            "SRV-WAL-STREAM-X-NAMESPACE-AND-PITR-TMPFS-MEMCG-001",
+            &s_w48_wal,
+        ),
+        (
+            "SRV-WAL-STREAM-X-NAMESPACE-AND-PITR-TMPFS-MEMCG-001",
+            &s_w48_wal,
+            "CHASSIS-DR-SSD-BOOT-MOUNT-AND-KEYSLOT-VERIFY-001",
+            &s_w48_ch,
+        ),
+        (
+            "APOLLO-SPLIT-FETCH-APPLY-AND-ZAPLIT-TF-LIFECYCLE-001",
+            &s_r138_ap,
+            "FOUNDATION-SYNC-CLEAN-WORKTREE-AND-PROTOCOL-NS-URL-001",
+            &s_r138_proto,
+        ),
+    ] {
+        if sa.is_empty() || sb.is_empty() || compute_jaccard_overlap(sa, sb) >= 0.25 {
+            conflicts.push(RuleConflict {
+                rule_a: ra.to_string(),
+                rule_b: rb.to_string(),
+                domain: "WAVE48-ROUND138-ORTHOGONALITY".to_string(),
+                conflict_description: format!(
+                    "Empirical probe sets for {ra} and {rb} failed disjointness"
+                ),
+            });
+        }
+    }
+    let w49_r139_probes = [
+        (
+            "p_r139_fc",
+            "relocated/r139_fc/app_base.html",
+            ".fc-btn--inc { background-color: var(--inc-green); }\n.toggle { display: inline-flex; }\n",
+        ),
+        (
+            "p_r139_ag",
+            "relocated/r139_ag/gemini.rs",
+            "pub const URL: &str = \"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent\";\n",
+        ),
+    ];
+    let s_r139_fc = collect_ag_pair(
+        &w49_r139_probes,
+        "FC-UI-MONOCHROME-AND-CONTROL-GEOMETRY-001",
+    );
+    let s_r139_ag = collect_ag_pair(
+        &w49_r139_probes,
+        "AI-GEMINI4-INTERACTIONS-AND-WORKTREE-GUARD-001",
+    );
+    if s_r139_fc.is_empty()
+        || s_r139_ag.is_empty()
+        || compute_jaccard_overlap(&s_r139_fc, &s_r139_ag) >= 0.25
+    {
+        conflicts.push(RuleConflict {
+            rule_a: "FC-UI-MONOCHROME-AND-CONTROL-GEOMETRY-001".to_string(),
+            rule_b: "AI-GEMINI4-INTERACTIONS-AND-WORKTREE-GUARD-001".to_string(),
+            domain: "ROUND139-ORTHOGONALITY".to_string(),
+            conflict_description:
+                "Empirical probe sets for FC-UI-MONOCHROME and AI-GEMINI4 failed disjointness"
+                    .to_string(),
+        });
+    }
     conflicts
 }
 

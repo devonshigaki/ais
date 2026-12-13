@@ -581,7 +581,18 @@ pub(super) fn check_dtc_033_binary_attestation_and_evasion() -> DiagnosticTroubl
             evasion.total_evasion_probes,
             evasion.false_positives
         ),
-        "AIS Merkle provenance or scanner evasion power gate failed",
+        &format!(
+            "AIS Merkle provenance or scanner evasion power gate failed (merkle_ok={}, TP={}/{}, FP={}, hold={}/{}, live={}/{}, missed={:?})",
+            merkle_ok,
+            evasion.true_positives,
+            evasion.total_evasion_probes,
+            evasion.false_positives,
+            evasion.holdout_true_positives,
+            evasion.holdout_total,
+            evasion.live_workspace_tp,
+            evasion.live_workspace_total,
+            evasion.missed_probes.iter().map(|m| &m.id).collect::<Vec<_>>()
+        ),
     )
 }
 

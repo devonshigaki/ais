@@ -319,6 +319,13 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext_v6::check_dtc_203_v133_apollo_tx_dr_restore_forms_ssot_and_cloudrun_iam(),
         probes_core_ext_v6::check_dtc_204_v134_ios_js_sqld_and_biostat_ssot(),
         probes_core_ext_v6::check_dtc_205_v135_promoter_lex_selfhost_sqld_norm_and_zaplit_n8n(),
+        probes_core_ext_v6::check_dtc_206_v135_fc_js_xss_sqld_bijection_and_biostat(),
+        probes_core_ext_v6::check_dtc_207_v136_sqld_hrana_macos_uri_biostat_and_lang_graph(),
+        probes_core_ext_v6::check_dtc_208(),
+        probes_core_ext_v6::check_dtc_209(),
+        probes_core_ext_v6::check_dtc_210(),
+        probes_core_ext_v6::check_dtc_211(),
+        probes_core_ext_v6::check_dtc_212(),
     ] {
         report.record(dtc);
     }
@@ -408,6 +415,11 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_sovereign_srv::check_dtc_srv_081(),
             pallet_sovereign_srv::check_dtc_srv_082(),
             pallet_sovereign_srv::check_dtc_srv_083(),
+            pallet_sovereign_srv::check_dtc_srv_084(),
+            pallet_sovereign_srv::check_dtc_srv_085(),
+            pallet_sovereign_srv::check_dtc_srv_086(),
+            pallet_sovereign_srv::check_dtc_srv_087(),
+            pallet_sovereign_srv::check_dtc_srv_088(),
         ] {
             report.record(dtc);
         }
@@ -458,6 +470,10 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_freshcredit::check_dtc_fc_041(root),
             pallet_freshcredit::check_dtc_fc_042(root),
             pallet_freshcredit::check_dtc_fc_043(root),
+            pallet_freshcredit::check_dtc_fc_044(root),
+            pallet_freshcredit::check_dtc_fc_045(root),
+            pallet_freshcredit::check_dtc_fc_046(root),
+            pallet_freshcredit::check_dtc_fc_047(root),
         ] {
             report.record(dtc);
         }
@@ -482,6 +498,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_research::check_dtc_034_sim_bijection_and_docas_coupling(),
             pallet_research::check_dtc_035_cellgemma_residual_fdr_and_pde(),
             pallet_research::check_dtc_036_cellgemma_decoder_contract(),
+            pallet_research::check_dtc_037_r139_ssot_totality_and_bio_license(),
         ] {
             report.record(dtc);
         }

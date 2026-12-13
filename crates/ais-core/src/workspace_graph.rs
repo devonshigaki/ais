@@ -431,6 +431,9 @@ struct PendingFileImport {
 #[derive(Default)]
 struct FileResolutionIndex {
     file_id_by_rel_no_ext: HashMap<String, String>,
+    py_file_id_by_rel_no_ext: HashMap<String, String>,
+    ts_file_id_by_rel_no_ext: HashMap<String, String>,
+    rust_file_id_by_rel_no_ext: HashMap<String, String>,
     file_id_by_cluster_stem: HashMap<(String, String), String>,
     package_entry_file: HashMap<String, String>,
     pending_imports: Vec<PendingFileImport>,
@@ -775,13 +778,24 @@ fn populate_cluster_files(
         let ccn = compute_ccn(&content);
         let mi = compute_maintainability_index(ccn.max(1), loc.max(1));
 
+        let lang = SupportedLanguage::from_path(abs_file);
         index
             .file_id_by_rel_no_ext
-            .entry(rel_no_ext)
+            .entry(rel_no_ext.clone())
             .or_insert_with(|| file_node_id.clone());
+        let lang_map = match lang {
+            SupportedLanguage::Python => Some(&mut index.py_file_id_by_rel_no_ext),
+            SupportedLanguage::TypeScript | SupportedLanguage::JavaScript => {
+                Some(&mut index.ts_file_id_by_rel_no_ext)
+            }
+            SupportedLanguage::Rust => Some(&mut index.rust_file_id_by_rel_no_ext),
+            _ => None,
+        };
+        if let Some(m) = lang_map {
+            m.entry(rel_no_ext).or_insert_with(|| file_node_id.clone());
+        }
         register_file_stem_lookup(cluster, abs_file, &file_node_id, index);
 
-        let lang = SupportedLanguage::from_path(abs_file);
         let decls = extract_named_declarations(&content, lang);
         for d in decls.iter().filter(|d| d.kind == NodeKind::Import) {
             if let Some(ref imp) = d.name {
@@ -922,10 +936,13 @@ fn lookup_rust_module_target(
     }
     for len in (1..=path_parts.len()).rev() {
         let joined = path_parts[..len].join("/");
-        if let Some(hit) = index.file_id_by_rel_no_ext.get(&joined) {
+        if let Some(hit) = index.rust_file_id_by_rel_no_ext.get(&joined) {
             return Some(hit.clone());
         }
-        if let Some(hit) = index.file_id_by_rel_no_ext.get(&format!("{joined}/mod")) {
+        if let Some(hit) = index
+            .rust_file_id_by_rel_no_ext
+            .get(&format!("{joined}/mod"))
+        {
             return Some(hit.clone());
         }
     }
@@ -937,6 +954,9 @@ fn resolve_rust_relative_import(
     imp: &str,
     index: &FileResolutionIndex,
 ) -> Option<String> {
+    if !src_rel_file.ends_with(".rs") {
+        return None;
+    }
     if let Some(mod_name) = imp.strip_prefix("mod::") {
         let sub_base = rust_module_dir(src_rel_file);
         return lookup_rust_module_target(&sub_base, &[mod_name.trim()], index);
@@ -992,11 +1012,11 @@ fn resolve_rust_relative_import(
     None
 }
 
-fn resolve_python_import_target(
+fn resolve_python_import_target<'a>(
     src_rel_file: &str,
     imp: &str,
-    index: &FileResolutionIndex,
-) -> Option<String> {
+    index: &'a FileResolutionIndex,
+) -> Option<&'a str> {
     if !src_rel_file.ends_with(".py") {
         return None;
     }
@@ -1026,35 +1046,45 @@ fn resolve_python_import_target(
         } else {
             format!("{base}/{sub}")
         };
-        if let Some(hit) = index.file_id_by_rel_no_ext.get(&rel_no_ext) {
-            return Some(hit.clone());
-        }
-        if let Some(hit) = index
-            .file_id_by_rel_no_ext
-            .get(&format!("{rel_no_ext}/__init__"))
-        {
-            return Some(hit.clone());
-        }
-        return None;
+        return index
+            .py_file_id_by_rel_no_ext
+            .get(&rel_no_ext)
+            .or_else(|| {
+                index
+                    .py_file_id_by_rel_no_ext
+                    .get(&format!("{rel_no_ext}/__init__"))
+            })
+            .map(String::as_str);
     }
     let slash = clean.replace('.', "/");
-    if let Some(hit) = index.file_id_by_rel_no_ext.get(&slash) {
-        return Some(hit.clone());
-    }
-    if let Some(hit) = index
-        .file_id_by_rel_no_ext
-        .get(&format!("{slash}/__init__"))
+    if let Some(parent) = Path::new(src_rel_file)
+        .parent()
+        .map(|p| p.to_string_lossy().replace('\\', "/"))
+        .filter(|p| !p.is_empty())
     {
-        return Some(hit.clone());
+        let local = format!("{parent}/{slash}");
+        if let Some(hit) = index.py_file_id_by_rel_no_ext.get(&local).or_else(|| {
+            index
+                .py_file_id_by_rel_no_ext
+                .get(&format!("{local}/__init__"))
+        }) {
+            return Some(hit.as_str());
+        }
+    }
+    if let Some(hit) = index.py_file_id_by_rel_no_ext.get(&slash).or_else(|| {
+        index
+            .py_file_id_by_rel_no_ext
+            .get(&format!("{slash}/__init__"))
+    }) {
+        return Some(hit.as_str());
     }
     let suffix = format!("/{slash}");
     let init_suffix = format!("/{slash}/__init__");
-    for (k, v) in &index.file_id_by_rel_no_ext {
-        if k.ends_with(&suffix) || k.ends_with(&init_suffix) {
-            return Some(v.clone());
-        }
-    }
-    None
+    index
+        .py_file_id_by_rel_no_ext
+        .iter()
+        .find(|(k, _)| k.ends_with(&suffix) || k.ends_with(&init_suffix))
+        .map(|(_, v)| v.as_str())
 }
 
 fn resolve_import_targets(
@@ -1064,15 +1094,15 @@ fn resolve_import_targets(
     allowed_crate_deps: &HashMap<String, HashSet<String>>,
 ) -> Vec<String> {
     if let Some(py_hit) = resolve_python_import_target(&pending.src_rel_file, &pending.imp, index) {
-        return vec![py_hit];
+        return vec![py_hit.to_string()];
     }
     if let Some(rel_no_ext) = resolve_relative_ts_import(&pending.src_rel_file, &pending.imp) {
         return index
-            .file_id_by_rel_no_ext
+            .ts_file_id_by_rel_no_ext
             .get(&rel_no_ext)
             .or_else(|| {
                 index
-                    .file_id_by_rel_no_ext
+                    .ts_file_id_by_rel_no_ext
                     .get(&format!("{rel_no_ext}/index"))
             })
             .cloned()
@@ -1100,6 +1130,9 @@ fn resolve_import_targets(
         }
     }
 
+    if !pending.src_rel_file.ends_with(".rs") {
+        return Vec::new();
+    }
     if let Some(hit) = resolve_rust_relative_import(&pending.src_rel_file, &pending.imp, index) {
         return vec![hit];
     }
@@ -1428,5 +1461,34 @@ mod tests {
             "Expected pub mod/pub use edge {mod_id} -> {tel_id}"
         );
         assert!(has_super_edge, "Expected super:: edge {tel_id} -> {mod_id}");
+    }
+
+    #[test]
+    fn test_python_import_never_links_rust_main_rs() {
+        let dir = std::env::temp_dir().join(format!("ais_ws_lang_part_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let _ = fs::create_dir_all(dir.join("crates/demo/src"));
+        let _ = fs::create_dir_all(dir.join("code/sub"));
+        let _ = fs::write(
+            dir.join("Cargo.toml"),
+            "[workspace]\nmembers = [\"crates/demo\"]\n",
+        );
+        let _ = fs::write(
+            dir.join("crates/demo/Cargo.toml"),
+            "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n",
+        );
+        let _ = fs::write(dir.join("crates/demo/src/main.rs"), "fn main() {}\n");
+        let _ = fs::write(dir.join("code/sub/test_main.py"), "import main\n");
+
+        let graph = build_workspace_topology_graph(&dir, false, 32);
+        let _ = fs::remove_dir_all(&dir);
+        assert!(
+            !graph.edges.iter().any(|e| {
+                e.kind == TopologyEdgeKind::Imports
+                    && e.source == "file:code/sub/test_main.py"
+                    && e.target == "file:crates/demo/src/main.rs"
+            }),
+            "Python import must never create cross-language edge to Rust main.rs"
+        );
     }
 }

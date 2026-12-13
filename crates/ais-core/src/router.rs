@@ -16,16 +16,16 @@ pub fn route_model(rule: &str, ccn: usize, crs: f32) -> (&'static str, ModelTier
         || ccn > 15
         || crs >= 80.0
     {
-        ("gemini-2.5-pro", ModelTier::DeepReasoning)
+        ("gemini-4-carbon", ModelTier::DeepReasoning)
     } else if rule.contains("DDIA")
         || rule.contains("WIRE")
         || rule.contains("SEC")
         || ccn > 5
         || crs >= 60.0
     {
-        ("gemini-2.5-flash", ModelTier::BalancedPrecision)
+        ("gemini-4-hydrogen", ModelTier::BalancedPrecision)
     } else {
-        ("gemini-2.5-flash", ModelTier::FastLowCost)
+        ("gemini-4-argon", ModelTier::FastLowCost)
     }
 }
 
@@ -73,20 +73,20 @@ mod tests {
         let yaml_path = Path::new("ais.yaml");
 
         assert_eq!(
-            generate_attribution_watermark_for_file("A11Y-002", "gemini-2.5-flash", html_path),
-            "<!-- [AIS-AUTONOMOUS-HEAL: A11Y-002 | Model: gemini-2.5-flash] -->"
+            generate_attribution_watermark_for_file("A11Y-002", "gemini-4-hydrogen", html_path),
+            "<!-- [AIS-AUTONOMOUS-HEAL: A11Y-002 | Model: gemini-4-hydrogen] -->"
         );
         assert_eq!(
-            generate_attribution_watermark_for_file("ADAPT-003", "gemini-2.5-pro", rs_path),
-            "// [AIS-AUTONOMOUS-HEAL: ADAPT-003 | Model: gemini-2.5-pro]"
+            generate_attribution_watermark_for_file("ADAPT-003", "gemini-4-carbon", rs_path),
+            "// [AIS-AUTONOMOUS-HEAL: ADAPT-003 | Model: gemini-4-carbon]"
         );
         assert_eq!(
-            generate_attribution_watermark_for_file("MIGRATE-001", "gemini-2.5-flash", sql_path),
-            "-- [AIS-AUTONOMOUS-HEAL: MIGRATE-001 | Model: gemini-2.5-flash]"
+            generate_attribution_watermark_for_file("MIGRATE-001", "gemini-4-argon", sql_path),
+            "-- [AIS-AUTONOMOUS-HEAL: MIGRATE-001 | Model: gemini-4-argon]"
         );
         assert_eq!(
-            generate_attribution_watermark_for_file("ARCH-001", "gemini-2.5-flash", yaml_path),
-            "# [AIS-AUTONOMOUS-HEAL: ARCH-001 | Model: gemini-2.5-flash]"
+            generate_attribution_watermark_for_file("ARCH-001", "gemini-4-argon", yaml_path),
+            "# [AIS-AUTONOMOUS-HEAL: ARCH-001 | Model: gemini-4-argon]"
         );
     }
 }

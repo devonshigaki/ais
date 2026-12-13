@@ -209,7 +209,9 @@ fn check_srv_rust_w44(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Fin
 fn check_fc_sqld_and_cache_w44(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding>) {
     if ctx.norm.ends_with("turso_platform.rs") || ctx.norm.contains("w44/turso_platform.rs") {
         for span in extract_all_rust_fn_spans(prod, None, "is_internal_cluster_base") {
-            if !span.contains(":8081") || !span.contains(".svc.cluster.local") {
+            let delegates_ssot = span.contains("sqld_adapter::is_internal_sqld_endpoint");
+            if !delegates_ssot && (!span.contains(":8081") || !span.contains(".svc.cluster.local"))
+            {
                 findings.push(make_finding(
                     "FC-SQLD-SUBDOMAIN-AND-PORT-SPLIT-001",
                     Severity::Critical,
@@ -223,7 +225,10 @@ fn check_fc_sqld_and_cache_w44(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mu
         for span in
             extract_all_rust_fn_spans_with_1hop_helpers(prod, None, "internal_data_url_for_db_with")
         {
-            if !span.contains(".svc.cluster.local") || !span.contains(":8081") {
+            let delegates_ssot = span.contains("sqld_adapter::format_internal_sqld_data_url")
+                || span.contains("sqld_adapter::format_sqld_data_url_for_cluster_base");
+            if !delegates_ssot && (!span.contains(".svc.cluster.local") || !span.contains(":8081"))
+            {
                 findings.push(make_finding(
                     "FC-SQLD-SUBDOMAIN-AND-PORT-SPLIT-001",
                     Severity::Critical,
@@ -254,7 +259,9 @@ fn check_fc_sqld_and_cache_w44(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mu
 
     if ctx.norm.ends_with("services/user_vault.rs") || ctx.norm.contains("w44/user_vault.rs") {
         for span in extract_all_rust_fn_spans(prod, None, "is_internal_sqld_endpoint") {
-            if !span.contains(":8081") || !span.contains(".svc.cluster.local") {
+            let delegates_ssot = span.contains("sqld_adapter::is_internal_sqld_endpoint");
+            if !delegates_ssot && (!span.contains(":8081") || !span.contains(".svc.cluster.local"))
+            {
                 findings.push(make_finding(
                     "FC-SQLD-SUBDOMAIN-AND-PORT-SPLIT-001",
                     Severity::Critical,

@@ -236,13 +236,14 @@ fn check_srv_systemd_and_shm(
     }
     if rel_str.ends_with("crates/shigaki-srv/src/verify/hardware.rs") {
         let prod = crate::ast::strip_cfg_test_blocks(content);
-        if prod.contains("fn check_ebpf_and_storage_alignment(")
-            && !prod.contains("/sys/block/sde/device/timeout")
-        {
+        let has_dynamic_timeout_check = prod.contains("ARCHIVE_HDD_BY_ID")
+            && prod.contains("device/timeout")
+            && prod.contains("secs < 30");
+        if prod.contains("fn check_ebpf_and_storage_alignment(") && !has_dynamic_timeout_check {
             findings.push(make_finding(
                 "SRV-FIXED-HW-CONTAINMENT-001",
                 Severity::High,
-                "verify/hardware.rs must verify /sys/block/sde/device/timeout >= 30s to prevent premature COMRESET on non-SCT-ERC ST3000DM001",
+                "verify/hardware.rs must verify ARCHIVE_HDD_BY_ID device/timeout >= 30s dynamically to prevent premature COMRESET on non-SCT-ERC ST3000DM001",
                 file.to_path_buf(),
                 1,
             ));

@@ -81,137 +81,157 @@ pub(super) fn check_round55_rules(
 }
 
 fn check_rust_r55(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
-    if norm.ends_with("ops/alerts.rs")
+    check_r55_alerts(file, norm, prod, findings);
+    check_r55_dr_and_sec(file, norm, prod, findings);
+}
+
+fn check_r55_alerts(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
+    if !(norm.ends_with("ops/alerts.rs")
         || norm.contains("holdout_r55_alerts.rs")
-        || norm.starts_with("relocated/")
+        || norm.starts_with("relocated/"))
     {
-        for fn_body in extract_all_rust_fn_spans(prod, None, "read_http_alert_request") {
-            let delegates = fn_body.contains("read_http_alert_request_with_budget");
-            if !delegates
-                && (!fn_body.contains("408 Request Timeout")
-                    || !fn_body.contains("saturating_add(content_len)")
-                    || !fn_body.contains("400 Bad Request")
-                    || fn_body.contains("buf.len().min("))
-            {
-                findings.push(make_finding(
-                    "HTTP-ALERT-BRIDGE-COMPLETE-BODY-AND-JSON-400-001",
-                    Severity::Critical,
-                    "read_http_alert_request must enforce monotonic 408 timeout and reject truncated HTTP bodies with 400",
-                    file.to_path_buf(),
-                    1,
-                ));
-                break;
-            }
-        }
-        for fn_body in extract_all_rust_fn_spans(prod, None, "read_http_alert_request_with_budget")
-        {
-            if !fn_body.contains("408 Request Timeout")
+        return;
+    }
+    for fn_body in extract_all_rust_fn_spans(prod, None, "read_http_alert_request") {
+        let delegates = fn_body.contains("read_http_alert_request_with_budget");
+        if !delegates
+            && (!fn_body.contains("408 Request Timeout")
                 || !fn_body.contains("saturating_add(content_len)")
                 || !fn_body.contains("400 Bad Request")
-                || fn_body.contains("buf.len().min(")
-            {
-                findings.push(make_finding(
-                    "HTTP-ALERT-BRIDGE-COMPLETE-BODY-AND-JSON-400-001",
-                    Severity::Critical,
-                    "read_http_alert_request_with_budget must enforce monotonic 408 timeout and reject truncated HTTP bodies with 400",
-                    file.to_path_buf(),
-                    1,
-                ));
-                break;
-            }
-        }
-        for fn_body in extract_all_rust_fn_spans(prod, None, "handle_alert_conn") {
-            if !fn_body.contains("parse_firing_critical_alerts_checked") {
-                findings.push(make_finding(
-                    "HTTP-ALERT-BRIDGE-COMPLETE-BODY-AND-JSON-400-001",
-                    Severity::Critical,
-                    "handle_alert_conn must validate Alertmanager JSON via parse_firing_critical_alerts_checked (400 on malformed payload)",
-                    file.to_path_buf(),
-                    1,
-                ));
-                break;
-            }
-        }
-    }
-
-    if norm.ends_with("dr/backup.rs")
-        || norm.contains("holdout_r55_backup.rs")
-        || norm.starts_with("relocated/")
-    {
-        if prod.contains("freshcredit_crm_integrations") {
+                || fn_body.contains("buf.len().min("))
+        {
             findings.push(make_finding(
-                "MEET-RECORDINGS-SUBDIR-ACL-AND-NO-LEGACY-VOL-001",
-                Severity::High,
-                "dr/backup.rs must not reference retired freshcredit_crm_integrations volume",
+                "HTTP-ALERT-BRIDGE-COMPLETE-BODY-AND-JSON-400-001",
+                Severity::Critical,
+                "read_http_alert_request must enforce monotonic 408 timeout and reject truncated HTTP bodies with 400",
                 file.to_path_buf(),
                 1,
             ));
-        }
-        for fn_body in extract_all_rust_fn_spans(prod, None, "backup_host_configs") {
-            if !fn_body.contains("\"etc/shigaki-srv\"")
-                || !fn_body.contains("\"etc/default/earlyoom\"")
-                || !fn_body.contains("\"etc/logrotate.d/shigaki-sovereign\"")
-            {
-                findings.push(make_finding(
-                    "DR-COLD-CONFIG-TOTALITY-AND-USB-PROM-FRESH-001",
-                    Severity::High,
-                    "backup_host_configs must archive etc/shigaki-srv, etc/default/earlyoom, and etc/logrotate.d/shigaki-sovereign for cold recovery",
-                    file.to_path_buf(),
-                    1,
-                ));
-                break;
-            }
+            break;
         }
     }
+    for fn_body in extract_all_rust_fn_spans(prod, None, "read_http_alert_request_with_budget") {
+        if !fn_body.contains("408 Request Timeout")
+            || !fn_body.contains("saturating_add(content_len)")
+            || !fn_body.contains("400 Bad Request")
+            || fn_body.contains("buf.len().min(")
+        {
+            findings.push(make_finding(
+                "HTTP-ALERT-BRIDGE-COMPLETE-BODY-AND-JSON-400-001",
+                Severity::Critical,
+                "read_http_alert_request_with_budget must enforce monotonic 408 timeout and reject truncated HTTP bodies with 400",
+                file.to_path_buf(),
+                1,
+            ));
+            break;
+        }
+    }
+    for fn_body in extract_all_rust_fn_spans(prod, None, "handle_alert_conn") {
+        if !fn_body.contains("parse_firing_critical_alerts_checked") {
+            findings.push(make_finding(
+                "HTTP-ALERT-BRIDGE-COMPLETE-BODY-AND-JSON-400-001",
+                Severity::Critical,
+                "handle_alert_conn must validate Alertmanager JSON via parse_firing_critical_alerts_checked (400 on malformed payload)",
+                file.to_path_buf(),
+                1,
+            ));
+            break;
+        }
+    }
+}
 
-    if norm.ends_with("dr/mod.rs")
+fn check_r55_dr_and_sec(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
+    check_r55_dr_backup(file, norm, prod, findings);
+    check_r55_dr_mod(file, norm, prod, findings);
+    check_r55_security(file, norm, prod, findings);
+}
+
+fn check_r55_dr_backup(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
+    if !(norm.ends_with("dr/backup.rs")
+        || norm.contains("holdout_r55_backup.rs")
+        || norm.starts_with("relocated/"))
+    {
+        return;
+    }
+    if prod.contains("freshcredit_crm_integrations") {
+        findings.push(make_finding(
+            "MEET-RECORDINGS-SUBDIR-ACL-AND-NO-LEGACY-VOL-001",
+            Severity::High,
+            "dr/backup.rs must not reference retired freshcredit_crm_integrations volume",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    for fn_body in extract_all_rust_fn_spans(prod, None, "backup_host_configs") {
+        if !fn_body.contains("\"etc/shigaki-srv\"")
+            || !fn_body.contains("\"etc/default/earlyoom\"")
+            || !fn_body.contains("\"etc/logrotate.d/shigaki-sovereign\"")
+        {
+            findings.push(make_finding(
+                "DR-COLD-CONFIG-TOTALITY-AND-USB-PROM-FRESH-001",
+                Severity::High,
+                "backup_host_configs must archive etc/shigaki-srv, etc/default/earlyoom, and etc/logrotate.d/shigaki-sovereign for cold recovery",
+                file.to_path_buf(),
+                1,
+            ));
+            break;
+        }
+    }
+}
+
+fn check_r55_dr_mod(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
+    if !(norm.ends_with("dr/mod.rs")
         || norm.contains("holdout_r55_dr_mod.rs")
-        || norm.starts_with("relocated/")
+        || norm.starts_with("relocated/"))
     {
-        for fn_body in extract_all_rust_fn_spans(prod, None, "sync_sd_rpo_vault") {
-            let calls_prom = fn_body.matches("export_usb_vault_prom()").count();
-            if !fn_body.contains("syncfs_path") || calls_prom < 2 {
-                findings.push(make_finding(
-                    "DR-COLD-CONFIG-TOTALITY-AND-USB-PROM-FRESH-001",
-                    Severity::High,
-                    "sync_sd_rpo_vault must refresh shigaki_usb_vault.prom after syncing (not only on early return)",
-                    file.to_path_buf(),
-                    1,
-                ));
-                break;
-            }
-        }
-        for fn_body in extract_all_rust_fn_spans(prod, None, "detach_usb_vault") {
-            if fn_body.contains("fs::write(") || !fn_body.contains("atomic_write_file") {
-                findings.push(make_finding(
-                    "DR-COLD-CONFIG-TOTALITY-AND-USB-PROM-FRESH-001",
-                    Severity::High,
-                    "detach_usb_vault must write USB_VAULT_ABSENT_MARKER via atomic_write_file",
-                    file.to_path_buf(),
-                    1,
-                ));
-                break;
-            }
+        return;
+    }
+    for fn_body in extract_all_rust_fn_spans(prod, None, "sync_sd_rpo_vault") {
+        let calls_prom = fn_body.matches("export_usb_vault_prom()").count();
+        if !fn_body.contains("syncfs_path") || calls_prom < 2 {
+            findings.push(make_finding(
+                "DR-COLD-CONFIG-TOTALITY-AND-USB-PROM-FRESH-001",
+                Severity::High,
+                "sync_sd_rpo_vault must refresh shigaki_usb_vault.prom after syncing (not only on early return)",
+                file.to_path_buf(),
+                1,
+            ));
+            break;
         }
     }
+    for fn_body in extract_all_rust_fn_spans(prod, None, "detach_usb_vault") {
+        if fn_body.contains("fs::write(") || !fn_body.contains("atomic_write_file") {
+            findings.push(make_finding(
+                "DR-COLD-CONFIG-TOTALITY-AND-USB-PROM-FRESH-001",
+                Severity::High,
+                "detach_usb_vault must write USB_VAULT_ABSENT_MARKER via atomic_write_file",
+                file.to_path_buf(),
+                1,
+            ));
+            break;
+        }
+    }
+}
 
-    if norm.ends_with("verify/security.rs")
+fn check_r55_security(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
+    if !(norm.ends_with("verify/security.rs")
         || norm.contains("holdout_r55_security.rs")
-        || norm.starts_with("relocated/")
+        || norm.starts_with("relocated/"))
     {
-        for fn_body in extract_all_rust_fn_spans(prod, None, "check_docker_firewall_and_iface") {
-            if !fn_body.contains("freshcredit_crm_integrations")
-                || !fn_body.contains("/srv/meet-recordings/recordings")
-            {
-                findings.push(make_finding(
-                    "MEET-RECORDINGS-SUBDIR-ACL-AND-NO-LEGACY-VOL-001",
-                    Severity::High,
-                    "verify/security.rs must reject leftover freshcredit_crm_integrations and check /srv/meet-recordings/recordings group ACL",
-                    file.to_path_buf(),
-                    1,
-                ));
-                break;
-            }
+        return;
+    }
+    for fn_body in extract_all_rust_fn_spans(prod, None, "check_docker_firewall_and_iface") {
+        if !fn_body.contains("freshcredit_crm_integrations")
+            || !fn_body.contains("/srv/meet-recordings/recordings")
+        {
+            findings.push(make_finding(
+                "MEET-RECORDINGS-SUBDIR-ACL-AND-NO-LEGACY-VOL-001",
+                Severity::High,
+                "verify/security.rs must reject leftover freshcredit_crm_integrations and check /srv/meet-recordings/recordings group ACL",
+                file.to_path_buf(),
+                1,
+            ));
+            break;
         }
     }
 }

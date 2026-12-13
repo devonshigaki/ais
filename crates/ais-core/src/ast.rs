@@ -16,6 +16,8 @@ pub enum SupportedLanguage {
     TypeScript,
     JavaScript,
     Python,
+    Swift,
+    Kotlin,
     Sql,
     Html,
     Unknown,
@@ -29,6 +31,8 @@ impl SupportedLanguage {
             "ts" | "tsx" => Self::TypeScript,
             "js" | "jsx" | "mjs" | "cjs" => Self::JavaScript,
             "py" => Self::Python,
+            "swift" => Self::Swift,
+            "kt" | "kts" => Self::Kotlin,
             "sql" => Self::Sql,
             "html" | "htm" => Self::Html,
             _ => Self::Unknown,
@@ -956,6 +960,108 @@ fn extract_python_declarations(content: &str) -> Vec<AstNodeSummary> {
     out
 }
 
+fn parse_regex_swift_declaration(
+    trimmed: &str,
+    idx: usize,
+    nesting_depth: usize,
+) -> Option<AstNodeSummary> {
+    if let Some(rest) = trimmed.strip_prefix("import ") {
+        let name = rest.split_whitespace().next().unwrap_or("").to_string();
+        if !name.is_empty() {
+            return Some(AstNodeSummary {
+                kind: NodeKind::Import,
+                name: Some(name),
+                start_line: idx + 1,
+                end_line: idx + 1,
+                nesting_depth,
+                text_snippet: trimmed.to_string(),
+            });
+        }
+    }
+    let clean = trimmed
+        .trim_start_matches("public ")
+        .trim_start_matches("private ")
+        .trim_start_matches("internal ")
+        .trim_start_matches("fileprivate ")
+        .trim_start_matches("open ")
+        .trim_start_matches("static ")
+        .trim_start_matches("override ")
+        .trim_start_matches("final ");
+    let (kind, rest) = if let Some(r) = clean.strip_prefix("func ") {
+        (NodeKind::Function, r)
+    } else if let Some(r) = clean.strip_prefix("struct ") {
+        (NodeKind::Struct, r)
+    } else if let Some(r) = clean.strip_prefix("class ") {
+        (NodeKind::Struct, r)
+    } else if let Some(r) = clean.strip_prefix("enum ") {
+        (NodeKind::Enum, r)
+    } else {
+        return None;
+    };
+    let name: String = rest
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+        .collect();
+    (!name.is_empty()).then_some(AstNodeSummary {
+        kind,
+        name: Some(name),
+        start_line: idx + 1,
+        end_line: idx + 1,
+        nesting_depth,
+        text_snippet: trimmed.to_string(),
+    })
+}
+
+fn parse_regex_kotlin_declaration(
+    trimmed: &str,
+    idx: usize,
+    nesting_depth: usize,
+) -> Option<AstNodeSummary> {
+    if let Some(rest) = trimmed.strip_prefix("import ") {
+        let name = rest.split_whitespace().next().unwrap_or("").to_string();
+        if !name.is_empty() {
+            return Some(AstNodeSummary {
+                kind: NodeKind::Import,
+                name: Some(name),
+                start_line: idx + 1,
+                end_line: idx + 1,
+                nesting_depth,
+                text_snippet: trimmed.to_string(),
+            });
+        }
+    }
+    let clean = trimmed
+        .trim_start_matches("public ")
+        .trim_start_matches("private ")
+        .trim_start_matches("internal ")
+        .trim_start_matches("protected ")
+        .trim_start_matches("override ")
+        .trim_start_matches("suspend ");
+    let (kind, rest) = if let Some(r) = clean.strip_prefix("fun ") {
+        (NodeKind::Function, r)
+    } else if let Some(r) = clean.strip_prefix("class ") {
+        (NodeKind::Struct, r)
+    } else if let Some(r) = clean.strip_prefix("object ") {
+        (NodeKind::Struct, r)
+    } else if let Some(r) = clean.strip_prefix("interface ") {
+        (NodeKind::Trait, r)
+    } else {
+        return None;
+    };
+    let name: String = rest
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+        .collect();
+    (!name.is_empty()).then_some(AstNodeSummary {
+        kind,
+        name: Some(name),
+        start_line: idx + 1,
+        end_line: idx + 1,
+        nesting_depth,
+        text_snippet: trimmed.to_string(),
+    })
+}
+
 pub fn extract_named_declarations(content: &str, lang: SupportedLanguage) -> Vec<AstNodeSummary> {
     match lang {
         SupportedLanguage::Rust => {
@@ -992,6 +1098,10 @@ pub fn extract_named_declarations(content: &str, lang: SupportedLanguage) -> Vec
                 parse_regex_ts_declaration(trimmed, idx, nesting_depth)
             }
             SupportedLanguage::Python => parse_regex_py_declaration(trimmed, idx, nesting_depth),
+            SupportedLanguage::Swift => parse_regex_swift_declaration(trimmed, idx, nesting_depth),
+            SupportedLanguage::Kotlin => {
+                parse_regex_kotlin_declaration(trimmed, idx, nesting_depth)
+            }
             _ => None,
         };
 
@@ -1459,5 +1569,18 @@ pub fn prod_after() -> i32 { 42 }
         assert!(!stripped.contains("drop line comment"));
         assert!(!stripped.contains("multi"));
         assert_eq!(stripped.lines().count(), src.lines().count());
+    }
+
+    #[test]
+    fn test_extract_swift_and_kotlin_declarations() {
+        let swift = "import WebKit\npublic struct S {\n  private func handle() {}\n}\n";
+        let sw = extract_named_declarations(swift, SupportedLanguage::Swift);
+        assert!(sw.iter().any(|d| d.name.as_deref() == Some("WebKit")));
+        assert!(sw.iter().any(|d| d.name.as_deref() == Some("handle")));
+
+        let kt = "import android.webkit.WebView\nclass Bridge {\n  fun ping() {}\n}\n";
+        let kn = extract_named_declarations(kt, SupportedLanguage::Kotlin);
+        assert!(kn.iter().any(|d| d.name.as_deref() == Some("Bridge")));
+        assert!(kn.iter().any(|d| d.name.as_deref() == Some("ping")));
     }
 }

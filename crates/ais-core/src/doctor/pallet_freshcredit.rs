@@ -2501,3 +2501,327 @@ pub(super) fn check_dtc_fc_043(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-134 FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_044(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let dp_rel = ["apps/", "product/api/src/routes/data_plane.rs"].concat();
+    if !ws.join(&dp_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-044",
+            "[freshcredit] Round-135 Quote-Safe escapeHtml, ai-chat XSS/MI, OLAP sqld Namespace-JWT Bijection & Biostat/Sweep Exactness Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-135 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let sh_js = ["apps/", "product/app/static/js/safe-html.js"].concat();
+    let chat_js = ["apps/", "product/app/static/js/ai-chat.js"].concat();
+    let img_js = ["apps/", "product/app/static/js/image-fallbacks.js"].concat();
+    let vg_rel = [
+        "apps/",
+        "product/engine/src/usecases/data_plane/vault_guard.rs",
+    ]
+    .concat();
+    let vk_rel = "crates/shared-wiring/src/vault_keys.rs";
+    let bias_rel = "crates/sim-service/src/validation/meta/bias.rs";
+    let eff_rel = "crates/sim-service/src/validation/power/effect_size.rs";
+    let mc_rel = "crates/sim-runner/src/sweep/monte_carlo.rs";
+    let sens_rel = "crates/sim-service/src/validation/sensitivity/types.rs";
+    let pat_rel = "crates/sim-service/src/patterns/types.rs";
+
+    let tokens_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (&sh_js, &["&quot;", "&#39;"]),
+            (
+                &chat_js,
+                &["sanitizeSafeHref", "isSafeDataImageUrl", "X-CSRF-Token"],
+            ),
+            (&img_js, &["replace(/[^a-zA-Z0-9_-]/g"]),
+            (&dp_rel, &["canonical_sqld_user_db_name"]),
+            (
+                &vg_rel,
+                &[
+                    "resolve_sqld_namespace_for_target",
+                    "try_mint_remote_sqld_token_for_target_with",
+                ],
+            ),
+            (vk_rel, &["pub fn canonical_sqld_user_db_name("]),
+            (
+                bias_rel,
+                &["total_cmp(&sorted[i])", "Duval & Tweedie (2000) iterative"],
+            ),
+            (eff_rel, &["log_gamma(half_df)"]),
+            (mc_rel, &["is_degenerate_bound", "total_cmp"]),
+            (sens_rel, &["#[cfg(test)]"]),
+            (pat_rel, &["#[cfg(test)]"]),
+        ],
+    );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-044",
+        "[freshcredit] Round-135 Quote-Safe escapeHtml, ai-chat XSS/MI, OLAP sqld Namespace-JWT Bijection & Biostat/Sweep Exactness Watchman",
+        "Verifies quote-safe escapeHtml across JS handlers, ai-chat.js markdown/CSRF/decomposition hardening, OLAP data_plane/vault_guard canonical sqld namespace-JWT bijection, exact meta/bias + HedgesG + micro-scale Monte Carlo sweeps, and sensitivity/patterns unit tests",
+        tokens_ok,
+        "Round-135 FreshCredit JS-XSS/OLAP-bijection/biostat/test-gap watchmen verified",
+        "One or more Round-135 FreshCredit invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_045(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let sw_rel = "crates/shared-wiring/src/lib.rs";
+    if !ws.join(sw_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-045",
+            "[freshcredit] Round-136 sqld Hrana .namespace(), macOS Bridge/AAD, Vote URI Guard, Scale-Invariant OLS Granger & Modular Lock Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-136 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let vg_rel = [
+        "apps/",
+        "product/engine/src/usecases/data_plane/vault_guard.rs",
+    ]
+    .concat();
+    let udb_rel = ["apps/", "product/app/src/services/user_database.rs"].concat();
+    let tp_rel = ["apps/", "product/app/src/services/turso_platform.rs"].concat();
+    let uv_rel = ["apps/", "product/api/src/services/user_vault.rs"].concat();
+    let mac_rel = [
+        "apps/",
+        "product/native/macos/FreshCreditConnect/FreshCreditConnect/ContentView.swift",
+    ]
+    .concat();
+    let ios_env = [
+        "apps/",
+        "product/native/ios/FreshCreditConnect/Capabilities/Environment/EnvironmentSensorManager.swift",
+    ]
+    .concat();
+    let vote_js = ["apps/", "service/vote/static/js/vote.js"].concat();
+    let bridge_rel = "crates/testnet-agent-bridge/src/metrics.rs";
+    let sweep_rel = "crates/sim-runner/src/sweep/mod.rs";
+    let sobol_rel = "crates/sim-service/src/validation/sensitivity/sobol_sampling.rs";
+    let morris_rel = "crates/sim-service/src/validation/sensitivity/morris.rs";
+    let cvm_rel = "crates/sim-service/src/validation/cross_validation/metrics.rs";
+    let plaid_mod = ["apps/", "product/app/src/routes/staging/plaid/mod.rs"].concat();
+    let rpc_mod = ["apps/", "product/blockchain/src/rpc/api/mod.rs"].concat();
+
+    let tokens_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                sw_rel,
+                &[
+                    "pub fn split_sqld_namespace_url(",
+                    "open_remote_libsql_with_namespace",
+                ],
+            ),
+            (&vg_rel, &["open_remote_libsql_with_namespace"]),
+            (&udb_rel, &["open_remote_libsql_with_namespace"]),
+            (
+                &tp_rel,
+                &["open_remote_libsql_with_namespace", "namespace_for_user"],
+            ),
+            (&uv_rel, &["namespace_for_user"]),
+            (
+                &mac_rel,
+                &["isFirstPartyOrigin(", "authenticating:", "beginSheetModal"],
+            ),
+            (&ios_env, &["authenticating:"]),
+            (&vote_js, &["sanitizeSafeHref(card.avatar_url)"]),
+            (bridge_rel, &["FisherSnedecor", "ols_qr_rss", "total_cmp"]),
+            (sweep_rel, &["f64::MIN_POSITIVE"]),
+            (sobol_rel, &["var_floor"]),
+            (morris_rel, &["param_span * f64::EPSILON"]),
+            (cvm_rel, &["tot_floor"]),
+            (&plaid_mod, &["pub mod legacy;"]),
+            (
+                &rpc_mod,
+                &["mod anchor;", "mod broadcaster;", "mod verify;"],
+            ),
+        ],
+    );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-045",
+        "[freshcredit] Round-136 sqld Hrana .namespace(), macOS Bridge/AAD, Vote URI Guard, Scale-Invariant OLS Granger & Modular Lock Watchman",
+        "Verifies sqld Hrana v3 .namespace() routing + GDPR legacy dual-namespace delete, macOS/iOS WKWebView/PilotVault AAD parity, vote.js URI attribute sanitization, Householder-QR OLS Granger F-test + scale-invariant Sobol/Morris/sweep/CV metrics, and modular separation locks",
+        tokens_ok,
+        "Round-136 FreshCredit sqld-hrana/macos-aad/uri-xss/ols-granger/modular watchmen verified",
+        "One or more Round-136 FreshCredit invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_046(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let sw_rel = "crates/shared-wiring/src/lib.rs";
+    if !ws.join(sw_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-046",
+            "[freshcredit] Round-137 RemoteReplica V1, Typed Vault Queries, Browser Hrana, DP Keychain, CKS DP & Equilibrated OLS Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-137 FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let pd_ops = [
+        "apps/",
+        "product/app/src/services/platform_database/operations.rs",
+    ]
+    .concat();
+    let vq_rel = [
+        "apps/",
+        "product/app/src/services/user_database/vault_queries.rs",
+    ]
+    .concat();
+    let opfs_js = ["apps/", "product/app/static/js/libsql-browser-opfs.js"].concat();
+    let idb_js = ["apps/", "product/app/static/js/libsql-browser-indexeddb.js"].concat();
+    let ts_rel = ["apps/", "product/app/src/routes/turso_sync.rs"].concat();
+    let ur_rel = ["apps/", "product/app/src/routes/turso_sync/url_resolver.rs"].concat();
+    let mac_rel = [
+        "apps/",
+        "product/native/macos/FreshCreditConnect/FreshCreditConnect/ContentView.swift",
+    ]
+    .concat();
+    let ios_env = [
+        "apps/",
+        "product/native/ios/FreshCreditConnect/Capabilities/Environment/EnvironmentSensorManager.swift",
+    ]
+    .concat();
+    let dp_rel = "crates/fl/dp/src/mechanisms.rs";
+    let ols_rel = "crates/sim-core/src/wetlab_calibration/ols.rs";
+    let causal_rel = "crates/sim-core/src/research/causal.rs";
+    let power_rel = "crates/sim-service/src/validation/power/sample_size.rs";
+    let vault_rel = ["apps/", "product/app/src/routes/consumer/pages/vault.rs"].concat();
+
+    let tokens_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                sw_rel,
+                &["open_remote_replica_with_namespace", "SyncProtocol::V1"],
+            ),
+            (&pd_ops, &["open_remote_replica_with_namespace"]),
+            (
+                &vq_rel,
+                &["vault_get_user_preferences", "vault_save_user_preferences"],
+            ),
+            (&opfs_js, &["resolveDirectHranaTarget", "'x-namespace'"]),
+            (&idb_js, &["resolveDirectHranaTarget", "'x-namespace'"]),
+            (&ts_rel, &["e.without_url()"]),
+            (&ur_rel, &["8081", "[\"v3\", \"pipeline\"]"]),
+            (
+                &mac_rel,
+                &[
+                    "kSecUseDataProtectionKeychain",
+                    "kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly",
+                    "fileSizeKey",
+                    "frame.isMainFrame",
+                    "av_uvc_pcm",
+                ],
+            ),
+            (&ios_env, &["kSecAttrSynchronizable", "fileSizeKey"]),
+            (
+                dp_rel,
+                &[
+                    "add_gaussian_scalar_noise_with_sensitivity",
+                    "noise_multiplier * delta_units",
+                ],
+            ),
+            (ols_rel, &["col_norms", "col_scales"]),
+            (causal_rel, &["rms_devs", "corr_inv"]),
+            (power_rel, &["norm_ratios", "1.0 - 1e-12"]),
+            (
+                &vault_rel,
+                &["consumer_catalog()", "build_catalog_connected_source"],
+            ),
+        ],
+    );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-046",
+        "[freshcredit] Round-137 RemoteReplica V1, Typed Vault Queries, Browser Hrana, DP Keychain, CKS DP & Equilibrated OLS Watchman",
+        "Verifies RemoteReplica SyncProtocol::V1, typed vault_queries eliminating CloudClient::new, browser direct Hrana x-namespace, entitlement-safe DP Keychain + bounded backup reads, CKS lattice sensitivity DP, column-equilibrated OLS/causal/power, and vault CCN <= 10",
+        tokens_ok,
+        "Round-137 FreshCredit replica-v1/vault-queries/browser-hrana/keychain-dp/cks-dp/ols watchmen verified",
+        "One or more Round-137 FreshCredit invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_047(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let mig_rel = "infra/gcp/cloudbuild/cloudbuild-migrations.yaml";
+    if !ws.join(mig_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-047",
+            "[freshcredit] Round-138-FC CI Migration Hrana, Edge Safe-Replay, Android/iOS Crypto Parity, DP erfcx & Biostat Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-138-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let edge_rel = "infra/cloudflare/worker/src/index.js";
+    let bio_kt = "apps/product/native/android/app/src/main/java/com/freshcredit/connect/capabilities/auth/BiometricAuthManager.kt";
+    let key_kt = "apps/product/native/android/app/src/main/java/com/freshcredit/connect/capabilities/auth/EncryptionKeyManager.kt";
+    let crypto_kt = "apps/product/native/android/app/src/main/java/com/freshcredit/connect/capabilities/auth/CryptoService.kt";
+    let vault_kt = "apps/product/native/android/app/src/main/java/com/freshcredit/connect/capabilities/vault/VaultBackupManager.kt";
+    let ios_key =
+        "apps/product/native/ios/FreshCreditConnect/Capabilities/Auth/EncryptionKeyManager.swift";
+    let ios_jrnl =
+        "apps/product/native/ios/FreshCreditConnect/Capabilities/Journal/JournalStore.swift";
+    let dp_rel = "crates/fl/dp/src/mechanisms.rs";
+    let sim_priv = "crates/sim-core/src/privacy.rs";
+    let hyp_rel = "crates/sim-core/src/research/hypothesis.rs";
+    let bayes_rel = "crates/sim-core/src/research/bayesian.rs";
+    let funnel_rel = "crates/sim-service/src/validation/meta/funnel.rs";
+    let local_rel = "crates/sim-service/src/validation/sensitivity/local.rs";
+
+    let tokens_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (mig_rel, &["resolve_hrana_target", "x-namespace", "8081"]),
+            (edge_rel, &["GATEWAY_FAILOVER_STATUSES", "websocket"]),
+            (bio_kt, &["Dispatchers.Main", "continuation.isActive"]),
+            (
+                key_kt,
+                &["AUTH_VALIDITY_SECONDS", "StrongBoxUnavailableException"],
+            ),
+            (
+                crypto_kt,
+                &["salt.isEmpty()", "IV_LENGTH + GCM_TAG_LENGTH", "updateAAD"],
+            ),
+            (
+                vault_kt,
+                &["saveVaultBackup", "loadVaultBackup", "MAX_BACKUP_BYTES"],
+            ),
+            (ios_key, &["kSecAttrSynchronizable", "errSecDuplicateItem"]),
+            (ios_jrnl, &["authenticating:", "journalAad"]),
+            (dp_rel, &["crate::l2_clip(values, clip)"]),
+            (sim_priv, &["erfcx_nonneg_f64", "can_consume_budget"]),
+            (hyp_rel, &["correlation_p_value_f64"]),
+            (
+                bayes_rel,
+                &["SCALE_SAFE_POS_FLOOR", "standard_normal_cdf_f64"],
+            ),
+            (
+                funnel_rel,
+                &["super::bias::trim_and_fill", "normal_quantile"],
+            ),
+            (local_rel, &["step_tol", "f64::MIN_POSITIVE"]),
+        ],
+    );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-047",
+        "[freshcredit] Round-138-FC CI Migration Hrana, Edge Safe-Replay, Android/iOS Crypto Parity, DP erfcx & Biostat Watchman",
+        "Verifies CloudBuild migration namespace headers, Cloudflare RFC 9110 safe-replay, Android/iOS biometric/HKDF/vault AAD parity, DP L2-clip & scaled-erfcx, and f64 FDR / Duval-Tweedie / scale-free local sensitivity",
+        tokens_ok,
+        "Round-138-FC FreshCredit migration-ns/edge-safe/native-crypto/dp-erfcx/biostat watchmen verified",
+        "One or more Round-138-FC FreshCredit invariants missing",
+    )
+}
