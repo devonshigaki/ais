@@ -1,4 +1,7 @@
-use super::{extract_all_rust_fn_spans, make_finding, parse_yaml_docs, RoundScanCtx};
+use super::{
+    extract_all_rust_fn_spans, extract_all_rust_fn_spans_with_1hop_helpers, make_finding,
+    parse_yaml_docs, RoundScanCtx,
+};
 use crate::findings::{Finding, Severity};
 use crate::pallets::PalletKind;
 
@@ -311,7 +314,7 @@ fn check_fc_rust_w49(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Find
     if ctx.norm.ends_with("apps/product/adapters/src/database.rs")
         || ctx.norm.ends_with("/w49/adapters_db.rs")
     {
-        for span in extract_all_rust_fn_spans(prod, None, "from_env") {
+        for span in extract_all_rust_fn_spans_with_1hop_helpers(prod, None, "from_env") {
             if !span.contains("TURSO_URL") || !span.contains("is_hosted") {
                 findings.push(make_finding(
                     "SQLD-CONSUMER-DEFAULT-NS-ROUTING-PARITY-001",
