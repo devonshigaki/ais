@@ -301,6 +301,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &res_pallets,
         &fc_pallets,
     ));
+    cases.extend(holdout_cases_batch_43(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1518,6 +1524,10 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V158-HYBRID-ESCALATION" => "AI-HYBRID-ESCALATION-AND-FAILURE-CLASSIFIER-001",
             "HOLD-V158-AMPERE-UPS-CAP" => "SRV-GPU-SINGLE-AMPERE-AND-UPS330W-CAP-001",
             "HOLD-V158-LIVING-BACKLOG" => "AIS-LIVING-BACKLOG-SORTED-SCHEMA-001",
+            "HOLD-V159-SOVEREIGN-LOCAL" => "AI-SOVEREIGN-LOCAL-ZERO-GEMINI-FALLBACK-001",
+            "HOLD-V159-PROMPT-MANIFEST" => "AI-PROMPT-MANIFEST-NO-TAIL-LOSS-001",
+            "HOLD-V159-BACKLOG-OPP-SPAN" => "AIS-BACKLOG-OPPORTUNITY-AND-SYMBOL-SPAN-001",
+            "HOLD-V159-AMPERE-NOMMAP" => "SRV-AMPERE-NOMMAP-AND-HEARTBEAT-LEASE-001",
 
             _ => "",
         };
@@ -1609,6 +1619,12 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
         &fc_pallets,
     ));
     cases.extend(holdout_cases_batch_42(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_43(
         &core_pallets,
         &srv_pallets,
         &res_pallets,
@@ -2358,6 +2374,10 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V158-HYBRID-ESCALATION" => "AI-HYBRID-ESCALATION-AND-FAILURE-CLASSIFIER-001",
             "HOLD-V158-AMPERE-UPS-CAP" => "SRV-GPU-SINGLE-AMPERE-AND-UPS330W-CAP-001",
             "HOLD-V158-LIVING-BACKLOG" => "AIS-LIVING-BACKLOG-SORTED-SCHEMA-001",
+            "HOLD-V159-SOVEREIGN-LOCAL" => "AI-SOVEREIGN-LOCAL-ZERO-GEMINI-FALLBACK-001",
+            "HOLD-V159-PROMPT-MANIFEST" => "AI-PROMPT-MANIFEST-NO-TAIL-LOSS-001",
+            "HOLD-V159-BACKLOG-OPP-SPAN" => "AIS-BACKLOG-OPPORTUNITY-AND-SYMBOL-SPAN-001",
+            "HOLD-V159-AMPERE-NOMMAP" => "SRV-AMPERE-NOMMAP-AND-HEARTBEAT-LEASE-001",
             _ => "",
         };
         if hits.iter().any(|f| f.rule_code == expected) {
@@ -9562,6 +9582,50 @@ fn holdout_cases_batch_42(
             "relocated/r142/ais_cli.rs",
             "fn run_backlog() { println!(\"{}\", \"{}\"); }\n",
             core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_43(
+    core_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+    _res_pallets: &BTreeSet<PalletKind>,
+    _fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V159-SOVEREIGN-LOCAL",
+            "relocated/r143/autocode.rs",
+            "pub async fn run_autocode_cycle() { let _ = GeminiClient::from_env(); }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V159-PROMPT-MANIFEST",
+            "relocated/r143/prompts.rs",
+            "pub fn extract_confirmed_findings(s: &str) -> String { s.to_string() }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V159-BACKLOG-OPP-SPAN",
+            "relocated/r143/ais_cli.rs",
+            "fn run_backlog() { let _ = 1; }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V159-AMPERE-NOMMAP",
+            "relocated/r143/host_ops.rs",
+            "pub fn run_rtx3060_cutover() { let _ = \"-c 32768\"; }\n",
+            srv_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]
