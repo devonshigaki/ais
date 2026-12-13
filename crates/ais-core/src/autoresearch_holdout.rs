@@ -283,6 +283,24 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &res_pallets,
         &fc_pallets,
     ));
+    cases.extend(holdout_cases_batch_40(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_41(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_42(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1478,6 +1496,28 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V155-AGENTS-GEMINI4" | "HOLD-V155-AGENTS-SANDBOX" => {
                 "AI-GEMINI4-INTERACTIONS-AND-WORKTREE-GUARD-001"
             }
+            "HOLD-V156-ZERO-CLOUDCLIENT" => "CLEAN-SEP-ZERO-CLOUDCLIENT-AND-FOUNDATION-PARITY-001",
+            "HOLD-V156-HTTP-DEBUG-ASSERT" => "HTTP-NO-DEBUG-ASSERT-ON-UNTRUSTED-REQUEST-INPUT-001",
+            "HOLD-V156-MCP-SANDBOX-GATE" => "MCP-SANDBOX-SCOPE-ISOLATION-AND-ENV-GATE-001",
+            "HOLD-V156-FL-AAD-V2-DEDUP" => {
+                "FL-CANONICAL-LENGTH-PREFIXED-AAD-AND-ONE-HUMAN-ONE-VOTE-001"
+            }
+            "HOLD-V156-BIOSTAT-META-CAUSAL" => {
+                "BIOSTAT-META-EQUILIBRATION-MORRIS-AND-PC-STABLE-F64-001"
+            }
+            "HOLD-V157-LOCALCLIENT-BOUNDARY" => {
+                "CLEAN-SEP-LOCALCLIENT-ROOT-MANIFEST-AND-TRAVERSAL-001"
+            }
+            "HOLD-V157-VAULT-BACKUP-SIDECAR" => {
+                "VAULT-BACKUP-REMOTE-REPLICA-AND-SIDECAR-ZEROIZE-001"
+            }
+            "HOLD-V157-AI-METRICS-COHESION" => "AI-METRICS-LCOM-COHESION-TAG-AND-SLA-BOUND-001",
+            "HOLD-V157-HTTP-PATH-DEBUG-ASSERT" => "HTTP-PATH-HEADER-BODY-NO-DEBUG-ASSERT-001",
+            "HOLD-V157-BIOSTAT-NIST-FL" => "BIOSTAT-NIST-MOMENTS-SCALE-EQUIV-AND-FL-NORM-SLICE-001",
+            "HOLD-V158-SLA-SWITCHER" => "AI-SLA-SWITCHER-AND-GEMINI4-DEFAULT-001",
+            "HOLD-V158-HYBRID-ESCALATION" => "AI-HYBRID-ESCALATION-AND-FAILURE-CLASSIFIER-001",
+            "HOLD-V158-AMPERE-UPS-CAP" => "SRV-GPU-SINGLE-AMPERE-AND-UPS330W-CAP-001",
+            "HOLD-V158-LIVING-BACKLOG" => "AIS-LIVING-BACKLOG-SORTED-SCHEMA-001",
 
             _ => "",
         };
@@ -1551,6 +1591,24 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
         &fc_pallets,
     ));
     cases.extend(holdout_cases_batch_39(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_40(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_41(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_42(
         &core_pallets,
         &srv_pallets,
         &res_pallets,
@@ -2278,6 +2336,28 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V155-AGENTS-GEMINI4" | "HOLD-V155-AGENTS-SANDBOX" => {
                 "AI-GEMINI4-INTERACTIONS-AND-WORKTREE-GUARD-001"
             }
+            "HOLD-V156-ZERO-CLOUDCLIENT" => "CLEAN-SEP-ZERO-CLOUDCLIENT-AND-FOUNDATION-PARITY-001",
+            "HOLD-V156-HTTP-DEBUG-ASSERT" => "HTTP-NO-DEBUG-ASSERT-ON-UNTRUSTED-REQUEST-INPUT-001",
+            "HOLD-V156-MCP-SANDBOX-GATE" => "MCP-SANDBOX-SCOPE-ISOLATION-AND-ENV-GATE-001",
+            "HOLD-V156-FL-AAD-V2-DEDUP" => {
+                "FL-CANONICAL-LENGTH-PREFIXED-AAD-AND-ONE-HUMAN-ONE-VOTE-001"
+            }
+            "HOLD-V156-BIOSTAT-META-CAUSAL" => {
+                "BIOSTAT-META-EQUILIBRATION-MORRIS-AND-PC-STABLE-F64-001"
+            }
+            "HOLD-V157-LOCALCLIENT-BOUNDARY" => {
+                "CLEAN-SEP-LOCALCLIENT-ROOT-MANIFEST-AND-TRAVERSAL-001"
+            }
+            "HOLD-V157-VAULT-BACKUP-SIDECAR" => {
+                "VAULT-BACKUP-REMOTE-REPLICA-AND-SIDECAR-ZEROIZE-001"
+            }
+            "HOLD-V157-AI-METRICS-COHESION" => "AI-METRICS-LCOM-COHESION-TAG-AND-SLA-BOUND-001",
+            "HOLD-V157-HTTP-PATH-DEBUG-ASSERT" => "HTTP-PATH-HEADER-BODY-NO-DEBUG-ASSERT-001",
+            "HOLD-V157-BIOSTAT-NIST-FL" => "BIOSTAT-NIST-MOMENTS-SCALE-EQUIV-AND-FL-NORM-SLICE-001",
+            "HOLD-V158-SLA-SWITCHER" => "AI-SLA-SWITCHER-AND-GEMINI4-DEFAULT-001",
+            "HOLD-V158-HYBRID-ESCALATION" => "AI-HYBRID-ESCALATION-AND-FAILURE-CLASSIFIER-001",
+            "HOLD-V158-AMPERE-UPS-CAP" => "SRV-GPU-SINGLE-AMPERE-AND-UPS330W-CAP-001",
+            "HOLD-V158-LIVING-BACKLOG" => "AIS-LIVING-BACKLOG-SORTED-SCHEMA-001",
             _ => "",
         };
         if hits.iter().any(|f| f.rule_code == expected) {
@@ -9335,6 +9415,152 @@ fn holdout_cases_batch_39(
             "HOLD-V155-AGENTS-SANDBOX",
             "relocated/r139_ag/sandbox.rs",
             "pub fn push_main() {}\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_40(
+    _core_pallets: &BTreeSet<PalletKind>,
+    _srv_pallets: &BTreeSet<PalletKind>,
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V156-ZERO-CLOUDCLIENT",
+            "relocated/r140_fc/app_Cargo.toml",
+            "[dependencies]\nfreshcredit-libsql-cloud = { workspace = true }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V156-HTTP-DEBUG-ASSERT",
+            "relocated/r140_fc/handler.rs",
+            "pub async fn post(AxumJson(body_v2): AxumJson<Req>) -> Result<(), ()> { debug_assert!(!body_v2.id.is_empty()); Ok(()) }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V156-MCP-SANDBOX-GATE",
+            "relocated/r140_fc/mcp_auth.rs",
+            "fn parse_scopes_from_permissions(raw: &str) { for s in prod_defaults {} }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V156-FL-AAD-V2-DEDUP",
+            "relocated/r140_fc/routes_fl.rs",
+            "async fn collect_round_updates() { let updates = vec![]; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V156-BIOSTAT-META-CAUSAL",
+            "relocated/r140_fc/meta_bias.rs",
+            "pub fn egger_test() { if ss_xx <= 1e-12 { return; } }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_41(
+    _core_pallets: &BTreeSet<PalletKind>,
+    _srv_pallets: &BTreeSet<PalletKind>,
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V157-LOCALCLIENT-BOUNDARY",
+            "relocated/r141_fc/root_Cargo.toml",
+            "[workspace.dependencies]\nfreshcredit-libsql-cloud = { version = \"0.1.0\" }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V157-VAULT-BACKUP-SIDECAR",
+            "relocated/r141_fc/vault_backup.rs",
+            "async fn local_vault_conn() { let _ = std::env::temp_dir().join(\"freshcredit-data\"); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V157-AI-METRICS-COHESION",
+            "relocated/r141_fc/ai_switcher.rs",
+            "async fn chat(&self) { if self.policy.prefer_local || force_local { return match local_res { Ok(None) => self.local.chat(request).await, _ => Ok(resp) }; } }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V157-HTTP-PATH-DEBUG-ASSERT",
+            "relocated/r141_fc/http_path.rs",
+            "pub async fn h(headers: HeaderMap, body: Bytes) { debug_assert!(body.len() < 100); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V157-BIOSTAT-NIST-FL",
+            "relocated/r141_fc/meta_aggregator.rs",
+            "fn compare_papers() { let sign_of = |x: f64| if x.abs() <= 1e-12 { 0 } else { 1 }; }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_42(
+    core_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+    _res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V158-SLA-SWITCHER",
+            "relocated/r142/gemini_cfg.rs",
+            "pub const DEF: &str = \"gemini-2.5-flash\";\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V158-HYBRID-ESCALATION",
+            "relocated/r142/inference.rs",
+            "pub enum LatencySla { LocalOnlyStrict }\npub fn select_ai_route() -> AiRouteTarget { match sla { LatencySla::LocalOnlyStrict => AiRouteTarget::ExternalFastApi } }\npub fn classify_inference_failure() {}\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V158-AMPERE-UPS-CAP",
+            "relocated/r142/gpu_governor.rs",
+            "fn is_valid_governor_tenant(r: &str) -> bool { r == \"system\" }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V158-LIVING-BACKLOG",
+            "relocated/r142/ais_cli.rs",
+            "fn run_backlog() { println!(\"{}\", \"{}\"); }\n",
             core_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
