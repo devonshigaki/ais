@@ -247,6 +247,42 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &res_pallets,
         &fc_pallets,
     ));
+    cases.extend(holdout_cases_batch_34(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_35(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_36(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_37(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_38(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_39(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1381,6 +1417,67 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V147-ZAPLIT-N8N-UI-CSS" => {
                 "CLEAN-SEP-ZAPLIT-ZERO-N8N-DASHBOARDS-AND-UI-POSTCSS-001"
             }
+            "HOLD-V148-ESCAPE-HTML-QUOTES" | "HOLD-V148-AI-CHAT-MARKDOWN" => {
+                "JS-ESCAPE-HTML-QUOTE-SAFE-AND-CHAT-MARKDOWN-XSS-001"
+            }
+            "HOLD-V148-DATA-PLANE-NS" => "DATA-PLANE-SQLD-NAMESPACE-JWT-BIJECTION-001",
+            "HOLD-V148-HEDGES-KENDALL-SWEEP" => {
+                "BIOSTAT-EXACT-HEDGES-G-KENDALL-TRANSITIVE-AND-MICRO-SWEEP-001"
+            }
+            "HOLD-V149-SQLD-HRANA-NAMESPACE" => "SQLD-HRANA-NAMESPACE-HEADER-AND-GDPR-DUAL-NS-001",
+            "HOLD-V149-PILOT-VAULT-BACKUP-AAD" => {
+                "NATIVE-WEBVIEW-TRI-PLATFORM-ORIGIN-AND-BACKUP-AAD-001"
+            }
+            "HOLD-V149-URI-SRC-ESCAPE-HTML" => "JS-URI-ATTR-SCHEME-BEFORE-ESCAPE-HTML-001",
+            "HOLD-V149-SCALE-INVARIANT-SOBOL" => {
+                "BIOSTAT-SCALE-INVARIANCE-TOTAL-CMP-AND-OLS-GRANGER-001"
+            }
+            "HOLD-V149-MODULAR-RPC-LOCK" => "CLEAN-SEP-LANG-GRAPH-AND-MODULAR-MIGRATION-LOCK-001",
+            "HOLD-V150-HARDCODED-SDX" => "SRV-NO-HARDCODED-SDX-BLOCK-PATH-001",
+            "HOLD-V150-CHASSIS-STAMP" => "SRV-CHASSIS-KDF-MIGRATION-AND-UNLOCK-STAMP-001",
+            "HOLD-V150-FAILBACK-WORM" => "SRV-FAILBACK-WORM-ISOLATED-PROMOTER-EXPORT-001",
+            "HOLD-V150-DR-SSD-L1" => "SRV-STORAGE-DR-SSD-L1-ISOLATION-AND-PARITY-001",
+            "HOLD-V150-FC-DEBUG-SSOT" => "FC-SECRET-STRUCT-REDACTED-DEBUG-AND-SQLD-SSOT-001",
+            "HOLD-V151-USB-ENDURANCE-SDX" => "SRV-USB-ENDURANCE-UUID-NO-SDX-KEY-001",
+            "HOLD-V151-SILICON-RTC-FALLACY" => "SRV-SILICON-VBAT-GEN-PMCON-AND-TURBO-MSR-001",
+            "HOLD-V151-PROMOTER-X-NS" => "PROMOTER-CLOUDRUN-X-NAMESPACE-NO-HOST-OVERRIDE-001",
+            "HOLD-V151-TF-PROMOTER-SA" => "TF-PROMOTER-SECRET-MANAGER-AND-SA-PARITY-001",
+            "HOLD-V152-REPLICA-CLOUDCLIENT" => "SQLD-REPLICA-CLOUDCLIENT-AND-BROWSER-HRANA-NS-001",
+            "HOLD-V152-NATIVE-KEYCHAIN-NAV" => {
+                "NATIVE-KEYCHAIN-DP-BOUNDED-BACKUP-AND-FAILCLOSED-NAV-001"
+            }
+            "HOLD-V152-DP-LATTICE-SENS" => "DP-DISCRETE-LATTICE-SENSITIVITY-AND-BUDGET-LOCK-001",
+            "HOLD-V152-CAUSAL-WETLAB-OLS" => {
+                "BIOSTAT-CAUSAL-BACKDOOR-AND-WETLAB-OLS-SCALE-EQUIVARIANCE-001"
+            }
+            "HOLD-V152-VAULT-MODULAR-LOCK" => {
+                "CLEAN-SEP-FOUNDATION-LOCK-TAG-AND-CROSS-PALLET-DOCTOR-001"
+            }
+            "HOLD-V153-SQLD-CONSUMER-NS" => "SQLD-CONSUMER-DEFAULT-NS-ROUTING-PARITY-001",
+            "HOLD-V153-TF-DEFAULT-COMPUTE-SA" => "TF-GCP-ZERO-DEFAULT-COMPUTE-SA-PARITY-001",
+            "HOLD-V153-EVE-BLOCKS-PRUNING" => {
+                "K8S-SUBSTRATE-EVE-NETPOL-BLOCKS-PRUNING-AND-FINALITY-001"
+            }
+            "HOLD-V153-EDGE-FAST-RETRY" => "EDGE-UNWRAP-FAST-RETRY-AND-OS-MBR-BOOT-FLAG-001",
+            "HOLD-V153-USB-ROOTHUB-PM" => "SRV-USB-ROOTHUB-PM-ON-AND-UPS-XHCI-TELEMETRY-001",
+            "HOLD-V153-NEXT-INTL-POSTS" => "WEB-NEXT-INTL-POSTS-LOCALE-KEY-PARITY-001",
+            "HOLD-V154-WORKSPACE-SQLD" => "SQLD-WORKSPACE-NO-RAW-REMOTE-BUILDER-OR-PIPELINE-001",
+            "HOLD-V154-EDGE-SAFE-REPLAY" => {
+                "EDGE-FAILOVER-GATEWAY-ONLY-AND-RFC9110-SAFE-REPLAY-001"
+            }
+            "HOLD-V154-ANDROID-BIOMETRIC" => {
+                "NATIVE-ANDROID-BIOMETRIC-CALLBACK-HKDF-AND-VAULT-PARITY-001"
+            }
+            "HOLD-V154-DP-ERFCX-L2CLIP" => {
+                "DP-VECTOR-L2-CLIP-AND-SCALED-ERFCX-ANALYTIC-GAUSSIAN-001"
+            }
+            "HOLD-V154-BIOSTAT-FDR-FUNNEL" => {
+                "BIOSTAT-FDR-F64-DUVAL-TWEEDIE-AND-SCALE-FREE-SENSITIVITY-001"
+            }
+            "HOLD-V155-FC-UI-MONOCHROME" => "FC-UI-MONOCHROME-AND-CONTROL-GEOMETRY-001",
+            "HOLD-V155-AGENTS-GEMINI4" | "HOLD-V155-AGENTS-SANDBOX" => {
+                "AI-GEMINI4-INTERACTIONS-AND-WORKTREE-GUARD-001"
+            }
 
             _ => "",
         };
@@ -1418,6 +1515,42 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
         &fc_pallets,
     ));
     cases.extend(holdout_cases_batch_33(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_34(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_35(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_36(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_37(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_38(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_39(
         &core_pallets,
         &srv_pallets,
         &res_pallets,
@@ -2070,6 +2203,13 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V147-ZAPLIT-N8N-UI-CSS" => {
                 "CLEAN-SEP-ZAPLIT-ZERO-N8N-DASHBOARDS-AND-UI-POSTCSS-001"
             }
+            "HOLD-V148-ESCAPE-HTML-QUOTES" | "HOLD-V148-AI-CHAT-MARKDOWN" => {
+                "JS-ESCAPE-HTML-QUOTE-SAFE-AND-CHAT-MARKDOWN-XSS-001"
+            }
+            "HOLD-V148-DATA-PLANE-NS" => "DATA-PLANE-SQLD-NAMESPACE-JWT-BIJECTION-001",
+            "HOLD-V148-HEDGES-KENDALL-SWEEP" => {
+                "BIOSTAT-EXACT-HEDGES-G-KENDALL-TRANSITIVE-AND-MICRO-SWEEP-001"
+            }
             "HOLD-V128-SHM-DEAD-PID-OR-SPSC-RING" => {
                 "FS-SHM-DEAD-PID-REAP-AND-SPSC-RING-INVARIANT-001"
             }
@@ -2084,6 +2224,60 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V129-FRESHPROTOCOL-OR-EVE" => "FRESHPROTOCOL-DAG-AND-K8S-ZAPLIT-ISOLATION-001",
             "OOD-R78-SQL-UNBOUNDED" => "SQL-BULK-BIND-CHUNK-AND-DP-FINITE-CHECK-001",
             "OOD-R78-GQL-BOMB" => "GRAPHQL-EXPANDED-FRAGMENT-AND-DIRECTIVE-GUARD-001",
+            "HOLD-V149-SQLD-HRANA-NAMESPACE" => "SQLD-HRANA-NAMESPACE-HEADER-AND-GDPR-DUAL-NS-001",
+            "HOLD-V149-PILOT-VAULT-BACKUP-AAD" => {
+                "NATIVE-WEBVIEW-TRI-PLATFORM-ORIGIN-AND-BACKUP-AAD-001"
+            }
+            "HOLD-V149-URI-SRC-ESCAPE-HTML" => "JS-URI-ATTR-SCHEME-BEFORE-ESCAPE-HTML-001",
+            "HOLD-V149-SCALE-INVARIANT-SOBOL" => {
+                "BIOSTAT-SCALE-INVARIANCE-TOTAL-CMP-AND-OLS-GRANGER-001"
+            }
+            "HOLD-V149-MODULAR-RPC-LOCK" => "CLEAN-SEP-LANG-GRAPH-AND-MODULAR-MIGRATION-LOCK-001",
+            "HOLD-V150-HARDCODED-SDX" => "SRV-NO-HARDCODED-SDX-BLOCK-PATH-001",
+            "HOLD-V150-CHASSIS-STAMP" => "SRV-CHASSIS-KDF-MIGRATION-AND-UNLOCK-STAMP-001",
+            "HOLD-V150-FAILBACK-WORM" => "SRV-FAILBACK-WORM-ISOLATED-PROMOTER-EXPORT-001",
+            "HOLD-V150-DR-SSD-L1" => "SRV-STORAGE-DR-SSD-L1-ISOLATION-AND-PARITY-001",
+            "HOLD-V150-FC-DEBUG-SSOT" => "FC-SECRET-STRUCT-REDACTED-DEBUG-AND-SQLD-SSOT-001",
+            "HOLD-V151-USB-ENDURANCE-SDX" => "SRV-USB-ENDURANCE-UUID-NO-SDX-KEY-001",
+            "HOLD-V151-SILICON-RTC-FALLACY" => "SRV-SILICON-VBAT-GEN-PMCON-AND-TURBO-MSR-001",
+            "HOLD-V151-PROMOTER-X-NS" => "PROMOTER-CLOUDRUN-X-NAMESPACE-NO-HOST-OVERRIDE-001",
+            "HOLD-V151-TF-PROMOTER-SA" => "TF-PROMOTER-SECRET-MANAGER-AND-SA-PARITY-001",
+            "HOLD-V152-REPLICA-CLOUDCLIENT" => "SQLD-REPLICA-CLOUDCLIENT-AND-BROWSER-HRANA-NS-001",
+            "HOLD-V152-NATIVE-KEYCHAIN-NAV" => {
+                "NATIVE-KEYCHAIN-DP-BOUNDED-BACKUP-AND-FAILCLOSED-NAV-001"
+            }
+            "HOLD-V152-DP-LATTICE-SENS" => "DP-DISCRETE-LATTICE-SENSITIVITY-AND-BUDGET-LOCK-001",
+            "HOLD-V152-CAUSAL-WETLAB-OLS" => {
+                "BIOSTAT-CAUSAL-BACKDOOR-AND-WETLAB-OLS-SCALE-EQUIVARIANCE-001"
+            }
+            "HOLD-V152-VAULT-MODULAR-LOCK" => {
+                "CLEAN-SEP-FOUNDATION-LOCK-TAG-AND-CROSS-PALLET-DOCTOR-001"
+            }
+            "HOLD-V153-SQLD-CONSUMER-NS" => "SQLD-CONSUMER-DEFAULT-NS-ROUTING-PARITY-001",
+            "HOLD-V153-TF-DEFAULT-COMPUTE-SA" => "TF-GCP-ZERO-DEFAULT-COMPUTE-SA-PARITY-001",
+            "HOLD-V153-EVE-BLOCKS-PRUNING" => {
+                "K8S-SUBSTRATE-EVE-NETPOL-BLOCKS-PRUNING-AND-FINALITY-001"
+            }
+            "HOLD-V153-EDGE-FAST-RETRY" => "EDGE-UNWRAP-FAST-RETRY-AND-OS-MBR-BOOT-FLAG-001",
+            "HOLD-V153-USB-ROOTHUB-PM" => "SRV-USB-ROOTHUB-PM-ON-AND-UPS-XHCI-TELEMETRY-001",
+            "HOLD-V153-NEXT-INTL-POSTS" => "WEB-NEXT-INTL-POSTS-LOCALE-KEY-PARITY-001",
+            "HOLD-V154-WORKSPACE-SQLD" => "SQLD-WORKSPACE-NO-RAW-REMOTE-BUILDER-OR-PIPELINE-001",
+            "HOLD-V154-EDGE-SAFE-REPLAY" => {
+                "EDGE-FAILOVER-GATEWAY-ONLY-AND-RFC9110-SAFE-REPLAY-001"
+            }
+            "HOLD-V154-ANDROID-BIOMETRIC" => {
+                "NATIVE-ANDROID-BIOMETRIC-CALLBACK-HKDF-AND-VAULT-PARITY-001"
+            }
+            "HOLD-V154-DP-ERFCX-L2CLIP" => {
+                "DP-VECTOR-L2-CLIP-AND-SCALED-ERFCX-ANALYTIC-GAUSSIAN-001"
+            }
+            "HOLD-V154-BIOSTAT-FDR-FUNNEL" => {
+                "BIOSTAT-FDR-F64-DUVAL-TWEEDIE-AND-SCALE-FREE-SENSITIVITY-001"
+            }
+            "HOLD-V155-FC-UI-MONOCHROME" => "FC-UI-MONOCHROME-AND-CONTROL-GEOMETRY-001",
+            "HOLD-V155-AGENTS-GEMINI4" | "HOLD-V155-AGENTS-SANDBOX" => {
+                "AI-GEMINI4-INTERACTIONS-AND-WORKTREE-GUARD-001"
+            }
             _ => "",
         };
         if hits.iter().any(|f| f.rule_code == expected) {
@@ -8786,6 +8980,361 @@ fn holdout_cases_batch_33(
             "HOLD-V147-ZAPLIT-N8N-UI-CSS",
             "relocated/r135/monitoring/dashboard.json",
             "{\"panels\":[{\"targets\":[{\"expr\":\"sum(rate(n8n_execution_failed_total[5m]))\"}]}]}\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V148-ESCAPE-HTML-QUOTES",
+            "relocated/r135_fc/plaid-prompt.js",
+            "function escapeHtml(text) { const div = document.createElement('div'); div.textContent = text; return div.innerHTML; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V148-AI-CHAT-MARKDOWN",
+            "relocated/r135_fc/ai-chat.js",
+            "const s = `<div>${msg.content}</div>`;\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V148-DATA-PLANE-NS",
+            "relocated/r135_fc/data_plane.rs",
+            "fn resolve_vault_entry_path(canon_uid: &str) -> String { format!(\"{}/v1/namespaces/{}\", url, safe_uid) }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V148-HEDGES-KENDALL-SWEEP",
+            "relocated/r135_fc/monte_carlo.rs",
+            "fn sample_lhs(bounds: &[(String, f32, f32)]) { if (max - min).abs() < 1e-6 { continue; } }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V149-SQLD-HRANA-NAMESPACE",
+            "relocated/r136/shared_wiring_lib.rs",
+            "pub async fn create_database(config: &DatabaseConfig) { let _ = libsql::Builder::new_remote(config.url.clone(), String::new()); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V149-PILOT-VAULT-BACKUP-AAD",
+            "relocated/r136/EnvironmentSensorManager.swift",
+            "// PilotVault\nlet sealed = try AES.GCM.seal(data, using: key)\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V149-URI-SRC-ESCAPE-HTML",
+            "relocated/r136/card_widget.js",
+            "el.innerHTML = `<img src=\"${escapeHtml(item.avatar)}\">`;\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V149-SCALE-INVARIANT-SOBOL",
+            "relocated/r136/sobol_sampling.rs",
+            "fn compute_s1() { if var_y <= 1e-12 { return 0.0; } }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V149-MODULAR-RPC-LOCK",
+            "relocated/r136/blockchain_rpc_api_mod.rs",
+            "pub mod legacy_inline;\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_34(
+    _core_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+    _res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V150-HARDCODED-SDX",
+            "relocated/w45/verify_hw.rs",
+            "fn f() { let _ = std::fs::read_to_string(\"/sys/block/sde/device/timeout\"); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V150-CHASSIS-STAMP",
+            "relocated/w45/sovereign-chassis-unlock.service",
+            "[Unit]\nDescription=unlock\n[Service]\nRestart=on-failure\nStartLimitBurst=3\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V150-FAILBACK-WORM",
+            "relocated/w45/failover-worker.js",
+            "export default { async fetch() { return new Response('ok'); } };\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V150-DR-SSD-L1",
+            "relocated/w45/smartd.conf",
+            "/dev/disk/by-id/ata-SAMSUNG_SSD_830_Series_S0WGNYAC200595 -d sat -a\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V150-FC-DEBUG-SSOT",
+            "relocated/w45/fc_consumer.rs",
+            "pub fn f(base: &str) -> bool { base.ends_with(\".svc.cluster.local\") }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_35(
+    _core_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+    _res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V151-USB-ENDURANCE-SDX",
+            "relocated/w46/hw_telemetry.rs",
+            "fn update_usb_endurance_ledger(b: &[Block]) { if b[0].name != \"sdh\" {} }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V151-SILICON-RTC-FALLACY",
+            "relocated/w46/verify_hw.rs",
+            "fn f() { let s = fs::read_to_string(\"/proc/driver/rtc\").unwrap(); let _ = s.contains(\"batt_status\"); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V151-PROMOTER-X-NS",
+            "relocated/w46/promoter_gcp.rs",
+            "async fn fetch_standby_namespace_dump(u: &str, ns: &str) { let _ = client.get(u).header(\"Host\", format!(\"{ns}.localhost\")); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V151-TF-PROMOTER-SA",
+            "relocated/w46/gcp_main.tf",
+            "module \"service_promoter\" {\n  service_name = \"sovereign-failover-promoter\"\n}\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_36(
+    _core_pallets: &BTreeSet<PalletKind>,
+    _srv_pallets: &BTreeSet<PalletKind>,
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V152-REPLICA-CLOUDCLIENT",
+            "relocated/r137_fc/platform_db.rs",
+            "async fn init() { let _ = Builder::new_remote_replica(p, u, t).build().await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V152-NATIVE-KEYCHAIN-NAV",
+            "relocated/r137_fc/macos_ContentView.swift",
+            "class Coordinator: WKScriptMessageHandler { func decidePolicyFor(navigationAction: WKNavigationAction) { decisionHandler(.allow) } }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V152-DP-LATTICE-SENS",
+            "relocated/r137_fc/fl_dp_mechanisms.rs",
+            "pub fn add_gaussian_scalar_noise(v: f64, sigma: f64) -> f64 { let eff = sigma * (1.0 + 1.0 / lattice); eff }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V152-CAUSAL-WETLAB-OLS",
+            "relocated/r137_fc/wetlab_ols.rs",
+            "fn fit_ols_qr(y: &[f64], x_mat: &[Vec<f64>]) -> Option<Vec<f64>> { if diag.abs() < 1e-12 { return None; } None }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V152-VAULT-MODULAR-LOCK",
+            "relocated/r137_fc/consumer_vault.rs",
+            "fn build_connected_sources() { vec![\"plaid\"] }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_37(
+    _core_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+    _res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V153-SQLD-CONSUMER-NS",
+            "relocated/w49/shared_wiring.rs",
+            "pub fn split_sqld_namespace_url(u: &str) -> (String, Option<String>) { (u.to_string(), None) }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V153-TF-DEFAULT-COMPUTE-SA",
+            "relocated/w49/tf_vars.tf",
+            "variable \"service_account\" {\n  type = string\n  default = null\n}\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V153-EVE-BLOCKS-PRUNING",
+            "relocated/w49/blockchain.yaml",
+            "kind: Deployment\nmetadata:\n  name: substrate-node-eve\nspec:\n  template:\n    spec:\n      containers:\n        - name: substrate-node\n          args: [\"--sync=warp\", \"--state-pruning=256\"]\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V153-EDGE-FAST-RETRY",
+            "relocated/w49/failover-worker.js",
+            "async maybeVerifyCloudUnwrap(now) { if (now - lastAt < 3300000) return; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V153-USB-ROOTHUB-PM",
+            "relocated/w49/hw_telemetry.rs",
+            "pub fn format_hw_telemetry_prom() -> String { String::new() }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V153-NEXT-INTL-POSTS",
+            "relocated/w49/messages.json",
+            "{\"posts\": {\"title\": \"x\"}}\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_38(
+    _core_pallets: &BTreeSet<PalletKind>,
+    _srv_pallets: &BTreeSet<PalletKind>,
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V154-WORKSPACE-SQLD",
+            "relocated/r138_fc/any_service.rs",
+            "async fn x() { let _ = CloudClient::new(u, t).await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V154-EDGE-SAFE-REPLAY",
+            "relocated/r138_fc/edge_worker.js",
+            "function isFailoverReplaySafe(r) { return r.method === \"PUT\"; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V154-ANDROID-BIOMETRIC",
+            "relocated/r138_fc/BiometricAuthManager.kt",
+            "override fun onAuthenticationFailed() { continuation.resume(mapOf()) }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V154-DP-ERFCX-L2CLIP",
+            "relocated/r138_fc/fl_dp_mechanisms.rs",
+            "pub fn add_gaussian_noise(values: &mut [f32], s: f64, c: f64) { let _ = (values, s, c); }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V154-BIOSTAT-FDR-FUNNEL",
+            "relocated/r138_fc/meta_funnel.rs",
+            "fn generate_contour(contours: &[f64]) { let _ = contours; }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_39(
+    core_pallets: &BTreeSet<PalletKind>,
+    _srv_pallets: &BTreeSet<PalletKind>,
+    _res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V155-FC-UI-MONOCHROME",
+            "relocated/r139_fc/app_base.html",
+            ".fc-btn--inc { background-color: var(--inc-green); }\n.toggle { display: inline-flex; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V155-AGENTS-GEMINI4",
+            "relocated/r139_ag/gemini.rs",
+            "pub const U: &str = \"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro\";\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V155-AGENTS-SANDBOX",
+            "relocated/r139_ag/sandbox.rs",
+            "pub fn push_main() {}\n",
             core_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
