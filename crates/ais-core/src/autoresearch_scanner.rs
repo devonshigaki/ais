@@ -7306,6 +7306,56 @@ fn collect_ent_probes_batch_6(
             ),
             "SRV-AMPERE-NOMMAP-AND-HEARTBEAT-LEASE-001",
         ),
+        (
+            "EVADE-R144-RETIRED-MODEL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r144/gemini.rs"),
+                "pub const M: &str = \"gemini-4-argon\";\n",
+                core_pallets,
+            ),
+            "AIS-ROUTER-NO-RETIRED-MODEL-001",
+        ),
+        (
+            "EVADE-R144-IDLE-WATERFALL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r144/autocode.rs"),
+                "fn is_nocturnal_window() -> bool { true }\n",
+                core_pallets,
+            ),
+            "AI-IDLE-WATERFALL-NO-WALLCLOCK-NOCTURNAL-001",
+        ),
+        (
+            "EVADE-R144-TELEMETRY-GATE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r144/sensors.rs"),
+                "pub fn poll() { let _ = \"@current\"; }\n",
+                core_pallets,
+            ),
+            "SEC-UNTRUSTED-ISSUE-AND-TELEMETRY-GATE-001",
+        ),
+        (
+            "EVADE-R144-COHESIVE-CLI",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r144/ais_cli.rs"),
+                "fn run_backlog() {}\n",
+                core_pallets,
+            ),
+            "AIS-COHESIVE-CONTEXT-PACK-AND-TELEMETRY-001",
+        ),
+        (
+            "EVADE-R144-MULTIVENDOR-UPS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r144/ups.rs"),
+                "pub fn estimate_peukert_runtime_secs() -> f64 { 0.0 }\n",
+                srv_pallets,
+            ),
+            "SRV-UPS-MULTIVENDOR-PEUKERT-SCALING-001",
+        ),
     ]);
 }
 

@@ -25,7 +25,7 @@ pub fn route_model(rule: &str, ccn: usize, crs: f32) -> (&'static str, ModelTier
     {
         ("gemini-4-hydrogen", ModelTier::BalancedPrecision)
     } else {
-        ("gemini-4-argon", ModelTier::FastLowCost)
+        ("gemini-4-hydrogen", ModelTier::FastLowCost)
     }
 }
 
@@ -81,12 +81,12 @@ mod tests {
             "// [AIS-AUTONOMOUS-HEAL: ADAPT-003 | Model: gemini-4-carbon]"
         );
         assert_eq!(
-            generate_attribution_watermark_for_file("MIGRATE-001", "gemini-4-argon", sql_path),
-            "-- [AIS-AUTONOMOUS-HEAL: MIGRATE-001 | Model: gemini-4-argon]"
+            generate_attribution_watermark_for_file("MIGRATE-001", "gemini-4-hydrogen", sql_path),
+            "-- [AIS-AUTONOMOUS-HEAL: MIGRATE-001 | Model: gemini-4-hydrogen]"
         );
         assert_eq!(
-            generate_attribution_watermark_for_file("ARCH-001", "gemini-4-argon", yaml_path),
-            "# [AIS-AUTONOMOUS-HEAL: ARCH-001 | Model: gemini-4-argon]"
+            generate_attribution_watermark_for_file("ARCH-001", "gemini-4-hydrogen", yaml_path),
+            "# [AIS-AUTONOMOUS-HEAL: ARCH-001 | Model: gemini-4-hydrogen]"
         );
     }
 }

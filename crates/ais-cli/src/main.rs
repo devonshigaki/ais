@@ -150,6 +150,22 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Emit a token-bounded AST + 1-hop blast radius + rule context pack for an AI agent
+    ContextPack {
+        #[arg(long)]
+        file: PathBuf,
+        #[arg(long)]
+        symbol: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Verify AIS overlap matrix, autoresearch power, and zero regressions across sibling repos before trickle-back
+    TrickleVerify {
+        #[arg(long, value_delimiter = ',')]
+        siblings: Vec<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 fn install_broken_pipe_panic_hook() {
@@ -219,6 +235,10 @@ fn main() -> ExitCode {
             seed,
             json,
         } => run_autoresearch(&root, verify_power, budget_secs, seed, json),
+        Commands::ContextPack { file, symbol, json } => {
+            run_context_pack(&root, &file, symbol.as_deref(), json)
+        }
+        Commands::TrickleVerify { siblings, json } => run_trickle_verify(&root, &siblings, json),
     }
 }
 
@@ -528,7 +548,41 @@ fn collect_workspace_findings(root: &Path) -> Vec<Finding> {
         findings.push(finding);
     }
     for f in &metrics.files_below_mi_goal {
-        findings.push(Finding::new(
+        let abs = if f.path.is_absolute() {
+            f.path.clone()
+        } else {
+            root.join(&f.path)
+        };
+        let hint = std::fs::read_to_string(&abs).ok().and_then(|raw| {
+            let lang = ais_core::ast::SupportedLanguage::from_path(&abs);
+            let mut fns: Vec<(String, usize, usize, usize)> =
+                ais_core::ast::extract_named_declarations(&raw, lang)
+                    .into_iter()
+                    .filter(|d| {
+                        matches!(
+                            d.kind,
+                            ais_core::ast::NodeKind::Function | ais_core::ast::NodeKind::Method
+                        )
+                    })
+                    .filter_map(|d| {
+                        let name = d.name?;
+                        let lines: Vec<&str> = raw.lines().collect();
+                        let s = d.start_line.saturating_sub(1);
+                        let e = d.end_line.min(lines.len());
+                        let snippet = lines.get(s..e)?.join("\n");
+                        let ccn = ais_core::metrics::compute_ccn(&snippet);
+                        Some((name, d.start_line, d.end_line, ccn))
+                    })
+                    .collect();
+            fns.sort_by(|a, b| b.3.cmp(&a.3));
+            let top: Vec<String> = fns
+                .into_iter()
+                .take(3)
+                .map(|(n, s, e, c)| format!("{n} (L{s}..{e}, CCN={c})"))
+                .collect();
+            (!top.is_empty()).then(|| format!("Top complex functions: {}", top.join(", ")))
+        });
+        let mut finding = Finding::new(
             "METRIC-MI-001",
             ais_core::Severity::Medium,
             format!(
@@ -538,7 +592,9 @@ fn collect_workspace_findings(root: &Path) -> Vec<Finding> {
             ),
             f.path.clone(),
             1,
-        ));
+        );
+        finding.hint = hint;
+        findings.push(finding);
     }
     ais_core::rank_findings_by_risk(&mut findings);
     findings
@@ -1342,11 +1398,45 @@ fn run_backlog(root: &Path, json: bool, limit: usize) -> ExitCode {
             1,
         ));
     }
+    let telemetry_jsonl = root.join(".ais/telemetry.jsonl");
+    if telemetry_jsonl.is_file() {
+        let rep = ingest_telemetry_file(&telemetry_jsonl);
+        findings.extend(rep.findings.into_iter().take(10));
+    }
+    let discovery = ais_core::execute_codebase_discovery(root);
+    for lim in discovery.limitations.iter().take(3) {
+        let sev = if lim.priority.contains("P0") || lim.priority.contains("P1") {
+            ais_core::Severity::High
+        } else {
+            ais_core::Severity::Medium
+        };
+        let mut f = Finding::new(
+            &lim.code,
+            sev,
+            format!("{} — {}", lim.title, lim.description),
+            lim.target_path.clone(),
+            1,
+        );
+        f.hint = Some(format!(
+            "Epistemic discovery limitation (RICE={:.1})",
+            lim.rice_score
+        ));
+        findings.push(f);
+    }
     let opps = ais_core::opportunities::scan_all_workspace_opportunities(root);
     for opp in opps.top_opportunities.iter().take(5) {
+        let sev = if opp.roi.priority_tier.contains("P1")
+            || opp.roi.priority_tier.contains("Immediate")
+        {
+            ais_core::Severity::High
+        } else if opp.roi.priority_tier.contains("P2") || opp.roi.priority_tier.contains("High") {
+            ais_core::Severity::Medium
+        } else {
+            ais_core::Severity::Low
+        };
         let mut f = Finding::new(
             &opp.signal_code,
-            ais_core::Severity::Low,
+            sev,
             format!(
                 "{} (ROCE={:.1}, gain={}): {}",
                 opp.title, opp.roi.roce_score, opp.potential_gain, opp.deterministic_recipe
@@ -1717,6 +1807,91 @@ fn run_autoresearch(
                 eprintln!("  ❌ MISSED [{}]: expected {}", m.id, m.expected_rule);
             }
         }
+    }
+    if passed {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
+fn run_context_pack(root: &Path, file: &Path, symbol: Option<&str>, json_mode: bool) -> ExitCode {
+    let raw_path = file.to_string_lossy();
+    match ais_core::lens::build_context_pack(root, &raw_path, symbol, None) {
+        Ok(pack) => {
+            if json_mode {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&pack).unwrap_or_else(|_| "{}".to_string())
+                );
+            } else {
+                println!(
+                    "Context Pack: {} ({} slices, {} structural violations, oracle: {})",
+                    pack["path"].as_str().unwrap_or(""),
+                    pack["symbol_slices"].as_array().map_or(0, Vec::len),
+                    pack["structural_violations"].as_array().map_or(0, Vec::len),
+                    pack["oracle_cmd"].as_str().unwrap_or("")
+                );
+            }
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("ais context-pack error: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run_trickle_verify(root: &Path, siblings: &[PathBuf], json_mode: bool) -> ExitCode {
+    let overlap = ais_core::meta::audit_rule_overlap_matrix();
+    let power = ais_core::autoresearch_scanner::run_scanner_autoresearch(root, 2, 42, false);
+    let mut sibling_reports = Vec::new();
+    let mut all_siblings_ok = true;
+    for sib in siblings {
+        let abs = if sib.is_absolute() {
+            sib.clone()
+        } else {
+            root.join(sib)
+        };
+        let ok = abs.join(".git").exists()
+            && Command::new(std::env::current_exe().unwrap_or_else(|_| PathBuf::from("ais")))
+                .args(["scan", "--fast", "--root"])
+                .arg(&abs)
+                .status()
+                .is_ok_and(|s| s.success());
+        if !ok {
+            all_siblings_ok = false;
+        }
+        sibling_reports.push(serde_json::json!({
+            "repo": abs,
+            "scan_fast_ok": ok
+        }));
+    }
+    let passed = overlap.is_empty()
+        && power.false_positives == 0
+        && power.live_workspace_fp == 0
+        && power.true_positives == power.total_evasion_probes
+        && power.holdout_true_positives == power.holdout_total
+        && all_siblings_ok;
+    if json_mode {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "passed": passed,
+                "overlap_conflicts": overlap.len(),
+                "autoresearch_score": power.score,
+                "false_positives": power.false_positives,
+                "siblings": sibling_reports,
+            }))
+            .unwrap_or_else(|_| "{}".to_string())
+        );
+    } else {
+        println!(
+            "AIS Trickle-Verify: overlap_conflicts={}, autoresearch_score={:.4}, fp={}, siblings_ok={all_siblings_ok}",
+            overlap.len(),
+            power.score,
+            power.false_positives
+        );
     }
     if passed {
         ExitCode::SUCCESS

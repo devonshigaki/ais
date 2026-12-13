@@ -4109,3 +4109,69 @@ pub(super) fn check_dtc_216() -> DiagnosticTroubleCode {
         "One or more AIS v14.3 watchmen failed",
     )
 }
+
+pub(super) fn check_dtc_217() -> DiagnosticTroubleCode {
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+
+    let rtr_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r144/gemini.rs"),
+        "pub const M: &str = \"gemini-4-argon\";\n",
+        &ag_pallets,
+    );
+    let wf_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r144/autocode.rs"),
+        "fn is_nocturnal_window() -> bool { true }\n",
+        &ag_pallets,
+    );
+    let sec_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r144/sensors.rs"),
+        "pub fn poll() { let _ = \"@current\"; }\n",
+        &ag_pallets,
+    );
+    let cli_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r144/ais_cli.rs"),
+        "fn run_backlog() { let _ = 1; }\n",
+        &core_pallets,
+    );
+    let ups_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r144/ups.rs"),
+        "pub fn estimate_peukert_runtime_secs() -> f64 { 0.0 }\n",
+        &srv_pallets,
+    );
+    let pass = rtr_bad
+        .iter()
+        .any(|f| f.rule_code == "AIS-ROUTER-NO-RETIRED-MODEL-001")
+        && wf_bad
+            .iter()
+            .any(|f| f.rule_code == "AI-IDLE-WATERFALL-NO-WALLCLOCK-NOCTURNAL-001")
+        && sec_bad
+            .iter()
+            .any(|f| f.rule_code == "SEC-UNTRUSTED-ISSUE-AND-TELEMETRY-GATE-001")
+        && cli_bad
+            .iter()
+            .any(|f| f.rule_code == "AIS-COHESIVE-CONTEXT-PACK-AND-TELEMETRY-001")
+        && ups_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-UPS-MULTIVENDOR-PEUKERT-SCALING-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-217",
+        "AIS v14.4 Cohesive Context-Pack/Telemetry, Idle-GPU Waterfall, Trusted Issues & Multi-Vendor UPS Peukert Watchman",
+        "Asserts Round-144 zero retired model, idle admission waterfall, trusted issue/PostHog project isolation, cohesive AIS CLI, and multi-vendor UPS Peukert scaling",
+        pass,
+        "AIS v14.4 watchmen verified",
+        "One or more AIS v14.4 watchmen failed",
+    )
+}

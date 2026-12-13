@@ -655,6 +655,120 @@ pub(super) fn handle_claim_scope(
     ))
 }
 
+pub fn build_context_pack(
+    root: &Path,
+    raw_path: &str,
+    symbol: Option<&str>,
+    cached_topology: Option<&WorkspaceTopologyGraph>,
+) -> Result<Value, String> {
+    let (rel, abs) = resolve_safe_workspace_file(root, raw_path)?;
+    let content = fs::read_to_string(&abs).map_err(|e| format!("Unable to read {rel}: {e}"))?;
+    let lang = SupportedLanguage::from_path(&abs);
+    let decls = extract_named_declarations(&content, lang);
+    let lines: Vec<&str> = content.lines().collect();
+    let active_pallets = crate::pallets::active_pallets(root);
+    let violations = collect_file_violations(root, &abs, &rel, &content, lang, &active_pallets);
+
+    let sym_filter = symbol.map(str::trim).filter(|s| !s.is_empty());
+    let mut slices = Vec::new();
+    for d in &decls {
+        if d.kind == NodeKind::Import {
+            continue;
+        }
+        let name = d.name.as_deref().unwrap_or("");
+        if let Some(target_sym) = sym_filter {
+            if name != target_sym && !name.contains(target_sym) {
+                continue;
+            }
+        }
+        let s = d.start_line.saturating_sub(1);
+        let e = d.end_line.min(lines.len());
+        let body = lines
+            .get(s..e)
+            .map(|sl| {
+                sl.iter()
+                    .take(120)
+                    .enumerate()
+                    .map(|(i, l)| format!("{}: {l}", d.start_line + i))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            })
+            .unwrap_or_default();
+        slices.push(json!({
+            "name": name,
+            "kind": format!("{:?}", d.kind),
+            "start_line": d.start_line,
+            "end_line": d.end_line,
+            "ccn": compute_ccn(&body),
+            "snippet": body,
+        }));
+        if slices.len() >= 3 {
+            break;
+        }
+    }
+
+    let blast = handle_blast_radius(
+        root,
+        &json!({ "target": rel, "max_depth": 1 }),
+        cached_topology,
+        "context-pack".to_string(),
+        0,
+    )
+    .map(|(v, _)| v)
+    .unwrap_or_else(|_| json!({ "impacted_count": 0, "impacted": [] }));
+
+    let lean_guards: Vec<String> = fs::read_dir(root.join("docs/formal_methods"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let p = e.path();
+            (p.extension().and_then(|x| x.to_str()) == Some("lean"))
+                .then(|| sanitize_relative_path(root, &p))
+        })
+        .take(8)
+        .collect();
+
+    let oracle_cmd = if root.join("Cargo.toml").is_file() {
+        "cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && ais scan --fast".to_string()
+    } else {
+        "ais scan --fast".to_string()
+    };
+
+    Ok(json!({
+        "path": rel,
+        "language": format!("{lang:?}"),
+        "symbol_slices": slices,
+        "blast_radius_1hop": blast,
+        "structural_violations": violations,
+        "lean_specs": lean_guards,
+        "oracle_cmd": oracle_cmd,
+    }))
+}
+
+pub(super) fn handle_context_pack(
+    root: &Path,
+    args: &Value,
+    cached_topology: Option<&WorkspaceTopologyGraph>,
+    agent_id: String,
+    now: u64,
+) -> Result<(Value, Option<PublicPulseEvent>), String> {
+    let raw_path = args
+        .get("path")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "Missing required argument: path".to_string())?;
+    let symbol = args.get("symbol").and_then(Value::as_str);
+    let pack = build_context_pack(root, raw_path, symbol, cached_topology)?;
+    let rel = pack["path"].as_str().unwrap_or(raw_path).to_string();
+    let pulse = PublicPulseEvent::ToolCall {
+        agent_id,
+        tool: "ais_context_pack".to_string(),
+        target: Some(rel),
+        timestamp_ms: now,
+    };
+    Ok((pack, Some(pulse)))
+}
+
 pub(super) fn handle_doctor_status(
     root: &Path,
     agent_id: String,

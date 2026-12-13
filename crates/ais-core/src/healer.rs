@@ -102,7 +102,7 @@ impl RemediationPatch {
     }
 }
 
-/// Query Google AI Studio Interactions API (`gemini-4-carbon` / `gemini-4-hydrogen` / `gemini-4-argon`)
+/// Query Google AI Studio Interactions API (`gemini-4-carbon` / `gemini-4-hydrogen`)
 pub fn call_gemini_api(prompt: &str, model: &str, api_key: &str) -> Result<String, String> {
     let url = "https://generativelanguage.googleapis.com/v1beta/interactions";
     let thinking_level = if model.contains("carbon") {

@@ -6,6 +6,8 @@
 #[path = "lens_handlers.rs"]
 mod lens_handlers;
 
+pub use lens_handlers::build_context_pack;
+
 use crate::workspace_graph::{
     build_workspace_topology_graph, sanitize_relative_path, WorkspaceTopologyGraph,
 };
@@ -466,6 +468,33 @@ pub fn mcp_tools_manifest() -> Value {
                     "required": ["evaluator_sha256", "true_positives", "total_evasion_probes", "false_positives", "recall", "precision", "score"]
                 },
                 "annotations": { "readOnlyHint": true, "idempotentHint": true }
+            },
+            {
+                "name": "ais_context_pack",
+                "description": "Build a deterministic token-bounded attention pack (AST symbol span, 1-hop blast radius, file rules, Lean specs, and oracle command).",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "path": { "type": "string", "description": "Workspace-relative file path" },
+                        "symbol": { "type": "string", "description": "Optional target function/struct symbol name" },
+                        "workspace_path": { "type": "string", "description": "Optional absolute workspace root path" }
+                    },
+                    "required": ["path"]
+                },
+                "outputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "path": { "type": "string" },
+                        "language": { "type": "string" },
+                        "symbol_slices": { "type": "array" },
+                        "blast_radius_1hop": { "type": "object" },
+                        "structural_violations": { "type": "array" },
+                        "lean_specs": { "type": "array" },
+                        "oracle_cmd": { "type": "string" }
+                    },
+                    "required": ["path", "symbol_slices", "oracle_cmd"]
+                },
+                "annotations": { "readOnlyHint": true, "idempotentHint": true }
             }
         ]
     })
@@ -573,6 +602,9 @@ pub fn execute_lens_tool_with_topology(
         }
         "ais_doctor_status" => lens_handlers::handle_doctor_status(root, agent_id, now),
         "ais_autoresearch" => lens_handlers::handle_autoresearch(root, args, agent_id, now),
+        "ais_context_pack" => {
+            lens_handlers::handle_context_pack(root, args, cached_topology, agent_id, now)
+        }
         other => Err(format!("Unknown AIS Lens tool: {other}")),
     }
 }
@@ -834,11 +866,12 @@ mod tests {
 
         let list_req = json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" });
         let (list_resp, _) = handle_mcp_jsonrpc(&root, &list_req, &mut reg);
-        let tools = list_resp.unwrap()["result"]["tools"]
+        let tools_arr = list_resp.unwrap()["result"]["tools"]
             .as_array()
             .unwrap()
-            .len();
-        assert_eq!(tools, 9);
+            .clone();
+        assert_eq!(tools_arr.len(), 10);
+        assert!(tools_arr.iter().any(|t| t["name"] == "ais_context_pack"));
         let auto_req = json!({
             "jsonrpc": "2.0",
             "id": 3,
