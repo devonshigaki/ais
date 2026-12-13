@@ -386,10 +386,15 @@ pub fn check_root_hygiene(root: &Path, findings: &mut Vec<Finding>) -> usize {
         }
 
         if path.is_file() {
+            let is_git_worktree_pointer = name_str == ".git"
+                && fs::read_to_string(&path).is_ok_and(|s| s.trim_start().starts_with("gitdir:"));
             let ignored_by_pattern = name_str.ends_with(".tsbuildinfo")
                 && fs::read_to_string(root.join(".gitignore"))
                     .is_ok_and(|gi| gi.contains("*.tsbuildinfo"));
-            if !allowed_files.contains(name_str.as_str()) && !ignored_by_pattern {
+            if !allowed_files.contains(name_str.as_str())
+                && !ignored_by_pattern
+                && !is_git_worktree_pointer
+            {
                 violations += 1;
                 findings.push(Finding {
                     rule_code: "ROOT-001".to_string(),
