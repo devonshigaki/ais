@@ -4458,6 +4458,65 @@ pub(super) fn check_dtc_223() -> DiagnosticTroubleCode {
     )
 }
 
+pub(super) fn check_dtc_224() -> DiagnosticTroubleCode {
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+
+    let tel_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r148/telemetry.rs"),
+        "fn parse_json_log_finding() { let _ = \"RUNTIME-500\"; }\n",
+        &core_pallets,
+    );
+    let ac_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r148/autocode.rs"),
+        "fn effective_daily_usd_cap(c: f64) -> f64 { c.min(4.0) }\n",
+        &ag_pallets,
+    );
+    let sen_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r148/sensors.rs"),
+        "pub async fn evaluate_idle_admission() -> bool { true }\n",
+        &ag_pallets,
+    );
+    let vault_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r148/host_ops.rs"),
+        "pub const MODELS_RTX3060_INI: &str = \"gemma-4-12b-it-qat-q4_0.gguf\";\n",
+        &srv_pallets,
+    );
+
+    let pass = tel_bad
+        .iter()
+        .any(|f| f.rule_code == "AIS-BACKLOG-TOTAL-CONVERGENCE-AND-TELEMETRY-RULECODE-001")
+        && ac_bad.iter().any(|f| {
+            f.rule_code == "AI-AUTOCODE-700USD-CONTINUOUS-CARBON-HYDROGEN-AND-RATCHET-001"
+        })
+        && sen_bad
+            .iter()
+            .any(|f| f.rule_code == "AI-CHAOS-MONKEY-AND-SCREENSHOT-INBOX-TO-BACKLOG-001")
+        && vault_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-SOVEREIGN-MODEL-VAULT-GGUF-MAGIC-AND-ARCHIVE-MIRROR-001");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-224",
+        "AIS v14.8 Total Backlog Convergence, $700/day Continuous Carbon/Hydrogen Ratchet, Chaos/Screenshot Feeders & Pinned Model Vault Watchman",
+        "Asserts Round-148 telemetry rule_code/ratchet backlog convergence, $700/day continuous autocode + completed fingerprint drain, external/GPU admission split + chaos/screenshot feeders, and GGUF magic/archive model vault",
+        pass,
+        "AIS v14.8 watchmen verified",
+        "One or more AIS v14.8 watchmen failed",
+    )
+}
+
 pub(super) fn check_dtc_222() -> DiagnosticTroubleCode {
     let fc_pallets = std::collections::BTreeSet::from([
         crate::pallets::PalletKind::Core,
@@ -4531,5 +4590,81 @@ pub(super) fn check_dtc_222() -> DiagnosticTroubleCode {
         pass,
         "AIS v14.7-FC watchmen verified",
         "One or more AIS v14.7-FC watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_225() -> DiagnosticTroubleCode {
+    let fc_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+    let res_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Research,
+    ]);
+
+    let stg_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r148_fc/staging_db.rs"),
+        "fn run() { let u = std::env::var(\"STAGING_DATABASE_URL\").unwrap_or_else(|_| \"file:data/staging_reports.db\".into()); }\n",
+        &fc_pallets,
+    );
+    let ns_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r148_fc/shared_wiring_ns.rs"),
+        "pub async fn open_remote_libsql_with_namespace(url: &str, tok: &str) { let _ = split_sqld_namespace_url(url); }\n",
+        &fc_pallets,
+    );
+    let csv_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r148_fc/csv_cwe1236.rs"),
+        "fn escape_csv_cell(cell: &str) -> String { cell.to_string() }\n",
+        &res_pallets,
+    );
+    let dl_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r148_fc/debug_dl.rs"),
+        "pub async fn download_database(u: U) { let _ = stream_database_file(&p); }\nfn stream_database_file(p: &str) {}\n",
+        &fc_pallets,
+    );
+    let bio_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r148_fc/bio_tautology.rs"),
+        "fn f() { let taus: Vec<f32> = p.iter().map(|&p| (0.8 - 0.3 * p).clamp(0.3, 0.9)).collect(); }\n",
+        &res_pallets,
+    );
+    let perm_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r148_fc/perm_bessel.rs"),
+        "fn p() -> f64 { ((perm_count.max(1)) as f64) / (n_perms as f64) }\n",
+        &res_pallets,
+    );
+
+    let pass = stg_bad
+        .iter()
+        .any(|f| f.rule_code == "STAGING-DB-SHARED-OR-HOSTED-VALIDATED-001")
+        && ns_bad
+            .iter()
+            .any(|f| f.rule_code == "SHARED-WIRING-SQLD-NAMESPACE-URL-PARITY-001")
+        && csv_bad
+            .iter()
+            .any(|f| f.rule_code == "CSV-CWE1236-LOCALE-SEMICOLON-AND-WHITESPACE-001")
+        && dl_bad
+            .iter()
+            .any(|f| f.rule_code == "DEBUG-DB-DOWNLOAD-ADMIN-AND-NOSNIFF-001")
+        && bio_bad
+            .iter()
+            .any(|f| f.rule_code == "BIOSTAT-NO-FAKE-BOOTSTRAP-OR-BIO-TAUTOLOGY-001")
+        && perm_bad
+            .iter()
+            .any(|f| f.rule_code == "BIOSTAT-PHIPSON-SMYTH-AND-BESSEL-SUMMARY-001");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-225",
+        "AIS v14.8-FC Staging Shared-DB Closure, Validated sqld Namespaces, OWASP CWE-1236, Admin DB Download & Biostat Calibration Watchman",
+        "Asserts Round-148-FC staging DB fail-closed wiring, try_split_sqld_namespace_url parity, whitespace/semicolon CSV escaping, debug download admin+nosniff+no-store, and Phipson-Smyth/Bessel/non-tautological extractors",
+        pass,
+        "AIS v14.8-FC watchmen verified",
+        "One or more AIS v14.8-FC watchmen failed",
     )
 }

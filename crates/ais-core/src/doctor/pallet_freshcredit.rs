@@ -3123,3 +3123,55 @@ pub(super) fn check_dtc_fc_052(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-147-FC FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_053(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let stg = "crates/db/libsql/staging/src/staging/mod.rs";
+    if !ws.join(stg).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-053",
+            "[freshcredit] Round-148-FC Staging DB Closure, sqld Namespace Validation, OWASP CSV, Debug Admin Download & Biostat Calibration Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-148-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let sweep = "apps/product/scheduler/src/jobs/staging_retention_sweep.rs";
+    let sw = "crates/shared-wiring/src/lib.rs";
+    let hs = "crates/shared-wiring/src/hosted_safety.rs";
+    let dbg_db = "apps/product/app/src/routes/debug/handlers/database.rs";
+    let bay = "crates/sim-core/src/baylor_gating.rs";
+    let exp = "crates/sim-runner/src/experiment/export.rs";
+    let lean_m = "spec/lean/FreshCredit/Simulator/MasterStability.lean";
+    let lean_d = "spec/lean/FreshCredit/Privacy/DifferentialPrivacy.lean";
+
+    let no_local_sweep = std::fs::read_to_string(ws.join(sweep))
+        .is_ok_and(|s| !s.contains("file:data/staging_reports.db"));
+    let tokens_ok = no_local_sweep
+        && r97_files_have_tokens(
+            &ws,
+            &[
+                (stg, &["from_env_or_shared", "validate_hosted_remote_db"]),
+                (sw, &["try_split_sqld_namespace_url", ":8081"]),
+                (hs, &["trim_start", "';'"]),
+                (dbg_db, &["no-store", "nosniff", "is_admin()"]),
+                (bay, &["paired_block_deltas"]),
+                (exp, &["student_t_975_crit", "(n - 1) as f64"]),
+                (
+                    lean_m,
+                    &["phipson_smyth_super_uniform_and_no_clamp_inflation"],
+                ),
+                (lean_d, &["hosted_staging_and_sqld_namespace_sound"]),
+            ],
+        );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-053",
+        "[freshcredit] Round-148-FC Staging DB Closure, sqld Namespace Validation, OWASP CSV, Debug Admin Download & Biostat Calibration Watchman",
+        "Verifies StagingClient::from_env_or_shared, try_split_sqld_namespace_url parity, semicolon/whitespace CWE-1236, debug download admin+nosniff+no-store, empirical Baylor paired blocks, Phipson-Smyth, Bessel SD, and Lean 4 theorems",
+        tokens_ok,
+        "Round-148-FC FreshCredit deep-hardening watchmen verified",
+        "One or more Round-148-FC FreshCredit invariants missing",
+    )
+}

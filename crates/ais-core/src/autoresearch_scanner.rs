@@ -7626,6 +7626,106 @@ fn collect_ent_probes_batch_6(
             ),
             "LEAN-SIGNED-R2-AND-DETERMINISTIC-BASELINE-001",
         ),
+        (
+            "EVADE-R148-BACKLOG-TELEMETRY",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r148/telemetry.rs"),
+                "fn parse_json_log_finding() { let _ = \"RUNTIME-500\"; }\n",
+                core_pallets,
+            ),
+            "AIS-BACKLOG-TOTAL-CONVERGENCE-AND-TELEMETRY-RULECODE-001",
+        ),
+        (
+            "EVADE-R148-AUTOCODE-700-CAP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r148/autocode.rs"),
+                "fn effective_daily_usd_cap(c: f64) -> f64 { c.min(4.0) }\n",
+                core_pallets,
+            ),
+            "AI-AUTOCODE-700USD-CONTINUOUS-CARBON-HYDROGEN-AND-RATCHET-001",
+        ),
+        (
+            "EVADE-R148-SENSORS-FEEDERS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r148/sensors.rs"),
+                "pub async fn evaluate_idle_admission() -> bool { true }\n",
+                core_pallets,
+            ),
+            "AI-CHAOS-MONKEY-AND-SCREENSHOT-INBOX-TO-BACKLOG-001",
+        ),
+        (
+            "EVADE-R148-MODEL-VAULT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r148/host_ops.rs"),
+                "pub const MODELS_RTX3060_INI: &str = \"gemma-4-12b-it-qat-q4_0.gguf\";\n",
+                srv_pallets,
+            ),
+            "SRV-SOVEREIGN-MODEL-VAULT-GGUF-MAGIC-AND-ARCHIVE-MIRROR-001",
+        ),
+        (
+            "EVADE-R148-FC-STAGING-SPLIT-BRAIN",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r148_fc/staging_db.rs"),
+                "fn run_sweep() { let u = std::env::var(\"STAGING_DATABASE_URL\").unwrap_or_else(|_| \"file:data/staging_reports.db\".to_string()); }\n",
+                fc_pallets,
+            ),
+            "STAGING-DB-SHARED-OR-HOSTED-VALIDATED-001",
+        ),
+        (
+            "EVADE-R148-FC-SQLD-NS-PARITY",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r148_fc/shared_wiring_ns.rs"),
+                "pub async fn open_remote_libsql_with_namespace(url: &str, tok: &str) { let (b, n) = split_sqld_namespace_url(url); }\n",
+                fc_pallets,
+            ),
+            "SHARED-WIRING-SQLD-NAMESPACE-URL-PARITY-001",
+        ),
+        (
+            "EVADE-R148-FC-CSV-WHITESPACE-SEMICOLON",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r148_fc/csv_cwe1236.rs"),
+                "fn escape_csv_cell(cell: &str) -> String { cell.to_string() }\n",
+                res_pallets,
+            ),
+            "CSV-CWE1236-LOCALE-SEMICOLON-AND-WHITESPACE-001",
+        ),
+        (
+            "EVADE-R148-FC-DEBUG-DL-ADMIN-NOSNIFF",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r148_fc/debug_dl.rs"),
+                "pub async fn download_database(u: U) { let _ = stream_database_file(&p); }\nfn stream_database_file(p: &str) {}\n",
+                fc_pallets,
+            ),
+            "DEBUG-DB-DOWNLOAD-ADMIN-AND-NOSNIFF-001",
+        ),
+        (
+            "EVADE-R148-FC-BIOSTAT-TAUTOLOGY",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r148_fc/bio_tautology.rs"),
+                "fn extract_pde4b() { let taus: Vec<f32> = p.iter().map(|&p| (0.8 - 0.3 * p).clamp(0.3, 0.9)).collect(); }\n",
+                res_pallets,
+            ),
+            "BIOSTAT-NO-FAKE-BOOTSTRAP-OR-BIO-TAUTOLOGY-001",
+        ),
+        (
+            "EVADE-R148-FC-PHIPSON-BESSEL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r148_fc/perm_bessel.rs"),
+                "fn p() -> f64 { ((perm_count.max(1)) as f64) / (n_perms as f64) }\n",
+                res_pallets,
+            ),
+            "BIOSTAT-PHIPSON-SMYTH-AND-BESSEL-SUMMARY-001",
+        ),
     ]);
 }
 

@@ -30,14 +30,28 @@ fn parse_json_log_finding(trimmed: &str) -> Option<Finding> {
         .and_then(|s| s.as_str())
         .unwrap_or("");
 
-    let is_error = matches!(
-        severity_str.to_uppercase().as_str(),
-        "ERROR" | "CRITICAL" | "EMERGENCY" | "FATAL"
-    );
+    let parsed_sev = match severity_str.trim().to_ascii_uppercase().as_str() {
+        "ERROR" | "CRITICAL" | "EMERGENCY" | "FATAL" => Some(Severity::Critical),
+        "HIGH" => Some(Severity::High),
+        "MEDIUM" | "WARN" | "WARNING" => Some(Severity::Medium),
+        "LOW" | "INFO" => None,
+        _ => None,
+    }?;
 
-    if !is_error {
-        return None;
-    }
+    let rule_code = json
+        .get("rule_code")
+        .or_else(|| json.get("code"))
+        .and_then(|s| s.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("RUNTIME-500");
+
+    let hint = json
+        .get("hint")
+        .and_then(|s| s.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
 
     let message = json
         .get("message")
@@ -50,27 +64,43 @@ fn parse_json_log_finding(trimmed: &str) -> Option<Finding> {
         .or_else(|| json.get("sourceLocation"))
     {
         let file_str = src.get("file").and_then(|f| f.as_str()).unwrap_or("");
-        let line_no = src.get("line").and_then(|l| l.as_u64()).unwrap_or(1) as usize;
+        let line_no = src.get("line").and_then(|l| l.as_u64()).unwrap_or(1).max(1) as usize;
         if !file_str.is_empty() {
-            return Some(Finding::new(
-                "RUNTIME-500",
-                Severity::Critical,
-                format!("Runtime 500 crash captured in telemetry: {message}"),
+            let mut f = Finding::new(
+                rule_code,
+                parsed_sev,
+                if rule_code == "RUNTIME-500" {
+                    format!("Runtime 500 crash captured in telemetry: {message}")
+                } else {
+                    message.to_string()
+                },
                 PathBuf::from(file_str),
                 line_no,
-            ));
+            );
+            f.hint = hint;
+            return Some(f);
         }
     }
 
     if let Some(file_str) = json.get("file").and_then(|f| f.as_str()) {
-        let line_no = json.get("line").and_then(|l| l.as_u64()).unwrap_or(1) as usize;
-        return Some(Finding::new(
-            "RUNTIME-500",
-            Severity::Critical,
-            format!("Runtime error captured in telemetry: {message}"),
+        let line_no = json
+            .get("line")
+            .and_then(|l| l.as_u64())
+            .unwrap_or(1)
+            .max(1) as usize;
+        let mut f = Finding::new(
+            rule_code,
+            parsed_sev,
+            if rule_code == "RUNTIME-500" {
+                format!("Runtime error captured in telemetry: {message}")
+            } else {
+                message.to_string()
+            },
             PathBuf::from(file_str),
             line_no,
-        ));
+        );
+        f.hint = hint;
+        return Some(f);
     }
 
     None
@@ -123,19 +153,32 @@ pub fn ingest_telemetry_file(log_path: &Path) -> TelemetryIngestionReport {
     debug_assert!(!log_path.as_os_str().is_empty(), "log_path not empty");
     debug_assert!(log_path.as_os_str().len() < 4096, "log_path bounded");
     let mut findings = Vec::new();
+    let mut dedup: std::collections::HashMap<(String, String, usize), usize> =
+        std::collections::HashMap::new();
     let mut logs_processed = 0;
 
     if let Ok(content) = fs::read_to_string(log_path) {
         for line in content.lines() {
             logs_processed += 1;
             if let Some(finding) = parse_log_line(line) {
-                findings.push(finding);
+                let key = (
+                    finding.rule_code.clone(),
+                    finding.file.to_string_lossy().into_owned(),
+                    finding.line,
+                );
+                if let Some(&idx) = dedup.get(&key) {
+                    findings[idx] = finding;
+                } else {
+                    let idx = findings.len();
+                    dedup.insert(key, idx);
+                    findings.push(finding);
+                }
             }
         }
     }
 
     info!(
-        "Ingested {} log lines from {:?}. Captured {} runtime errors.",
+        "Ingested {} log lines from {:?}. Captured {} deduplicated telemetry signals.",
         logs_processed,
         log_path,
         findings.len()
@@ -173,5 +216,32 @@ mod tests {
             finding.file,
             PathBuf::from("apps/product/app/src/services/vault.rs")
         );
+    }
+
+    #[test]
+    fn test_preserves_custom_rule_code_hint_and_deduplicates() {
+        let tmp =
+            std::env::temp_dir().join(format!("ais_telemetry_r148_{}.jsonl", std::process::id()));
+        let content = concat!(
+            r#"{"rule_code":"CHAOS-MONKEY-001","severity":"HIGH","file":"e2e/playwright/chaos/gremlins.spec.ts","line":42,"message":"Uncaught TypeError during gremlins stress","hint":"Guard null chart ref"}"#,
+            "\n",
+            r#"{"rule_code":"CHAOS-MONKEY-001","severity":"CRITICAL","file":"e2e/playwright/chaos/gremlins.spec.ts","line":42,"message":"Uncaught TypeError (latest)","hint":"Guard null chart ref"}"#,
+            "\n",
+            r#"{"rule_code":"VISUAL-SCREENSHOT-001","severity":"MEDIUM","file":"screenshots_inbox/home.png","line":1,"message":"Clipped header toggle","hint":"Fix flex-wrap"}"#,
+            "\n"
+        );
+        fs::write(&tmp, content).expect("write");
+        let rep = ingest_telemetry_file(&tmp);
+        let _ = fs::remove_file(&tmp);
+        assert_eq!(rep.logs_processed, 3);
+        assert_eq!(rep.findings.len(), 2);
+        assert_eq!(rep.findings[0].rule_code, "CHAOS-MONKEY-001");
+        assert_eq!(rep.findings[0].severity, Severity::Critical);
+        assert_eq!(
+            rep.findings[0].hint.as_deref(),
+            Some("Guard null chart ref")
+        );
+        assert_eq!(rep.findings[1].rule_code, "VISUAL-SCREENSHOT-001");
+        assert_eq!(rep.findings[1].severity, Severity::Medium);
     }
 }

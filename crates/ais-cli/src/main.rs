@@ -166,6 +166,11 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Emit Lean 4 kernel checks, tripped OBD-II DTCs, and ratchet regressions into .ais/telemetry.jsonl
+    ConvergeSignals {
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 fn install_broken_pipe_panic_hook() {
@@ -239,6 +244,7 @@ fn main() -> ExitCode {
             run_context_pack(&root, &file, symbol.as_deref(), json)
         }
         Commands::TrickleVerify { siblings, json } => run_trickle_verify(&root, &siblings, json),
+        Commands::ConvergeSignals { json } => run_converge_signals(&root, json),
     }
 }
 
@@ -1356,7 +1362,83 @@ fn run_risk(root: &Path, json: bool) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-fn run_backlog(root: &Path, json: bool, limit: usize) -> ExitCode {
+fn collect_ratchet_regression_findings(root: &Path) -> Vec<Finding> {
+    let baseline_path = if root.join("audit/raw/ratchet_baseline.json").is_file() {
+        root.join("audit/raw/ratchet_baseline.json")
+    } else if root.join(".ais/ratchet_baseline.json").is_file() {
+        root.join(".ais/ratchet_baseline.json")
+    } else {
+        return Vec::new();
+    };
+    let baseline = ais_core::load_ratchet_baseline(&baseline_path);
+    if baseline.is_empty() {
+        return Vec::new();
+    }
+    let metrics = scan_codebase_metrics(root);
+    let rust_health = ais_core::analyze_workspace_rust_health(root, 0);
+    let (_g, taint_findings) = ais_core::scan_taint_violations(root);
+    let mut current = std::collections::BTreeMap::new();
+    current.insert(
+        "maintainability_index_avg".to_string(),
+        metrics.avg_mi as f64,
+    );
+    current.insert(
+        "maintainability_index_min".to_string(),
+        metrics.min_mi as f64,
+    );
+    current.insert("complexity_ccn_max".to_string(), metrics.max_ccn as f64);
+    current.insert("complexity_ccn_avg".to_string(), metrics.avg_ccn as f64);
+    current.insert(
+        "production_unwraps_max".to_string(),
+        rust_health.production_unwraps as f64,
+    );
+    current.insert(
+        "production_expects_max".to_string(),
+        rust_health.production_expects as f64,
+    );
+    current.insert(
+        "unsafe_blocks_production".to_string(),
+        rust_health.unsafe_blocks as f64,
+    );
+    current.insert(
+        "taint_analysis_critical".to_string(),
+        taint_findings.len() as f64,
+    );
+    let pallets = ais_core::pallets::active_pallets(root);
+    let (evals, _) = ais_core::evaluate_ratchet_metrics_for_pallets(&current, &baseline, &pallets);
+    let rel_baseline = baseline_path
+        .strip_prefix(root)
+        .unwrap_or(&baseline_path)
+        .to_path_buf();
+    evals
+        .into_iter()
+        .filter(|ev| {
+            ev.tier == ais_core::GoalTier::HardEngineering
+                && ev.status == ais_core::MetricStatus::Regression
+        })
+        .map(|ev| {
+            let mut f = Finding::new(
+                "RATCHET-REGRESSION-001",
+                ais_core::Severity::High,
+                format!(
+                    "Baseline ratchet regression on {}: current={:.2} regressed vs baseline={:.2} (goal={:.2})",
+                    ev.name, ev.current, ev.baseline, ev.goal
+                ),
+                rel_baseline.clone(),
+                1,
+            );
+            f.hint = Some(format!(
+                "Restore {} {} {:.2} before updating ratchet baseline",
+                ev.name,
+                if ev.is_higher_better { ">=" } else { "<=" },
+                ev.baseline
+            ));
+            f
+        })
+        .collect()
+}
+
+fn build_backlog_assessments(root: &Path, limit: usize) -> Vec<ais_core::RiskAssessment> {
     let mut findings = collect_workspace_findings(root);
     for bf in ais_core::coverage_bleed::evaluate_construct_coverage(root).findings {
         findings.push(Finding::new(
@@ -1398,10 +1480,11 @@ fn run_backlog(root: &Path, json: bool, limit: usize) -> ExitCode {
             1,
         ));
     }
+    findings.extend(collect_ratchet_regression_findings(root));
     let telemetry_jsonl = root.join(".ais/telemetry.jsonl");
     if telemetry_jsonl.is_file() {
         let rep = ingest_telemetry_file(&telemetry_jsonl);
-        findings.extend(rep.findings.into_iter().take(10));
+        findings.extend(rep.findings);
     }
     let discovery = ais_core::execute_codebase_discovery(root);
     for lim in discovery.limitations.iter().take(3) {
@@ -1455,6 +1538,11 @@ fn run_backlog(root: &Path, json: bool, limit: usize) -> ExitCode {
             .then_with(|| b.rice.rice_score.total_cmp(&a.rice.rice_score))
     });
     assessments.truncate(limit.max(1));
+    assessments
+}
+
+fn run_backlog(root: &Path, json: bool, limit: usize) -> ExitCode {
+    let assessments = build_backlog_assessments(root, limit);
 
     if json {
         let payload = serde_json::json!({
@@ -1900,6 +1988,126 @@ fn run_trickle_verify(root: &Path, siblings: &[PathBuf], json_mode: bool) -> Exi
     }
 }
 
+fn run_converge_signals(root: &Path, json_mode: bool) -> ExitCode {
+    use std::io::Write;
+    let mut emitted = Vec::<serde_json::Value>::new();
+
+    let lean_dir = root.join("docs/formal_methods");
+    let lean_available = Command::new("lean")
+        .arg("--version")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success());
+    if lean_available && lean_dir.is_dir() {
+        if let Ok(rd) = std::fs::read_dir(&lean_dir) {
+            for ent in rd.flatten() {
+                let p = ent.path();
+                if p.extension().and_then(|e| e.to_str()) != Some("lean") {
+                    continue;
+                }
+                let rel = p
+                    .strip_prefix(root)
+                    .unwrap_or(&p)
+                    .to_string_lossy()
+                    .into_owned();
+                let raw = std::fs::read_to_string(&p).unwrap_or_default();
+                if raw.contains("sorry") {
+                    emitted.push(serde_json::json!({
+                        "rule_code": "LEAN-KERNEL-001",
+                        "severity": "CRITICAL",
+                        "file": rel,
+                        "line": 1,
+                        "message": "Lean 4 proof file contains unfinished sorry placeholder",
+                        "hint": "Replace sorry with verified Lean 4 proof and check #print axioms"
+                    }));
+                    continue;
+                }
+                if let Ok(out) = Command::new("timeout")
+                    .args(["-k", "5", "30", "lean"])
+                    .arg(&p)
+                    .current_dir(root)
+                    .output()
+                {
+                    if !out.status.success() {
+                        let err: String = String::from_utf8_lossy(&out.stderr)
+                            .chars()
+                            .take(240)
+                            .collect();
+                        emitted.push(serde_json::json!({
+                            "rule_code": "LEAN-KERNEL-001",
+                            "severity": "CRITICAL",
+                            "file": rel,
+                            "line": 1,
+                            "message": format!("Lean 4 kernel typecheck failed: {err}"),
+                            "hint": "Fix Lean 4 proof or theorem signature to match codebase invariants"
+                        }));
+                    }
+                }
+            }
+        }
+    }
+
+    let doc_report = ais_core::doctor::run_ais_doctor_diagnostics(root);
+    for dtc in doc_report.dtcs.into_iter().filter(|d| d.tripped) {
+        emitted.push(serde_json::json!({
+            "rule_code": dtc.dtc_code,
+            "severity": "HIGH",
+            "file": "ais.yaml",
+            "line": 1,
+            "message": format!("Tripped AIS OBD-II sensor {}: {}", dtc.component, dtc.message),
+            "hint": "Investigate and restore tripped AIS diagnostic watchman"
+        }));
+    }
+
+    for rf in collect_ratchet_regression_findings(root) {
+        emitted.push(serde_json::json!({
+            "rule_code": rf.rule_code,
+            "severity": "HIGH",
+            "file": rf.file.to_string_lossy(),
+            "line": rf.line,
+            "message": rf.message,
+            "hint": rf.hint
+        }));
+    }
+
+    let ais_dir = root.join(".ais");
+    let _ = std::fs::create_dir_all(&ais_dir);
+    let telemetry_path = ais_dir.join("telemetry.jsonl");
+    if !emitted.is_empty() {
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&telemetry_path)
+        {
+            for item in &emitted {
+                let _ = writeln!(f, "{item}");
+            }
+        }
+    }
+
+    if json_mode {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "root": root,
+                "telemetry_path": telemetry_path,
+                "lean_checked": lean_available && lean_dir.is_dir(),
+                "emitted_count": emitted.len(),
+                "signals": emitted,
+            }))
+            .unwrap_or_else(|_| "{}".to_string())
+        );
+    } else {
+        println!(
+            "AIS Converge Signals: emitted {} signal(s) into {}",
+            emitted.len(),
+            telemetry_path.display()
+        );
+    }
+    ExitCode::SUCCESS
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1908,5 +2116,48 @@ mod tests {
     fn test_cli_parsing_smoke() {
         use clap::CommandFactory;
         Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn test_backlog_converges_chaos_visual_lean_and_ratchet_without_truncation() {
+        let ws = std::env::temp_dir().join(format!("ais_backlog_conv_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&ws);
+        std::fs::create_dir_all(ws.join(".ais")).expect("mkdir .ais");
+        std::fs::create_dir_all(ws.join("src")).expect("mkdir src");
+        std::fs::write(
+            ws.join("ais.yaml"),
+            "version: 1.0.0\nprofile: \"rust\"\npallets: [\"core\"]\nlanguages: [\"rust\"]\n",
+        )
+        .expect("write ais.yaml");
+        std::fs::write(ws.join("src/lib.rs"), "pub fn ok() -> u32 { 1 }\n").expect("write lib");
+
+        let mut lines = String::new();
+        for idx in 0..12 {
+            lines.push_str(&format!(
+                r#"{{"rule_code":"INFO-NOISE-{idx:02}","severity":"MEDIUM","file":"src/lib.rs","line":{},"message":"Minor notice {idx}"}}"#,
+                idx + 1
+            ));
+            lines.push('\n');
+        }
+        lines.push_str(
+            r#"{"rule_code":"CHAOS-MONKEY-001","severity":"CRITICAL","file":"src/lib.rs","line":1,"message":"Chaos gremlin exception","hint":"Handle null DOM"}"#,
+        );
+        lines.push('\n');
+        lines.push_str(
+            r#"{"rule_code":"VISUAL-SCREENSHOT-001","severity":"HIGH","file":"src/lib.rs","line":2,"message":"Manual screenshot layout bug","hint":"Fix grid"}"#,
+        );
+        lines.push('\n');
+        lines.push_str(
+            r#"{"rule_code":"LEAN-KERNEL-001","severity":"CRITICAL","file":"src/lib.rs","line":3,"message":"Lean kernel check failed","hint":"Remove sorry"}"#,
+        );
+        lines.push('\n');
+        std::fs::write(ws.join(".ais/telemetry.jsonl"), lines).expect("write telemetry");
+
+        let items = build_backlog_assessments(&ws, 30);
+        let _ = std::fs::remove_dir_all(&ws);
+        let codes: Vec<&str> = items.iter().map(|a| a.finding.rule_code.as_str()).collect();
+        assert!(codes.contains(&"CHAOS-MONKEY-001"));
+        assert!(codes.contains(&"VISUAL-SCREENSHOT-001"));
+        assert!(codes.contains(&"LEAN-KERNEL-001"));
     }
 }
