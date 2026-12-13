@@ -92,6 +92,12 @@ mod clean_separation_r139_agents;
 mod clean_separation_r139_fc;
 #[path = "clean_separation_r14.rs"]
 mod clean_separation_r14;
+#[path = "clean_separation_r140_fc.rs"]
+mod clean_separation_r140_fc;
+#[path = "clean_separation_r141_fc.rs"]
+mod clean_separation_r141_fc;
+#[path = "clean_separation_r142.rs"]
+mod clean_separation_r142;
 #[path = "clean_separation_r15.rs"]
 mod clean_separation_r15;
 #[path = "clean_separation_r16.rs"]
@@ -637,6 +643,9 @@ pub(super) fn check_all(
         clean_separation_r139::check_round139_rules(&ctx, findings);
         clean_separation_r139_agents::check_round139_agents_rules(&ctx, findings);
         clean_separation_r139_fc::check_round139_fc_rules(&ctx, findings);
+        clean_separation_r140_fc::check_round140_fc_rules(&ctx, findings);
+        clean_separation_r141_fc::check_round141_fc_rules(&ctx, findings);
+        clean_separation_r142::check_round142_rules(&ctx, findings);
         clean_separation_srv_w18::check_srv_w18_rules(&ctx, findings);
         clean_separation_srv_w19::check_srv_w19_rules(&ctx, findings);
         clean_separation_srv_w20::check_srv_w20_rules(&ctx, findings);
@@ -720,6 +729,8 @@ fn is_r78_or_later_rule_file(rel_str: &str) -> bool {
             | "clean_separation_r138_fc.rs"
             | "clean_separation_r139_agents.rs"
             | "clean_separation_r139_fc.rs"
+            | "clean_separation_r140_fc.rs"
+            | "clean_separation_r141_fc.rs"
     ) {
         return true;
     }

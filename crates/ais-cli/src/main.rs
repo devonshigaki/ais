@@ -85,6 +85,13 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Generate sorted machine-readable AIS backlog across findings, bleed, hotspots & test gaps
+    Backlog {
+        #[arg(long)]
+        json: bool,
+        #[arg(long, default_value_t = 25)]
+        limit: usize,
+    },
     /// Analyze Git commit frequency and empirical defect hazard hotspots
     Churn {
         #[arg(long, default_value_t = 90)]
@@ -196,6 +203,7 @@ fn main() -> ExitCode {
             fast,
         } => run_scan(&root, json, sync_docs, fast),
         Commands::Risk { json } => run_risk(&root, json),
+        Commands::Backlog { json, limit } => run_backlog(&root, json, limit),
         Commands::Churn { days, json } => run_churn(&root, days, json),
         Commands::Mutate { json } => run_mutate(&root, json),
         Commands::Serve { port } => daemon::run_serve_daemon(&root, port),
@@ -1217,7 +1225,12 @@ fn run_entity_isolation(root: &Path, json: bool) -> ExitCode {
 
 fn run_risk(root: &Path, json: bool) -> ExitCode {
     let findings = collect_workspace_findings(root);
-    let assessments: Vec<_> = findings.iter().map(ais_core::evaluate_risk).collect();
+    let mut assessments: Vec<_> = findings.iter().map(ais_core::evaluate_risk).collect();
+    assessments.sort_by(|a, b| {
+        a.priority
+            .cmp(&b.priority)
+            .then_with(|| b.rice.rice_score.total_cmp(&a.rice.rice_score))
+    });
 
     if json {
         println!(
@@ -1247,6 +1260,92 @@ fn run_risk(root: &Path, json: bool) -> ExitCode {
     }
     if assessments.is_empty() {
         println!("  ✅ Zero active workspace findings detected.");
+    }
+    ExitCode::SUCCESS
+}
+
+fn run_backlog(root: &Path, json: bool, limit: usize) -> ExitCode {
+    let mut findings = collect_workspace_findings(root);
+    for bf in ais_core::coverage_bleed::evaluate_construct_coverage(root).findings {
+        findings.push(Finding::new(
+            bf.rule_code,
+            ais_core::Severity::High,
+            bf.description,
+            bf.file_path,
+            bf.line_number,
+        ));
+    }
+    let hotspots = ais_core::analyze_workspace_hotspots(root, 60);
+    for h in hotspots
+        .top_hotspots
+        .iter()
+        .filter(|h| h.is_critical_hotspot)
+        .take(5)
+    {
+        findings.push(Finding::new(
+            "HOTSPOT-CRITICAL-001",
+            ais_core::Severity::Medium,
+            format!(
+                "Critical churn hotspot (score={:.1}, ccn={}, mi={:.1})",
+                h.hotspot_score, h.ccn, h.mi
+            ),
+            h.path.clone(),
+            1,
+        ));
+    }
+    let gaps = ais_core::analyze_test_gaps(root, 60);
+    for g in gaps.top_gaps.iter().take(5) {
+        findings.push(Finding::new(
+            "TEST-GAP-001",
+            ais_core::Severity::Low,
+            format!(
+                "High-churn untested production file (gap_score={:.1}, churn={}, loc={})",
+                g.gap_score, g.commit_count, g.loc
+            ),
+            g.path.clone(),
+            1,
+        ));
+    }
+
+    let mut assessments: Vec<_> = findings.iter().map(ais_core::evaluate_risk).collect();
+    assessments.sort_by(|a, b| {
+        a.priority
+            .cmp(&b.priority)
+            .then_with(|| b.rice.rice_score.total_cmp(&a.rice.rice_score))
+    });
+    assessments.truncate(limit.max(1));
+
+    if json {
+        let payload = serde_json::json!({
+            "root": root,
+            "prompt": "Review the backlog and what should we focus on next?",
+            "total": assessments.len(),
+            "items": assessments,
+        });
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&payload).unwrap_or_else(|_| "{}".to_string())
+        );
+        return ExitCode::SUCCESS;
+    }
+
+    println!("╔══════════════════════════════════════════════════════════════════╗");
+    println!("║   AIS LIVING BACKLOG (CRS + RICE + BLEED + HOTSPOTS + TEST GAPS) ║");
+    println!("╚══════════════════════════════════════════════════════════════════╝\n");
+    for (idx, a) in assessments.iter().enumerate() {
+        println!(
+            "  [{:>2}] {} | RICE={:>5.1} | [{}] {}:{} — {}",
+            idx + 1,
+            a.priority,
+            a.rice.rice_score,
+            a.finding.rule_code,
+            a.finding.file.display(),
+            a.finding.line,
+            a.finding.message
+        );
+    }
+    if assessments.is_empty() {
+        println!("  ✅ Backlog clean (0 actionable items).");
     }
     ExitCode::SUCCESS
 }

@@ -3864,3 +3864,191 @@ pub(super) fn check_dtc_212() -> DiagnosticTroubleCode {
         "One or more AIS v13.9 watchmen failed",
     )
 }
+
+pub(super) fn check_dtc_213() -> DiagnosticTroubleCode {
+    let fc_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+    let res_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Research,
+    ]);
+    let cc_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r140_fc/app_Cargo.toml"),
+        "[dependencies]\nfreshcredit-libsql-cloud = { workspace = true }\n",
+        &fc_pallets,
+    );
+    let http_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r140_fc/handler.rs"),
+        "pub async fn h(Json(payload): Json<Req>) -> Result<(), ()> { debug_assert!(!payload.id.is_empty()); Ok(()) }\n",
+        &fc_pallets,
+    );
+    let mcp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r140_fc/mcp_dataplane.rs"),
+        "pub async fn data_plane_inspect_receipt() { if !auth.has_scope(\"read:dataplane\") {} }\n",
+        &fc_pallets,
+    );
+    let fl_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r140_fc/routes_fl.rs"),
+        "fn decode_node_update_with_key() { let aad = format!(\"fl:{pool}:{round}\"); }\n",
+        &fc_pallets,
+    );
+    let bio_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r140_fc/meta_heterogeneity.rs"),
+        "pub fn reml_estimator() { if info <= 1e-12 { return; } }\n",
+        &res_pallets,
+    );
+    let pass = cc_bad
+        .iter()
+        .any(|f| f.rule_code == "CLEAN-SEP-ZERO-CLOUDCLIENT-AND-FOUNDATION-PARITY-001")
+        && http_bad
+            .iter()
+            .any(|f| f.rule_code == "HTTP-NO-DEBUG-ASSERT-ON-UNTRUSTED-REQUEST-INPUT-001")
+        && mcp_bad
+            .iter()
+            .any(|f| f.rule_code == "MCP-SANDBOX-SCOPE-ISOLATION-AND-ENV-GATE-001")
+        && fl_bad
+            .iter()
+            .any(|f| f.rule_code == "FL-CANONICAL-LENGTH-PREFIXED-AAD-AND-ONE-HUMAN-ONE-VOTE-001")
+        && bio_bad
+            .iter()
+            .any(|f| f.rule_code == "BIOSTAT-META-EQUILIBRATION-MORRIS-AND-PC-STABLE-F64-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-213",
+        "AIS v14.0-FC CloudClient Purge, HTTP Request Validation, MCP Sandbox Gate, FL AAD & Meta Equilibration Watchman",
+        "Asserts Round-140-FC CloudClient removal, AST HTTP extractor debug_assert! ban, MCP sandbox scope isolation, FL canonical v2 AAD + dedup, and median-SE meta-analysis/causal PC-stable rules",
+        pass,
+        "AIS v14.0-FC watchmen verified",
+        "One or more AIS v14.0-FC watchmen failed",
+    )
+}
+pub(crate) fn check_dtc_214() -> DiagnosticTroubleCode {
+    let fc_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+    let res_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Research,
+    ]);
+    let lc_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r141_fc/user_database.rs"),
+        "pub async fn get_shared_local_client() {}\n",
+        &fc_pallets,
+    );
+    let vb_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r141_fc/vault_backup.rs"),
+        "impl Drop for ZeroizingTempFile { fn drop(&mut self) { let _ = remove_file(&self.path); } }\n",
+        &fc_pallets,
+    );
+    let ai_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r141_fc/ai_metrics.rs"),
+        "pub fn to_prometheus(&self) -> String { String::new() }\npub fn snapshot(&self) {}\n",
+        &fc_pallets,
+    );
+    let hp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r141_fc/http_path.rs"),
+        "pub async fn h(Path(id): Path<i64>) { debug_assert!(id > 0); }\n",
+        &fc_pallets,
+    );
+    let bio_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r141_fc/fl_pipeline.rs"),
+        "pub fn flag_directional_anomalies() { let u_norm = l2_norm(update); }\n",
+        &res_pallets,
+    );
+    let pass = lc_bad
+        .iter()
+        .any(|f| f.rule_code == "CLEAN-SEP-LOCALCLIENT-ROOT-MANIFEST-AND-TRAVERSAL-001")
+        && vb_bad
+            .iter()
+            .any(|f| f.rule_code == "VAULT-BACKUP-REMOTE-REPLICA-AND-SIDECAR-ZEROIZE-001")
+        && ai_bad
+            .iter()
+            .any(|f| f.rule_code == "AI-METRICS-LCOM-COHESION-TAG-AND-SLA-BOUND-001")
+        && hp_bad
+            .iter()
+            .any(|f| f.rule_code == "HTTP-PATH-HEADER-BODY-NO-DEBUG-ASSERT-001")
+        && bio_bad
+            .iter()
+            .any(|f| f.rule_code == "BIOSTAT-NIST-MOMENTS-SCALE-EQUIV-AND-FL-NORM-SLICE-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-214",
+        "AIS v14.1-FC LocalClient Boundary, Vault Backup Sidecar/Replica, AiMetrics Cohesion, Path/Webhook Runtime Bounds & NIST/FL Watchman",
+        "Asserts Round-141-FC LocalClient/root-manifest, vault_backup remote replica/sidecar zeroize, AiMetrics LCOM4/TAG/SLA, Path/HeaderMap/Bytes bounds, and NIST moments/scale/FL slice rules",
+        pass,
+        "AIS v14.1-FC watchmen verified",
+        "One or more AIS v14.1-FC watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_215() -> DiagnosticTroubleCode {
+    let fc_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let core_pallets = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+
+    let sla_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r142/clients.rs"),
+        "fn create_ai_service() { let _ = GeminiService::from_env(); }\n",
+        &fc_pallets,
+    );
+    let hyb_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r142/autocode.rs"),
+        "pub async fn run_autocode_cycle() { let _ = 1; }\n",
+        &ag_pallets,
+    );
+    let amp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r142/host_ops.rs"),
+        "pub fn run_rtx3060_cutover() { let _ = (\"-pl\", \"145\"); }\n",
+        &srv_pallets,
+    );
+    let bl_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r142/ais_cli.rs"),
+        "fn run_backlog() {}\n",
+        &core_pallets,
+    );
+    let pass = sla_bad
+        .iter()
+        .any(|f| f.rule_code == "AI-SLA-SWITCHER-AND-GEMINI4-DEFAULT-001")
+        && hyb_bad
+            .iter()
+            .any(|f| f.rule_code == "AI-HYBRID-ESCALATION-AND-FAILURE-CLASSIFIER-001")
+        && amp_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-GPU-SINGLE-AMPERE-AND-UPS330W-CAP-001")
+        && bl_bad
+            .iter()
+            .any(|f| f.rule_code == "AIS-LIVING-BACKLOG-SORTED-SCHEMA-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-215",
+        "AIS v14.2 SLA Switcher, Hybrid Escalation, RTX 3060 125W UPS Cap & Living Backlog Watchman",
+        "Asserts Round-142 SLA switcher/Gemini-4-Hydrogen default, hybrid escalation + failure classifier, single-GPU Ampere governor/125W UPS cap, and sorted AIS backlog schema",
+        pass,
+        "AIS v14.2 watchmen verified",
+        "One or more AIS v14.2 watchmen failed",
+    )
+}

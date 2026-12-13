@@ -157,8 +157,7 @@ fn check_rust_workspace_sqld_r138_fc(
         return;
     }
 
-    let allow_cloud_client =
-        ctx.norm.ends_with("services/user_database.rs") || ctx.norm.contains("crates/db/libsql/");
+    let allow_cloud_client = ctx.norm.contains("crates/db/libsql/");
     if !allow_cloud_client
         && (prod.contains("CloudClient::new(") || prod.contains("get_user_cloud_client_wrapper("))
     {

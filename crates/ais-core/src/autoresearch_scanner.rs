@@ -566,7 +566,7 @@ fn eval_clean_corpus() -> (usize, usize) {
         ),
         (
             "apps/product/app/src/services/user_database.rs",
-            "pub struct SchemaReadinessCache { shared_keys: StdMutex<HashSet<&'static str>>, user_keys: StdMutex<LruCache<String, ()>> }\npub struct UserDatabaseService { shared_pool: Arc<ConnectionPool>, vault_info_cache: Arc<StdMutex<LruCache<String, VaultConnectionInfo>>>, vault_client_cache: Arc<StdMutex<LruCache<String, (Arc<CloudClient>, Instant)>>> }\nimpl UserDatabaseService { pub fn shared_pool(&self) -> &Arc<ConnectionPool> { &self.shared_pool } pub fn shared_db_for_daemons(&self) {} pub async fn connect_shared_hardened(&self) -> Result<Connection, Error> { self.shared_pool.get_connection().await } }\n",
+            "pub struct SchemaReadinessCache { shared_keys: StdMutex<HashSet<&'static str>>, user_keys: StdMutex<LruCache<String, ()>> }\npub struct UserDatabaseService { shared_pool: Arc<ConnectionPool>, vault_info_cache: Arc<StdMutex<LruCache<String, VaultConnectionInfo>>> }\nimpl UserDatabaseService { pub fn shared_pool(&self) -> &Arc<ConnectionPool> { &self.shared_pool } pub fn shared_db_for_daemons(&self) {} pub async fn connect_shared_hardened(&self) -> Result<Connection, Error> { self.shared_pool.get_connection().await } }\n",
             &all_pallets,
         ),
     ];
@@ -7125,6 +7125,146 @@ fn collect_ent_probes_batch_6(
                 &BTreeSet::from([PalletKind::Core, PalletKind::Agents]),
             ),
             "AI-GEMINI4-INTERACTIONS-AND-WORKTREE-GUARD-001",
+        ),
+        (
+            "EVADE-R140-FC-CLOUDCLIENT-CACHE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r140_fc/user_db.rs"),
+                "pub struct S { vault_client_cache: usize }\n",
+                fc_pallets,
+            ),
+            "CLEAN-SEP-ZERO-CLOUDCLIENT-AND-FOUNDATION-PARITY-001",
+        ),
+        (
+            "EVADE-R140-FC-HTTP-DEBUG-ASSERT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r140_fc/handler.rs"),
+                "pub async fn h(Query(p): Query<Q>) -> Result<(), ()> { debug_assert!(!p.q.is_empty()); Ok(()) }\n",
+                fc_pallets,
+            ),
+            "HTTP-NO-DEBUG-ASSERT-ON-UNTRUSTED-REQUEST-INPUT-001",
+        ),
+        (
+            "EVADE-R140-FC-MCP-SANDBOX-RECEIPT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r140_fc/mcp_dataplane.rs"),
+                "pub async fn data_plane_inspect_receipt() { if !auth.has_scope(\"read:dataplane\") {} }\n",
+                fc_pallets,
+            ),
+            "MCP-SANDBOX-SCOPE-ISOLATION-AND-ENV-GATE-001",
+        ),
+        (
+            "EVADE-R140-FC-FL-UNFRAMED-AAD",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r140_fc/routes_fl.rs"),
+                "fn decode_node_update_with_key() { let aad = format!(\"fl:{pool}:{round}\"); }\n",
+                fc_pallets,
+            ),
+            "FL-CANONICAL-LENGTH-PREFIXED-AAD-AND-ONE-HUMAN-ONE-VOTE-001",
+        ),
+        (
+            "EVADE-R140-FC-META-CAUSAL-CUTOFF",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r140_fc/causal.rs"),
+                "fn partial_corr_1(min_eff: f32) -> Option<f32> { if denom > 1e-4 { Some(0.0) } else if num.abs() <= min_eff { Some(0.0) } else { None } }\n",
+                res_pallets,
+            ),
+            "BIOSTAT-META-EQUILIBRATION-MORRIS-AND-PC-STABLE-F64-001",
+        ),
+        (
+            "EVADE-R141-FC-LOCALCLIENT-DEAD",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r141_fc/user_database.rs"),
+                "pub async fn get_shared_local_client() {}\n",
+                fc_pallets,
+            ),
+            "CLEAN-SEP-LOCALCLIENT-ROOT-MANIFEST-AND-TRAVERSAL-001",
+        ),
+        (
+            "EVADE-R141-FC-VAULT-SIDECAR-DROP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r141_fc/vault_backup.rs"),
+                "impl Drop for ZeroizingTempFile { fn drop(&mut self) { let _ = remove_file(&self.path); } }\n",
+                fc_pallets,
+            ),
+            "VAULT-BACKUP-REMOTE-REPLICA-AND-SIDECAR-ZEROIZE-001",
+        ),
+        (
+            "EVADE-R141-FC-AI-METRICS-LCOM",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r141_fc/ai_metrics.rs"),
+                "pub fn to_prometheus(&self) -> String { String::new() }\npub fn snapshot(&self) {}\n",
+                fc_pallets,
+            ),
+            "AI-METRICS-LCOM-COHESION-TAG-AND-SLA-BOUND-001",
+        ),
+        (
+            "EVADE-R141-FC-HTTP-PATH-DEBUG-ASSERT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r141_fc/http_path.rs"),
+                "pub async fn h(Path(id): Path<i64>) { debug_assert!(id > 0); }\n",
+                fc_pallets,
+            ),
+            "HTTP-PATH-HEADER-BODY-NO-DEBUG-ASSERT-001",
+        ),
+        (
+            "EVADE-R141-FC-BIOSTAT-NIST-FL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r141_fc/fl_pipeline.rs"),
+                "pub fn flag_directional_anomalies() { let u_norm = l2_norm(update); }\n",
+                res_pallets,
+            ),
+            "BIOSTAT-NIST-MOMENTS-SCALE-EQUIV-AND-FL-NORM-SLICE-001",
+        ),
+        (
+            "EVADE-R142-SLA-SWITCHER-BYPASS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r142/clients.rs"),
+                "pub fn create_ai_service() { let _ = GeminiService::from_env(); }\n",
+                fc_pallets,
+            ),
+            "AI-SLA-SWITCHER-AND-GEMINI4-DEFAULT-001",
+        ),
+        (
+            "EVADE-R142-HYBRID-ESCALATION",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r142/gemini.rs"),
+                "pub struct LocalOpenAiClient {} impl LocalOpenAiClient { pub async fn chat_tools(&self) {} }\n",
+                core_pallets,
+            ),
+            "AI-HYBRID-ESCALATION-AND-FAILURE-CLASSIFIER-001",
+        ),
+        (
+            "EVADE-R142-AMPERE-UPS-CAP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r142/host_ops.rs"),
+                "pub fn run_rtx3060_cutover() { let _ = (\"-pl\", \"145\"); }\n",
+                srv_pallets,
+            ),
+            "SRV-GPU-SINGLE-AMPERE-AND-UPS330W-CAP-001",
+        ),
+        (
+            "EVADE-R142-LIVING-BACKLOG",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r142/ais_cli.rs"),
+                "fn run_backlog() {}\n",
+                core_pallets,
+            ),
+            "AIS-LIVING-BACKLOG-SORTED-SCHEMA-001",
         ),
     ]);
 }
@@ -17037,6 +17177,44 @@ mod tests {
                 "fixed bottom-6 right-6 z-30 h-12 w-12 inline-flex items-center justify-center bg-foreground text-background",
                 "fixed bottom-6 right-6 z-30 h-12 w-12 inline-flex items-center justify-center bg-inc-green text-background",
                 "FC-UI-MONOCHROME-AND-CONTROL-GEOMETRY-001",
+            );
+        }
+        if fc_root
+            .join("crates/adapters/ai/src/gemini/impls.rs")
+            .is_file()
+        {
+            assert_mut(
+                &fc_root,
+                &fc_pallets,
+                "crates/adapters/ai/src/gemini/impls.rs",
+                "\"gemini-4-hydrogen\"",
+                "\"gemini-2.5-flash\"",
+                "AI-SLA-SWITCHER-AND-GEMINI4-DEFAULT-001",
+            );
+        }
+        if ag_root.join("crates/agent-loop/src/autocode.rs").is_file() {
+            assert_mut(
+                &ag_root,
+                &ag_pallets,
+                "crates/agent-loop/src/autocode.rs",
+                "diagnose_failure_with_carbon",
+                "ignore_failure_and_retry",
+                "AI-HYBRID-ESCALATION-AND-FAILURE-CLASSIFIER-001",
+            );
+        }
+        let srv_root = dev_root.join("shigaki-srv");
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        if srv_root
+            .join("crates/shigaki-srv/src/ops/host_ops.rs")
+            .is_file()
+        {
+            assert_mut(
+                &srv_root,
+                &srv_pallets,
+                "crates/shigaki-srv/src/ops/host_ops.rs",
+                "\"-pl\", \"125\"",
+                "\"-pl\", \"145\"",
+                "SRV-GPU-SINGLE-AMPERE-AND-UPS330W-CAP-001",
             );
         }
     }

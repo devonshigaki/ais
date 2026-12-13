@@ -2825,3 +2825,132 @@ pub(super) fn check_dtc_fc_047(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-138-FC FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_048(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let fl_rel = "apps/product/app/src/routes/fl.rs";
+    if !ws.join(fl_rel).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-048",
+            "[freshcredit] Round-140-FC CloudClient Purge, HTTP Request Validation, MCP Sandbox Gate, FL AAD & Equilibrated Meta Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-140-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let user_db = "apps/product/app/src/services/user_database.rs";
+    let app_toml = "apps/product/app/Cargo.toml";
+    let mcp_auth = "apps/product/mcp/src/auth.rs";
+    let mcp_dp = "apps/product/mcp/src/tools/dataplane.rs";
+    let a2a_rpc = "apps/product/app/src/routes/a2a/jsonrpc.rs";
+    let meta_ana = "crates/sim-service/src/validation/meta/analysis.rs";
+    let meta_het = "crates/sim-service/src/validation/meta/heterogeneity.rs";
+    let meta_bias = "crates/sim-service/src/validation/meta/bias.rs";
+    let causal_rel = "crates/sim-core/src/research/causal.rs";
+
+    let user_db_clean = std::fs::read_to_string(ws.join(user_db)).is_ok_and(|s| {
+        !s.contains("vault_client_cache") && !s.contains("get_user_cloud_client_wrapper")
+    });
+    let toml_clean = std::fs::read_to_string(ws.join(app_toml))
+        .is_ok_and(|s| !s.contains("freshcredit-libsql-cloud"));
+
+    let tokens_ok = user_db_clean
+        && toml_clean
+        && r97_files_have_tokens(
+            &ws,
+            &[
+                (fl_rel, &["format_fl_update_aad_v2", "seen_canon_humans"]),
+                (
+                    mcp_auth,
+                    &[
+                        "Environment::Production",
+                        "read:dataplane",
+                        "write:integrations",
+                    ],
+                ),
+                (
+                    mcp_dp,
+                    &["data_plane_inspect_receipt", "Environment::Production"],
+                ),
+                (a2a_rpc, &["A2A_BODY_LIMIT", "INVALID_REQUEST"]),
+                (meta_ana, &["se_scale", "RELATIVE_VARIANCE_FLOOR"]),
+                (
+                    meta_het,
+                    &["equilibrate_variances", "eval_norm_reml_ll_and_step"],
+                ),
+                (meta_bias, &["median_positive_se", "xx_floor"]),
+                (causal_rel, &["test_order2_single_neighborhood", "var_a_c"]),
+            ],
+        );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-048",
+        "[freshcredit] Round-140-FC CloudClient Purge, HTTP Request Validation, MCP Sandbox Gate, FL AAD & Equilibrated Meta Watchman",
+        "Verifies CloudClient deletion, HTTP extractor runtime validation, MCP sandbox scope/receipt gating, FL v2 canonical AAD + Sybil dedup, and median-SE meta-analysis/causal PC-stable invariants",
+        tokens_ok,
+        "Round-140-FC FreshCredit CloudClient/HTTP/MCP/FL/Meta/Causal watchmen verified",
+        "One or more Round-140-FC FreshCredit invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_049(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let user_db = "apps/product/app/src/services/user_database.rs";
+    if !ws.join(user_db).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-049",
+            "[freshcredit] Round-141-FC LocalClient Boundary, Vault Backup Replica, AiMetrics LCOM4, HTTP Path/Webhook Bounds & NIST/FL Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-141-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let root_toml = "Cargo.toml";
+    let vault_bk = "apps/product/app/src/services/vault_backup.rs";
+    let ai_metrics = "crates/adapters/ai/src/metrics.rs";
+    let sim_stats = "crates/sim-core/src/stats.rs";
+    let sim_metrics = "crates/sim-core/src/stats/metrics.rs";
+    let meta_agg = "crates/sim-core/src/meta_analysis/aggregator.rs";
+    let fl_pipe = "crates/fl/coordinator/src/pipeline.rs";
+
+    let root_clean = std::fs::read_to_string(ws.join(root_toml))
+        .is_ok_and(|s| !s.contains("freshcredit-libsql-cloud"));
+    let user_db_clean = std::fs::read_to_string(ws.join(user_db)).is_ok_and(|s| {
+        !s.contains("get_user_staging_client") && !s.contains("get_shared_local_client")
+    });
+
+    let tokens_ok = root_clean
+        && user_db_clean
+        && r97_files_have_tokens(
+            &ws,
+            &[
+                (user_db, &["validate_local_db_user_key"]),
+                (
+                    vault_bk,
+                    &[
+                        "zeroize_and_remove_file",
+                        "open_remote_replica_with_namespace",
+                    ],
+                ),
+                (
+                    ai_metrics,
+                    &["ai_local_hits", "ai_external_hits", "ai_sla_failovers"],
+                ),
+                (sim_stats, &["t_critical_95", "f64::MIN_POSITIVE"]),
+                (sim_metrics, &["let n: u64 ="]),
+                (meta_agg, &["tau_squared_norm", "scale / sum_re"]),
+                (fl_pipe, &["[..expected_len]"]),
+            ],
+        );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-049",
+        "[freshcredit] Round-141-FC LocalClient Boundary, Vault Backup Replica, AiMetrics LCOM4, HTTP Path/Webhook Bounds & NIST/FL Watchman",
+        "Verifies root Cargo.toml cleanup, LocalClient traversal validation, vault_backup remote replica + sidecar zeroization, AiMetrics LCOM4=1, sim-core NIST moments/scale equivariance, and FL norm slice",
+        tokens_ok,
+        "Round-141-FC FreshCredit LocalClient/vault_backup/AiMetrics/NIST/FL watchmen verified",
+        "One or more Round-141-FC FreshCredit invariants missing",
+    )
+}
