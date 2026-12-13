@@ -3072,3 +3072,54 @@ pub(super) fn check_dtc_fc_051(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-143-FC FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_052(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let mcp_cfg = "apps/product/mcp/src/config.rs";
+    if !ws.join(mcp_cfg).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-052",
+            "[freshcredit] Round-147-FC Hosted DB Closure, MCP Allowlist, CSV CWE-1236, Honest SS_tot & Signed Lean R2 Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-147-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let mcp_auth = "apps/product/mcp/src/auth.rs";
+    let dp_route = "apps/product/api/src/routes/data_plane.rs";
+    let sim_export = "crates/sim-service/src/api/export.rs";
+    let hof = "crates/sim-core/src/experiments/hofstede_prediction.rs";
+    let lean_fin = "spec/lean/FreshCredit/Financial/SettlementAndFees.lean";
+    let vis_mod = "xtask/src/visual_regression/mod.rs";
+
+    let dead_removed = !ws.join("apps/product/app/src/libsql_util.rs").exists()
+        && !ws
+            .join("apps/product/app/src/wiring_legacy/helpers.rs")
+            .exists();
+    let tokens_ok = dead_removed
+        && r97_files_have_tokens(
+            &ws,
+            &[
+                (
+                    mcp_cfg,
+                    &["validate_hosted_remote_db", "TURSO_DATABASE_URL"],
+                ),
+                (mcp_auth, &["env_defaults.contains"]),
+                (dp_route, &["is_hosted", "TURSO_DATABASE_URL"]),
+                (sim_export, &["FF1D", "default-src 'none'"]),
+                (hof, &["dim_means"]),
+                (lean_fin, &["r2PermilleSigned"]),
+                (vis_mod, &["Sha256::new()"]),
+            ],
+        );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-052",
+        "[freshcredit] Round-147-FC Hosted DB Closure, MCP Allowlist, CSV CWE-1236, Honest SS_tot & Signed Lean R2 Watchman",
+        "Verifies dead residue removal, hosted remote DB fail-closed across MCP & DataPlane, MCP scope allowlist, CSV CWE-1236 defang, centered Hofstede SS_tot, signed Lean R2, and SHA-256 visual baselines",
+        tokens_ok,
+        "Round-147-FC FreshCredit deep-hardening watchmen verified",
+        "One or more Round-147-FC FreshCredit invariants missing",
+    )
+}

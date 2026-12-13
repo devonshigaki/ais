@@ -468,6 +468,12 @@ const SECURITY_RULE_PREFIXES_A: &[&str] = &[
     "HTTP-INLINE-HTML-CSP-",
     "BIOSTAT-OLAP-CHAN-VARIANCE-",
     "BIOSTAT-HONEST-R2-NO-SYNTHETIC-",
+    "HOSTED-REMOTE-DB-FAIL-CLOSED-",
+    "MCP-ENV-SCOPE-ALLOWLIST-",
+    "HTTP-CSV-FORMULA-DEFANG-",
+    "HTTP-UNBOUNDED-PAGINATION-",
+    "BIOSTAT-CENTERED-SSTOT-",
+    "LEAN-SIGNED-R2-AND-DETERMINISTIC-",
 ];
 
 fn is_security_rule_a(rule_code: &str) -> bool {
@@ -943,6 +949,7 @@ const PERFORMANCE_PREFIXES: &[&str] = &[
     "TOKIO-EBPF-RING-",
     "TRAEFIK-STREAMING-",
     "SRV-QWEN4-",
+    "SRV-IVYBRIDGE-",
 ];
 
 const SECURITY_EXTRA_PREFIXES: &[&str] = &[
@@ -1033,6 +1040,8 @@ const SECURITY_EXTRA_PREFIXES: &[&str] = &[
     "AI-AUTOCODE-",
     "AI-AGENT-",
     "ZAPLIT-CONTROL-PLANE-AGENT-",
+    "AGENT-LOOPS-",
+    "SRV-NUT-",
 ];
 
 pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
@@ -1822,6 +1831,10 @@ mod tests {
             "AI-AGENT-ISOLATED-WAL-STORE-AND-DR-SLUG-001",
             "ZAPLIT-CONTROL-PLANE-AGENT-HITL-AUTH-001",
             "SRV-QWEN4-ENGRAM-MMAP-AND-CUTOVER-001",
+            "SRV-NUT-CPS-OFFDELAY-60S-AND-UNCLIP-001",
+            "SRV-IVYBRIDGE-3770K-ZERO-CPU-MOE-SHARE-001",
+            "AI-AUTOCODE-PERSIST-APPROVED-BRANCH-AND-STEP-JOURNAL-001",
+            "AGENT-LOOPS-NO-VACUOUS-SWEEP-OR-UNGATED-SUPERVISOR-001",
         ] {
             assert_ne!(
                 classify_rule_tier(rule),

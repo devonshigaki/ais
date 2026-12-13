@@ -4399,3 +4399,137 @@ pub(super) fn check_dtc_221() -> DiagnosticTroubleCode {
         "One or more AIS v14.6 watchmen failed",
     )
 }
+
+pub(super) fn check_dtc_223() -> DiagnosticTroubleCode {
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+
+    let ups_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r147/ups.conf"),
+        "[apc]\n    offdelay = 20\n",
+        &srv_pallets,
+    );
+    let moe_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r147/host_ops.rs"),
+        "pub const MODELS_RTX3060_INI: &str = \"moe-cache-cpu-share = 0.25\";\n",
+        &srv_pallets,
+    );
+    let ac_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r147/sovereign-autocode.service"),
+        "[Service]\nExecStart=/usr/local/bin/agent-loop autocode --dry-run\n",
+        &ag_pallets,
+    );
+    let lp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r147/scheduler.rs"),
+        "async fn run_single_agent_role_sweep() { match role { AgentRoleSlug::SecurityBlue | AgentRoleSlug::SecurityRed => {} } }\n",
+        &ag_pallets,
+    );
+
+    let pass = ups_bad
+        .iter()
+        .any(|f| f.rule_code == "SRV-NUT-CPS-OFFDELAY-60S-AND-UNCLIP-001")
+        && moe_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-IVYBRIDGE-3770K-ZERO-CPU-MOE-SHARE-001")
+        && ac_bad
+            .iter()
+            .any(|f| f.rule_code == "AI-AUTOCODE-PERSIST-APPROVED-BRANCH-AND-STEP-JOURNAL-001")
+        && lp_bad
+            .iter()
+            .any(|f| f.rule_code == "AGENT-LOOPS-NO-VACUOUS-SWEEP-OR-UNGATED-SUPERVISOR-001");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-223",
+        "AIS v14.7 CyberPower offdelay>=60s/NUT unclip, Ivy Bridge 0.0 CPU-MoE, Real Autocode Persistence & Non-Vacuous 7-Loop Watchman",
+        "Asserts Round-147 CyberPower offdelay>=60s + LogMax unclip, i7-3770K 0.0 MoE share + Qwen3.6 default, autocode commit_and_persist + step_journal, and distinct Red/Blue/CRM/Steward loops",
+        pass,
+        "AIS v14.7 watchmen verified",
+        "One or more AIS v14.7 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_222() -> DiagnosticTroubleCode {
+    let fc_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+    let res_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Research,
+    ]);
+
+    let db_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r147_fc/mcp_config.rs"),
+        "pub fn from_env() { let u = std::env::var(\"TURSO_URL\"); }\n",
+        &fc_pallets,
+    );
+    let mcp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r147_fc/mcp_auth.rs"),
+        "fn parse_scopes_from_permissions(raw: &str) { match tok { explicit => push_unique(explicit) } }\n",
+        &fc_pallets,
+    );
+    let csv_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r147_fc/csv_export.rs"),
+        "fn export_csv() { let h = [(CONTENT_TYPE, \"text/csv\")]; }\n",
+        &res_pallets,
+    );
+    let page_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r147_fc/sim_page.rs"),
+        "pub async fn list_results(Query(query): Query<Q>) { let l = query.limit.unwrap_or(50); }\n",
+        &res_pallets,
+    );
+    let bio_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r147_fc/biostat.rs"),
+        "fn calculate_r2() { let mean = 50.0; }\n",
+        &res_pallets,
+    );
+    let lean_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r147_fc/lean_r2.lean"),
+        "def r2Permille (ss_tot ss_res : Nat) : Nat := (ss_tot - ss_res.min ss_tot) * 1000 / ss_tot\n",
+        &res_pallets,
+    );
+
+    let pass = db_bad
+        .iter()
+        .any(|f| f.rule_code == "HOSTED-REMOTE-DB-FAIL-CLOSED-ALL-SURFACES-001")
+        && mcp_bad
+            .iter()
+            .any(|f| f.rule_code == "MCP-ENV-SCOPE-ALLOWLIST-AND-PROD-GUARD-001")
+        && csv_bad
+            .iter()
+            .any(|f| f.rule_code == "HTTP-CSV-FORMULA-DEFANG-AND-DOWNLOAD-CSP-001")
+        && page_bad
+            .iter()
+            .any(|f| f.rule_code == "HTTP-UNBOUNDED-PAGINATION-LIMIT-CLAMP-001")
+        && bio_bad
+            .iter()
+            .any(|f| f.rule_code == "BIOSTAT-CENTERED-SSTOT-AND-HONEST-EXTRACTOR-001")
+        && lean_bad
+            .iter()
+            .any(|f| f.rule_code == "LEAN-SIGNED-R2-AND-DETERMINISTIC-BASELINE-001");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-222",
+        "AIS v14.7-FC Hosted DB Closure, MCP Allowlist, CSV CWE-1236, Sim Pagination, Honest SS_tot & Signed Lean R2 Watchman",
+        "Asserts Round-147-FC surface-wide hosted DB fail-closed, MCP scope allowlists, CSV formula defang + CSP, bounded sim pagination, centered SS_tot, and signed Lean R2 + SHA-256 baseline hashing",
+        pass,
+        "AIS v14.7-FC watchmen verified",
+        "One or more AIS v14.7-FC watchmen failed",
+    )
+}

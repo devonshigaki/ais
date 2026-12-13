@@ -7526,6 +7526,106 @@ fn collect_ent_probes_batch_6(
             ),
             "SRV-QWEN4-ENGRAM-MMAP-AND-CUTOVER-001",
         ),
+        (
+            "EVADE-R147-UPS-OFFDELAY",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r147/ups.conf"),
+                "[apc]\n    offdelay = 20\n",
+                srv_pallets,
+            ),
+            "SRV-NUT-CPS-OFFDELAY-60S-AND-UNCLIP-001",
+        ),
+        (
+            "EVADE-R147-IVY-MOE-SHARE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r147/host_ops.rs"),
+                "pub const MODELS_RTX3060_INI: &str = \"moe-cache-cpu-share = 0.25\";\n",
+                srv_pallets,
+            ),
+            "SRV-IVYBRIDGE-3770K-ZERO-CPU-MOE-SHARE-001",
+        ),
+        (
+            "EVADE-R147-AUTOCODE-DRYRUN",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r147/sovereign-autocode.service"),
+                "[Service]\nExecStart=/usr/local/bin/agent-loop autocode --dry-run\n",
+                core_pallets,
+            ),
+            "AI-AUTOCODE-PERSIST-APPROVED-BRANCH-AND-STEP-JOURNAL-001",
+        ),
+        (
+            "EVADE-R147-SCHED-RED-BLUE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r147/scheduler.rs"),
+                "async fn run_single_agent_role_sweep() { match role { AgentRoleSlug::SecurityBlue | AgentRoleSlug::SecurityRed => {} } }\n",
+                core_pallets,
+            ),
+            "AGENT-LOOPS-NO-VACUOUS-SWEEP-OR-UNGATED-SUPERVISOR-001",
+        ),
+        (
+            "EVADE-R147-FC-HOSTED-DB-ALL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r147_fc/mcp_config.rs"),
+                "pub fn from_env() { let u = std::env::var(\"TURSO_URL\"); }\n",
+                fc_pallets,
+            ),
+            "HOSTED-REMOTE-DB-FAIL-CLOSED-ALL-SURFACES-001",
+        ),
+        (
+            "EVADE-R147-FC-MCP-ALLOWLIST",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r147_fc/mcp_auth.rs"),
+                "fn parse_scopes_from_permissions(raw: &str) { match tok { explicit => push_unique(explicit) } }\n",
+                fc_pallets,
+            ),
+            "MCP-ENV-SCOPE-ALLOWLIST-AND-PROD-GUARD-001",
+        ),
+        (
+            "EVADE-R147-FC-CSV-DEFANG",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r147_fc/csv_export.rs"),
+                "fn export_csv() { let h = [(CONTENT_TYPE, \"text/csv\")]; }\n",
+                res_pallets,
+            ),
+            "HTTP-CSV-FORMULA-DEFANG-AND-DOWNLOAD-CSP-001",
+        ),
+        (
+            "EVADE-R147-FC-SIM-PAGINATION",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r147_fc/sim_page.rs"),
+                "pub async fn list_results(Query(q): Query<Q>) { let l = q.limit.unwrap_or(50); }\n",
+                res_pallets,
+            ),
+            "HTTP-UNBOUNDED-PAGINATION-LIMIT-CLAMP-001",
+        ),
+        (
+            "EVADE-R147-FC-BIOSTAT-SSTOT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r147_fc/biostat.rs"),
+                "fn calculate_r2() { let mean = 50.0; }\n",
+                res_pallets,
+            ),
+            "BIOSTAT-CENTERED-SSTOT-AND-HONEST-EXTRACTOR-001",
+        ),
+        (
+            "EVADE-R147-FC-LEAN-SIGNED-R2",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r147_fc/lean_r2.lean"),
+                "def r2Permille (ss_tot ss_res : Nat) : Nat := (ss_tot - ss_res.min ss_tot) * 1000 / ss_tot\n",
+                res_pallets,
+            ),
+            "LEAN-SIGNED-R2-AND-DETERMINISTIC-BASELINE-001",
+        ),
     ]);
 }
 

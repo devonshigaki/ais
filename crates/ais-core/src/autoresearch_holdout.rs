@@ -337,6 +337,18 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &res_pallets,
         &fc_pallets,
     ));
+    cases.extend(holdout_cases_batch_49(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_50(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1586,6 +1598,24 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
                 "ZAPLIT-CONTROL-PLANE-AGENT-HITL-AUTH-001"
             }
             "HOLD-V164-QWEN4-ENGRAM" => "SRV-QWEN4-ENGRAM-MMAP-AND-CUTOVER-001",
+            "HOLD-V165-HOSTED-DB-ALL" => "HOSTED-REMOTE-DB-FAIL-CLOSED-ALL-SURFACES-001",
+            "HOLD-V165-MCP-ALLOWLIST" => "MCP-ENV-SCOPE-ALLOWLIST-AND-PROD-GUARD-001",
+            "HOLD-V165-CSV-DEFANG" => "HTTP-CSV-FORMULA-DEFANG-AND-DOWNLOAD-CSP-001",
+            "HOLD-V165-SIM-PAGINATION" => "HTTP-UNBOUNDED-PAGINATION-LIMIT-CLAMP-001",
+            "HOLD-V165-BIOSTAT-SSTOT" => "BIOSTAT-CENTERED-SSTOT-AND-HONEST-EXTRACTOR-001",
+            "HOLD-V165-LEAN-SIGNED-R2" => "LEAN-SIGNED-R2-AND-DETERMINISTIC-BASELINE-001",
+            "HOLD-V166-UPS-OFFDELAY" | "HOLD-V166-UPS-UNCLIP" => {
+                "SRV-NUT-CPS-OFFDELAY-60S-AND-UNCLIP-001"
+            }
+            "HOLD-V166-IVY-MOE-SHARE" | "HOLD-V166-QWEN36-DEFAULT" => {
+                "SRV-IVYBRIDGE-3770K-ZERO-CPU-MOE-SHARE-001"
+            }
+            "HOLD-V166-AUTOCODE-NO-DRYRUN" | "HOLD-V166-AUTOCODE-JOURNAL" => {
+                "AI-AUTOCODE-PERSIST-APPROVED-BRANCH-AND-STEP-JOURNAL-001"
+            }
+            "HOLD-V166-UNGATED-CELL" | "HOLD-V166-SCHED-RED-BLUE" => {
+                "AGENT-LOOPS-NO-VACUOUS-SWEEP-OR-UNGATED-SUPERVISOR-001"
+            }
 
             _ => "",
         };
@@ -1713,6 +1743,18 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
         &fc_pallets,
     ));
     cases.extend(holdout_cases_batch_48(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_49(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_50(
         &core_pallets,
         &srv_pallets,
         &res_pallets,
@@ -2494,6 +2536,24 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
                 "ZAPLIT-CONTROL-PLANE-AGENT-HITL-AUTH-001"
             }
             "HOLD-V164-QWEN4-ENGRAM" => "SRV-QWEN4-ENGRAM-MMAP-AND-CUTOVER-001",
+            "HOLD-V166-UPS-OFFDELAY" | "HOLD-V166-UPS-UNCLIP" => {
+                "SRV-NUT-CPS-OFFDELAY-60S-AND-UNCLIP-001"
+            }
+            "HOLD-V166-IVY-MOE-SHARE" | "HOLD-V166-QWEN36-DEFAULT" => {
+                "SRV-IVYBRIDGE-3770K-ZERO-CPU-MOE-SHARE-001"
+            }
+            "HOLD-V166-AUTOCODE-NO-DRYRUN" | "HOLD-V166-AUTOCODE-JOURNAL" => {
+                "AI-AUTOCODE-PERSIST-APPROVED-BRANCH-AND-STEP-JOURNAL-001"
+            }
+            "HOLD-V166-UNGATED-CELL" | "HOLD-V166-SCHED-RED-BLUE" => {
+                "AGENT-LOOPS-NO-VACUOUS-SWEEP-OR-UNGATED-SUPERVISOR-001"
+            }
+            "HOLD-V165-HOSTED-DB-ALL" => "HOSTED-REMOTE-DB-FAIL-CLOSED-ALL-SURFACES-001",
+            "HOLD-V165-MCP-ALLOWLIST" => "MCP-ENV-SCOPE-ALLOWLIST-AND-PROD-GUARD-001",
+            "HOLD-V165-CSV-DEFANG" => "HTTP-CSV-FORMULA-DEFANG-AND-DOWNLOAD-CSP-001",
+            "HOLD-V165-SIM-PAGINATION" => "HTTP-UNBOUNDED-PAGINATION-LIMIT-CLAMP-001",
+            "HOLD-V165-BIOSTAT-SSTOT" => "BIOSTAT-CENTERED-SSTOT-AND-HONEST-EXTRACTOR-001",
+            "HOLD-V165-LEAN-SIGNED-R2" => "LEAN-SIGNED-R2-AND-DETERMINISTIC-BASELINE-001",
             _ => "",
         };
         if hits.iter().any(|f| f.rule_code == expected) {
@@ -9997,6 +10057,136 @@ fn holdout_cases_batch_48(
             "relocated/r146/host_ops.rs",
             "pub fn run_rtx3060_cutover() -> bool { true }\n",
             srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_50(
+    core_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+    _res_pallets: &BTreeSet<PalletKind>,
+    _fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V166-UPS-OFFDELAY",
+            "relocated/r147/ups.conf",
+            "[apc]\n    offdelay = 20\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V166-UPS-UNCLIP",
+            "relocated/r147/ups.rs",
+            "pub fn format_ups_prom_with_devnum() -> String { String::new() }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V166-IVY-MOE-SHARE",
+            "relocated/r147/host_ops.rs",
+            "pub const MODELS_RTX3060_INI: &str = \"moe-cache-cpu-share = 0.25\";\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V166-QWEN36-DEFAULT",
+            "relocated/r147/gemini.rs",
+            "impl C { pub async fn resolve_burst_model(&self) -> String { \"qwen4-35b-a3b\".into() } }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V166-AUTOCODE-NO-DRYRUN",
+            "relocated/r147/sovereign-autocode.service",
+            "[Service]\nExecStart=/usr/local/bin/agent-loop autocode --dry-run\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V166-AUTOCODE-JOURNAL",
+            "relocated/r147/autocode.rs",
+            "fn m() { let _ = \"SELECT run_id FROM steps\"; }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V166-UNGATED-CELL",
+            "relocated/r147/entity_cell.rs",
+            "fn spawn_cold_role_sweeps_loop() { let _ = run_entity_security_sweep(); }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V166-SCHED-RED-BLUE",
+            "relocated/r147/scheduler.rs",
+            "async fn run_single_agent_role_sweep() { match role { AgentRoleSlug::SecurityBlue | AgentRoleSlug::SecurityRed => {} } }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_49(
+    _core_pallets: &BTreeSet<PalletKind>,
+    _srv_pallets: &BTreeSet<PalletKind>,
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V165-HOSTED-DB-ALL",
+            "relocated/r147_fc/data_plane.rs",
+            "fn resolve_vault_entry_path(uid: &str, dir: Option<&str>, url: Option<&str>) -> Option<String> { Some(\":memory:\".to_string()) }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V165-MCP-ALLOWLIST",
+            "relocated/r147_fc/mcp_dataplane.rs",
+            "pub async fn verify_blockchain_anchor(mcp: &Mcp) { if !auth.has_scope(\"read:dataplane\") { return; } }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V165-CSV-DEFANG",
+            "relocated/r147_fc/csv_export.rs",
+            "fn csv_escape(cell: &str) -> String { cell.to_string() }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V165-SIM-PAGINATION",
+            "relocated/r147_fc/sim_page.rs",
+            "pub async fn search_literature(Query(params): Query<Q>) { let limit = params.limit.unwrap_or(10); }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V165-BIOSTAT-SSTOT",
+            "relocated/r147_fc/biostat_ext.rs",
+            "fn extract_cultural_quadrants_metrics() { let r2 = compute_r2_f64(&a, &p).unwrap_or(0.87); metrics.insert(\"quadrant_r2\".to_string(), r2.clamp(0.0, 1.0)); }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V165-LEAN-SIGNED-R2",
+            "relocated/r147_fc/visual_hash.rs",
+            "fn hash_vp() { let mut h = std::collections::hash_map::DefaultHasher::new(); }\n",
+            fc_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]
