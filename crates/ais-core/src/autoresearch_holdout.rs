@@ -307,6 +307,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &res_pallets,
         &fc_pallets,
     ));
+    cases.extend(holdout_cases_batch_44(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1528,6 +1534,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V159-PROMPT-MANIFEST" => "AI-PROMPT-MANIFEST-NO-TAIL-LOSS-001",
             "HOLD-V159-BACKLOG-OPP-SPAN" => "AIS-BACKLOG-OPPORTUNITY-AND-SYMBOL-SPAN-001",
             "HOLD-V159-AMPERE-NOMMAP" => "SRV-AMPERE-NOMMAP-AND-HEARTBEAT-LEASE-001",
+            "HOLD-V160-RETIRED-MODEL" => "AIS-ROUTER-NO-RETIRED-MODEL-001",
+            "HOLD-V160-IDLE-WATERFALL" => "AI-IDLE-WATERFALL-NO-WALLCLOCK-NOCTURNAL-001",
+            "HOLD-V160-TELEMETRY-GATE" => "SEC-UNTRUSTED-ISSUE-AND-TELEMETRY-GATE-001",
+            "HOLD-V160-COHESIVE-CLI" => "AIS-COHESIVE-CONTEXT-PACK-AND-TELEMETRY-001",
+            "HOLD-V160-MULTIVENDOR-UPS" => "SRV-UPS-MULTIVENDOR-PEUKERT-SCALING-001",
 
             _ => "",
         };
@@ -1625,6 +1636,12 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
         &fc_pallets,
     ));
     cases.extend(holdout_cases_batch_43(
+        &core_pallets,
+        &srv_pallets,
+        &res_pallets,
+        &fc_pallets,
+    ));
+    cases.extend(holdout_cases_batch_44(
         &core_pallets,
         &srv_pallets,
         &res_pallets,
@@ -2378,6 +2395,11 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V159-PROMPT-MANIFEST" => "AI-PROMPT-MANIFEST-NO-TAIL-LOSS-001",
             "HOLD-V159-BACKLOG-OPP-SPAN" => "AIS-BACKLOG-OPPORTUNITY-AND-SYMBOL-SPAN-001",
             "HOLD-V159-AMPERE-NOMMAP" => "SRV-AMPERE-NOMMAP-AND-HEARTBEAT-LEASE-001",
+            "HOLD-V160-RETIRED-MODEL" => "AIS-ROUTER-NO-RETIRED-MODEL-001",
+            "HOLD-V160-IDLE-WATERFALL" => "AI-IDLE-WATERFALL-NO-WALLCLOCK-NOCTURNAL-001",
+            "HOLD-V160-TELEMETRY-GATE" => "SEC-UNTRUSTED-ISSUE-AND-TELEMETRY-GATE-001",
+            "HOLD-V160-COHESIVE-CLI" => "AIS-COHESIVE-CONTEXT-PACK-AND-TELEMETRY-001",
+            "HOLD-V160-MULTIVENDOR-UPS" => "SRV-UPS-MULTIVENDOR-PEUKERT-SCALING-001",
             _ => "",
         };
         if hits.iter().any(|f| f.rule_code == expected) {
@@ -9625,6 +9647,57 @@ fn holdout_cases_batch_43(
             "HOLD-V159-AMPERE-NOMMAP",
             "relocated/r143/host_ops.rs",
             "pub fn run_rtx3060_cutover() { let _ = \"-c 32768\"; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_44(
+    core_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+    _res_pallets: &BTreeSet<PalletKind>,
+    _fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V160-RETIRED-MODEL",
+            "relocated/r144/gemini.rs",
+            "pub const M: &str = \"gemini-4-argon\";\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V160-IDLE-WATERFALL",
+            "relocated/r144/autocode.rs",
+            "fn is_nocturnal_window() -> bool { true }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V160-TELEMETRY-GATE",
+            "relocated/r144/sensors.rs",
+            "pub fn poll() { let _ = \"@current\"; }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V160-COHESIVE-CLI",
+            "relocated/r144/ais_cli.rs",
+            "fn run_backlog() { let _ = 1; }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V160-MULTIVENDOR-UPS",
+            "relocated/r144/ups.rs",
+            "pub fn estimate_peukert_runtime_secs() -> f64 { 0.0 }\n",
             srv_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
