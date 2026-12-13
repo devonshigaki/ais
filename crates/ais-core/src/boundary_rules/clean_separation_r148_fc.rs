@@ -323,7 +323,9 @@ fn check_biostat_phipson_smyth_and_bessel_r148_fc(
         || ctx.norm.contains("r148_fc/perm_bessel.rs")
     {
         for span in extract_all_rust_fn_spans(prod, None, "compute_single_metric_stats") {
-            if !span.contains("(n - 1) as f64") || !span.contains("is_multiple_of(2)") {
+            if !span.contains("(n - 1) as f64")
+                || (!span.contains("n % 2 == 0") && !span.contains("is_multiple_of(2)"))
+            {
                 emit(
                     ctx,
                     findings,
