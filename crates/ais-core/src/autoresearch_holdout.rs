@@ -376,6 +376,8 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
     ));
     cases.extend(holdout_cases_batch_58(&res_pallets, &fc_pallets));
     cases.extend(holdout_cases_batch_59(&core_pallets));
+    cases.extend(holdout_cases_batch_60(&res_pallets, &fc_pallets));
+    cases.extend(holdout_cases_batch_61(&srv_pallets));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1703,6 +1705,26 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V175-SABLIER-LEASE" => {
                 "AGT-SABLIER-LEASE-CACHE-AND-UNCONDITIONAL-EPOCH-REQUEUE-R153-005"
             }
+            "HOLD-V176-SETTLEMENT-CONVERGE" => {
+                "STRIPE-CONNECT-CANONICAL-SETTLEMENT-CONVERGENCE-001"
+            }
+            "HOLD-V176-REPORT-REPO-HARDENED" => {
+                "LIBSQL-HARDENED-CONN-AND-TX-WIDE-DRAWDOWN-IDEMPOTENCY-001"
+            }
+            "HOLD-V176-EDGE-XFF-CANON" => "EDGE-WORKER-XFF-TRUECLIENTIP-CANONICAL-001",
+            "HOLD-V176-BTOK-FAILOPEN" => "STRIPE-BTOK-NO-EGRESS-AND-VAULT-USER-SCOPED-DDL-001",
+            "HOLD-V176-SIM-BATCH-MODE" => {
+                "SIM-VERIFICATION-MODE-PROPAGATION-AND-HYPOTHESIS-HONESTY-001"
+            }
+            "HOLD-V176-SIM-SERVICE-META" => "SIM-SERVICE-EMPIRICAL-META-AND-LIVE-DOCAS-STATE-001",
+            "HOLD-V177-EPOCH-GRACE-HB" => "SRV-EPOCH-GRACE-STOPS-HEARTBEAT-BEFORE-POST-001",
+            "HOLD-V177-HDPARM-BY-ID" => "SRV-HDPARM-BY-ID-NO-SDX-LETTER-COLLISION-001",
+            "HOLD-V177-UPS-CPS-WILDCARD" => "SRV-UPS-CPS-WILDCARD-HID-AND-USB-DEVNUM-001",
+            "HOLD-V177-RTX3060-SERVER-DRV" | "HOLD-V177-AMPERE-THERMALS" => {
+                "SRV-RTX3060-CUTOVER-SERVER-DRIVER-CUDA128-AND-AMPERE-THERMALS-001"
+            }
+            "HOLD-V177-PRO-SSD-MOUNT" => "SRV-PRO-SSD-LUKS2-CHASSIS-MOUNT-AND-PCIE-X16-001",
+            "HOLD-V177-SRV-BLEED" => "CLEAN-REPO-SEPARATION-SHIGAKI-SRV-HOST-ISOLATION-001",
 
             _ => "",
         };
@@ -10753,6 +10775,124 @@ fn holdout_cases_batch_59(
             "relocated/r153/scheduler.rs",
             "async fn heal_twenty_crm_cell() { let _ = ensure_twenty_content_schema().await; }\n",
             core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_60(
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V176-SETTLEMENT-CONVERGE",
+            "relocated/r151_fc/stripe_ownership.rs",
+            "pub async fn bind_provider_stripe_account(c: &C, a: &str, u: &str) { let _ = c.execute(\"INSERT INTO provider_stripe_accounts\", ()).await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V176-REPORT-REPO-HARDENED",
+            "relocated/r151_fc/report_repo.rs",
+            "impl Repo { pub fn local_connection(&self) -> Result<Conn> { libsql::Database::connect(&db) } }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V176-EDGE-XFF-CANON",
+            "relocated/r151_fc/edge_worker.js",
+            "function sanitizeOriginHeaders(h) { const out = new Headers(h); out.delete('True-Client-IP'); return out; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V176-BTOK-FAILOPEN",
+            "relocated/r151_fc/payments_admin.rs",
+            "async fn store_payment_method_record() -> Result<(), StatusCode> { Ok(()) }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V176-SIM-BATCH-MODE",
+            "relocated/r151_fc/sim_batch.rs",
+            "impl BatchRunner { fn create_simulation(&self, seed: u64) -> Simulation { Simulation::new(SimulationConfig { seed, ..Default::default() }) } }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V176-SIM-SERVICE-META",
+            "relocated/r151_fc/meta_aggregator.rs",
+            "impl MetaAggregator { pub fn aggregate_paper(&self) -> PaperResults { PaperResults { successful_replications: 2, } } }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_61(
+    srv_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V177-EPOCH-GRACE-HB",
+            "relocated/w50/psi.rs",
+            "pub fn run_epoch_grace() { let _ = http_post_json_async(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V177-HDPARM-BY-ID",
+            "relocated/w50/hdparm.conf",
+            "/dev/sdd {\n  spindown_time = 120\n}\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V177-UPS-CPS-WILDCARD",
+            "relocated/w50/ups.rs",
+            "pub fn is_supported_hid_ups_usb(v: &str, p: &str) -> bool { v == \"051d\" }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V177-RTX3060-SERVER-DRV",
+            "relocated/w50/host_ops.rs",
+            "pub fn run_rtx3060_cutover() -> bool { apt_install(\"nvidia-driver-570\"); true }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V177-AMPERE-THERMALS",
+            "relocated/w50/gpu_governor.rs",
+            "pub fn evaluate_kepler_thermal_state(t: f64) -> GovernorMode { GovernorMode::Nominal }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V177-PRO-SSD-MOUNT",
+            "relocated/w50/chassis_vault.rs",
+            "fn unlock_chassis_vault() { unlock_and_mount_dr_ssd_if_present(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V177-SRV-BLEED",
+            "relocated/w50/srv_bleed.rs",
+            "use freshcredit_adapters::DatabaseConfig;\n",
+            srv_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]

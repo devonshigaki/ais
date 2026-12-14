@@ -4267,3 +4267,73 @@ pub(super) fn check_dtc_srv_088() -> DiagnosticTroubleCode {
         "One or more Wave-49 watchmen failed",
     )
 }
+
+pub(super) fn check_dtc_srv_089() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let psi_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/psi.rs"),
+        "pub fn run_epoch_grace() { let _ = http_post_json_async(); }\n",
+        &srv_pallets,
+    );
+    let hdparm_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/host-configs/hdparm.conf"),
+        "/dev/sdd {\n  spindown_time = 120\n}\n",
+        &srv_pallets,
+    );
+    let ups_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/timers/ups.rs"),
+        "pub fn is_supported_hid_ups_usb(v: &str, p: &str) -> bool { v == \"051d\" }\n",
+        &srv_pallets,
+    );
+    let cutover_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/ops/host_ops.rs"),
+        "pub fn run_rtx3060_cutover() -> bool { apt_install(\"nvidia-driver-570\"); true }\n",
+        &srv_pallets,
+    );
+    let vault_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/chassis_vault.rs"),
+        "fn unlock_chassis_vault() { unlock_and_mount_dr_ssd_if_present(); }\n",
+        &srv_pallets,
+    );
+    let bleed_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/lib.rs"),
+        "use freshcredit_adapters::DatabaseConfig;\n",
+        &srv_pallets,
+    );
+    let pass = psi_bad
+        .iter()
+        .any(|f| f.rule_code == "SRV-EPOCH-GRACE-STOPS-HEARTBEAT-BEFORE-POST-001")
+        && hdparm_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-HDPARM-BY-ID-NO-SDX-LETTER-COLLISION-001")
+        && ups_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-UPS-CPS-WILDCARD-HID-AND-USB-DEVNUM-001")
+        && cutover_bad.iter().any(|f| {
+            f.rule_code == "SRV-RTX3060-CUTOVER-SERVER-DRIVER-CUDA128-AND-AMPERE-THERMALS-001"
+        })
+        && vault_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-PRO-SSD-LUKS2-CHASSIS-MOUNT-AND-PCIE-X16-001")
+        && bleed_bad
+            .iter()
+            .any(|f| f.rule_code == "CLEAN-REPO-SEPARATION-SHIGAKI-SRV-HOST-ISOLATION-001");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-089",
+        "[sovereign-srv] Wave-50 Epoch-Grace Quiescence, by-id hdparm, CyberPower HID Wildcard, RTX3060 Server Driver, Pro-SSD Vault & Clean-Sep Watchman",
+        "Asserts SRV-EPOCH-GRACE-STOPS-HEARTBEAT-BEFORE-POST-001, SRV-HDPARM-BY-ID-NO-SDX-LETTER-COLLISION-001, SRV-UPS-CPS-WILDCARD-HID-AND-USB-DEVNUM-001, SRV-RTX3060-CUTOVER-SERVER-DRIVER-CUDA128-AND-AMPERE-THERMALS-001, SRV-PRO-SSD-LUKS2-CHASSIS-MOUNT-AND-PCIE-X16-001 & CLEAN-REPO-SEPARATION-SHIGAKI-SRV-HOST-ISOLATION-001",
+        pass,
+        "All Wave-50 epoch-grace/hdparm/UPS/RTX3060/Pro-SSD/clean-sep watchmen verified",
+        "One or more Wave-50 watchmen failed",
+    )
+}

@@ -3308,3 +3308,83 @@ pub(super) fn check_dtc_fc_055(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-150-FC FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_056(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let own = "apps/product/api/src/services/stripe_connect_ownership.rs";
+    if !ws.join(own).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-056",
+            "[freshcredit] Round-151-FC Settlement Convergence, Hardened libSQL/Tx-Drawdown, Edge XFF Scrub, btok Redaction & Sim/Service Empirical Honesty Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-151-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let repo = "apps/product/adapters/src/db/report_repo/mod.rs";
+    let ledger = "apps/product/adapters/src/db/credit_ledger/mod.rs";
+    let pay_val = "apps/product/app/src/routes/consumer/pay/validation.rs";
+    let pay_adm = "apps/product/app/src/routes/payments/admin.rs";
+    let cf = "infra/cloudflare/worker/src/index.js";
+    let vault_js = "apps/product/app/static/js/pilot-vault-storage.js";
+    let batch = "crates/sim-runner/src/batch.rs";
+    let hyp = "crates/sim-runner/src/hypothesis.rs";
+    let cmp = "crates/sim-runner/src/comparison.rs";
+    let meta = "crates/sim-service/src/meta_analysis/aggregator.rs";
+    let docas = "crates/sim-service/src/api/docas.rs";
+    let lean_f = "spec/lean/FreshCredit/Financial/SettlementAndFees.lean";
+    let lean_d = "spec/lean/FreshCredit/Privacy/DifferentialPrivacy.lean";
+    let lean_m = "spec/lean/FreshCredit/Simulator/MasterStability.lean";
+
+    let tokens_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (own, &["provider_settlement_accounts", "disconnected"]),
+            (repo, &["local_connection_hardened", "busy_timeout"]),
+            (ledger, &["load_transaction_drawdowns_conn"]),
+            (pay_val, &["local_connection_hardened"]),
+            (pay_adm, &["INTERNAL_SERVER_ERROR"]),
+            (
+                cf,
+                &[
+                    "headers.delete(\"True-Client-IP\")",
+                    "headers.delete(\"X-Forwarded-For\")",
+                ],
+            ),
+            (vault_js, &["pilotTablesEnsuredKeys"]),
+            (
+                batch,
+                &[
+                    "verification_mode: self.config.simulation.verification_mode",
+                    "avg_trust",
+                ],
+            ),
+            (hyp, &["protocol_enabled = true", "avg_trust"]),
+            (cmp, &["welch_t_test", "cohens_d_with_ci"]),
+            (meta, &["aggregate_from_results", "MetaAnalyzer"]),
+            (docas, &["LiveSimulationState"]),
+            (
+                lean_f,
+                &["settlement_hijack_free_and_multi_alloc_drawdown_idempotent"],
+            ),
+            (
+                lean_d,
+                &["dual_topology_xff_canonical_and_btok_redacted_sound"],
+            ),
+            (
+                lean_m,
+                &["signed_docas_valence_vs_l2_norm_and_onesided_welch_sound"],
+            ),
+        ],
+    );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-056",
+        "[freshcredit] Round-151-FC Settlement Convergence, Hardened libSQL/Tx-Drawdown, Edge XFF Scrub, btok Redaction & Sim/Service Empirical Honesty Watchman",
+        "Verifies canonical settlement table convergence, hardened libSQL connections & tx-wide drawdown idempotency, worker True-Client-IP/XFF scrub, btok redaction & user-scoped vault DDL, sim VerificationMode/tau/Welch honesty, empirical sim-service meta/DOCAS wiring, and Lean 4 Oracle #246",
+        tokens_ok,
+        "Round-151-FC FreshCredit deep-hardening watchmen verified",
+        "One or more Round-151-FC FreshCredit invariants missing",
+    )
+}

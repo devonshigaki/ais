@@ -8066,6 +8066,66 @@ fn collect_ent_probes_batch_6(
             ),
             "AGT-SABLIER-LEASE-CACHE-AND-UNCONDITIONAL-EPOCH-REQUEUE-R153-005",
         ),
+        (
+            "EVADE-R151-FC-SETTLEMENT-SPLIT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r151_fc/stripe_ownership.rs"),
+                "pub async fn verify_provider_account_registered(c: &C, a: &str) { let _ = query(c, \"status != 'revoked'\").await; }\n",
+                fc_pallets,
+            ),
+            "STRIPE-CONNECT-CANONICAL-SETTLEMENT-CONVERGENCE-001",
+        ),
+        (
+            "EVADE-R151-FC-DRAWDOWN-SWALLOW",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r151_fc/pay_validation.rs"),
+                "pub async fn resolve_or_reuse_deal_settlement(state: &AppState) { if let Ok(conn) = state.repo.local_connection() { let _ = conn; } }\n",
+                fc_pallets,
+            ),
+            "LIBSQL-HARDENED-CONN-AND-TX-WIDE-DRAWDOWN-IDEMPOTENCY-001",
+        ),
+        (
+            "EVADE-R151-FC-EDGE-XFF",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r151_fc/edge_worker.js"),
+                "function sanitizeOriginHeaders(h) { const out = new Headers(h); out.delete('X-Real-IP'); return out; }\n",
+                fc_pallets,
+            ),
+            "EDGE-WORKER-XFF-TRUECLIENTIP-CANONICAL-001",
+        ),
+        (
+            "EVADE-R151-FC-BTOK-VAULT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r151_fc/pilot_vault.js"),
+                "let pilotTablesEnsured = false;\nexport async function ensurePilotVaultTables() { if (pilotTablesEnsured) return; }\n",
+                fc_pallets,
+            ),
+            "STRIPE-BTOK-NO-EGRESS-AND-VAULT-USER-SCOPED-DDL-001",
+        ),
+        (
+            "EVADE-R151-FC-SIM-HYPOTHESIS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r151_fc/sim_comparison.rs"),
+                "fn from(r: &BatchResult) -> ModeResult { ModeResult { trust_mean: (1.0 - gini), verification_cost: agents * 0.73 } }\n",
+                res_pallets,
+            ),
+            "SIM-VERIFICATION-MODE-PROPAGATION-AND-HYPOTHESIS-HONESTY-001",
+        ),
+        (
+            "EVADE-R151-FC-SIM-SERVICE-DOCAS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r151_fc/docas_api.rs"),
+                "pub async fn get_docas_stats() -> Json<DocasPopulationStats> { Json(DocasPopulationStats { trust_index: 0.52 }) }\n",
+                res_pallets,
+            ),
+            "SIM-SERVICE-EMPIRICAL-META-AND-LIVE-DOCAS-STATE-001",
+        ),
     ]);
 }
 
@@ -18017,5 +18077,91 @@ mod tests {
                 "SRV-GPU-SINGLE-AMPERE-AND-UPS330W-CAP-001",
             );
         }
+    }
+
+    #[test]
+    fn test_live_cross_workspace_subtractive_autoresearch_power_w50() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let srv_root = dev_root.join("shigaki-srv");
+        if !srv_root.join("crates/shigaki-srv/src/psi.rs").is_file() {
+            return;
+        }
+        let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+        let assert_mut = |rel: &str, needle: &str, repl: &str, rule: &str| {
+            let src = std::fs::read_to_string(srv_root.join(rel)).expect("read live file");
+            assert!(
+                !crate::boundary_rules::scan_file_boundaries(
+                    &srv_root,
+                    Path::new(rel),
+                    &src,
+                    &srv_pallets
+                )
+                .iter()
+                .any(|f| f.rule_code == rule),
+                "Clean {rel} triggered {rule}"
+            );
+            let bad = src.replace(needle, repl);
+            assert_ne!(bad, src, "W50 needle missed {rel}");
+            assert!(
+                crate::boundary_rules::scan_file_boundaries(
+                    &srv_root,
+                    Path::new(rel),
+                    &bad,
+                    &srv_pallets
+                )
+                .iter()
+                .any(|f| f.rule_code == rule),
+                "W50 missed {rule} on {rel}"
+            );
+        };
+        assert_mut(
+            "crates/shigaki-srv/src/psi.rs",
+            "sovereign-epoch-heartbeat.service",
+            "noop.service",
+            "SRV-EPOCH-GRACE-STOPS-HEARTBEAT-BEFORE-POST-001",
+        );
+        assert_mut(
+            "infra/cloudflare/failover-worker.js",
+            "const maxMs = planned ? 5400000 : 180000;",
+            "const maxMs = planned ? 1800000 : 180000;",
+            "SRV-EPOCH-GRACE-STOPS-HEARTBEAT-BEFORE-POST-001",
+        );
+        assert_mut(
+            "infra/host-configs/hdparm.conf",
+            "/dev/disk/by-id/ata-ST3000DM001-9YN166_W1F0BTA2",
+            "/dev/sdd",
+            "SRV-HDPARM-BY-ID-NO-SDX-LETTER-COLLISION-001",
+        );
+        assert_mut(
+            "crates/shigaki-srv/src/timers/ups.rs",
+            "v.eq_ignore_ascii_case(\"0764\")",
+            "false",
+            "SRV-UPS-CPS-WILDCARD-HID-AND-USB-DEVNUM-001",
+        );
+        assert_mut(
+            "crates/shigaki-srv/src/ops/host_ops.rs",
+            "nvidia-driver-580-server",
+            "nvidia-driver-570",
+            "SRV-RTX3060-CUTOVER-SERVER-DRIVER-CUDA128-AND-AMPERE-THERMALS-001",
+        );
+        assert_mut(
+            "crates/shigaki-srv/src/gpu_governor.rs",
+            "(78.0, 86.0)",
+            "(68.0, 82.0)",
+            "SRV-RTX3060-CUTOVER-SERVER-DRIVER-CUDA128-AND-AMPERE-THERMALS-001",
+        );
+        assert_mut(
+            "crates/shigaki-srv/src/chassis_vault.rs",
+            "unlock_and_mount_pro_ssd_if_present();",
+            "// skipped pro ssd",
+            "SRV-PRO-SSD-LUKS2-CHASSIS-MOUNT-AND-PCIE-X16-001",
+        );
     }
 }

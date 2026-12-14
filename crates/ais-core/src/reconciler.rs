@@ -489,6 +489,12 @@ const SECURITY_RULE_PREFIXES_A: &[&str] = &[
     "EDGE-WORKER-XREALIP-SCRUB-",
     "SIM-ECONOMICS-MEANING-PSI-",
     "BIOSTAT-NO-GAMETHEORY-OR-GDP-",
+    "STRIPE-CONNECT-CANONICAL-SETTLEMENT-",
+    "LIBSQL-HARDENED-CONN-AND-TX-WIDE-",
+    "EDGE-WORKER-XFF-TRUECLIENTIP-",
+    "STRIPE-BTOK-NO-EGRESS-",
+    "SIM-VERIFICATION-MODE-PROPAGATION-",
+    "SIM-SERVICE-EMPIRICAL-META-",
 ];
 
 fn is_security_rule_a(rule_code: &str) -> bool {
@@ -965,6 +971,7 @@ const PERFORMANCE_PREFIXES: &[&str] = &[
     "TRAEFIK-STREAMING-",
     "SRV-QWEN4-",
     "SRV-IVYBRIDGE-",
+    "SRV-RTX3060-",
 ];
 
 const SECURITY_EXTRA_PREFIXES: &[&str] = &[
@@ -1087,6 +1094,9 @@ const SECURITY_EXTRA_PREFIXES: &[&str] = &[
     "AUTOCODE-WRITEAHEAD-QUARANTINE-",
     "AGT-CANARY-CAL-CSRF-",
     "AGT-SABLIER-LEASE-CACHE-",
+    "SRV-EPOCH-GRACE-",
+    "SRV-HDPARM-",
+    "SRV-PRO-SSD-",
 ];
 
 pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
@@ -1155,6 +1165,7 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         "BND-CLEAN-TREE",
         "BND-ALLOWLIST-BIJ",
         "BND-LINTER-SELF",
+        "CLEAN-REPO-SEPARATION-",
     ]
     .iter()
     .any(|p| rule_code.starts_with(p))

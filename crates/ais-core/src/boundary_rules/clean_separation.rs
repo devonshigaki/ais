@@ -130,6 +130,8 @@ mod clean_separation_r150;
 mod clean_separation_r150_fc;
 #[path = "clean_separation_r151.rs"]
 mod clean_separation_r151;
+#[path = "clean_separation_r151_fc.rs"]
+mod clean_separation_r151_fc;
 #[path = "clean_separation_r152.rs"]
 mod clean_separation_r152;
 #[path = "clean_separation_r153.rs"]
@@ -368,6 +370,8 @@ mod clean_separation_srv_w47;
 mod clean_separation_srv_w48;
 #[path = "clean_separation_srv_w49.rs"]
 mod clean_separation_srv_w49;
+#[path = "clean_separation_srv_w50.rs"]
+mod clean_separation_srv_w50;
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -695,6 +699,7 @@ pub(super) fn check_all(
         clean_separation_r150::check_round150_rules(&ctx, findings);
         clean_separation_r150_fc::check_round150_fc_rules(&ctx, findings);
         clean_separation_r151::check_round151_rules(&ctx, findings);
+        clean_separation_r151_fc::check_round151_fc_rules(&ctx, findings);
         clean_separation_r152::check_round152_rules(&ctx, findings);
         clean_separation_r153::check_round153_rules(&ctx, findings);
         clean_separation_srv_w18::check_srv_w18_rules(&ctx, findings);
@@ -729,6 +734,7 @@ pub(super) fn check_all(
         clean_separation_srv_w47::check_srv_w47_rules(&ctx, findings);
         clean_separation_srv_w48::check_srv_w48_rules(&ctx, findings);
         clean_separation_srv_w49::check_srv_w49_rules(&ctx, findings);
+        clean_separation_srv_w50::check_srv_w50_rules(&ctx, findings);
     }
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
@@ -776,6 +782,7 @@ fn is_r78_or_later_rule_file(rel_str: &str) -> bool {
             | "clean_separation_srv_w47.rs"
             | "clean_separation_srv_w48.rs"
             | "clean_separation_srv_w49.rs"
+            | "clean_separation_srv_w50.rs"
             | "clean_separation_r137_fc.rs"
             | "clean_separation_r138_fc.rs"
             | "clean_separation_r139_agents.rs"

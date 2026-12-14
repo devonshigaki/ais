@@ -5142,3 +5142,78 @@ pub(super) fn check_dtc_231() -> DiagnosticTroubleCode {
         "One or more AIS v15.0-FC watchmen failed",
     )
 }
+
+pub(super) fn check_dtc_233() -> DiagnosticTroubleCode {
+    let fc_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+    let res_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Research,
+    ]);
+
+    let settle_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r151_fc/stripe_ownership.rs"),
+        "pub async fn bind_provider_stripe_account(c: &C, a: &str, u: &str) { let _ = c.execute(\"INSERT OR IGNORE INTO provider_stripe_accounts\", ()).await; }\n",
+        &fc_pallets,
+    );
+    let ledger_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r151_fc/credit_ledger.rs"),
+        "pub async fn record_drawdown_conn(c: &C) { let tx = c.transaction_with_behavior(Immediate).await; let _ = existing_drawdown_micros(&tx).await; }\n",
+        &fc_pallets,
+    );
+    let edge_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r151_fc/edge_worker.js"),
+        "function sanitizeOriginHeaders(h) { const out = new Headers(h); out.delete('X-Real-IP'); return out; }\n",
+        &fc_pallets,
+    );
+    let btok_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r151_fc/payments_admin.rs"),
+        "fn build_enable_account_success(t: &str) -> Json<Value> { Json(json!({ \"stripe_bank_account_token\": t })) }\n",
+        &fc_pallets,
+    );
+    let hyp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r151_fc/sim_hypothesis.rs"),
+        "fn run_condition(&self) -> Vec<f32> { batch.individual_results.iter().map(|r| r.avg_docas_magnitude as f32).collect() }\n",
+        &res_pallets,
+    );
+    let meta_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r151_fc/meta_aggregator.rs"),
+        "impl MetaAggregator { fn generate_experiment_summaries(&self) -> Vec<S> { vec![] } }\n",
+        &res_pallets,
+    );
+    let pass = settle_bad
+        .iter()
+        .any(|f| f.rule_code == "STRIPE-CONNECT-CANONICAL-SETTLEMENT-CONVERGENCE-001")
+        && ledger_bad
+            .iter()
+            .any(|f| f.rule_code == "LIBSQL-HARDENED-CONN-AND-TX-WIDE-DRAWDOWN-IDEMPOTENCY-001")
+        && edge_bad
+            .iter()
+            .any(|f| f.rule_code == "EDGE-WORKER-XFF-TRUECLIENTIP-CANONICAL-001")
+        && btok_bad
+            .iter()
+            .any(|f| f.rule_code == "STRIPE-BTOK-NO-EGRESS-AND-VAULT-USER-SCOPED-DDL-001")
+        && hyp_bad
+            .iter()
+            .any(|f| f.rule_code == "SIM-VERIFICATION-MODE-PROPAGATION-AND-HYPOTHESIS-HONESTY-001")
+        && meta_bad
+            .iter()
+            .any(|f| f.rule_code == "SIM-SERVICE-EMPIRICAL-META-AND-LIVE-DOCAS-STATE-001");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-233",
+        "AIS v15.1-FC Canonical Settlement, Hardened libSQL/Tx-Drawdown, Edge XFF, btok Redaction & Sim/Service Empirical Honesty Watchman",
+        "Asserts Round-151-FC canonical settlement table convergence, busy_timeout + tx-wide drawdown idempotency, Worker True-Client-IP/XFF scrubbing, btok redaction + user-scoped vault DDL, VerificationMode/tau/Welch honesty, and empirical sim-service meta/DOCAS endpoints",
+        pass,
+        "AIS v15.1-FC watchmen verified",
+        "One or more AIS v15.1-FC watchmen failed",
+    )
+}
