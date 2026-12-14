@@ -4806,3 +4806,69 @@ pub(super) fn check_dtc_227() -> DiagnosticTroubleCode {
         "One or more AIS v15.0 watchmen failed",
     )
 }
+
+pub(super) fn check_dtc_228() -> DiagnosticTroubleCode {
+    let fc_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+    let res_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Research,
+    ]);
+
+    let stripe_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r149_fc/stripe_connect.rs"),
+        "pub async fn get_marketplace_stats() {}\n",
+        &fc_pallets,
+    );
+    let vg_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r149_fc/vault_guard.rs"),
+        "async fn open_connection_with_mode(&self, p: &str) {}\n",
+        &fc_pallets,
+    );
+    let edge_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r149_fc/edge_worker.js"),
+        "async function tryPrimaryOrigin() { return fetch(u); }\n",
+        &fc_pallets,
+    );
+    let docas_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r149_fc/theft_engine.rs"),
+        "fn hit(v: &mut Agent) { v.docas.levels[2] += 0.3; }\n",
+        &res_pallets,
+    );
+    let ext_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r149_fc/sim_extractors.rs"),
+        "fn extract_lambda() { let l = 0.53 + (mean_tau - 0.4) * 0.25; }\n",
+        &res_pallets,
+    );
+    let pass = stripe_bad
+        .iter()
+        .any(|f| f.rule_code == "STRIPE-CONNECT-BOLA-AND-BFLA-001")
+        && vg_bad
+            .iter()
+            .any(|f| f.rule_code == "VAULT-GUARD-HOSTED-FAIL-CLOSED-001")
+        && edge_bad
+            .iter()
+            .any(|f| f.rule_code == "EDGE-WORKER-FAILOVER-BODY-AND-HEADERS-001")
+        && docas_bad
+            .iter()
+            .any(|f| f.rule_code == "SIM-THEFT-DOCAS-CLAMP-AND-CCN-001")
+        && ext_bad
+            .iter()
+            .any(|f| f.rule_code == "BIOSTAT-NO-SYNTHETIC-EXTRACTOR-FORMULAS-001");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-228",
+        "AIS v14.9-FC Stripe Connect BOLA/BFLA, Hosted VaultGuard, Edge Worker Body/Headers, Clamped Theft DOCAS & Non-Synthetic Extractors Watchman",
+        "Asserts Round-149-FC Stripe Connect ownership/role checks, hosted EphemeralVaultGuard fail-closed check, Cloudflare worker body cancel + header scrub, clamped theft DOCAS, and non-synthetic simulator extractors",
+        pass,
+        "AIS v14.9-FC watchmen verified",
+        "One or more AIS v14.9-FC watchmen failed",
+    )
+}

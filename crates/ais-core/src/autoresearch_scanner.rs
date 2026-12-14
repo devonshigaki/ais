@@ -7816,6 +7816,56 @@ fn collect_ent_probes_batch_6(
             ),
             "DOCUMENSO-WAKE-ORDER-AND-PER-SEAT-BOARD-RECAP-001",
         ),
+        (
+            "EVADE-R149-FC-STRIPE-BOLA",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r149_fc/stripe_connect.rs"),
+                "pub async fn get_provider_payout_info(q: Q) -> R { Ok(Json(json!({}))) }\n",
+                fc_pallets,
+            ),
+            "STRIPE-CONNECT-BOLA-AND-BFLA-001",
+        ),
+        (
+            "EVADE-R149-FC-VAULT-HOSTED",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r149_fc/vault_guard.rs"),
+                "async fn open_connection_with_mode(&self, p: &str) { if p == \":memory:\" {} }\n",
+                fc_pallets,
+            ),
+            "VAULT-GUARD-HOSTED-FAIL-CLOSED-001",
+        ),
+        (
+            "EVADE-R149-FC-EDGE-WORKER",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r149_fc/edge_worker.js"),
+                "async function tryPrimaryOrigin() { return fetch(url); }\n",
+                fc_pallets,
+            ),
+            "EDGE-WORKER-FAILOVER-BODY-AND-HEADERS-001",
+        ),
+        (
+            "EVADE-R149-FC-THEFT-CLAMP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r149_fc/theft_engine.rs"),
+                "fn hit(v: &mut Agent) { v.docas.levels[2] += 0.3; }\n",
+                res_pallets,
+            ),
+            "SIM-THEFT-DOCAS-CLAMP-AND-CCN-001",
+        ),
+        (
+            "EVADE-R149-FC-SIM-EXTRACTORS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r149_fc/sim_extractors.rs"),
+                "fn extract_hof() { let actual_individualism = agent.hofstede_dimensions.as_ref().map_or(predicted_individualism, |h| h.individualism); }\n",
+                res_pallets,
+            ),
+            "BIOSTAT-NO-SYNTHETIC-EXTRACTOR-FORMULAS-001",
+        ),
     ]);
 }
 

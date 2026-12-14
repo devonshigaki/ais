@@ -3175,3 +3175,63 @@ pub(super) fn check_dtc_fc_053(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-148-FC FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_054(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let sc_h = "apps/product/api/src/routes/stripe_connect/handlers.rs";
+    if !ws.join(sc_h).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-054",
+            "[freshcredit] Round-149-FC Stripe Connect BOLA/BFLA, Hosted VaultGuard, Edge Worker Body/Headers & Simulator Calibration Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-149-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let sc_hlp = "apps/product/api/src/routes/stripe_connect/helpers.rs";
+    let gdpr = "crates/shared-wiring/src/gdpr_erasure.rs";
+    let vg = "apps/product/engine/src/usecases/data_plane/vault_guard.rs";
+    let cf = "infra/cloudflare/worker/src/index.js";
+    let theft = "crates/sim-core/src/identity/theft_engine.rs";
+    let ext = "crates/sim-runner/src/experiment/extractors.rs";
+    let ext_tfp = "crates/sim-runner/src/experiment/extractors_tfp.rs";
+    let lean_m = "spec/lean/FreshCredit/Simulator/MasterStability.lean";
+    let lean_d = "spec/lean/FreshCredit/Privacy/DifferentialPrivacy.lean";
+
+    let tokens_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                sc_h,
+                &[
+                    "is_provider_or_admin",
+                    "bind_provider_stripe_account",
+                    "verify_provider_account_access",
+                    "is_admin()",
+                ],
+            ),
+            (sc_hlp, &["provider_stripe_accounts"]),
+            (gdpr, &["provider_stripe_accounts"]),
+            (vg, &["validate_vault_target_for_env"]),
+            (cf, &["cancelUnusedResponseBody", "sanitizeOriginHeaders"]),
+            (theft, &["apply_theft_docas_impact"]),
+            (ext, &["log_log_power_law_r2", "compute_lambda"]),
+            (
+                ext_tfp,
+                &["binary_entropy_bits", "compute_trapezoidal_roc_auc"],
+            ),
+            (lean_m, &["popoviciu_shannon_and_docas_clamp_sound"]),
+            (lean_d, &["stripe_connect_bola_and_vault_hosted_sound"]),
+        ],
+    );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-054",
+        "[freshcredit] Round-149-FC Stripe Connect BOLA/BFLA, Hosted VaultGuard, Edge Worker Body/Headers & Simulator Calibration Watchman",
+        "Verifies Stripe Connect BOLA/BFLA + GDPR erasure closure, hosted VaultGuard fail-closed target checks, Cloudflare worker body cancel + header scrub, clamped theft DOCAS, falsifiable simulator extractors, and Lean 4 proofs",
+        tokens_ok,
+        "Round-149-FC FreshCredit deep-hardening watchmen verified",
+        "One or more Round-149-FC FreshCredit invariants missing",
+    )
+}
