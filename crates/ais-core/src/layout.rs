@@ -73,6 +73,7 @@ impl Default for WorkspaceLayout {
                 "xtask/",
                 "migrations/",
                 "spec/",
+                "docs/",
                 "scripts/",
                 "workspace-hack/",
                 "code/",

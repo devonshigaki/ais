@@ -415,7 +415,10 @@ pub fn evaluate_file_vertical_depth(
     }
 
     // Lean 4 formal math & TLA+ specs with model-checker .cfg companions are machine-checked at L4
-    if (ext == "lean" && (path_str.contains("spec/lean") || path_str.contains("formal/lean")))
+    if (ext == "lean"
+        && (path_str.contains("spec/lean")
+            || path_str.contains("formal/lean")
+            || path_str.contains("docs/formal_methods")))
         || (ext == "tla" && abs_path.with_extension("cfg").is_file())
     {
         return VerticalDepthLevel::L4BehavioralVerified;

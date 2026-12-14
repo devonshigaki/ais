@@ -340,6 +340,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext_v6::check_dtc_224(),
         probes_core_ext_v6::check_dtc_225(),
         probes_core_ext_v6::check_dtc_226(),
+        probes_core_ext_v6::check_dtc_227(),
     ] {
         report.record(dtc);
     }

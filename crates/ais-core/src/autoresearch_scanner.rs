@@ -7766,6 +7766,56 @@ fn collect_ent_probes_batch_6(
             ),
             "AGENT-DOCUMENSO-TEMPLATE-SEED-AND-CANARY-001",
         ),
+        (
+            "EVADE-R150-PORTFOLIO-BUDGET",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r150/sandbox.rs"),
+                "fn strictly_non_regressing_over(&self, b: &Self) -> bool { self.max_ccn == 0 }\n",
+                core_pallets,
+            ),
+            "AUTOCODE-PORTFOLIO-SHARED-BUDGET-AND-BASE-BRANCH-001",
+        ),
+        (
+            "EVADE-R150-NONEMPTY-DIFF",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r150/autocode.rs"),
+                "async fn measure_parity_and_capture() { let _ = \"cargo fmt\"; }\n",
+                core_pallets,
+            ),
+            "AUTOCODE-BASELINE-NO-FMT-AND-NONEMPTY-DIFF-GATE-001",
+        ),
+        (
+            "EVADE-R150-IMAP-LITERAL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r150/secretary_imap.rs"),
+                "pub async fn append_draft_over_imap_stream() { let _ = build_rfc5322_headers(); }\n",
+                core_pallets,
+            ),
+            "IMAP-DRAFTS-LITERAL-NO-SMTP-DOTSTUFF-AND-SENDER-NAME-001",
+        ),
+        (
+            "EVADE-R150-POSTHOG-CALIB",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r150/sensors.rs"),
+                "pub async fn poll_posthog_project_telemetry() { if is_significant_dropoff(0, 30, 5, 30) {} }\n",
+                core_pallets,
+            ),
+            "POSTHOG-STUB-QUEUE-PROXY-MATCHER-AND-CALIBRATED-FISHER-001",
+        ),
+        (
+            "EVADE-R150-DOCUMENSO-WAKE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r150/secretary_tunnel.rs"),
+                "pub async fn dispatch_post_meeting_recaps() { let _ = board_roster_members(r); }\n",
+                core_pallets,
+            ),
+            "DOCUMENSO-WAKE-ORDER-AND-PER-SEAT-BOARD-RECAP-001",
+        ),
     ]);
 }
 

@@ -4735,3 +4735,74 @@ pub(super) fn check_dtc_226() -> DiagnosticTroubleCode {
         "One or more AIS v14.9 watchmen failed",
     )
 }
+
+pub(super) fn check_dtc_227() -> DiagnosticTroubleCode {
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let fc_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+
+    let budget_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r150/agent_loop_main.rs"),
+        "fn cmd_autocode() { let _ = select_next_portfolio_index(&sb, &entries); }\n",
+        &ag_pallets,
+    );
+    let diff_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r150/autocode.rs"),
+        "async fn run_autocode_cycle() { let _ = run_carbon_multimodal_audit().await; }\n",
+        &ag_pallets,
+    );
+    let imap_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r150/secretary_imap.rs"),
+        "pub async fn append_draft_over_imap_stream() { let _ = format_rfc5321_data_body(\"hi\"); }\n",
+        &ag_pallets,
+    );
+    let ph_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r150/posthog.ts"),
+        "export function initPostHog() { posthog.init('k', { api_host: '/_fc_t' }); }\n",
+        &fc_pallets,
+    );
+    let wake_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r150/billing.rs"),
+        "pub async fn audit_pending_agreements() { let _ = ensure_documenso_4stage_templates().await; }\n",
+        &ag_pallets,
+    );
+    let lean_domain_ok =
+        crate::discovery::resolve_file_service_domain(Path::new("docs/formal_methods/Spec.lean"))
+            == "docs/formal_methods";
+
+    let pass = budget_bad
+        .iter()
+        .any(|f| f.rule_code == "AUTOCODE-PORTFOLIO-SHARED-BUDGET-AND-BASE-BRANCH-001")
+        && diff_bad
+            .iter()
+            .any(|f| f.rule_code == "AUTOCODE-BASELINE-NO-FMT-AND-NONEMPTY-DIFF-GATE-001")
+        && imap_bad
+            .iter()
+            .any(|f| f.rule_code == "IMAP-DRAFTS-LITERAL-NO-SMTP-DOTSTUFF-AND-SENDER-NAME-001")
+        && ph_bad
+            .iter()
+            .any(|f| f.rule_code == "POSTHOG-STUB-QUEUE-PROXY-MATCHER-AND-CALIBRATED-FISHER-001")
+        && wake_bad
+            .iter()
+            .any(|f| f.rule_code == "DOCUMENSO-WAKE-ORDER-AND-PER-SEAT-BOARD-RECAP-001")
+        && lean_domain_ok;
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-227",
+        "AIS v15.0 Shared Portfolio Budget, Non-Empty Diff Gate, IMAP Literal Framing, PostHog Proxy/Fisher & Documenso Wake/Lean Domain Watchman",
+        "Asserts Round-150 portfolio shared budget_db_path, dynamic base_branch, baseline no-fmt + empty-diff gate, raw IMAP literal + sender display name, PostHog __SV stub + /_fc_t matcher + calibrated Fisher, Sablier wake order + per-seat Board recap, and docs/formal_methods/ ownership",
+        pass,
+        "AIS v15.0 watchmen verified",
+        "One or more AIS v15.0 watchmen failed",
+    )
+}
