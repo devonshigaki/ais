@@ -362,6 +362,7 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &fc_pallets,
     ));
     cases.extend(holdout_cases_batch_53(&core_pallets, &srv_pallets));
+    cases.extend(holdout_cases_batch_54(&core_pallets));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1649,6 +1650,13 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V169-BOARD-RECAP" => "AGENT-BOARD-FIRST-MONDAY-AND-30D-PACKET-001",
             "HOLD-V169-CRM-PRINCIPAL" => "AGENT-CRM-PRINCIPAL-EMAIL-SCRUB-001",
             "HOLD-V169-DOCUMENSO-SEED" => "AGENT-DOCUMENSO-TEMPLATE-SEED-AND-CANARY-001",
+            "HOLD-V170-PORTFOLIO-BUDGET" => "AUTOCODE-PORTFOLIO-SHARED-BUDGET-AND-BASE-BRANCH-001",
+            "HOLD-V170-NONEMPTY-DIFF" => "AUTOCODE-BASELINE-NO-FMT-AND-NONEMPTY-DIFF-GATE-001",
+            "HOLD-V170-IMAP-LITERAL" => "IMAP-DRAFTS-LITERAL-NO-SMTP-DOTSTUFF-AND-SENDER-NAME-001",
+            "HOLD-V170-POSTHOG-PROXY" => {
+                "POSTHOG-STUB-QUEUE-PROXY-MATCHER-AND-CALIBRATED-FISHER-001"
+            }
+            "HOLD-V170-DOCUMENSO-WAKE" => "DOCUMENSO-WAKE-ORDER-AND-PER-SEAT-BOARD-RECAP-001",
 
             _ => "",
         };
@@ -1806,6 +1814,7 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
         &fc_pallets,
     ));
     cases.extend(holdout_cases_batch_53(&core_pallets, &srv_pallets));
+    cases.extend(holdout_cases_batch_54(&core_pallets));
     cases.push((
         "OOD-R78-SQL-UNBOUNDED",
         "apps/product/engine/src/repositories/unseen_batch.rs",
@@ -2620,6 +2629,13 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V169-BOARD-RECAP" => "AGENT-BOARD-FIRST-MONDAY-AND-30D-PACKET-001",
             "HOLD-V169-CRM-PRINCIPAL" => "AGENT-CRM-PRINCIPAL-EMAIL-SCRUB-001",
             "HOLD-V169-DOCUMENSO-SEED" => "AGENT-DOCUMENSO-TEMPLATE-SEED-AND-CANARY-001",
+            "HOLD-V170-PORTFOLIO-BUDGET" => "AUTOCODE-PORTFOLIO-SHARED-BUDGET-AND-BASE-BRANCH-001",
+            "HOLD-V170-NONEMPTY-DIFF" => "AUTOCODE-BASELINE-NO-FMT-AND-NONEMPTY-DIFF-GATE-001",
+            "HOLD-V170-IMAP-LITERAL" => "IMAP-DRAFTS-LITERAL-NO-SMTP-DOTSTUFF-AND-SENDER-NAME-001",
+            "HOLD-V170-POSTHOG-PROXY" => {
+                "POSTHOG-STUB-QUEUE-PROXY-MATCHER-AND-CALIBRATED-FISHER-001"
+            }
+            "HOLD-V170-DOCUMENSO-WAKE" => "DOCUMENSO-WAKE-ORDER-AND-PER-SEAT-BOARD-RECAP-001",
             _ => "",
         };
         if hits.iter().any(|f| f.rule_code == expected) {
@@ -10396,6 +10412,54 @@ fn holdout_cases_batch_53(
             "HOLD-V169-DOCUMENSO-SEED",
             "relocated/r149/satellites.rs",
             "pub async fn ensure_documenso_4stage_templates() { let _ = \"/api/v2/template/create\"; }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_54(
+    core_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V170-PORTFOLIO-BUDGET",
+            "relocated/r150/agent_loop_main.rs",
+            "fn cmd_autocode() { let _ = select_next_portfolio_index(&sb, &entries); }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V170-NONEMPTY-DIFF",
+            "relocated/r150/autocode.rs",
+            "async fn run_autocode_cycle() { let _ = run_carbon_multimodal_audit().await; }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V170-IMAP-LITERAL",
+            "relocated/r150/secretary_imap.rs",
+            "pub async fn append_draft_over_imap_stream() { let _ = format_rfc5321_data_body(\"x\"); }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V170-POSTHOG-PROXY",
+            "relocated/r150/website_proxy.ts",
+            "export const config = { matcher: ['/((?!api|_next).*)'] }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V170-DOCUMENSO-WAKE",
+            "relocated/r150/billing.rs",
+            "pub async fn audit_pending_agreements() { let _ = ensure_documenso_4stage_templates().await; }\n",
             core_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
