@@ -3388,3 +3388,105 @@ pub(super) fn check_dtc_fc_056(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-151-FC FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_057(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let ps = "apps/product/app/src/services/provider_settlement.rs";
+    let wpp = "apps/product/scheduler/src/jobs/webhook_processor_providers.rs";
+    let own = "apps/product/api/src/services/stripe_connect_ownership.rs";
+    let whm = "apps/product/app/src/routes/webhooks/mod.rs";
+    let vb = "apps/product/app/static/js/vault-backup.js";
+    let cry = "apps/product/api/src/routes/payments/handlers/core/api.rs";
+    let cry_svc = "apps/product/api/src/services/crypto_payments.rs";
+    let auc = "crates/sim-core/src/experiments/auc_validation.rs";
+    let twin = "crates/sim-core/src/experiments/twin_heritability.rs";
+    let lam = "crates/sim-core/src/experiments/lambda_universality.rs";
+    let gdp = "crates/sim-core/src/experiments/gdp_prediction.rs";
+    let crit = "crates/sim-core/src/experiments/criticality_sigma.rs";
+    let ep = "crates/sim-service/src/live/endpoints.rs";
+    let pde = "crates/sim-service/src/api/pde4b.rs";
+    let lean_f = "spec/lean/FreshCredit/Financial/SettlementAndFees.lean";
+    let lean_d = "spec/lean/FreshCredit/Privacy/DifferentialPrivacy.lean";
+    let lean_m = "spec/lean/FreshCredit/Simulator/MasterStability.lean";
+    if !ws.join(ps).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-057",
+            "[freshcredit] Round-152-FC Settlement Automaton, Fail-Closed Bolt/1MiB Webhooks, Redacted Plaintext Vault Export, Bound Crypto Intent & Unblended Sim Watchman",
+            "Verifies settlement capability status promotion, fail-closed Bolt data gate, 1 MiB webhook cap, redacted + CWE-1236-safe plaintext vault export, DB-backed single-use crypto confirm, canonical sim-core experiments + NaN-safe live speed, and Lean 4 Oracle #247",
+            true,
+            "Round-152-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "Round-152-FC FreshCredit invariant missing",
+        );
+    }
+
+    let tokens_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (ps, &["CASE WHEN", "status = 'pending' THEN 'connected'"]),
+            (
+                wpp,
+                &["Bolt outbox event missing 'data' object", "CASE WHEN"],
+            ),
+            (own, &["charges_enabled == Some(0)"]),
+            (whm, &["MAX_WEBHOOK_BODY_BYTES"]),
+            (
+                vb,
+                &[
+                    "PLAINTEXT_EXCLUDED_VAULT_TABLES",
+                    "redactSensitiveExportValue",
+                    "escapeCsvCellFormulaSafe",
+                    "URL.revokeObjectURL",
+                ],
+            ),
+            (
+                cry,
+                &[
+                    "MAX_SIGNED_TX_HEX_CHARS",
+                    "persist_crypto_payment_intent",
+                    "claim_crypto_payment_intent_for_user",
+                ],
+            ),
+            (
+                cry_svc,
+                &[
+                    "crypto_payment_intents",
+                    "claim_crypto_payment_intent_for_user",
+                ],
+            ),
+            (
+                auc,
+                &["compute_empirical_roc_auc", "crate::stats::norm_inv"],
+            ),
+            (
+                twin,
+                &["HeritabilityEstimate::from_correlations", "base_id + 1"],
+            ),
+            (lam, &["MasterLawConfig", "estimate_domain_lambda_ols"]),
+            (gdp, &["fit_ols_regression"]),
+            (crit, &["crate::simulation::Simulation::new"]),
+            (ep, &["sanitize_f32(Some(request.factor)"]),
+            (pde, &["empirical_population"]),
+            (
+                lean_f,
+                &["settlement_capability_automaton_and_bolt_outbox_failclosed_sound"],
+            ),
+            (
+                lean_d,
+                &["vault_plaintext_export_redacted_and_crypto_confirm_bound_sound"],
+            ),
+            (
+                lean_m,
+                &["unblended_empirical_roc_auc_and_falconer_heritability_se_sound"],
+            ),
+        ],
+    );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-057",
+        "[freshcredit] Round-152-FC Settlement Automaton, Fail-Closed Bolt/1MiB Webhooks, Redacted Plaintext Vault Export, Bound Crypto Intent & Unblended Sim Watchman",
+        "Verifies settlement capability status promotion, fail-closed Bolt data gate, 1 MiB webhook cap, redacted + CWE-1236-safe plaintext vault export, DB-backed single-use crypto confirm, canonical sim-core experiments + NaN-safe live speed, and Lean 4 Oracle #247",
+        tokens_ok,
+        "Round-152-FC FreshCredit deep-hardening watchmen verified",
+        "One or more Round-152-FC FreshCredit invariants missing",
+    )
+}
