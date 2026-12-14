@@ -7916,6 +7916,56 @@ fn collect_ent_probes_batch_6(
             ),
             "SRV-MULTI-ENTITY-POSTHOG-AND-EDGE-CSP-R151-005",
         ),
+        (
+            "EVADE-R152-TWENTY-ENUM",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r152/crm_hygiene.rs"),
+                "pub const REQUIRED_TWENTY_SCHEMA_CHECKS: usize = 23;\n",
+                core_pallets,
+            ),
+            "AGT-TWENTY-SELECT-ENUM-BIJECTION-R152-001",
+        ),
+        (
+            "EVADE-R152-REDTEAM-CSP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r152/security.rs"),
+                "pub async fn run_entity_red_team_probe() { let ok = hdrs.contains_key(\"content-security-policy\"); }\n",
+                core_pallets,
+            ),
+            "AGT-REDTEAM-STRICT-CSP-DIRECTIVES-R152-002",
+        ),
+        (
+            "EVADE-R152-CRM-MERGE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r152/crm_hygiene.rs"),
+                "pub async fn reconcile_exact_crm_duplicates() -> usize { 0 }\n",
+                core_pallets,
+            ),
+            "AGT-CRM-NATIVE-MERGE-DEDUP-R152-003",
+        ),
+        (
+            "EVADE-R152-ZAPLIT-CSP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r152/security-headers.ts"),
+                "export function getCSPForDomain() { return \"default-src 'self'; object-src 'none';\"; }\n",
+                fc_pallets,
+            ),
+            "WEB-ZAPLIT-TISM-STRICT-CSP-NO-UNSAFE-EVAL-R152-004",
+        ),
+        (
+            "EVADE-R152-AUTOCODE-INCR",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r152/autocode.rs"),
+                "async fn measure_parity_and_capture() { let _ = Command::new(\"cargo\").arg(\"check\"); }\n",
+                core_pallets,
+            ),
+            "AUTOCODE-NONINCREMENTAL-JOBS2-AND-HEALTH-R152-005",
+        ),
     ]);
 }
 

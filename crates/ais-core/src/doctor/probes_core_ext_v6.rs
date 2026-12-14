@@ -4943,3 +4943,74 @@ pub(super) fn check_dtc_229() -> DiagnosticTroubleCode {
         "One or more AIS v15.1 watchmen failed",
     )
 }
+
+pub(super) fn check_dtc_230() -> DiagnosticTroubleCode {
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let fc_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+
+    let enum_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r152/crm_hygiene.rs"),
+        "pub const REQUIRED_TWENTY_SCHEMA_CHECKS: usize = 23;\n",
+        &ag_pallets,
+    );
+    let csp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r152/security.rs"),
+        "pub async fn run_entity_red_team_probe() { let has_csp = hdrs.contains_key(\"content-security-policy\"); }\n",
+        &ag_pallets,
+    );
+    let merge_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r152/scheduler.rs"),
+        "async fn heal_twenty_crm_cell() { let _ = requeue_sync_failed_crm_activities(\"e\", 1); }\n",
+        &ag_pallets,
+    );
+    let web_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r152/zaplit_next.config.mjs"),
+        "const c = { headers: () => [{ key: 'Content-Security-Policy', value: \"default-src 'self'; script-src 'self' 'unsafe-eval';\" }] };\n",
+        &fc_pallets,
+    );
+    let auto_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r152/07-marketing.yaml"),
+        "metadata:\n  name: tism-web\nreadinessProbe:\n  tcpSocket:\n    port: 8080\n",
+        &srv_pallets,
+    );
+
+    let pass = enum_bad
+        .iter()
+        .any(|f| f.rule_code == "AGT-TWENTY-SELECT-ENUM-BIJECTION-R152-001")
+        && csp_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-REDTEAM-STRICT-CSP-DIRECTIVES-R152-002")
+        && merge_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-CRM-NATIVE-MERGE-DEDUP-R152-003")
+        && web_bad
+            .iter()
+            .any(|f| f.rule_code == "WEB-ZAPLIT-TISM-STRICT-CSP-NO-UNSAFE-EVAL-R152-004")
+        && auto_bad
+            .iter()
+            .any(|f| f.rule_code == "AUTOCODE-NONINCREMENTAL-JOBS2-AND-HEALTH-R152-005");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-230",
+        "AIS v15.2 Twenty SELECT Enum Bijection, Strict CSP Directives, Native CRM Merge Dedup, Zaplit/Tism CSP & Autocode Non-Incremental Watchman",
+        "Asserts Round-152 Twenty SELECT enum verification + UUID option IDs + SYNC_FAILED requeue, directive-level CSP validator, native mergeCompanies/mergePeople dedup, Zaplit/Tism/FreshCredit strict CSP, and CARGO_INCREMENTAL=0 + /api/health probe",
+        pass,
+        "AIS v15.2 watchmen verified",
+        "One or more AIS v15.2 watchmen failed",
+    )
+}
