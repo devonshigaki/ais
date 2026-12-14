@@ -7966,6 +7966,56 @@ fn collect_ent_probes_batch_6(
             ),
             "AUTOCODE-NONINCREMENTAL-JOBS2-AND-HEALTH-R152-005",
         ),
+        (
+            "EVADE-R150-FC-DEST-REFUND",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r150_fc/marketplace_pay.rs"),
+                "pub async fn process_marketplace_payment(Json(r): Json<R>) { let _ = s.process_marketplace_payment(p, r.provider_account_id).await; }\n",
+                fc_pallets,
+            ),
+            "STRIPE-CONNECT-DESTINATION-REFUND-AND-OFFER-BFLA-001",
+        ),
+        (
+            "EVADE-R150-FC-OFFER-BFLA",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r150_fc/provider_offers.rs"),
+                "pub async fn create_provider_offer(auth: AuthExtractor) { if r.provider_id != auth.0.user_id {} }\n",
+                fc_pallets,
+            ),
+            "STRIPE-CONNECT-DESTINATION-REFUND-AND-OFFER-BFLA-001",
+        ),
+        (
+            "EVADE-R150-FC-EDGE-XREALIP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r150_fc/edge_worker.js"),
+                "function sanitizeOriginHeaders(h) { return new Headers(h); }\n",
+                fc_pallets,
+            ),
+            "EDGE-WORKER-XREALIP-SCRUB-001",
+        ),
+        (
+            "EVADE-R150-FC-SIM-LIVENESS",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r150_fc/cognition.rs"),
+                "pub fn update_psi_from_alignment(&mut self, p: &C) { self.psi_bio = p.domain_scores[DOMAIN_DOCAS]; self.psi_fin = p.domain_scores[DOMAIN_DOCAS]; }\n",
+                res_pallets,
+            ),
+            "SIM-ECONOMICS-MEANING-PSI-PIPELINE-LIVENESS-001",
+        ),
+        (
+            "EVADE-R150-FC-GAME-GDP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r150_fc/extractors_social.rs"),
+                "fn extract_gdp() { predicted_gdp.push(trust * bond * 100.0); }\n",
+                res_pallets,
+            ),
+            "BIOSTAT-NO-GAMETHEORY-OR-GDP-SCALE-TAUTOLOGY-001",
+        ),
     ]);
 }
 

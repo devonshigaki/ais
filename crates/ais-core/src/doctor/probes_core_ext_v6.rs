@@ -5014,3 +5014,69 @@ pub(super) fn check_dtc_230() -> DiagnosticTroubleCode {
         "One or more AIS v15.2 watchmen failed",
     )
 }
+
+pub(super) fn check_dtc_231() -> DiagnosticTroubleCode {
+    let fc_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+    let res_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Research,
+    ]);
+
+    let pay_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r150_fc/marketplace_pay.rs"),
+        "pub async fn process_payment(Json(r): Json<R>) { let _ = s.process_marketplace_payment(p, r.provider_account_id).await; }\n",
+        &fc_pallets,
+    );
+    let offer_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r150_fc/provider_offers.rs"),
+        "pub async fn create_provider_offer() {}\n",
+        &fc_pallets,
+    );
+    let edge_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r150_fc/edge_worker.js"),
+        "function sanitizeOriginHeaders(h) { return new Headers(h); }\n",
+        &fc_pallets,
+    );
+    let live_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r150_fc/sim_econ.rs"),
+        "fn update_agent_economics(&mut self) { let _ = 1; }\n",
+        &res_pallets,
+    );
+    let game_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r150_fc/extractors_social.rs"),
+        "fn extract_gametheory() { let p = Strategy::from_trust(trust); }\n",
+        &res_pallets,
+    );
+    let pass = pay_bad
+        .iter()
+        .any(|f| f.rule_code == "STRIPE-CONNECT-DESTINATION-REFUND-AND-OFFER-BFLA-001")
+        && offer_bad
+            .iter()
+            .any(|f| f.rule_code == "STRIPE-CONNECT-DESTINATION-REFUND-AND-OFFER-BFLA-001")
+        && edge_bad
+            .iter()
+            .any(|f| f.rule_code == "EDGE-WORKER-XREALIP-SCRUB-001")
+        && live_bad
+            .iter()
+            .any(|f| f.rule_code == "SIM-ECONOMICS-MEANING-PSI-PIPELINE-LIVENESS-001")
+        && game_bad
+            .iter()
+            .any(|f| f.rule_code == "BIOSTAT-NO-GAMETHEORY-OR-GDP-SCALE-TAUTOLOGY-001");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-231",
+        "AIS v15.0-FC Marketplace Destination/Refund/Offer BFLA, Worker X-Real-IP Scrub, Sim Pipeline Liveness & GameTheory/GDP Non-Tautology Watchman",
+        "Asserts Round-150-FC destination account + USD + refund role checks, create_provider_offer BFLA, X-Real-IP scrubbing, simulation economics/meaning/psi/toggle liveness, and OLS GDP + empirical GameTheory extractors",
+        pass,
+        "AIS v15.0-FC watchmen verified",
+        "One or more AIS v15.0-FC watchmen failed",
+    )
+}

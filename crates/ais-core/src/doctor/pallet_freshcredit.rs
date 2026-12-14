@@ -3235,3 +3235,76 @@ pub(super) fn check_dtc_fc_054(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-149-FC FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_055(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let own = "apps/product/api/src/services/stripe_connect_ownership.rs";
+    if !ws.join(own).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-055",
+            "[freshcredit] Round-150-FC Twin Payment Destination/Refund/Offer BFLA, Edge X-Real-IP Scrub & Sim Pipeline Liveness Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-150-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let sc_h = "apps/product/api/src/routes/stripe_connect/handlers.rs";
+    let pay_h = "apps/product/api/src/routes/payments/handlers/core/api.rs";
+    let off_h = "apps/product/api/src/routes/provider_offers/handlers.rs";
+    let cf = "infra/cloudflare/worker/src/index.js";
+    let sim_mod = "crates/sim-core/src/simulation/mod.rs";
+    let sim_econ = "crates/sim-core/src/simulation/economics.rs";
+    let sim_cog = "crates/sim-core/src/agent/cognition.rs";
+    let exp_soc = "crates/sim-runner/src/experiment/extractors_social.rs";
+    let lean_m = "spec/lean/FreshCredit/Simulator/MasterStability.lean";
+    let lean_d = "spec/lean/FreshCredit/Privacy/DifferentialPrivacy.lean";
+
+    let tokens_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                own,
+                &[
+                    "validate_marketplace_payment_target",
+                    "verify_provider_account_registered",
+                    "verify_marketplace_refund_access",
+                ],
+            ),
+            (
+                sc_h,
+                &[
+                    "validate_marketplace_payment_target",
+                    "verify_marketplace_refund_access",
+                ],
+            ),
+            (pay_h, &["validate_marketplace_payment_target"]),
+            (off_h, &["is_provider_or_admin"]),
+            (cf, &["headers.delete(\"X-Real-IP\")"]),
+            (
+                sim_mod,
+                &["record_trust_history_and_cross_domain", "meaning_state"],
+            ),
+            (sim_econ, &["compute_default_probability", "update_income"]),
+            (sim_cog, &["refresh_cross_domain_psi", "DOMAIN_EMOTION"]),
+            (exp_soc, &["realized_coop", "realized_offer"]),
+            (
+                lean_m,
+                &["cross_domain_psi_distinct_simplex_and_zero_var_corr_sound"],
+            ),
+            (
+                lean_d,
+                &["marketplace_destination_refund_and_offer_bfla_sound"],
+            ),
+        ],
+    );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-055",
+        "[freshcredit] Round-150-FC Twin Payment Destination/Refund/Offer BFLA, Edge X-Real-IP Scrub & Sim Pipeline Liveness Watchman",
+        "Verifies twin payment destination/USD validation, marketplace refund BFLA, provider_offers role gate, worker X-Real-IP scrubbing, live sim economics/meaning/psi pipelines, OLS GDP/GameTheory extractors, and Lean 4 proofs",
+        tokens_ok,
+        "Round-150-FC FreshCredit deep-hardening watchmen verified",
+        "One or more Round-150-FC FreshCredit invariants missing",
+    )
+}

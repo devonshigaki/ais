@@ -344,6 +344,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext_v6::check_dtc_228(),
         probes_core_ext_v6::check_dtc_229(),
         probes_core_ext_v6::check_dtc_230(),
+        probes_core_ext_v6::check_dtc_231(),
     ] {
         report.record(dtc);
     }
@@ -499,6 +500,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_freshcredit::check_dtc_fc_052(root),
             pallet_freshcredit::check_dtc_fc_053(root),
             pallet_freshcredit::check_dtc_fc_054(root),
+            pallet_freshcredit::check_dtc_fc_055(root),
         ] {
             report.record(dtc);
         }
