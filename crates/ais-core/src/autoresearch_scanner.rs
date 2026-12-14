@@ -8126,6 +8126,126 @@ fn collect_ent_probes_batch_6(
             ),
             "SIM-SERVICE-EMPIRICAL-META-AND-LIVE-DOCAS-STATE-001",
         ),
+        (
+            "EVADE-R152-FC-MIGRATION-CLOSURE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r152_fc/service_Cargo.toml"),
+                "[dependencies]\nadapters = { path = \"../../apps/product/adapters\" }\n",
+                fc_pallets,
+            ),
+            "CLEAN-SEP-MIGRATION-BOUNDARY-CLOSURE-001",
+        ),
+        (
+            "EVADE-R152-FC-CAPABILITY-SYNC",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r152_fc/stripe_ownership.rs"),
+                "async fn check_status(c: &C) -> bool { true }\npub async fn verify_provider_account_registered(c: &C, a: &str) { let _ = check_status(c).await; }\n",
+                fc_pallets,
+            ),
+            "STRIPE-CONNECT-CAPABILITY-STATUS-SYNC-001",
+        ),
+        (
+            "EVADE-R152-FC-BOLT-OUTBOX",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r152_fc/webhook_providers.rs"),
+                "async fn validate_bolt_outbox_payload(p: &Value) -> Result<bool> { if p.get(\"data\").is_none() { return Ok(true); } Ok(false) }\n",
+                fc_pallets,
+            ),
+            "BOLT-OUTBOX-DATA-FAILCLOSED-001",
+        ),
+        (
+            "EVADE-R152-FC-WEBHOOK-CAP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r152_fc/webhook_route.rs"),
+                "fn verify(body: &[u8]) { if body.len() >= 100_000_000 { return; } }\n",
+                fc_pallets,
+            ),
+            "WEBHOOK-BODY-CAP-1MIB-001",
+        ),
+        (
+            "EVADE-R152-FC-VAULT-PLAINTEXT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r152_fc/vault_backup.js"),
+                "async function runPlaintextExport() { var t = await enumerateTables(); return JSON.stringify(t); }\n",
+                fc_pallets,
+            ),
+            "VAULT-PLAINTEXT-EXPORT-REDACTION-001",
+        ),
+        (
+            "EVADE-R152-FC-CRYPTO-CONFIRM",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r152_fc/payments_core_api.rs"),
+                "async fn relay(s: &S, tx: &str) { s.broadcast_raw_transaction(tx).await; }\npub async fn confirm_crypto_payment(s: &S, req: Req) { relay(s, &req.signed_transaction).await; }\n",
+                fc_pallets,
+            ),
+            "CRYPTO-CONFIRM-OWNERSHIP-BOUND-001",
+        ),
+        (
+            "EVADE-R152-FC-SIM-TARGET-BLEND",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r152_fc/sim_exp.rs"),
+                "fn run() -> f64 { let final_auc = (empirical_auc * 0.2 + target_auc * 0.8).clamp(0.0, 1.0); final_auc }\n",
+                res_pallets,
+            ),
+            "SIM-EXPERIMENT-NO-TARGET-BLEND-001",
+        ),
+        (
+            "EVADE-R154-WORKTREE-FP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r154/autocode.rs"),
+                "pub(crate) fn compute_target_blob_fp(w: &Path, r: &str, f: &str) -> String { sha256_hex(f.as_bytes()) }\n",
+                core_pallets,
+            ),
+            "AUTOCODE-WORKTREE-REL-FP-AND-BIN-TARGET-TEST-R154-001",
+        ),
+        (
+            "EVADE-R154-POSTHOG-SYNC",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r154/posthog.rs"),
+                "fn run_provision_posthog_inner() { let _ = resolve_matching_project_id(); }\n",
+                srv_pallets,
+            ),
+            "SRV-POSTHOG-PHC-PHX-PROJECT-SYNC-AND-ENV-COMMENT-R154-002",
+        ),
+        (
+            "EVADE-R154-STAGEA-CALENDAR",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r154/crm_analytics.rs"),
+                "pub fn classify_twenty_person_stage_a() -> &'static str { \"ok\" }\n",
+                core_pallets,
+            ),
+            "AGT-STAGEA-CALENDAR-ID-AND-TRANSITIVE-DEDUP-R154-003",
+        ),
+        (
+            "EVADE-R154-STEWARD-EOD",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r154/mail_audit.rs"),
+                "pub fn format_eod_mail_report() { let h = sha256_hex(summary.as_bytes()); }\n",
+                core_pallets,
+            ),
+            "AGT-STEWARD-NO-ALWAYSON-OVERLAP-AND-STABLE-EOD-HASH-R154-004",
+        ),
+        (
+            "EVADE-R154-BRAND-SURVIVOR",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r154/crm_hygiene.rs"),
+                "pub async fn reconcile_exact_crm_duplicates() { store.upsert_cursor_watermark(&w); }\n",
+                core_pallets,
+            ),
+            "AGT-DOMAINLESS-BRAND-SURVIVOR-PRIORITY-R154-005",
+        ),
     ]);
 }
 
@@ -18162,6 +18282,97 @@ mod tests {
             "unlock_and_mount_pro_ssd_if_present();",
             "// skipped pro ssd",
             "SRV-PRO-SSD-LUKS2-CHASSIS-MOUNT-AND-PCIE-X16-001",
+        );
+    }
+
+    #[test]
+    fn test_live_cross_workspace_subtractive_autoresearch_power_r152_fc() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Some(dev_root) = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        else {
+            return;
+        };
+        let fc_root = dev_root.join("freshcredit");
+        if !fc_root
+            .join("apps/product/app/src/services/provider_settlement.rs")
+            .is_file()
+        {
+            return;
+        }
+        let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+        let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+        let assert_mut =
+            |rel: &str, pallets: &BTreeSet<PalletKind>, needle: &str, repl: &str, rule: &str| {
+                let src = std::fs::read_to_string(fc_root.join(rel)).expect("read live fc file");
+                assert!(
+                    !crate::boundary_rules::scan_file_boundaries(
+                        &fc_root,
+                        Path::new(rel),
+                        &src,
+                        pallets
+                    )
+                    .iter()
+                    .any(|f| f.rule_code == rule),
+                    "Clean {rel} triggered {rule}"
+                );
+                let bad = src.replace(needle, repl);
+                assert_ne!(bad, src, "R152-FC needle missed {rel}");
+                assert!(
+                    crate::boundary_rules::scan_file_boundaries(
+                        &fc_root,
+                        Path::new(rel),
+                        &bad,
+                        pallets
+                    )
+                    .iter()
+                    .any(|f| f.rule_code == rule),
+                    "R152-FC missed {rule} on {rel}"
+                );
+            };
+        assert_mut(
+            "apps/product/app/src/services/provider_settlement.rs",
+            &fc_pallets,
+            "status = CASE WHEN ?2 = 1 AND status = 'pending' THEN 'connected' ELSE status END,",
+            "",
+            "STRIPE-CONNECT-CAPABILITY-STATUS-SYNC-001",
+        );
+        assert_mut(
+            "apps/product/scheduler/src/jobs/webhook_processor_providers.rs",
+            &fc_pallets,
+            "let Some(data_obj) = payload.get(\"data\").filter(|v| v.is_object()) else {\n            anyhow::bail!(\"Bolt outbox event missing 'data' object\");\n        };",
+            "if payload.get(\"data\").is_none() { return Ok(true); }",
+            "BOLT-OUTBOX-DATA-FAILCLOSED-001",
+        );
+        assert_mut(
+            "apps/product/app/src/routes/webhooks/bolt.rs",
+            &fc_pallets,
+            "body.len() > super::MAX_WEBHOOK_BODY_BYTES",
+            "body.len() >= 100_000_000",
+            "WEBHOOK-BODY-CAP-1MIB-001",
+        );
+        assert_mut(
+            "apps/product/app/static/js/vault-backup.js",
+            &fc_pallets,
+            "URL.revokeObjectURL(a.href);",
+            "",
+            "VAULT-PLAINTEXT-EXPORT-REDACTION-001",
+        );
+        assert_mut(
+            "apps/product/api/src/routes/payments/handlers/core/api.rs",
+            &fc_pallets,
+            "crate::services::crypto_payments::claim_crypto_payment_intent_for_user(\n        &conn,\n        request.payment_id.trim(),\n        &auth.0.user_id,\n    )\n    .await?;",
+            "",
+            "CRYPTO-CONFIRM-OWNERSHIP-BOUND-001",
+        );
+        assert_mut(
+            "crates/sim-core/src/experiments/auc_validation.rs",
+            &res_pallets,
+            "let final_auc = self.compute_empirical_roc_auc(&scores);",
+            "let final_auc = (empirical_auc * 0.2 + target_auc * 0.8).clamp(0.0, 1.0);",
+            "SIM-EXPERIMENT-NO-TARGET-BLEND-001",
         );
     }
 }

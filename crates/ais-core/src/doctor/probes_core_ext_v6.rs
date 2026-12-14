@@ -5217,3 +5217,155 @@ pub(super) fn check_dtc_233() -> DiagnosticTroubleCode {
         "One or more AIS v15.1-FC watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_234() -> DiagnosticTroubleCode {
+    let fc_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+    let res_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Research,
+    ]);
+
+    let mig_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r152_fc/service_Cargo.toml"),
+        "[dependencies]\nadapters = { path = \"../../apps/product/adapters\" }\n",
+        &fc_pallets,
+    );
+    let cap_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r152_fc/provider_settlement.rs"),
+        "pub async fn update_settlement_capabilities_by_account_id(c: &C) { let _ = c.execute(\"UPDATE provider_settlement_accounts SET charges_enabled = ?2\", ()).await; }\n",
+        &fc_pallets,
+    );
+    let bolt_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r152_fc/webhook_providers.rs"),
+        "async fn validate_bolt_outbox_payload(p: &Value) -> Result<bool> { if p.get(\"data\").is_none() { return Ok(true); } Ok(false) }\n",
+        &fc_pallets,
+    );
+    let wh_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r152_fc/webhook_route.rs"),
+        "fn verify_hook(body: &[u8]) { if body.len() >= 100_000_000 { panic!(); } }\n",
+        &fc_pallets,
+    );
+    let exp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r152_fc/vault_backup.js"),
+        "async function runPlaintextExport() { var t = await enumerateTables(); return JSON.stringify(t); }\n",
+        &fc_pallets,
+    );
+    let cry_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r152_fc/payments_core_api.rs"),
+        "pub async fn confirm_crypto_payment(req: Req) { arc_service.broadcast_raw_transaction(&req.signed_transaction).await; }\n",
+        &fc_pallets,
+    );
+    let sim_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r152_fc/sim_exp.rs"),
+        "fn run() -> f64 { let final_auc = (empirical_auc * 0.2 + target_auc * 0.8).clamp(0.0, 1.0); final_auc }\n",
+        &res_pallets,
+    );
+
+    let pass = mig_bad
+        .iter()
+        .any(|f| f.rule_code == "CLEAN-SEP-MIGRATION-BOUNDARY-CLOSURE-001")
+        && cap_bad
+            .iter()
+            .any(|f| f.rule_code == "STRIPE-CONNECT-CAPABILITY-STATUS-SYNC-001")
+        && bolt_bad
+            .iter()
+            .any(|f| f.rule_code == "BOLT-OUTBOX-DATA-FAILCLOSED-001")
+        && wh_bad
+            .iter()
+            .any(|f| f.rule_code == "WEBHOOK-BODY-CAP-1MIB-001")
+        && exp_bad
+            .iter()
+            .any(|f| f.rule_code == "VAULT-PLAINTEXT-EXPORT-REDACTION-001")
+        && cry_bad
+            .iter()
+            .any(|f| f.rule_code == "CRYPTO-CONFIRM-OWNERSHIP-BOUND-001")
+        && sim_bad
+            .iter()
+            .any(|f| f.rule_code == "SIM-EXPERIMENT-NO-TARGET-BLEND-001");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-234",
+        "AIS v15.2-FC Clean-Separation Migration Closure, Settlement Automaton, 1MiB Webhook Cap, Plaintext Export Redaction, Bound Crypto Confirm & Unblended Sim Watchman",
+        "Asserts Round-152-FC clean-separation boundary closure, settlement capability status promotion, fail-closed Bolt outbox data gate, 1 MiB webhook cap, plaintext export redaction + CSV formula neutralization, DB-backed single-use crypto intent confirm, and unblended sim-core experiments",
+        pass,
+        "AIS v15.2-FC watchmen verified",
+        "One or more AIS v15.2-FC watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_235() -> DiagnosticTroubleCode {
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+
+    let auto_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r154/autocode.rs"),
+        "pub(crate) fn compute_target_blob_fp(w: &Path, r: &str, f: &str) -> String { sha256_hex(f.as_bytes()) }\n",
+        &ag_pallets,
+    );
+    let ph_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r154/posthog.rs"),
+        "fn run_provision_posthog_inner() { let _ = resolve_matching_project_id(); }\n",
+        &srv_pallets,
+    );
+    let stagea_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r154/crm_analytics.rs"),
+        "pub fn classify_twenty_person_stage_a() -> &'static str { \"ok\" }\n",
+        &ag_pallets,
+    );
+    let mail_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r154/mail_audit.rs"),
+        "pub fn format_eod_mail_report() { let h = sha256_hex(summary.as_bytes()); }\n",
+        &ag_pallets,
+    );
+    let merge_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r154/crm_hygiene.rs"),
+        "pub async fn reconcile_exact_crm_duplicates() { store.upsert_cursor_watermark(&w); }\n",
+        &ag_pallets,
+    );
+
+    let pass = auto_bad
+        .iter()
+        .any(|f| f.rule_code == "AUTOCODE-WORKTREE-REL-FP-AND-BIN-TARGET-TEST-R154-001")
+        && ph_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-POSTHOG-PHC-PHX-PROJECT-SYNC-AND-ENV-COMMENT-R154-002")
+        && stagea_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-STAGEA-CALENDAR-ID-AND-TRANSITIVE-DEDUP-R154-003")
+        && mail_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-STEWARD-NO-ALWAYSON-OVERLAP-AND-STABLE-EOD-HASH-R154-004")
+        && merge_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-DOMAINLESS-BRAND-SURVIVOR-PRIORITY-R154-005");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-235",
+        "AIS v15.4 Worktree-Rel Autocode, PostHog phc/phx Sync, Calendar Stage-A & Transitive Dedup, Steward De-Overlap & Domain Survivor Watchman",
+        "Asserts Round-154 normalize_worktree_rel_path + cargo metadata target partitioning, PostHog inline comment trim + /flags?v=2 phc sync, *.calendar.google.com Stage-A + multi-domain transitivity, StewardOps de-overlap + stable EOD hash, and domainless brand survivor priority",
+        pass,
+        "AIS v15.4 watchmen verified",
+        "One or more AIS v15.4 watchmen failed",
+    )
+}
