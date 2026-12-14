@@ -4668,3 +4668,70 @@ pub(super) fn check_dtc_225() -> DiagnosticTroubleCode {
         "One or more AIS v14.8-FC watchmen failed",
     )
 }
+
+pub(super) fn check_dtc_226() -> DiagnosticTroubleCode {
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+
+    let acl_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r149/user-patches.sh"),
+        "INBOX user=drafts-com lwi\n",
+        &srv_pallets,
+    );
+    let imap_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r149/secretary_imap.rs"),
+        "pub async fn append_draft_to_mailbox_imaps() { let _ = \"Drafts\"; }\n",
+        &ag_pallets,
+    );
+    let board_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r149/board_governance.rs"),
+        "pub fn build_30day_board_update_draft() -> String { \"## 1. Product\".into() }\n",
+        &ag_pallets,
+    );
+    let crm_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r149/crm_hygiene.rs"),
+        "async fn audit_person_backlog_record() { let _ = \"primaryEmail\"; }\n",
+        &ag_pallets,
+    );
+    let sat_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r149/satellites.rs"),
+        "pub async fn ensure_documenso_4stage_templates() { let _ = \"/api/v2/template/create\"; }\n",
+        &ag_pallets,
+    );
+
+    let pass = acl_bad
+        .iter()
+        .any(|f| f.rule_code == "AGENT-ROI-SALES-DRAFT-IMAP-APPEND-ONLY-001")
+        && imap_bad
+            .iter()
+            .any(|f| f.rule_code == "AGENT-ROI-SALES-DRAFT-IMAP-APPEND-ONLY-001")
+        && board_bad
+            .iter()
+            .any(|f| f.rule_code == "AGENT-BOARD-FIRST-MONDAY-AND-30D-PACKET-001")
+        && crm_bad
+            .iter()
+            .any(|f| f.rule_code == "AGENT-CRM-PRINCIPAL-EMAIL-SCRUB-001")
+        && sat_bad
+            .iter()
+            .any(|f| f.rule_code == "AGENT-DOCUMENSO-TEMPLATE-SEED-AND-CANARY-001");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-226",
+        "AIS v14.9 Sales ROI Drafts ACL, First-Monday Board Lifecycle, CardDAV Principal Scrub & Documenso/Canary Watchman",
+        "Asserts Round-149 drafts-* Dovecot ACL scoping, Board 5-section packet + nested transcript extraction, /principal/ CRM email scrubber, and Documenso v2 template seeding + 8-satellite canary",
+        pass,
+        "AIS v14.9 watchmen verified",
+        "One or more AIS v14.9 watchmen failed",
+    )
+}

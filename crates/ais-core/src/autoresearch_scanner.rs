@@ -7726,6 +7726,46 @@ fn collect_ent_probes_batch_6(
             ),
             "BIOSTAT-PHIPSON-SMYTH-AND-BESSEL-SUMMARY-001",
         ),
+        (
+            "EVADE-R149-DRAFTS-ACL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r149/user-patches.sh"),
+                "* user=drafts-com lwi\n",
+                srv_pallets,
+            ),
+            "AGENT-ROI-SALES-DRAFT-IMAP-APPEND-ONLY-001",
+        ),
+        (
+            "EVADE-R149-BOARD-PACKET",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r149/board_governance.rs"),
+                "pub fn build_30day_board_update_draft() -> String { \"## 1. Product\".into() }\n",
+                core_pallets,
+            ),
+            "AGENT-BOARD-FIRST-MONDAY-AND-30D-PACKET-001",
+        ),
+        (
+            "EVADE-R149-CRM-PRINCIPAL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r149/crm_hygiene.rs"),
+                "async fn audit_person_backlog_record() { let _ = \"email\"; }\n",
+                core_pallets,
+            ),
+            "AGENT-CRM-PRINCIPAL-EMAIL-SCRUB-001",
+        ),
+        (
+            "EVADE-R149-DOCUMENSO-CANARY",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r149/satellites.rs"),
+                "pub async fn run_8satellite_integration_canary() { let _ = \"ok\"; }\n",
+                core_pallets,
+            ),
+            "AGENT-DOCUMENSO-TEMPLATE-SEED-AND-CANARY-001",
+        ),
     ]);
 }
 
