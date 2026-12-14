@@ -378,6 +378,8 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
     cases.extend(holdout_cases_batch_59(&core_pallets));
     cases.extend(holdout_cases_batch_60(&res_pallets, &fc_pallets));
     cases.extend(holdout_cases_batch_61(&srv_pallets));
+    cases.extend(holdout_cases_batch_62(&res_pallets, &fc_pallets));
+    cases.extend(holdout_cases_batch_63(&core_pallets, &srv_pallets));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1725,6 +1727,20 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             }
             "HOLD-V177-PRO-SSD-MOUNT" => "SRV-PRO-SSD-LUKS2-CHASSIS-MOUNT-AND-PCIE-X16-001",
             "HOLD-V177-SRV-BLEED" => "CLEAN-REPO-SEPARATION-SHIGAKI-SRV-HOST-ISOLATION-001",
+            "HOLD-V178-MIGRATION-CLOSURE" => "CLEAN-SEP-MIGRATION-BOUNDARY-CLOSURE-001",
+            "HOLD-V178-CAPABILITY-SYNC" => "STRIPE-CONNECT-CAPABILITY-STATUS-SYNC-001",
+            "HOLD-V178-BOLT-FAILOPEN" => "BOLT-OUTBOX-DATA-FAILCLOSED-001",
+            "HOLD-V178-WEBHOOK-CAP" => "WEBHOOK-BODY-CAP-1MIB-001",
+            "HOLD-V178-VAULT-EXPORT" => "VAULT-PLAINTEXT-EXPORT-REDACTION-001",
+            "HOLD-V178-CRYPTO-CONFIRM" => "CRYPTO-CONFIRM-OWNERSHIP-BOUND-001",
+            "HOLD-V178-SIM-AUC-BLEND" => "SIM-EXPERIMENT-NO-TARGET-BLEND-001",
+            "HOLD-V179-WORKTREE-FP" => "AUTOCODE-WORKTREE-REL-FP-AND-BIN-TARGET-TEST-R154-001",
+            "HOLD-V179-POSTHOG-SYNC" => "SRV-POSTHOG-PHC-PHX-PROJECT-SYNC-AND-ENV-COMMENT-R154-002",
+            "HOLD-V179-STAGEA-CALENDAR" => "AGT-STAGEA-CALENDAR-ID-AND-TRANSITIVE-DEDUP-R154-003",
+            "HOLD-V179-STEWARD-EOD" => {
+                "AGT-STEWARD-NO-ALWAYSON-OVERLAP-AND-STABLE-EOD-HASH-R154-004"
+            }
+            "HOLD-V179-BRAND-SURVIVOR" => "AGT-DOMAINLESS-BRAND-SURVIVOR-PRIORITY-R154-005",
 
             _ => "",
         };
@@ -10893,6 +10909,118 @@ fn holdout_cases_batch_61(
             "relocated/w50/srv_bleed.rs",
             "use freshcredit_adapters::DatabaseConfig;\n",
             srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_62(
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V178-MIGRATION-CLOSURE",
+            "relocated/r152_fc/service_Cargo.toml",
+            "[dependencies]\nfreshcredit-libsql-cloud = { workspace = true }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V178-CAPABILITY-SYNC",
+            "relocated/r152_fc/provider_settlement.rs",
+            "pub async fn update_settlement_capabilities(c: &C) { let _ = c.execute(\"UPDATE provider_settlement_accounts SET charges_enabled=?3\", ()).await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V178-BOLT-FAILOPEN",
+            "relocated/r152_fc/webhook_providers.rs",
+            "async fn validate_bolt_outbox_payload(p: &Value) -> Result<bool> { if p.get(\"data\").is_none() { return Ok(true); } Ok(true) }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V178-WEBHOOK-CAP",
+            "relocated/r152_fc/webhook_route.rs",
+            "fn handle_hook(body: &[u8]) { if body.len() >= 100_000_000 { return; } }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V178-VAULT-EXPORT",
+            "relocated/r152_fc/vault_backup.js",
+            "async function runPlaintextExport() { return escapeCsvCellFormulaSafe('a'); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V178-CRYPTO-CONFIRM",
+            "relocated/r152_fc/payments_core_api.rs",
+            "pub async fn initiate_crypto_payment(req: Req) -> Value { json!({\"payment_id\": \"1\"}) }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V178-SIM-AUC-BLEND",
+            "relocated/r152_fc/sim_exp.rs",
+            "fn run() -> f64 { let r_squared = raw.min(0.95); r_squared.min(0.95) }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_63(
+    core_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V179-WORKTREE-FP",
+            "relocated/r154/autocode.rs",
+            "async fn measure_parity_and_capture() { let _ = Command::new(\"cargo\").args([\"test\", \"--lib\"]); }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V179-POSTHOG-SYNC",
+            "relocated/r154/posthog.rs",
+            "fn parse_env_value(raw: &str, k: &str) -> Option<String> { Some(raw.to_string()) }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V179-STAGEA-CALENDAR",
+            "relocated/r154/cell_store.rs",
+            "pub fn find_exact_domain_duplicate_groups(&self) { let q = \"SELECT reg_domain FROM crm_entity_index GROUP BY reg_domain HAVING COUNT(*) > 1\"; }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V179-STEWARD-EOD",
+            "relocated/r154/scheduler.rs",
+            "async fn run_single_agent_role_sweep() { let _ = match role { AgentRoleSlug::StewardOps => sweep_single_entity().await }; }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V179-BRAND-SURVIVOR",
+            "relocated/r154/cell_store.rs",
+            "pub fn find_single_or_empty_domain_exact_brand_company_dup_clusters(&self) { let q = \"ORDER BY updated_at ASC\"; }\n",
+            core_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]
