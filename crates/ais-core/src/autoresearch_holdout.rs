@@ -364,6 +364,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
     cases.extend(holdout_cases_batch_53(&core_pallets, &srv_pallets));
     cases.extend(holdout_cases_batch_54(&core_pallets));
     cases.extend(holdout_cases_batch_55(&res_pallets, &fc_pallets));
+    cases.extend(holdout_cases_batch_56(
+        &core_pallets,
+        &srv_pallets,
+        &fc_pallets,
+    ));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1663,6 +1668,13 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V171-EDGE-WORKER" => "EDGE-WORKER-FAILOVER-BODY-AND-HEADERS-001",
             "HOLD-V171-THEFT-CLAMP" => "SIM-THEFT-DOCAS-CLAMP-AND-CCN-001",
             "HOLD-V171-SIM-EXTRACTORS" => "BIOSTAT-NO-SYNTHETIC-EXTRACTOR-FORMULAS-001",
+            "HOLD-V172-QUEUE-BIJECTION" => "AGT-QUEUE-BIJECTION-AND-HITL-DISPATCH-R151-001",
+            "HOLD-V172-SAME-ORIGIN-PROBE" => "AGT-PROBE-SAME-ORIGIN-REDIRECT-R151-002",
+            "HOLD-V172-AUTOCODE-CURSOR" => {
+                "AUTOCODE-FAIR-CURSOR-UNIFORM-CHECK-AND-BLOB-DEDUP-R151-003"
+            }
+            "HOLD-V172-POSTHOG-PARITY" => "FC-POSTHOG-PROXY-PARITY-AND-HOST-ONLY-COOKIE-R151-004",
+            "HOLD-V172-SRV-POSTHOG" => "SRV-MULTI-ENTITY-POSTHOG-AND-EDGE-CSP-R151-005",
 
             _ => "",
         };
@@ -10516,6 +10528,56 @@ fn holdout_cases_batch_55(
             "relocated/r149_fc/sim_extractors.rs",
             "fn extract_entropy_reduction_metrics(sim: &Simulation) { let h = -t * t.log2() - (1.0 - t) * (1.0 - t).log2(); }\n",
             res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_56(
+    core_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V172-QUEUE-BIJECTION",
+            "relocated/r151/secretary_tunnel.rs",
+            "pub async fn dispatch_post_meeting_recaps() { let _ = store.enqueue_entity_task(\"t\", \"secretary\", \"secretary\", \"CRM_STAGE_TASK\", \"{}\", 1); }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V172-SAME-ORIGIN-PROBE",
+            "relocated/r151/security.rs",
+            "pub async fn run_entity_red_team_probe() { let _ = client.get(url).send().await; }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V172-AUTOCODE-CURSOR",
+            "relocated/r151/sovereign-autocode.service",
+            "ProtectSystem=strict\nReadWritePaths=/mnt/dr_mirror/git\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V172-POSTHOG-PARITY",
+            "relocated/r151/login.html",
+            "<!DOCTYPE html><html><head><title>Login</title></head></html>\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V172-SRV-POSTHOG",
+            "relocated/r151/failover-worker.js",
+            "function tryEdgeRedirects() { return new Response(null, { status: 307, headers: { \"X-FreshCredit-Origin\": \"edge-locale-redirect\" } }); }\n",
+            srv_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]
