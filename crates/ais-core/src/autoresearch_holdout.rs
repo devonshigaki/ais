@@ -363,6 +363,7 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
     ));
     cases.extend(holdout_cases_batch_53(&core_pallets, &srv_pallets));
     cases.extend(holdout_cases_batch_54(&core_pallets));
+    cases.extend(holdout_cases_batch_55(&res_pallets, &fc_pallets));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1657,6 +1658,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
                 "POSTHOG-STUB-QUEUE-PROXY-MATCHER-AND-CALIBRATED-FISHER-001"
             }
             "HOLD-V170-DOCUMENSO-WAKE" => "DOCUMENSO-WAKE-ORDER-AND-PER-SEAT-BOARD-RECAP-001",
+            "HOLD-V171-STRIPE-BOLA" => "STRIPE-CONNECT-BOLA-AND-BFLA-001",
+            "HOLD-V171-VAULT-HOSTED" => "VAULT-GUARD-HOSTED-FAIL-CLOSED-001",
+            "HOLD-V171-EDGE-WORKER" => "EDGE-WORKER-FAILOVER-BODY-AND-HEADERS-001",
+            "HOLD-V171-THEFT-CLAMP" => "SIM-THEFT-DOCAS-CLAMP-AND-CCN-001",
+            "HOLD-V171-SIM-EXTRACTORS" => "BIOSTAT-NO-SYNTHETIC-EXTRACTOR-FORMULAS-001",
 
             _ => "",
         };
@@ -10461,6 +10467,55 @@ fn holdout_cases_batch_54(
             "relocated/r150/billing.rs",
             "pub async fn audit_pending_agreements() { let _ = ensure_documenso_4stage_templates().await; }\n",
             core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_55(
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V171-STRIPE-BOLA",
+            "relocated/r149_fc/stripe_connect.rs",
+            "pub async fn onboard_provider(State(s): State<AppState>) {}\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V171-VAULT-HOSTED",
+            "relocated/r149_fc/vault_guard.rs",
+            "async fn open_connection_with_mode(&self, p: &str) { if p.is_empty() {} }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V171-EDGE-WORKER",
+            "relocated/r149_fc/edge_worker.js",
+            "async function tryPrimaryOrigin() { const h = new Headers(req.headers); return fetch(u); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V171-THEFT-CLAMP",
+            "relocated/r149_fc/theft_engine.rs",
+            "fn hit(v: &mut Agent) { v.docas.levels[4] -= 0.2; }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V171-SIM-EXTRACTORS",
+            "relocated/r149_fc/sim_extractors.rs",
+            "fn extract_entropy_reduction_metrics(sim: &Simulation) { let h = -t * t.log2() - (1.0 - t) * (1.0 - t).log2(); }\n",
+            res_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]
