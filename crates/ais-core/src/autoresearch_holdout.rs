@@ -375,6 +375,7 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &fc_pallets,
     ));
     cases.extend(holdout_cases_batch_58(&res_pallets, &fc_pallets));
+    cases.extend(holdout_cases_batch_59(&core_pallets));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1691,6 +1692,17 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V174-EDGE-XREALIP" => "EDGE-WORKER-XREALIP-SCRUB-001",
             "HOLD-V174-SIM-LIVENESS" => "SIM-ECONOMICS-MEANING-PSI-PIPELINE-LIVENESS-001",
             "HOLD-V174-GAME-GDP" => "BIOSTAT-NO-GAMETHEORY-OR-GDP-SCALE-TAUTOLOGY-001",
+            "HOLD-V175-COMMA-FASTCHECK" => "AGT-TWENTY-SELECT-NO-COMMA-AND-FASTCHECK-R153-001",
+            "HOLD-V175-SANITIZER-NEWLINE" => {
+                "AGT-LLM-SANITIZER-WHITESPACE-AND-SYNTAX-FIDELITY-R153-002"
+            }
+            "HOLD-V175-AUTOCODE-QUARANTINE" => {
+                "AUTOCODE-WRITEAHEAD-QUARANTINE-AND-DEADLINE-R153-003"
+            }
+            "HOLD-V175-CANARY-CAL-CSRF" => "AGT-CANARY-CAL-CSRF-PARITY-AND-P3-AUTORESOLVE-R153-004",
+            "HOLD-V175-SABLIER-LEASE" => {
+                "AGT-SABLIER-LEASE-CACHE-AND-UNCONDITIONAL-EPOCH-REQUEUE-R153-005"
+            }
 
             _ => "",
         };
@@ -10693,6 +10705,54 @@ fn holdout_cases_batch_58(
             "relocated/r150_fc/extractors_social.rs",
             "fn extract_ultimatum() { offers.push((0.4 + 0.2 * trust).clamp(0.0, 0.5)); }\n",
             res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_59(
+    core_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V175-COMMA-FASTCHECK",
+            "relocated/r153/crm_hygiene.rs",
+            "async fn sync_select_options_if_needed() { m.insert(\"label\".to_string(), opt[\"label\"].clone()); }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V175-SANITIZER-NEWLINE",
+            "relocated/r153/inference.rs",
+            "pub fn sanitize_external_llm_prompt(raw: &str) -> String { raw.split_whitespace().collect::<Vec<_>>().join(\" \") }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V175-AUTOCODE-QUARANTINE",
+            "relocated/r153/sovereign-autocode.service",
+            "Type=oneshot\nTimeoutStartSec=1800\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V175-CANARY-CAL-CSRF",
+            "relocated/r153/satellites.rs",
+            "pub async fn run_8satellite_integration_canary() { let _ = fetch_cal_bookings().await.is_ok(); }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V175-SABLIER-LEASE",
+            "relocated/r153/scheduler.rs",
+            "async fn heal_twenty_crm_cell() { let _ = ensure_twenty_content_schema().await; }\n",
+            core_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]
