@@ -369,6 +369,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &srv_pallets,
         &fc_pallets,
     ));
+    cases.extend(holdout_cases_batch_57(
+        &core_pallets,
+        &srv_pallets,
+        &fc_pallets,
+    ));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1675,6 +1680,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             }
             "HOLD-V172-POSTHOG-PARITY" => "FC-POSTHOG-PROXY-PARITY-AND-HOST-ONLY-COOKIE-R151-004",
             "HOLD-V172-SRV-POSTHOG" => "SRV-MULTI-ENTITY-POSTHOG-AND-EDGE-CSP-R151-005",
+            "HOLD-V173-TWENTY-ENUM" => "AGT-TWENTY-SELECT-ENUM-BIJECTION-R152-001",
+            "HOLD-V173-REDTEAM-CSP" => "AGT-REDTEAM-STRICT-CSP-DIRECTIVES-R152-002",
+            "HOLD-V173-CRM-MERGE" => "AGT-CRM-NATIVE-MERGE-DEDUP-R152-003",
+            "HOLD-V173-ZAPLIT-CSP" => "WEB-ZAPLIT-TISM-STRICT-CSP-NO-UNSAFE-EVAL-R152-004",
+            "HOLD-V173-AUTOCODE-INCR" => "AUTOCODE-NONINCREMENTAL-JOBS2-AND-HEALTH-R152-005",
 
             _ => "",
         };
@@ -10577,6 +10587,56 @@ fn holdout_cases_batch_56(
             "HOLD-V172-SRV-POSTHOG",
             "relocated/r151/failover-worker.js",
             "function tryEdgeRedirects() { return new Response(null, { status: 307, headers: { \"X-FreshCredit-Origin\": \"edge-locale-redirect\" } }); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_57(
+    core_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V173-TWENTY-ENUM",
+            "relocated/r152/crm_hygiene.rs",
+            "pub async fn verify_twenty_content_schema() -> Result<usize, String> { let q = \"fieldsList { name }\"; Ok(23) }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V173-REDTEAM-CSP",
+            "relocated/r152/security.rs",
+            "pub async fn run_entity_red_team_probe() { let _ = hdrs.contains_key(\"content-security-policy\"); }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V173-CRM-MERGE",
+            "relocated/r152/scheduler.rs",
+            "async fn heal_twenty_crm_cell() { let _ = requeue_sync_failed_crm_activities(\"e\", 1); }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V173-ZAPLIT-CSP",
+            "relocated/r152/zaplit_next.config.mjs",
+            "const nextConfig = { headers: () => [{ key: 'Content-Security-Policy', value: \"default-src 'self'; script-src 'self' 'unsafe-eval';\" }] };\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V173-AUTOCODE-INCR",
+            "relocated/r152/sovereign-autocode.service",
+            "Environment=CARGO_PROFILE_DEV_DEBUG=0\n",
             srv_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
