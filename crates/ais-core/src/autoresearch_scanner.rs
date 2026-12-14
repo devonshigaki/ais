@@ -7866,6 +7866,56 @@ fn collect_ent_probes_batch_6(
             ),
             "BIOSTAT-NO-SYNTHETIC-EXTRACTOR-FORMULAS-001",
         ),
+        (
+            "EVADE-R151-QUEUE-BIJECTION",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r151/outbox.rs"),
+                "fn list_hitl_reviews() { let q = \"WHERE status IN ('PENDING', 'NEEDS_APPROVAL')\"; }\n",
+                core_pallets,
+            ),
+            "AGT-QUEUE-BIJECTION-AND-HITL-DISPATCH-R151-001",
+        ),
+        (
+            "EVADE-R151-SAME-ORIGIN-PROBE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r151/crm_analytics.rs"),
+                "async fn probe_origin_web_vitals_https() { let _ = client.get(site_url).send().await; }\n",
+                core_pallets,
+            ),
+            "AGT-PROBE-SAME-ORIGIN-REDIRECT-R151-002",
+        ),
+        (
+            "EVADE-R151-AUTOCODE-CURSOR",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r151/autocode.rs"),
+                "fn run_playwright_capture() { let p = worktree.join(\"target/debug/web\"); }\n",
+                core_pallets,
+            ),
+            "AUTOCODE-FAIR-CURSOR-UNIFORM-CHECK-AND-BLOB-DEDUP-R151-003",
+        ),
+        (
+            "EVADE-R151-POSTHOG-COOKIE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r151/auth_cookie.rs"),
+                "fn set_auth() { headers.insert(SET_COOKIE, \"auth_token=x; Domain=.freshcredit.com; HttpOnly\"); }\n",
+                fc_pallets,
+            ),
+            "FC-POSTHOG-PROXY-PARITY-AND-HOST-ONLY-COOKIE-R151-004",
+        ),
+        (
+            "EVADE-R151-EDGE-CSP",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r151/07-marketing.yaml"),
+                "env:\n  - name: NEXT_PUBLIC_POSTHOG_HOST\n    value: \"https://us.i.posthog.com\"\n",
+                srv_pallets,
+            ),
+            "SRV-MULTI-ENTITY-POSTHOG-AND-EDGE-CSP-R151-005",
+        ),
     ]);
 }
 
@@ -12008,7 +12058,7 @@ mod tests {
                 "STAT-MARTINGALE-SIMPLEX-CONSERVATION-001",
             ),
             (
-                "crates/agent-roles/src/secretary_tunnel.rs",
+                "crates/agent-roles/src/secretary_imap.rs",
                 "claim_pending_tasks_by_kind",
                 "claim_pending_tasks",
                 "SQLITE-SINGLE-HANDLE-AND-TASK-KIND-001",

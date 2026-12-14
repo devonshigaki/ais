@@ -156,14 +156,29 @@ fn check_ssrf_stat_sqlite_sbom_r39(
     }
     if rel_str.ends_with("secretary_tunnel.rs") || rel_str.contains("holdout_r39_sqlite") {
         for fn_body in extract_all_rust_fn_spans(prod, None, "dispatch_daily_role_digests") {
-            if fn_body.contains("claim_pending_tasks(")
-                || !fn_body.contains("claim_pending_tasks_by_kind")
-                || !fn_body.contains("is_daily_digest_sent")
+            if fn_body.contains("claim_pending_tasks(") || !fn_body.contains("is_daily_digest_sent")
             {
                 findings.push(make_finding(
                     "SQLITE-SINGLE-HANDLE-AND-TASK-KIND-001",
                     Severity::High,
-                    "dispatch_daily_role_digests must pre-check is_daily_digest_sent and claim only LEAD_OUTBOUND_SALES_DRAFT via claim_pending_tasks_by_kind",
+                    "dispatch_daily_role_digests must pre-check is_daily_digest_sent and avoid unfiltered claim_pending_tasks",
+                    file.to_path_buf(),
+                    1,
+                ));
+            }
+        }
+    }
+    if rel_str.ends_with("secretary_imap.rs") || rel_str.contains("holdout_r39_sqlite") {
+        for fn_body in
+            extract_all_rust_fn_spans(prod, None, "flush_staged_sales_roi_drafts_to_imap")
+        {
+            if fn_body.contains("claim_pending_tasks(")
+                || !fn_body.contains("claim_pending_tasks_by_kind")
+            {
+                findings.push(make_finding(
+                    "SQLITE-SINGLE-HANDLE-AND-TASK-KIND-001",
+                    Severity::High,
+                    "flush_staged_sales_roi_drafts_to_imap must claim only LEAD_OUTBOUND_SALES_DRAFT via claim_pending_tasks_by_kind",
                     file.to_path_buf(),
                     1,
                 ));

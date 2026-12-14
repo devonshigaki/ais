@@ -4872,3 +4872,74 @@ pub(super) fn check_dtc_228() -> DiagnosticTroubleCode {
         "One or more AIS v14.9-FC watchmen failed",
     )
 }
+
+pub(super) fn check_dtc_229() -> DiagnosticTroubleCode {
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let fc_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+
+    let q_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r151/secretary_tunnel.rs"),
+        "pub async fn dispatch_daily_role_digests() { let _ = store.claim_pending_tasks_by_kind(\"secretary\", \"LEAD_OUTBOUND_SALES_DRAFT\", 50); }\n",
+        &ag_pallets,
+    );
+    let probe_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r151/security.rs"),
+        "pub async fn run_entity_red_team_probe() { let _ = client.get(url).send().await; }\n",
+        &ag_pallets,
+    );
+    let auto_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r151/autocode.rs"),
+        "pub async fn run_autocode_cycle() { let _ = plan.ui_surface_touched || cfg.crawl_ui; }\n",
+        &ag_pallets,
+    );
+    let fc_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r151/telemetry_proxy.rs"),
+        "pub fn create_router() -> Router { Router::new().route(\"/static/*asset_path\", get(x)) }\n",
+        &fc_pallets,
+    );
+    let srv_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r151/failover-worker.js"),
+        "function tryEdgeRedirects() { return new Response(null, { headers: { \"X-Entity-Origin\": \"edge-locale-redirect\" } }); }\n",
+        &srv_pallets,
+    );
+
+    let pass = q_bad
+        .iter()
+        .any(|f| f.rule_code == "AGT-QUEUE-BIJECTION-AND-HITL-DISPATCH-R151-001")
+        && probe_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-PROBE-SAME-ORIGIN-REDIRECT-R151-002")
+        && auto_bad
+            .iter()
+            .any(|f| f.rule_code == "AUTOCODE-FAIR-CURSOR-UNIFORM-CHECK-AND-BLOB-DEDUP-R151-003")
+        && fc_bad
+            .iter()
+            .any(|f| f.rule_code == "FC-POSTHOG-PROXY-PARITY-AND-HOST-ONLY-COOKIE-R151-004")
+        && srv_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-MULTI-ENTITY-POSTHOG-AND-EDGE-CSP-R151-005");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-229",
+        "AIS v15.1 Queue Bijection, 1-Hop Origin Redirect, Autocode Cursor/Blob-Dedup, PostHog Proxy Parity & Edge Redirect CSP Watchman",
+        "Asserts Round-151 sole-consumer queues + HITL board dispatch, 1-hop same-origin HTTPS probes, autocode pre-compile cursor + CARGO_PROFILE_DEV_DEBUG=0 + blob-SHA dedup, Axum /array/*asset_path + host-only auth cookies + login PostHog meta, and multi-entity PostHog + edge CSP",
+        pass,
+        "AIS v15.1 watchmen verified",
+        "One or more AIS v15.1 watchmen failed",
+    )
+}

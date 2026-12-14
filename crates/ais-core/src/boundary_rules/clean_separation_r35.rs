@@ -69,13 +69,12 @@ fn check_mail_and_keyring_r35(file: &Path, rel_str: &str, prod: &str, findings: 
         }
     }
     for fn_body in extract_all_rust_fn_spans(prod, None, "dispatch_daily_role_digests") {
-        if !fn_body.contains("SecretaryScope::BoardAll")
-            || !fn_body.contains("release_claimed_tasks")
+        if !fn_body.contains("SecretaryScope::BoardAll") || fn_body.contains("complete_entity_task")
         {
             findings.push(make_finding(
                 "SECRETARY-DRAFT-COMPLETION-SCOPE-001",
                 Severity::High,
-                "dispatch_daily_role_digests must mark LEAD_OUTBOUND_SALES_DRAFT DONE only after BoardAll/Product delivery and release_claimed_tasks on failure",
+                "dispatch_daily_role_digests must preserve BoardAll scope and delegate LEAD_OUTBOUND_SALES_DRAFT completion to secretary_imap",
                 file.to_path_buf(),
                 1,
             ));
