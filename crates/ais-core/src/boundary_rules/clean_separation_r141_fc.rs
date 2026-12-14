@@ -3,12 +3,11 @@ use crate::findings::{Finding, Severity};
 use crate::pallets::PalletKind;
 
 pub(super) fn check_round141_fc_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
-    if should_ignore_path(&ctx.norm) {
+    if super::should_ignore_fc_path(&ctx.norm, false) {
         return;
     }
 
-    let is_fc =
-        ctx.pallets.contains(&PalletKind::FreshCredit) || ctx.pallets.contains(&PalletKind::Core);
+    let is_fc = ctx.pallets.contains(&PalletKind::FreshCredit);
     let is_res = ctx.pallets.contains(&PalletKind::Research)
         || ctx.pallets.contains(&PalletKind::FreshCredit);
 
@@ -33,18 +32,6 @@ pub(super) fn check_round141_fc_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec
     if is_res || is_fc {
         check_biostat_nist_scale_and_fl_slice_r141_fc(ctx, prod, findings);
     }
-}
-
-fn should_ignore_path(norm: &str) -> bool {
-    norm.contains("crates/ais-core/")
-        || norm.contains("crates/ais-cli/")
-        || norm.contains("crates/autoresearch-harness/")
-        || norm.contains("xtask/")
-        || norm.contains("node_modules/")
-        || norm.contains("/target/")
-        || norm.ends_with(".md")
-        || norm.contains("/docs/")
-        || norm.starts_with("docs/")
 }
 
 fn emit(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>, rule: &str, sev: Severity, msg: &str) {

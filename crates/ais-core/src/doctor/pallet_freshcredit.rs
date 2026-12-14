@@ -3490,3 +3490,97 @@ pub(super) fn check_dtc_fc_057(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-152-FC FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_058(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let api_main = "apps/product/api/src/main.rs";
+    if !ws.join(api_main).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-058",
+            "[freshcredit] Round-153-FC ConnectInfo Rate-Limit, Protected Idempotency Order, Stripe Deauth, Scoped Browser DB, Fail-Closed sqld Split & Seeded Sim Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-153-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let app_main = "apps/product/app/src/main.rs";
+    let app_lib = "apps/product/app/src/lib.rs";
+    let prot_prov = "apps/product/app/src/routes/router/protected/provider.rs";
+    let prot_cons = "apps/product/app/src/routes/router/protected/consumer.rs";
+    let nh = "apps/product/api/src/routes/groups/native_health.rs";
+    let st_wh = "apps/product/app/src/routes/webhooks/stripe.rs";
+    let sched_wh = "apps/product/scheduler/src/jobs/webhook_processor_providers.rs";
+    let bdb = "apps/product/app/static/js/libsql-browser-opfs.js";
+    let sw = "crates/shared-wiring/src/lib.rs";
+    let ult = "crates/sim-core/src/experiments/trust_weighted_ultimatum.rs";
+    let pde_eeg = "crates/sim-core/src/experiments/pde4b_eeg_criticality.rs";
+    let orch = "crates/sim-core/src/experiments/orchestrator.rs";
+    let lean_f = "spec/lean/FreshCredit/Financial/SettlementAndFees.lean";
+    let lean_d = "spec/lean/FreshCredit/Privacy/DifferentialPrivacy.lean";
+    let lean_m = "spec/lean/FreshCredit/Simulator/MasterStability.lean";
+
+    let tokens_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (api_main, &["into_make_service_with_connect_info"]),
+            (app_main, &["into_make_service_with_connect_info"]),
+            (app_lib, &["pub(crate) mod wiring_legacy;"]),
+            (prot_prov, &["idempotency_middleware_fn()"]),
+            (prot_cons, &["idempotency_middleware_fn()"]),
+            (
+                nh,
+                &[
+                    "native_health_upload_routes",
+                    "native_health_staging_routes",
+                ],
+            ),
+            (
+                st_wh,
+                &[
+                    "\"account.application.deauthorized\"",
+                    "revoke_settlement_by_account_id",
+                ],
+            ),
+            (
+                sched_wh,
+                &[
+                    "\"account.application.deauthorized\"",
+                    "process_stripe_account_deauthorized",
+                ],
+            ),
+            (
+                bdb,
+                &["resolveActiveDomUserId", "expectedUserId", "hasToken:"],
+            ),
+            (sw, &["(String::new(), None)"]),
+            (ult, &["rng.gen_range(0.05..0.95)"]),
+            (pde_eeg, &["rng.gen::<f64>()", "sum_log"]),
+            (
+                orch,
+                &["test_all_registered_experiments_seed_42_byte_identical_determinism"],
+            ),
+            (
+                lean_f,
+                &["stripe_deauth_irreversible_and_idempotency_principal_bound_sound"],
+            ),
+            (
+                lean_d,
+                &["browser_session_user_bound_and_sqld_split_failclosed_sound"],
+            ),
+            (
+                lean_m,
+                &["continuous_hill_mle_and_ultimatum_cohort_support_sound"],
+            ),
+        ],
+    );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-058",
+        "[freshcredit] Round-153-FC ConnectInfo Rate-Limit, Protected Idempotency Order, Stripe Deauth, Scoped Browser DB, Fail-Closed sqld Split & Seeded Sim Watchman",
+        "Verifies into_make_service_with_connect_info, protected router idempotency outer ordering + 64MiB native_health exemption, Stripe account.application.deauthorized revocation, DOM user-bound browser sessionStorage + redacted getSessionInfo, fail-closed split_sqld_namespace_url, pub(crate) wiring_legacy, seeded sim-core experiments + continuous Hill MLE, and Lean 4 Oracle #248",
+        tokens_ok,
+        "Round-153-FC FreshCredit deep-hardening watchmen verified",
+        "One or more Round-153-FC FreshCredit invariants missing",
+    )
+}

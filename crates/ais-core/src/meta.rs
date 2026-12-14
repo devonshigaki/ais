@@ -1139,6 +1139,119 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
                     .to_string(),
         });
     }
+    conflicts.extend(audit_all_rules_corpus_matrix());
+    conflicts
+}
+
+/// Sweeps a representative multi-pallet corpus across all active rules to detect
+/// unintended pairwise overlap (`J(A,B) >= 0.90` on identical target spans) or
+/// `PalletKind::Core` leaking domain-only `FC-`/`SRV-`/`SQLD-WORKSPACE-` rules.
+#[must_use]
+pub fn audit_all_rules_corpus_matrix() -> Vec<RuleConflict> {
+    let mut conflicts = Vec::new();
+    let core_only = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let core_probes: &[(&str, &str)] = &[
+        ("Cargo.toml", "[package]\nname = \"generic-app\"\n"),
+        (
+            "crates/app/Cargo.toml",
+            "[dependencies]\nfreshcredit-libsql-cloud = { workspace = true }\n",
+        ),
+        (
+            "crates/libsql-common/src/cached_factory.rs",
+            "pub async fn x() { let _ = Builder::new_remote(u, t).build().await; }\n",
+        ),
+    ];
+    for &(rel, src) in core_probes {
+        for f in crate::boundary_rules::scan_file_boundaries(
+            Path::new("."),
+            Path::new(rel),
+            src,
+            &core_only,
+        ) {
+            if f.rule_code.starts_with("FC-")
+                || f.rule_code.starts_with("SRV-")
+                || f.rule_code.starts_with("SQLD-WORKSPACE-")
+                || f.rule_code.starts_with("CLEAN-SEP-MIGRATION-")
+            {
+                conflicts.push(RuleConflict {
+                    rule_a: f.rule_code,
+                    rule_b: "AIS-CORE-ZERO-DOMAIN-VOCAB-003".to_string(),
+                    domain: "CORE-PALLET-ISOLATION".to_string(),
+                    conflict_description: format!(
+                        "Domain-scoped rule fired under Core-only pallet on {rel}"
+                    ),
+                });
+            }
+        }
+    }
+
+    let all_pallets = crate::pallets::all_pallets();
+    let corpus: &[(&str, &str)] = &[
+        (
+            "relocated/w50/psi.rs",
+            "async fn run_epoch_grace() { http_post_json_async().await; }\n",
+        ),
+        (
+            "relocated/w51/inference.rs",
+            "pub async fn chat_json_schema_for(url: &str) { let _ = (\"Sovereign Bare-Metal Fintech Trust-Stack Context\", \"cache_prompt\", is_local_inference_url(url)); }\n",
+        ),
+        (
+            "relocated/r130/inference_kv.rs",
+            "pub async fn chat_json_schema_for(url: &str) { let _ = is_chassis_loopback_url(url); }\n",
+        ),
+        (
+            "relocated/w51/secretary_imap.rs",
+            "pub async fn poll_secretary_inbox_once(u: &str) { let _ = (u, is_authorized_secretary_sender(), should_trash_secretary_garbage()); }\n",
+        ),
+        (
+            "relocated/r130/secretary_trash.rs",
+            "pub async fn poll_secretary_inbox_once(u: &str) { let _ = is_privileged_admin_mailbox(u); }\n",
+        ),
+        (
+            "relocated/w51/autocode.rs",
+            "pub async fn run_autocode_cycle() { let _ = ModelEscalationTier::Gemini4Hydrogen; }\n",
+        ),
+        (
+            "relocated/w51/cloud.rs",
+            "pub fn ensure_aws_endpoint_safe(u: &str) -> Result<(), String> { Err(\"AWS SigV4 signer not configured\".into()) }\n",
+        ),
+        (
+            "relocated/w51/dr_helpers.rs",
+            "pub fn sync_sovereign_drive_with_xattrs() { let _ = \"rsync -a\"; }\n",
+        ),
+    ];
+    let mut rule_sites: std::collections::BTreeMap<String, std::collections::BTreeSet<String>> =
+        std::collections::BTreeMap::new();
+    for &(rel, src) in corpus {
+        for f in crate::boundary_rules::scan_file_boundaries(
+            Path::new("."),
+            Path::new(rel),
+            src,
+            &all_pallets,
+        ) {
+            rule_sites
+                .entry(f.rule_code)
+                .or_default()
+                .insert(format!("{rel}:{}", f.line));
+        }
+    }
+    let rules: Vec<(String, std::collections::BTreeSet<String>)> = rule_sites.into_iter().collect();
+    for i in 0..rules.len() {
+        for j in (i + 1)..rules.len() {
+            let jac = compute_jaccard_overlap(&rules[i].1, &rules[j].1);
+            if jac >= 0.90 && !rules[i].1.is_empty() {
+                conflicts.push(RuleConflict {
+                    rule_a: rules[i].0.clone(),
+                    rule_b: rules[j].0.clone(),
+                    domain: "ALL-RULES-CORPUS-ORTHOGONALITY".to_string(),
+                    conflict_description: format!(
+                        "High empirical overlap (J={jac:.2}) between {} and {}",
+                        rules[i].0, rules[j].0
+                    ),
+                });
+            }
+        }
+    }
     conflicts
 }
 

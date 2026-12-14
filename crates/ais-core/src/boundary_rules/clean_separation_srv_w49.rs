@@ -296,8 +296,10 @@ fn check_fc_rust_w49(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Find
     if ctx.norm.ends_with("crates/shared-wiring/src/lib.rs")
         || ctx.norm.ends_with("/w49/shared_wiring.rs")
     {
-        for span in extract_all_rust_fn_spans(prod, None, "split_sqld_namespace_url") {
-            if !span.contains(".run.app") || !span.contains("\"default\"") {
+        for span in
+            extract_all_rust_fn_spans_with_1hop_helpers(prod, None, "split_sqld_namespace_url")
+        {
+            if !span.contains(".ends_with(\".run.app\")") || !span.contains("\"default\"") {
                 findings.push(make_finding(
                     "SQLD-CONSUMER-DEFAULT-NS-ROUTING-PARITY-001",
                     Severity::Critical,

@@ -101,7 +101,13 @@ fn check_sqlite_unguarded_alter_all_pallets_r109(
         return;
     }
 
-    for (fn_name, _) in iter_rust_fn_spans(prod) {
+    for (fn_name, raw_span) in iter_rust_fn_spans(prod) {
+        let relevant = raw_span.contains("ALTER TABLE")
+            || raw_span.contains("CREATE TABLE")
+            || raw_span.contains("conn:");
+        if !relevant {
+            continue;
+        }
         for fn_body in extract_all_rust_fn_spans_with_1hop_helpers(prod, None, fn_name) {
             let low = fn_body.to_ascii_lowercase();
             let has_guard = low.contains("pragma_table_info")

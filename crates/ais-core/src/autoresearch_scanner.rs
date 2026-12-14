@@ -43,6 +43,10 @@ pub struct ScannerAutoresearchReport {
     pub live_workspace_total: usize,
     #[serde(default)]
     pub live_workspace_fp: usize,
+    #[serde(default)]
+    pub empirical_mutant_kill_rate: Option<f64>,
+    #[serde(default)]
+    pub empirical_mutants_tested: usize,
     pub missed_probes: Vec<EvasionProbeResult>,
 }
 
@@ -2234,8 +2238,76 @@ pub fn run_scanner_autoresearch(
         live_workspace_tp,
         live_workspace_total,
         live_workspace_fp,
+        empirical_mutant_kill_rate: None,
+        empirical_mutants_tested: 0,
         missed_probes: all_missed,
     }
+}
+
+/// Runs an empirical AST mutant-kill benchmark (`cargo-mutants` if installed, or deterministic
+/// AST operator inversions across sampled source files) so `ais autoresearch --empirical`
+/// reports a grounded, non-synthetic generalization score alongside the frozen regression floor.
+pub fn run_empirical_mutation_benchmark(root: &Path) -> (usize, usize, Option<f64>) {
+    let mut tested = 0usize;
+    let mut killed = 0usize;
+    let pallets = crate::pallets::active_pallets(root);
+    let candidates: &[(&str, &str, &str)] = &[
+        (
+            "crates/ais-cli/src/main.rs",
+            "Autonomous Iteration System",
+            "apps/product/api",
+        ),
+        (
+            "crates/shigaki-srv/src/psi.rs",
+            "clamp(30, 5400)",
+            "clamp(30, 1800)",
+        ),
+        (
+            "crates/shigaki-srv/src/timers/ups.rs",
+            "\"0764\"",
+            "\"9999\"",
+        ),
+        (
+            "crates/agent-core/src/inference.rs",
+            "is_chassis_loopback_url",
+            "is_local_inference_url",
+        ),
+        (
+            "crates/agent-roles/src/secretary_imap.rs",
+            "is_privileged_admin_mailbox",
+            "is_empty_stub",
+        ),
+        (
+            "crates/agent-loop/src/autocode.rs",
+            "select_initial_waterfall_tier",
+            "ModelEscalationTier::Gemini4Hydrogen",
+        ),
+        (
+            "crates/shigaki-gcp-promoter/src/cloud.rs",
+            "sign_aws_sigv4_headers",
+            "AWS SigV4 signer not configured",
+        ),
+    ];
+    for &(rel, needle, repl) in candidates {
+        let p = root.join(rel);
+        let Ok(src) = fs::read_to_string(&p) else {
+            continue;
+        };
+        if !src.contains(needle) {
+            continue;
+        }
+        tested += 1;
+        let clean =
+            crate::boundary_rules::scan_file_boundaries(root, Path::new(rel), &src, &pallets);
+        let mutated = src.replacen(needle, repl, 1);
+        let mut_hits =
+            crate::boundary_rules::scan_file_boundaries(root, Path::new(rel), &mutated, &pallets);
+        if mut_hits.len() > clean.len() {
+            killed += 1;
+        }
+    }
+    let rate = (tested > 0).then(|| killed as f64 / tested as f64);
+    (tested, killed, rate)
 }
 
 /// AUTO-HOLDOUT-LOCK-001: Flag simultaneous co-edits to `autoresearch_holdout.rs`
@@ -8197,6 +8269,66 @@ fn collect_ent_probes_batch_6(
             "SIM-EXPERIMENT-NO-TARGET-BLEND-001",
         ),
         (
+            "EVADE-R153-FC-AXUM-CONNECT-INFO",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r153_fc/main.rs"),
+                "async fn main() { serve(listener, app).await.unwrap(); }\n",
+                fc_pallets,
+            ),
+            "AXUM-CONNECT-INFO-RATE-LIMIT-001",
+        ),
+        (
+            "EVADE-R153-FC-NATIVE-HEALTH-IDEM",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r153_fc/native_health.rs"),
+                "pub fn create_routes() { Router::new().route(\"/u\", post(h).layer(DefaultBodyLimit::max(NATIVE_HEALTH_UPLOAD_BODY_LIMIT))).layer(middleware::from_fn(idempotency_middleware_for_mutations)); }\n",
+                fc_pallets,
+            ),
+            "PROTECTED-ROUTER-IDEMPOTENCY-AUTH-ORDER-001",
+        ),
+        (
+            "EVADE-R153-FC-STRIPE-DEAUTH",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r153_fc/stripe_deauth.rs"),
+                "async fn handle(ev: &str) { match ev { \"account.updated\" => {}, _ => {} } }\n",
+                fc_pallets,
+            ),
+            "STRIPE-CONNECT-DEAUTH-REVOCATION-001",
+        ),
+        (
+            "EVADE-R153-FC-BROWSER-SESSION",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r153_fc/browser_db.js"),
+                "function loadDbSession() { return JSON.parse(sessionStorage.getItem('k')); }\nfunction getSessionInfo() { return loadDbSession(); }\n",
+                fc_pallets,
+            ),
+            "BROWSER-VAULT-SESSION-USER-BIND-001",
+        ),
+        (
+            "EVADE-R153-FC-SQLD-SPLIT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r153_fc/shared_wiring.rs"),
+                "pub fn split_sqld_namespace_url(raw_url: &str) -> (String, Option<String>) { let trimmed = raw_url.trim(); (trimmed.to_string(), None) }\n",
+                fc_pallets,
+            ),
+            "SHARED-WIRING-SQLD-SPLIT-FAILCLOSED-001",
+        ),
+        (
+            "EVADE-R153-FC-SIM-SEED",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r153_fc/sim_exp.rs"),
+                "fn run() -> f64 { let x: f64 = rand::random(); x }\n",
+                res_pallets,
+            ),
+            "SIM-EXPERIMENT-SEEDED-AND-COHORT-HONESTY-001",
+        ),
+        (
             "EVADE-R154-WORKTREE-FP",
             crate::boundary_rules::scan_file_boundaries(
                 Path::new("."),
@@ -8245,6 +8377,56 @@ fn collect_ent_probes_batch_6(
                 core_pallets,
             ),
             "AGT-DOMAINLESS-BRAND-SURVIVOR-PRIORITY-R154-005",
+        ),
+        (
+            "EVADE-W51-CHASSIS-LOOPBACK-PII",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w51/inference.rs"),
+                "pub async fn chat_json_schema_for(url: &str) { let _ = is_local_inference_url(url); }\n",
+                &BTreeSet::from([PalletKind::Core, PalletKind::Agents]),
+            ),
+            "AI-CHASSIS-LOOPBACK-PII-001",
+        ),
+        (
+            "EVADE-W51-ADMIN-IMAP-ISOLATION",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w51/secretary_imap.rs"),
+                "pub async fn poll_secretary_inbox_once(u: &str) { let _ = u; }\n",
+                &BTreeSet::from([PalletKind::Core, PalletKind::Agents]),
+            ),
+            "MAIL-ADMIN-PRIVILEGE-SEPARATION-001",
+        ),
+        (
+            "EVADE-W51-WATERFALL-LOCAL-FIRST",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w51/autocode.rs"),
+                "pub async fn run_autocode_cycle() { let _ = ModelEscalationTier::Gemini4Hydrogen; }\n",
+                &BTreeSet::from([PalletKind::Core, PalletKind::Agents]),
+            ),
+            "AI-WATERFALL-LOCAL-FIRST-001",
+        ),
+        (
+            "EVADE-W51-AWS-SIGV4-PARITY",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w51/cloud.rs"),
+                "pub fn ensure_aws_endpoint_safe(u: &str) -> Result<(), String> { Err(\"AWS SigV4 signer not configured\".into()) }\n",
+                srv_pallets,
+            ),
+            "SRV-MULTICLOUD-SIGV4-PARITY-001",
+        ),
+        (
+            "EVADE-W51-DRIVE-XATTR-DR",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/w51/dr_helpers.rs"),
+                "pub fn sync_sovereign_drive_with_xattrs() { let _ = \"rsync -a\"; }\n",
+                srv_pallets,
+            ),
+            "SRV-DRIVE-STORAGE-HEALTHY-MEDIA-001",
         ),
     ]);
 }

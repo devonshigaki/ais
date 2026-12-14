@@ -4337,3 +4337,68 @@ pub(super) fn check_dtc_srv_089() -> DiagnosticTroubleCode {
         "One or more Wave-50 watchmen failed",
     )
 }
+
+pub(super) fn check_dtc_srv_090() -> DiagnosticTroubleCode {
+    let srv_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let inf_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w51/inference.rs"),
+        "pub async fn chat_json_schema_for(url: &str) { let _ = is_local_inference_url(url); }\n",
+        &ag_pallets,
+    );
+    let imap_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w51/secretary_imap.rs"),
+        "pub async fn poll_secretary_inbox_once(u: &str) { let _ = u; }\n",
+        &ag_pallets,
+    );
+    let auto_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w51/autocode.rs"),
+        "pub async fn run_autocode_cycle() { let _ = ModelEscalationTier::Gemini4Hydrogen; }\n",
+        &ag_pallets,
+    );
+    let cloud_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w51/cloud.rs"),
+        "pub fn ensure_aws_endpoint_safe(u: &str) -> Result<(), String> { Err(\"AWS SigV4 signer not configured\".into()) }\n",
+        &srv_pallets,
+    );
+    let dr_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w51/dr_helpers.rs"),
+        "pub fn sync_sovereign_drive_with_xattrs() { let _ = \"rsync -a\"; }\n",
+        &srv_pallets,
+    );
+    let pass = inf_bad
+        .iter()
+        .any(|f| f.rule_code == "AI-CHASSIS-LOOPBACK-PII-001")
+        && imap_bad
+            .iter()
+            .any(|f| f.rule_code == "MAIL-ADMIN-PRIVILEGE-SEPARATION-001")
+        && auto_bad
+            .iter()
+            .any(|f| f.rule_code == "AI-WATERFALL-LOCAL-FIRST-001")
+        && cloud_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-MULTICLOUD-SIGV4-PARITY-001")
+        && dr_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-DRIVE-STORAGE-HEALTHY-MEDIA-001");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-090",
+        "[sovereign-srv] Wave-51 Waterfall, Loopback PII Wall, Admin Mail Isolation, AWS SigV4 ECS & oCIS xattr DR Watchman",
+        "Asserts AI-WATERFALL-LOCAL-FIRST-001, AI-CHASSIS-LOOPBACK-PII-001, MAIL-ADMIN-PRIVILEGE-SEPARATION-001, SRV-MULTICLOUD-SIGV4-PARITY-001 & SRV-DRIVE-STORAGE-HEALTHY-MEDIA-001",
+        pass,
+        "All Wave-51 waterfall, loopback PII, admin mail, SigV4 & oCIS xattr watchmen verified",
+        "One or more Wave-51 watchmen failed",
+    )
+}

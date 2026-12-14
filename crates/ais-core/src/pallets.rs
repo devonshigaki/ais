@@ -213,7 +213,16 @@ pub fn active_pallets(root: &Path) -> BTreeSet<PalletKind> {
     let manifest = load_manifest(root);
     for tok in &manifest.pallets {
         if let Some(p) = PalletKind::from_token(tok) {
-            set.insert(p);
+            let compiled_in = match p {
+                PalletKind::Core => true,
+                PalletKind::SovereignSrv => cfg!(feature = "pallet-sovereign-srv"),
+                PalletKind::FreshCredit => cfg!(feature = "pallet-freshcredit"),
+                PalletKind::Research => cfg!(feature = "pallet-research"),
+                PalletKind::Agents => cfg!(feature = "pallet-agents"),
+            };
+            if compiled_in {
+                set.insert(p);
+            }
         }
     }
     set

@@ -138,6 +138,8 @@ mod clean_separation_r152;
 mod clean_separation_r152_fc;
 #[path = "clean_separation_r153.rs"]
 mod clean_separation_r153;
+#[path = "clean_separation_r153_fc.rs"]
+mod clean_separation_r153_fc;
 #[path = "clean_separation_r154.rs"]
 mod clean_separation_r154;
 #[path = "clean_separation_r16.rs"]
@@ -376,6 +378,21 @@ mod clean_separation_srv_w48;
 mod clean_separation_srv_w49;
 #[path = "clean_separation_srv_w50.rs"]
 mod clean_separation_srv_w50;
+#[path = "clean_separation_w51.rs"]
+mod clean_separation_w51;
+
+pub(super) fn should_ignore_fc_path(norm: &str, allow_visual_regression: bool) -> bool {
+    norm.contains("crates/ais-core/")
+        || norm.contains("crates/ais-cli/")
+        || norm.contains("crates/autoresearch-harness/")
+        || (norm.contains("xtask/")
+            && (!allow_visual_regression || !norm.contains("visual_regression/")))
+        || norm.contains("node_modules/")
+        || norm.contains("/target/")
+        || norm.ends_with(".md")
+        || norm.contains("/docs/")
+        || norm.starts_with("docs/")
+}
 
 use super::{is_test_or_vendor, make_finding};
 use crate::findings::{Finding, Severity};
@@ -707,6 +724,7 @@ pub(super) fn check_all(
         clean_separation_r152::check_round152_rules(&ctx, findings);
         clean_separation_r152_fc::check_round152_fc_rules(&ctx, findings);
         clean_separation_r153::check_round153_rules(&ctx, findings);
+        clean_separation_r153_fc::check_round153_fc_rules(&ctx, findings);
         clean_separation_r154::check_round154_rules(&ctx, findings);
         clean_separation_srv_w18::check_srv_w18_rules(&ctx, findings);
         clean_separation_srv_w19::check_srv_w19_rules(&ctx, findings);
@@ -741,6 +759,7 @@ pub(super) fn check_all(
         clean_separation_srv_w48::check_srv_w48_rules(&ctx, findings);
         clean_separation_srv_w49::check_srv_w49_rules(&ctx, findings);
         clean_separation_srv_w50::check_srv_w50_rules(&ctx, findings);
+        clean_separation_w51::check_w51_rules(&ctx, findings);
     }
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
@@ -2615,13 +2634,11 @@ fn check_v1_6_agent_gov_imap_bandit(
     }
 }
 
-fn collect_rust_fn_spans_in_node(
+fn collect_all_rust_fn_entries_in_node(
     node: tree_sitter::Node<'_>,
     bytes: &[u8],
     enclosing_impl: Option<&str>,
-    target_impl: Option<&str>,
-    fn_name: &str,
-    out: &mut Vec<String>,
+    out: &mut Vec<(Option<String>, String, String)>,
 ) {
     let next_impl = if node.kind() == "impl_item" {
         node.child_by_field_name("type")
@@ -2631,24 +2648,92 @@ fn collect_rust_fn_spans_in_node(
         enclosing_impl
     };
     if node.kind() == "function_item" {
-        if let Some(name_node) = node.child_by_field_name("name") {
-            if name_node.utf8_text(bytes).ok() == Some(fn_name) {
-                let impl_ok = match target_impl {
-                    Some(req) => next_impl.is_some_and(|actual| actual.contains(req)),
-                    None => true,
-                };
-                if impl_ok {
-                    if let Ok(txt) = node.utf8_text(bytes) {
-                        out.push(txt.to_string());
-                    }
-                }
+        if let (Some(name_node), Ok(txt)) =
+            (node.child_by_field_name("name"), node.utf8_text(bytes))
+        {
+            if let Ok(name) = name_node.utf8_text(bytes) {
+                out.push((
+                    next_impl.map(str::to_string),
+                    name.to_string(),
+                    txt.to_string(),
+                ));
             }
         }
     }
     let mut cursor = node.walk();
     for child in node.children(&mut cursor) {
-        collect_rust_fn_spans_in_node(child, bytes, next_impl, target_impl, fn_name, out);
+        collect_all_rust_fn_entries_in_node(child, bytes, next_impl, out);
     }
+}
+
+fn memoized_rust_fn_entries<R>(
+    prod: &str,
+    f: impl FnOnce(&[(Option<String>, String, String)], &mut tree_sitter::Parser) -> R,
+) -> R {
+    type FnEntries = Vec<(Option<String>, String, String)>;
+    thread_local! {
+        static RUST_SPAN_PARSER: std::cell::RefCell<Option<tree_sitter::Parser>> =
+            const { std::cell::RefCell::new(None) };
+        static RUST_ENTRIES_MEMO: std::cell::RefCell<Option<(String, FnEntries)>> =
+            const { std::cell::RefCell::new(None) };
+    }
+    RUST_SPAN_PARSER.with(|p_cell| {
+        let mut p_slot = p_cell.borrow_mut();
+        if p_slot.is_none() {
+            let mut p = tree_sitter::Parser::new();
+            let _ = p.set_language(&tree_sitter_rust::language());
+            *p_slot = Some(p);
+        }
+        let Some(parser) = p_slot.as_mut() else {
+            return f(&[], &mut tree_sitter::Parser::new());
+        };
+        RUST_ENTRIES_MEMO.with(|m_cell| {
+            let mut memo = m_cell.borrow_mut();
+            let hit = memo.as_ref().is_some_and(|(prev, _)| prev == prod);
+            if !hit {
+                let mut entries = Vec::new();
+                if let Some(tree) = parser.parse(prod, None) {
+                    collect_all_rust_fn_entries_in_node(
+                        tree.root_node(),
+                        prod.as_bytes(),
+                        None,
+                        &mut entries,
+                    );
+                }
+                *memo = Some((prod.to_string(), entries));
+            }
+            let entries = memo.as_ref().map_or(&[][..], |(_, e)| e.as_slice());
+            f(entries, parser)
+        })
+    })
+}
+
+pub(super) fn extract_all_rust_fn_spans(
+    prod: &str,
+    impl_type: Option<&str>,
+    fn_name: &str,
+) -> Vec<String> {
+    if !prod.contains(fn_name) {
+        return Vec::new();
+    }
+    if let Some(ty) = impl_type {
+        if !prod.contains(ty) {
+            return Vec::new();
+        }
+    }
+    memoized_rust_fn_entries(prod, |entries, _| {
+        entries
+            .iter()
+            .filter(|(enc, name, _)| {
+                name == fn_name
+                    && match impl_type {
+                        Some(req) => enc.as_deref().is_some_and(|actual| actual.contains(req)),
+                        None => true,
+                    }
+            })
+            .map(|(_, _, body)| body.clone())
+            .collect()
+    })
 }
 
 fn collect_cst_fn_span_ranges(
@@ -2801,73 +2886,6 @@ pub(super) fn iter_rust_fn_spans(prod: &str) -> Vec<(&str, &str)> {
         .collect()
 }
 
-pub(super) fn extract_all_rust_fn_spans(
-    prod: &str,
-    impl_type: Option<&str>,
-    fn_name: &str,
-) -> Vec<String> {
-    if !prod.contains(fn_name) {
-        return Vec::new();
-    }
-    if let Some(ty) = impl_type {
-        if !prod.contains(ty) {
-            return Vec::new();
-        }
-    }
-    thread_local! {
-        static RUST_SPAN_PARSER: std::cell::RefCell<Option<tree_sitter::Parser>> =
-            const { std::cell::RefCell::new(None) };
-    }
-    RUST_SPAN_PARSER.with(|cell| {
-        let mut slot = cell.borrow_mut();
-        if slot.is_none() {
-            let mut p = tree_sitter::Parser::new();
-            if p.set_language(&tree_sitter_rust::language()).is_err() {
-                return Vec::new();
-            }
-            *slot = Some(p);
-        }
-        let Some(parser) = slot.as_mut() else {
-            return Vec::new();
-        };
-        let Some(tree) = parser.parse(prod, None) else {
-            return Vec::new();
-        };
-        let mut out = Vec::new();
-        collect_rust_fn_spans_in_node(
-            tree.root_node(),
-            prod.as_bytes(),
-            None,
-            impl_type,
-            fn_name,
-            &mut out,
-        );
-        out
-    })
-}
-
-fn collect_all_rust_fn_bodies(
-    node: tree_sitter::Node<'_>,
-    bytes: &[u8],
-    out: &mut std::collections::HashMap<String, Vec<String>>,
-) {
-    if node.kind() == "function_item" {
-        if let (Some(name_node), Ok(txt)) =
-            (node.child_by_field_name("name"), node.utf8_text(bytes))
-        {
-            if let Ok(name) = name_node.utf8_text(bytes) {
-                out.entry(name.to_string())
-                    .or_default()
-                    .push(txt.to_string());
-            }
-        }
-    }
-    let mut cursor = node.walk();
-    for child in node.children(&mut cursor) {
-        collect_all_rust_fn_bodies(child, bytes, out);
-    }
-}
-
 fn collect_rust_callee_idents(
     node: tree_sitter::Node<'_>,
     bytes: &[u8],
@@ -2901,7 +2919,7 @@ fn append_1hop_callee_bodies(
     parser: &mut tree_sitter::Parser,
     target_fn_name: &str,
     span: &str,
-    all_fns: &std::collections::HashMap<String, Vec<String>>,
+    entries: &[(Option<String>, String, String)],
 ) -> String {
     let Some(span_tree) = parser.parse(span, None) else {
         return span.to_string();
@@ -2913,10 +2931,10 @@ fn append_1hop_callee_bodies(
         if callee == target_fn_name {
             continue;
         }
-        if let Some(bodies) = all_fns.get(&callee) {
-            for b in bodies {
+        for (_, name, body) in entries {
+            if *name == callee {
                 combined.push('\n');
-                combined.push_str(b);
+                combined.push_str(body);
             }
         }
     }
@@ -2934,30 +2952,10 @@ pub(super) fn extract_all_rust_fn_spans_with_1hop_helpers(
     if base_spans.is_empty() {
         return base_spans;
     }
-    thread_local! {
-        static HELPER_PARSER: std::cell::RefCell<Option<tree_sitter::Parser>> =
-            const { std::cell::RefCell::new(None) };
-    }
-    HELPER_PARSER.with(|cell| {
-        let mut slot = cell.borrow_mut();
-        if slot.is_none() {
-            let mut p = tree_sitter::Parser::new();
-            if p.set_language(&tree_sitter_rust::language()).is_err() {
-                return base_spans;
-            }
-            *slot = Some(p);
-        }
-        let Some(parser) = slot.as_mut() else {
-            return base_spans;
-        };
-        let Some(tree) = parser.parse(prod, None) else {
-            return base_spans;
-        };
-        let mut all_fns = std::collections::HashMap::new();
-        collect_all_rust_fn_bodies(tree.root_node(), prod.as_bytes(), &mut all_fns);
+    memoized_rust_fn_entries(prod, |entries, parser| {
         base_spans
             .into_iter()
-            .map(|span| append_1hop_callee_bodies(parser, fn_name, &span, &all_fns))
+            .map(|span| append_1hop_callee_bodies(parser, fn_name, &span, entries))
             .collect()
     })
 }

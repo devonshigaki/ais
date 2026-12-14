@@ -8,8 +8,12 @@ license = "MIT OR Apache-2.0"
 description = "Autonomous Iteration System (AIS) CLI - Open-source quality, risk, and autonomous self-healing agent"
 readme = "README.md"
 
+[features]
+default = ["all-pallets"]
+all-pallets = ["ais-core/all-pallets"]
+
 [dependencies]
-ais-core = { path = "../ais-core" }
+ais-core = { path = "../ais-core", default-features = false }
 axum.workspace = true
 tokio.workspace = true
 tokio-stream.workspace = true

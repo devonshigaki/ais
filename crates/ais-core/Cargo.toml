@@ -8,6 +8,19 @@ license = "MIT OR Apache-2.0"
 description = "Autonomous Iteration System (AIS) Core Engine - Agnostic, AST-aware, self-healing quality & compliance framework"
 readme = "README.md"
 
+[features]
+default = ["all-pallets"]
+all-pallets = [
+    "pallet-sovereign-srv",
+    "pallet-freshcredit",
+    "pallet-research",
+    "pallet-agents",
+]
+pallet-sovereign-srv = []
+pallet-freshcredit = []
+pallet-research = []
+pallet-agents = []
+
 [dependencies]
 rayon.workspace = true
 serde.workspace = true

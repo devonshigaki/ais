@@ -349,6 +349,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext_v6::check_dtc_233(),
         probes_core_ext_v6::check_dtc_234(),
         probes_core_ext_v6::check_dtc_235(),
+        probes_core_ext_v6::check_dtc_236(),
     ] {
         report.record(dtc);
     }
@@ -444,6 +445,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_sovereign_srv::check_dtc_srv_087(),
             pallet_sovereign_srv::check_dtc_srv_088(),
             pallet_sovereign_srv::check_dtc_srv_089(),
+            pallet_sovereign_srv::check_dtc_srv_090(),
         ] {
             report.record(dtc);
         }
@@ -508,6 +510,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_freshcredit::check_dtc_fc_055(root),
             pallet_freshcredit::check_dtc_fc_056(root),
             pallet_freshcredit::check_dtc_fc_057(root),
+            pallet_freshcredit::check_dtc_fc_058(root),
         ] {
             report.record(dtc);
         }

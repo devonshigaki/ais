@@ -5369,3 +5369,82 @@ pub(super) fn check_dtc_235() -> DiagnosticTroubleCode {
         "One or more AIS v15.4 watchmen failed",
     )
 }
+
+#[must_use]
+pub fn check_dtc_236() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+    let main_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r153_fc/main.rs"),
+        "async fn main() { serve(listener, app).await.unwrap(); }\n",
+        &fc_pallets,
+    );
+    let prot_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r153_fc/protected.rs"),
+        "pub fn provider_routes() -> Router { Router::new() }\n",
+        &fc_pallets,
+    );
+    let nh_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r153_fc/native_health.rs"),
+        "pub fn create_routes() { Router::new().route(\"/u\", post(h).layer(DefaultBodyLimit::max(NATIVE_HEALTH_UPLOAD_BODY_LIMIT))).layer(middleware::from_fn(idempotency_middleware_for_mutations)); }\n",
+        &fc_pallets,
+    );
+    let deauth_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r153_fc/stripe_deauth.rs"),
+        "async fn handle(ev: &str) { match ev { \"account.updated\" => {}, _ => {} } }\n",
+        &fc_pallets,
+    );
+    let bdb_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r153_fc/browser_db.js"),
+        "function loadDbSession() { return JSON.parse(sessionStorage.getItem('k')); }\nfunction getSessionInfo() { return loadDbSession(); }\n",
+        &fc_pallets,
+    );
+    let sw_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r153_fc/shared_wiring.rs"),
+        "pub fn split_sqld_namespace_url(raw_url: &str) -> (String, Option<String>) { let trimmed = raw_url.trim(); (trimmed.to_string(), None) }\n",
+        &fc_pallets,
+    );
+    let sim_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r153_fc/sim_exp.rs"),
+        "fn run() -> f64 { let x: f64 = rand::random(); x }\n",
+        &res_pallets,
+    );
+
+    let pass = main_bad
+        .iter()
+        .any(|f| f.rule_code == "AXUM-CONNECT-INFO-RATE-LIMIT-001")
+        && prot_bad
+            .iter()
+            .any(|f| f.rule_code == "PROTECTED-ROUTER-IDEMPOTENCY-AUTH-ORDER-001")
+        && nh_bad
+            .iter()
+            .any(|f| f.rule_code == "PROTECTED-ROUTER-IDEMPOTENCY-AUTH-ORDER-001")
+        && deauth_bad
+            .iter()
+            .any(|f| f.rule_code == "STRIPE-CONNECT-DEAUTH-REVOCATION-001")
+        && bdb_bad
+            .iter()
+            .any(|f| f.rule_code == "BROWSER-VAULT-SESSION-USER-BIND-001")
+        && sw_bad
+            .iter()
+            .any(|f| f.rule_code == "SHARED-WIRING-SQLD-SPLIT-FAILCLOSED-001")
+        && sim_bad
+            .iter()
+            .any(|f| f.rule_code == "SIM-EXPERIMENT-SEEDED-AND-COHORT-HONESTY-001");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-236",
+        "AIS v15.3-FC ConnectInfo Rate-Limit, Protected Idempotency, Stripe Deauth, Scoped Browser DB, Fail-Closed sqld Split & Seeded Sim Watchman",
+        "Asserts Round-153-FC negative probes trip AXUM-CONNECT-INFO-RATE-LIMIT-001, PROTECTED-ROUTER-IDEMPOTENCY-AUTH-ORDER-001, STRIPE-CONNECT-DEAUTH-REVOCATION-001, BROWSER-VAULT-SESSION-USER-BIND-001, SHARED-WIRING-SQLD-SPLIT-FAILCLOSED-001, and SIM-EXPERIMENT-SEEDED-AND-COHORT-HONESTY-001",
+        pass,
+        "AIS v15.3-FC watchmen verified",
+        "One or more AIS v15.3-FC watchmen failed",
+    )
+}

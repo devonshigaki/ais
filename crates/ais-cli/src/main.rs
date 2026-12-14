@@ -143,12 +143,21 @@ enum Commands {
     Autoresearch {
         #[arg(long)]
         verify_power: bool,
+        #[arg(long)]
+        empirical: bool,
         #[arg(long, default_value_t = 2)]
         budget_secs: u64,
         #[arg(long, default_value_t = 42)]
         seed: u64,
         #[arg(long)]
         json: bool,
+    },
+    /// Generate a clean, human-readable executive brief of repository health and top next actions
+    Report {
+        #[arg(long)]
+        json: bool,
+        #[arg(long, default_value_t = 5)]
+        limit: usize,
     },
     /// Emit a token-bounded AST + 1-hop blast radius + rule context pack for an AI agent
     ContextPack {
@@ -236,10 +245,12 @@ fn main() -> ExitCode {
         Commands::EntityIsolation { json } => run_entity_isolation(&root, json),
         Commands::Autoresearch {
             verify_power,
+            empirical,
             budget_secs,
             seed,
             json,
-        } => run_autoresearch(&root, verify_power, budget_secs, seed, json),
+        } => run_autoresearch(&root, verify_power, empirical, budget_secs, seed, json),
+        Commands::Report { json, limit } => run_human_report(&root, json, limit),
         Commands::ContextPack { file, symbol, json } => {
             run_context_pack(&root, &file, symbol.as_deref(), json)
         }
@@ -510,45 +521,56 @@ fn collect_workspace_findings(root: &Path) -> Vec<Finding> {
         } else {
             root.join(&f.path)
         };
-        let hint = std::fs::read_to_string(&abs).ok().and_then(|raw| {
-            let lang = ais_core::ast::SupportedLanguage::from_path(&abs);
-            let mut fns: Vec<(String, usize, usize, usize)> =
-                ais_core::ast::extract_named_declarations(&raw, lang)
+        let (hint, top_line, top_sym) = std::fs::read_to_string(&abs)
+            .ok()
+            .map(|raw| {
+                let lang = ais_core::ast::SupportedLanguage::from_path(&abs);
+                let mut fns: Vec<(String, usize, usize, usize)> =
+                    ais_core::ast::extract_named_declarations(&raw, lang)
+                        .into_iter()
+                        .filter(|d| {
+                            matches!(
+                                d.kind,
+                                ais_core::ast::NodeKind::Function | ais_core::ast::NodeKind::Method
+                            )
+                        })
+                        .filter_map(|d| {
+                            let name = d.name?;
+                            let lines: Vec<&str> = raw.lines().collect();
+                            let s = d.start_line.saturating_sub(1);
+                            let e = d.end_line.min(lines.len());
+                            let snippet = lines.get(s..e)?.join("\n");
+                            let ccn = ais_core::metrics::compute_ccn(&snippet);
+                            Some((name, d.start_line, d.end_line, ccn))
+                        })
+                        .collect();
+                fns.sort_by(|a, b| b.3.cmp(&a.3));
+                let first_line = fns.first().map_or(1, |t| t.1.max(1));
+                let first_sym = fns.first().map(|t| t.0.clone());
+                let top: Vec<String> = fns
                     .into_iter()
-                    .filter(|d| {
-                        matches!(
-                            d.kind,
-                            ais_core::ast::NodeKind::Function | ais_core::ast::NodeKind::Method
-                        )
-                    })
-                    .filter_map(|d| {
-                        let name = d.name?;
-                        let lines: Vec<&str> = raw.lines().collect();
-                        let s = d.start_line.saturating_sub(1);
-                        let e = d.end_line.min(lines.len());
-                        let snippet = lines.get(s..e)?.join("\n");
-                        let ccn = ais_core::metrics::compute_ccn(&snippet);
-                        Some((name, d.start_line, d.end_line, ccn))
-                    })
+                    .take(3)
+                    .map(|(n, s, e, c)| format!("{n} (L{s}..{e}, CCN={c})"))
                     .collect();
-            fns.sort_by(|a, b| b.3.cmp(&a.3));
-            let top: Vec<String> = fns
-                .into_iter()
-                .take(3)
-                .map(|(n, s, e, c)| format!("{n} (L{s}..{e}, CCN={c})"))
-                .collect();
-            (!top.is_empty()).then(|| format!("Top complex functions: {}", top.join(", ")))
-        });
+                let h =
+                    (!top.is_empty()).then(|| format!("Top complex functions: {}", top.join(", ")));
+                (h, first_line, first_sym)
+            })
+            .unwrap_or((None, 1, None));
+        let sym_note = top_sym
+            .as_deref()
+            .map_or_else(String::new, |s| format!(" (fn `{s}`)"));
         let mut finding = Finding::new(
             "METRIC-CCN-001",
             ais_core::Severity::Medium,
             format!(
-                "High cyclomatic complexity ({} CCN > 10) in {}",
+                "High cyclomatic complexity ({} CCN > 10) in {}{}",
                 f.ccn,
-                f.path.display()
+                f.path.display(),
+                sym_note
             ),
             f.path.clone(),
-            1,
+            top_line,
         );
         finding.hint = hint;
         findings.push(finding);
@@ -559,45 +581,56 @@ fn collect_workspace_findings(root: &Path) -> Vec<Finding> {
         } else {
             root.join(&f.path)
         };
-        let hint = std::fs::read_to_string(&abs).ok().and_then(|raw| {
-            let lang = ais_core::ast::SupportedLanguage::from_path(&abs);
-            let mut fns: Vec<(String, usize, usize, usize)> =
-                ais_core::ast::extract_named_declarations(&raw, lang)
+        let (hint, top_line, top_sym) = std::fs::read_to_string(&abs)
+            .ok()
+            .map(|raw| {
+                let lang = ais_core::ast::SupportedLanguage::from_path(&abs);
+                let mut fns: Vec<(String, usize, usize, usize)> =
+                    ais_core::ast::extract_named_declarations(&raw, lang)
+                        .into_iter()
+                        .filter(|d| {
+                            matches!(
+                                d.kind,
+                                ais_core::ast::NodeKind::Function | ais_core::ast::NodeKind::Method
+                            )
+                        })
+                        .filter_map(|d| {
+                            let name = d.name?;
+                            let lines: Vec<&str> = raw.lines().collect();
+                            let s = d.start_line.saturating_sub(1);
+                            let e = d.end_line.min(lines.len());
+                            let snippet = lines.get(s..e)?.join("\n");
+                            let ccn = ais_core::metrics::compute_ccn(&snippet);
+                            Some((name, d.start_line, d.end_line, ccn))
+                        })
+                        .collect();
+                fns.sort_by(|a, b| b.3.cmp(&a.3));
+                let first_line = fns.first().map_or(1, |t| t.1.max(1));
+                let first_sym = fns.first().map(|t| t.0.clone());
+                let top: Vec<String> = fns
                     .into_iter()
-                    .filter(|d| {
-                        matches!(
-                            d.kind,
-                            ais_core::ast::NodeKind::Function | ais_core::ast::NodeKind::Method
-                        )
-                    })
-                    .filter_map(|d| {
-                        let name = d.name?;
-                        let lines: Vec<&str> = raw.lines().collect();
-                        let s = d.start_line.saturating_sub(1);
-                        let e = d.end_line.min(lines.len());
-                        let snippet = lines.get(s..e)?.join("\n");
-                        let ccn = ais_core::metrics::compute_ccn(&snippet);
-                        Some((name, d.start_line, d.end_line, ccn))
-                    })
+                    .take(3)
+                    .map(|(n, s, e, c)| format!("{n} (L{s}..{e}, CCN={c})"))
                     .collect();
-            fns.sort_by(|a, b| b.3.cmp(&a.3));
-            let top: Vec<String> = fns
-                .into_iter()
-                .take(3)
-                .map(|(n, s, e, c)| format!("{n} (L{s}..{e}, CCN={c})"))
-                .collect();
-            (!top.is_empty()).then(|| format!("Top complex functions: {}", top.join(", ")))
-        });
+                let h =
+                    (!top.is_empty()).then(|| format!("Top complex functions: {}", top.join(", ")));
+                (h, first_line, first_sym)
+            })
+            .unwrap_or((None, 1, None));
+        let sym_note = top_sym
+            .as_deref()
+            .map_or_else(String::new, |s| format!(" (fn `{s}`)"));
         let mut finding = Finding::new(
             "METRIC-MI-001",
             ais_core::Severity::Medium,
             format!(
-                "Low maintainability index ({:.1} MI < 80) in {}",
+                "Low maintainability index ({:.1} MI < 80) in {}{}",
                 f.mi,
-                f.path.display()
+                f.path.display(),
+                sym_note
             ),
             f.path.clone(),
-            1,
+            top_line,
         );
         finding.hint = hint;
         findings.push(finding);
@@ -1847,16 +1880,23 @@ fn run_doctor(root: &Path, json: bool, all_pallets: bool) -> ExitCode {
 fn run_autoresearch(
     root: &Path,
     verify_power: bool,
+    empirical: bool,
     budget_secs: u64,
     seed: u64,
     json: bool,
 ) -> ExitCode {
-    let report = ais_core::autoresearch_scanner::run_scanner_autoresearch(
+    let mut report = ais_core::autoresearch_scanner::run_scanner_autoresearch(
         root,
         budget_secs,
         seed,
         !verify_power,
     );
+    if empirical {
+        let (tested, _killed, rate) =
+            ais_core::autoresearch_scanner::run_empirical_mutation_benchmark(root);
+        report.empirical_mutants_tested = tested;
+        report.empirical_mutant_kill_rate = rate;
+    }
     let passed = report.false_positives == 0
         && report.live_workspace_fp == 0
         && report.true_positives == report.total_evasion_probes
@@ -1890,6 +1930,13 @@ fn run_autoresearch(
         println!("recall:           {:.4}", report.recall);
         println!("precision:        {:.4}", report.precision);
         println!("score:            {:.4}", report.score);
+        if let Some(rate) = report.empirical_mutant_kill_rate {
+            println!(
+                "empirical_kill:   {:.1}% ({} AST mutants)",
+                rate * 100.0,
+                report.empirical_mutants_tested
+            );
+        }
         if !report.missed_probes.is_empty() {
             for m in &report.missed_probes {
                 eprintln!("  ❌ MISSED [{}]: expected {}", m.id, m.expected_rule);
@@ -1901,6 +1948,76 @@ fn run_autoresearch(
     } else {
         ExitCode::FAILURE
     }
+}
+
+fn run_human_report(root: &Path, json_mode: bool, limit: usize) -> ExitCode {
+    let metrics = scan_codebase_metrics(root);
+    let assessments = build_backlog_assessments(root, limit.max(1));
+    let doctor = ais_core::doctor::run_ais_doctor_diagnostics(root);
+    let overlap = ais_core::meta::audit_rule_overlap_matrix();
+
+    if json_mode {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "root": root,
+                "active_pallets": doctor.active_pallets,
+                "files_scanned": metrics.files_scanned,
+                "avg_maintainability_index": metrics.avg_mi,
+                "max_cyclomatic_complexity": metrics.max_ccn,
+                "doctor_passed": doctor.passed_tests,
+                "doctor_total": doctor.total_tests,
+                "overlap_conflicts": overlap.len(),
+                "top_backlog": assessments,
+            }))
+            .unwrap_or_else(|_| "{}".to_string())
+        );
+        return ExitCode::SUCCESS;
+    }
+
+    println!("AIS Executive Health Brief — {}\n", root.display());
+    println!("1. Overview");
+    println!(
+        "   Pallets: {}  |  Files Scanned: {}  |  Avg Maintainability: {:.1}  |  Max CCN: {}",
+        doctor.active_pallets.join(", "),
+        metrics.files_scanned,
+        metrics.avg_mi,
+        metrics.max_ccn
+    );
+    println!(
+        "   Watchmen (OBD-II): {}/{} passing  |  Rule Conflicts: {}\n",
+        doctor.passed_tests,
+        doctor.total_tests,
+        overlap.len()
+    );
+    println!("2. What Needs Attention Next\n");
+    if assessments.is_empty() {
+        println!("   No open backlog items. Codebase boundaries and metrics are clean.\n");
+    } else {
+        for (idx, a) in assessments.iter().enumerate() {
+            println!(
+                "   {}. {} (RICE {:.1})",
+                idx + 1,
+                a.finding.message,
+                a.rice.rice_score
+            );
+            println!(
+                "      Location: {}:{}",
+                a.finding.file.display(),
+                a.finding.line
+            );
+            if let Some(ref hint) = a.finding.hint {
+                println!("      Guidance: {hint}");
+            }
+            println!(
+                "      Reference: [{}]  Priority: {}\n",
+                a.finding.rule_code, a.priority
+            );
+        }
+    }
+    println!("3. Recommended Next Step");
+    println!("   Run `ais context-pack --file <path> --symbol <fn>` before editing, then verify with `ais scan --fast`.\n");
+    ExitCode::SUCCESS
 }
 
 fn run_context_pack(root: &Path, file: &Path, symbol: Option<&str>, json_mode: bool) -> ExitCode {

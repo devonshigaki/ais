@@ -3,21 +3,11 @@ use crate::findings::{Finding, Severity};
 use crate::pallets::PalletKind;
 
 pub(super) fn check_round137_fc_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
-    if ctx.norm.contains("crates/ais-core/")
-        || ctx.norm.contains("crates/ais-cli/")
-        || ctx.norm.contains("crates/autoresearch-harness/")
-        || ctx.norm.contains("xtask/")
-        || ctx.norm.contains("node_modules/")
-        || ctx.norm.contains("/target/")
-        || ctx.norm.ends_with(".md")
-        || ctx.norm.contains("/docs/")
-        || ctx.norm.starts_with("docs/")
-    {
+    if super::should_ignore_fc_path(&ctx.norm, false) {
         return;
     }
 
-    let is_fc =
-        ctx.pallets.contains(&PalletKind::FreshCredit) || ctx.pallets.contains(&PalletKind::Core);
+    let is_fc = ctx.pallets.contains(&PalletKind::FreshCredit);
     let is_res = ctx.pallets.contains(&PalletKind::Research)
         || ctx.pallets.contains(&PalletKind::FreshCredit);
 
