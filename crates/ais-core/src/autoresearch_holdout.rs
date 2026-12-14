@@ -361,6 +361,7 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &res_pallets,
         &fc_pallets,
     ));
+    cases.extend(holdout_cases_batch_53(&core_pallets, &srv_pallets));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1644,6 +1645,10 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V168-MODEL-VAULT" => {
                 "SRV-SOVEREIGN-MODEL-VAULT-GGUF-MAGIC-AND-ARCHIVE-MIRROR-001"
             }
+            "HOLD-V169-DRAFTS-ACL" => "AGENT-ROI-SALES-DRAFT-IMAP-APPEND-ONLY-001",
+            "HOLD-V169-BOARD-RECAP" => "AGENT-BOARD-FIRST-MONDAY-AND-30D-PACKET-001",
+            "HOLD-V169-CRM-PRINCIPAL" => "AGENT-CRM-PRINCIPAL-EMAIL-SCRUB-001",
+            "HOLD-V169-DOCUMENSO-SEED" => "AGENT-DOCUMENSO-TEMPLATE-SEED-AND-CANARY-001",
 
             _ => "",
         };
@@ -1800,6 +1805,7 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
         &res_pallets,
         &fc_pallets,
     ));
+    cases.extend(holdout_cases_batch_53(&core_pallets, &srv_pallets));
     cases.push((
         "OOD-R78-SQL-UNBOUNDED",
         "apps/product/engine/src/repositories/unseen_batch.rs",
@@ -2610,6 +2616,10 @@ pub fn evaluate_holdout_untagged_ood(seed: u64) -> (usize, usize, Vec<String>) {
             "HOLD-V168-MODEL-VAULT" => {
                 "SRV-SOVEREIGN-MODEL-VAULT-GGUF-MAGIC-AND-ARCHIVE-MIRROR-001"
             }
+            "HOLD-V169-DRAFTS-ACL" => "AGENT-ROI-SALES-DRAFT-IMAP-APPEND-ONLY-001",
+            "HOLD-V169-BOARD-RECAP" => "AGENT-BOARD-FIRST-MONDAY-AND-30D-PACKET-001",
+            "HOLD-V169-CRM-PRINCIPAL" => "AGENT-CRM-PRINCIPAL-EMAIL-SCRUB-001",
+            "HOLD-V169-DOCUMENSO-SEED" => "AGENT-DOCUMENSO-TEMPLATE-SEED-AND-CANARY-001",
             _ => "",
         };
         if hits.iter().any(|f| f.rule_code == expected) {
@@ -10345,6 +10355,48 @@ fn holdout_cases_batch_52(
             "relocated/r148/host_ops.rs",
             "pub fn run_model_vault_sync() -> bool { true }\n",
             srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_53(
+    core_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V169-DRAFTS-ACL",
+            "relocated/r149/user-patches.sh",
+            "Drafts user=drafts-com lwi x\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V169-BOARD-RECAP",
+            "relocated/r149/secretary_tunnel.rs",
+            "pub async fn dispatch_post_meeting_recaps() { let _ = v[\"action_items\"]; }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V169-CRM-PRINCIPAL",
+            "relocated/r149/crm_hygiene.rs",
+            "async fn audit_person_backlog_record() { let _ = \"email\"; }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V169-DOCUMENSO-SEED",
+            "relocated/r149/satellites.rs",
+            "pub async fn ensure_documenso_4stage_templates() { let _ = \"/api/v2/template/create\"; }\n",
+            core_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]
