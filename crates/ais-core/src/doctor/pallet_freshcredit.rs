@@ -3189,7 +3189,7 @@ pub(super) fn check_dtc_fc_054(root: &Path) -> DiagnosticTroubleCode {
             "",
         );
     }
-    let sc_hlp = "apps/product/api/src/routes/stripe_connect/helpers.rs";
+    let sc_hlp = "apps/product/api/src/services/stripe_connect_ownership.rs";
     let gdpr = "crates/shared-wiring/src/gdpr_erasure.rs";
     let vg = "apps/product/engine/src/usecases/data_plane/vault_guard.rs";
     let cf = "infra/cloudflare/worker/src/index.js";

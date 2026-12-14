@@ -1,4 +1,7 @@
-use super::{extract_all_rust_fn_spans, make_finding, RoundScanCtx};
+use super::{
+    extract_all_rust_fn_spans, extract_all_rust_fn_spans_with_1hop_helpers, make_finding,
+    RoundScanCtx,
+};
 use crate::findings::{Finding, Severity};
 use crate::pallets::PalletKind;
 
@@ -73,7 +76,7 @@ fn check_stripe_connect_bola_r149_fc(
             return;
         }
     }
-    for span in extract_all_rust_fn_spans(prod, None, "onboard_provider") {
+    for span in extract_all_rust_fn_spans_with_1hop_helpers(prod, None, "onboard_provider") {
         if !span.contains("is_provider_or_admin") || !span.contains("bind_provider_stripe_account")
         {
             emit(
