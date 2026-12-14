@@ -374,6 +374,7 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &srv_pallets,
         &fc_pallets,
     ));
+    cases.extend(holdout_cases_batch_58(&res_pallets, &fc_pallets));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1685,6 +1686,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V173-CRM-MERGE" => "AGT-CRM-NATIVE-MERGE-DEDUP-R152-003",
             "HOLD-V173-ZAPLIT-CSP" => "WEB-ZAPLIT-TISM-STRICT-CSP-NO-UNSAFE-EVAL-R152-004",
             "HOLD-V173-AUTOCODE-INCR" => "AUTOCODE-NONINCREMENTAL-JOBS2-AND-HEALTH-R152-005",
+            "HOLD-V174-DEST-REFUND" => "STRIPE-CONNECT-DESTINATION-REFUND-AND-OFFER-BFLA-001",
+            "HOLD-V174-OFFER-BFLA" => "STRIPE-CONNECT-DESTINATION-REFUND-AND-OFFER-BFLA-001",
+            "HOLD-V174-EDGE-XREALIP" => "EDGE-WORKER-XREALIP-SCRUB-001",
+            "HOLD-V174-SIM-LIVENESS" => "SIM-ECONOMICS-MEANING-PSI-PIPELINE-LIVENESS-001",
+            "HOLD-V174-GAME-GDP" => "BIOSTAT-NO-GAMETHEORY-OR-GDP-SCALE-TAUTOLOGY-001",
 
             _ => "",
         };
@@ -10638,6 +10644,55 @@ fn holdout_cases_batch_57(
             "relocated/r152/sovereign-autocode.service",
             "Environment=CARGO_PROFILE_DEV_DEBUG=0\n",
             srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_58(
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V174-DEST-REFUND",
+            "relocated/r150_fc/marketplace_pay.rs",
+            "pub async fn process_marketplace_refund(auth: AuthExtractor) { let _ = verify_refund_permission(&state, id, uid).await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V174-OFFER-BFLA",
+            "relocated/r150_fc/provider_offers.rs",
+            "pub async fn create_provider_offer(auth: AuthExtractor, Json(req): Json<R>) { if req.provider_id != auth.0.user_id {} }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V174-EDGE-XREALIP",
+            "relocated/r150_fc/edge_worker.js",
+            "function sanitizeOriginHeaders(h, host) { const out = new Headers(h); out.set('X-Forwarded-Host', host); return out; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V174-SIM-LIVENESS",
+            "relocated/r150_fc/exp_types.rs",
+            "impl ExperimentConfig { pub fn for_experiment(t: ExperimentType) -> Self { match t.paper() { \"DOCAS\" => {}, _ => {} }; Self::default() } }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V174-GAME-GDP",
+            "relocated/r150_fc/extractors_social.rs",
+            "fn extract_ultimatum() { offers.push((0.4 + 0.2 * trust).clamp(0.0, 0.5)); }\n",
+            res_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]
