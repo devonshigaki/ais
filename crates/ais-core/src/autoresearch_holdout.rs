@@ -41,6 +41,7 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
     let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
     let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
     let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
 
     let mut cases = Vec::new();
     cases.extend(holdout_cases_batch_0(
@@ -379,7 +380,9 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
     cases.extend(holdout_cases_batch_60(&res_pallets, &fc_pallets));
     cases.extend(holdout_cases_batch_61(&srv_pallets));
     cases.extend(holdout_cases_batch_62(&res_pallets, &fc_pallets));
-    cases.extend(holdout_cases_batch_63(&core_pallets, &srv_pallets));
+    cases.extend(holdout_cases_batch_63(&ag_pallets, &srv_pallets));
+    cases.extend(holdout_cases_batch_64(&res_pallets, &fc_pallets));
+    cases.extend(holdout_cases_batch_65(&ag_pallets, &srv_pallets));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1741,6 +1744,17 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
                 "AGT-STEWARD-NO-ALWAYSON-OVERLAP-AND-STABLE-EOD-HASH-R154-004"
             }
             "HOLD-V179-BRAND-SURVIVOR" => "AGT-DOMAINLESS-BRAND-SURVIVOR-PRIORITY-R154-005",
+            "HOLD-V180-AXUM-CONNECT-INFO" => "AXUM-CONNECT-INFO-RATE-LIMIT-001",
+            "HOLD-V180-NATIVE-HEALTH-IDEM" => "PROTECTED-ROUTER-IDEMPOTENCY-AUTH-ORDER-001",
+            "HOLD-V180-STRIPE-DEAUTH" => "STRIPE-CONNECT-DEAUTH-REVOCATION-001",
+            "HOLD-V180-BROWSER-SESSION" => "BROWSER-VAULT-SESSION-USER-BIND-001",
+            "HOLD-V180-SQLD-SPLIT" => "SHARED-WIRING-SQLD-SPLIT-FAILCLOSED-001",
+            "HOLD-V180-SIM-SEED" => "SIM-EXPERIMENT-SEEDED-AND-COHORT-HONESTY-001",
+            "HOLD-W51-CHASSIS-LOOPBACK-PII" => "AI-CHASSIS-LOOPBACK-PII-001",
+            "HOLD-W51-ADMIN-IMAP" => "MAIL-ADMIN-PRIVILEGE-SEPARATION-001",
+            "HOLD-W51-WATERFALL" => "AI-WATERFALL-LOCAL-FIRST-001",
+            "HOLD-W51-SIGV4" => "SRV-MULTICLOUD-SIGV4-PARITY-001",
+            "HOLD-W51-DRIVE-XATTR" => "SRV-DRIVE-STORAGE-HEALTHY-MEDIA-001",
 
             _ => "",
         };
@@ -10978,7 +10992,7 @@ fn holdout_cases_batch_62(
 }
 
 fn holdout_cases_batch_63(
-    core_pallets: &BTreeSet<PalletKind>,
+    ag_pallets: &BTreeSet<PalletKind>,
     srv_pallets: &BTreeSet<PalletKind>,
 ) -> Vec<(
     &'static str,
@@ -10992,7 +11006,7 @@ fn holdout_cases_batch_63(
             "HOLD-V179-WORKTREE-FP",
             "relocated/r154/autocode.rs",
             "async fn measure_parity_and_capture() { let _ = Command::new(\"cargo\").args([\"test\", \"--lib\"]); }\n",
-            core_pallets.clone(),
+            ag_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
         (
@@ -11006,21 +11020,126 @@ fn holdout_cases_batch_63(
             "HOLD-V179-STAGEA-CALENDAR",
             "relocated/r154/cell_store.rs",
             "pub fn find_exact_domain_duplicate_groups(&self) { let q = \"SELECT reg_domain FROM crm_entity_index GROUP BY reg_domain HAVING COUNT(*) > 1\"; }\n",
-            core_pallets.clone(),
+            ag_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
         (
             "HOLD-V179-STEWARD-EOD",
             "relocated/r154/scheduler.rs",
             "async fn run_single_agent_role_sweep() { let _ = match role { AgentRoleSlug::StewardOps => sweep_single_entity().await }; }\n",
-            core_pallets.clone(),
+            ag_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
         (
             "HOLD-V179-BRAND-SURVIVOR",
             "relocated/r154/cell_store.rs",
             "pub fn find_single_or_empty_domain_exact_brand_company_dup_clusters(&self) { let q = \"ORDER BY updated_at ASC\"; }\n",
-            core_pallets.clone(),
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_64(
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V180-AXUM-CONNECT-INFO",
+            "relocated/r153_fc/main.rs",
+            "async fn main() { serve(listener, app).await.unwrap(); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V180-NATIVE-HEALTH-IDEM",
+            "relocated/r153_fc/native_health.rs",
+            "pub fn create_routes() { Router::new().route(\"/u\", post(h).layer(DefaultBodyLimit::max(NATIVE_HEALTH_UPLOAD_BODY_LIMIT))).layer(middleware::from_fn(idempotency_middleware_for_mutations)); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V180-STRIPE-DEAUTH",
+            "relocated/r153_fc/stripe_deauth.rs",
+            "async fn handle(ev: &str) { match ev { \"account.updated\" => {}, _ => {} } }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V180-BROWSER-SESSION",
+            "relocated/r153_fc/browser_db.js",
+            "function loadDbSession() { return JSON.parse(sessionStorage.getItem('k')); }\nfunction getSessionInfo() { return loadDbSession(); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V180-SQLD-SPLIT",
+            "relocated/r153_fc/shared_wiring.rs",
+            "pub fn split_sqld_namespace_url(raw_url: &str) -> (String, Option<String>) { let trimmed = raw_url.trim(); (trimmed.to_string(), None) }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V180-SIM-SEED",
+            "relocated/r153_fc/sim_exp.rs",
+            "fn run() -> f64 { let x: f64 = rand::random(); x }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_65(
+    ag_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-W51-CHASSIS-LOOPBACK-PII",
+            "relocated/w51/inference.rs",
+            "pub async fn chat_json_schema_for(url: &str) { let _ = is_local_inference_url(url); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W51-ADMIN-IMAP",
+            "relocated/w51/secretary_imap.rs",
+            "pub async fn poll_secretary_inbox_once(u: &str) { let _ = u; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W51-WATERFALL",
+            "relocated/w51/autocode.rs",
+            "pub async fn run_autocode_cycle() { let _ = ModelEscalationTier::Gemini4Hydrogen; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W51-SIGV4",
+            "relocated/w51/cloud.rs",
+            "pub fn ensure_aws_endpoint_safe(u: &str) -> Result<(), String> { Err(\"AWS SigV4 signer not configured\".into()) }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W51-DRIVE-XATTR",
+            "relocated/w51/dr_helpers.rs",
+            "pub fn sync_sovereign_drive_with_xattrs() { let _ = \"rsync -a\"; }\n",
+            srv_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]
