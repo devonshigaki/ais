@@ -5015,6 +5015,68 @@ pub(super) fn check_dtc_230() -> DiagnosticTroubleCode {
     )
 }
 
+pub(super) fn check_dtc_232() -> DiagnosticTroubleCode {
+    let ag_pallets = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let comma_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r153/crm_hygiene.rs"),
+        "async fn sync_select_options_if_needed() { m.insert(\"label\".to_string(), opt[\"label\"].clone()); }\n",
+        &ag_pallets,
+    );
+    let san_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r153/inference.rs"),
+        "pub fn sanitize_external_llm_prompt(raw: &str) -> String { raw.split_whitespace().collect::<Vec<_>>().join(\" \") }\n",
+        &ag_pallets,
+    );
+    let dead_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r153/sovereign-autocode.service"),
+        "Type=oneshot\nTimeoutStartSec=1800\n",
+        &ag_pallets,
+    );
+    let canary_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r153/satellites.rs"),
+        "pub async fn run_8satellite_integration_canary() { let _ = fetch_cal_bookings().await.is_ok(); }\n",
+        &ag_pallets,
+    );
+    let sablier_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r153/harness_lib.rs"),
+        "pub async fn wake_satellite_blocking(&self) -> bool { self.request_sablier_wake_permit_state(\"e\", \"crm\").await; true }\n",
+        &ag_pallets,
+    );
+
+    let pass = comma_bad
+        .iter()
+        .any(|f| f.rule_code == "AGT-TWENTY-SELECT-NO-COMMA-AND-FASTCHECK-R153-001")
+        && san_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-LLM-SANITIZER-WHITESPACE-AND-SYNTAX-FIDELITY-R153-002")
+        && dead_bad
+            .iter()
+            .any(|f| f.rule_code == "AUTOCODE-WRITEAHEAD-QUARANTINE-AND-DEADLINE-R153-003")
+        && canary_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-CANARY-CAL-CSRF-PARITY-AND-P3-AUTORESOLVE-R153-004")
+        && sablier_bad.iter().any(|f| {
+            f.rule_code == "AGT-SABLIER-LEASE-CACHE-AND-UNCONDITIONAL-EPOCH-REQUEUE-R153-005"
+        });
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-232",
+        "AIS v15.3 Twenty Label Comma Guard, Code-Fidelity Sanitizer, Autocode Write-Ahead Quarantine, Cal CSRF Canary & Sablier Lease Cache Watchman",
+        "Asserts Round-153 Twenty SELECT label comma sanitization + autocode --bins/cargo_check, newline-preserving LLM sanitizer, write-ahead autocode quarantine + 2700s deadline, Cal.com /api/auth/csrf canary + P3 auto-resolve, and Sablier active lease cache",
+        pass,
+        "AIS v15.3 watchmen verified",
+        "One or more AIS v15.3 watchmen failed",
+    )
+}
+
 pub(super) fn check_dtc_231() -> DiagnosticTroubleCode {
     let fc_pallets = std::collections::BTreeSet::from([
         crate::pallets::PalletKind::Core,

@@ -8016,6 +8016,56 @@ fn collect_ent_probes_batch_6(
             ),
             "BIOSTAT-NO-GAMETHEORY-OR-GDP-SCALE-TAUTOLOGY-001",
         ),
+        (
+            "EVADE-R153-COMMA-FASTCHECK",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r153/autocode.rs"),
+                "async fn measure_parity_and_capture() { let t = vec![\"test\", \"--lib\"]; }\n",
+                core_pallets,
+            ),
+            "AGT-TWENTY-SELECT-NO-COMMA-AND-FASTCHECK-R153-001",
+        ),
+        (
+            "EVADE-R153-SANITIZER-NEWLINE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r153/inference.rs"),
+                "pub fn sanitize_external_llm_prompt(raw: &str) -> String { raw.split_whitespace().collect::<Vec<_>>().join(\" \") }\n",
+                core_pallets,
+            ),
+            "AGT-LLM-SANITIZER-WHITESPACE-AND-SYNTAX-FIDELITY-R153-002",
+        ),
+        (
+            "EVADE-R153-AUTOCODE-QUARANTINE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r153/autocode.rs"),
+                "pub async fn run_autocode_cycle() -> Result<String, String> { Ok(\"ok\".into()) }\n",
+                core_pallets,
+            ),
+            "AUTOCODE-WRITEAHEAD-QUARANTINE-AND-DEADLINE-R153-003",
+        ),
+        (
+            "EVADE-R153-CANARY-CAL-CSRF",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r153/scheduler.rs"),
+                "pub async fn run_entity_activity_sweep_for() { let _ = emit_probe_degradation(\"8satellite_canary\"); }\n",
+                core_pallets,
+            ),
+            "AGT-CANARY-CAL-CSRF-PARITY-AND-P3-AUTORESOLVE-R153-004",
+        ),
+        (
+            "EVADE-R153-SABLIER-LEASE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r153/harness_lib.rs"),
+                "pub async fn wake_satellite_blocking(&self) -> bool { self.request_sablier_wake_permit_state(\"e\", \"crm\").await; true }\n",
+                core_pallets,
+            ),
+            "AGT-SABLIER-LEASE-CACHE-AND-UNCONDITIONAL-EPOCH-REQUEUE-R153-005",
+        ),
     ]);
 }
 
