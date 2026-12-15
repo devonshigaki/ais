@@ -388,6 +388,7 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &ag_pallets,
         &srv_pallets,
     ));
+    cases.extend(holdout_cases_batch_67(&core_pallets, &ag_pallets));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1769,6 +1770,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V181-ZAPLIT-POSTHOG" => {
                 "WEB-ZAPLIT-TISM-FIRST-PARTY-POSTHOG-RUNTIME-META-R155-005"
             }
+            "HOLD-V182-CSP3-NO-EVAL" => "AGT-REDTEAM-W3C-CSP3-NO-SITE-UNSAFE-EVAL-R156-001",
+            "HOLD-V182-AUTOCODE-DISC" => {
+                "AUTOCODE-BACKLOG-SKIP-UNMEASURED-DISC-AND-PROTECTED-R156-002"
+            }
+            "HOLD-V182-FTS5-SEED" => "AGT-FTS5-TRACE-LIST-AND-ATTESTED-SEED-R156-003",
+            "HOLD-V182-TRACKER-NO-ANY" => "WEB-POSTHOG-TRACKER-TYPED-WINDOW-NO-ANY-R156-004",
 
             _ => "",
         };
@@ -11204,6 +11211,48 @@ fn holdout_cases_batch_66(
             "relocated/r155/posthog.rs",
             "fn run_provision_posthog_inner() { patch_k8s_secret_data(\"freshcredit-com\", \"core-secrets\", m); }\n",
             srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_67(
+    core_pallets: &BTreeSet<PalletKind>,
+    ag_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V182-CSP3-NO-EVAL",
+            "relocated/r156/security.rs",
+            "pub fn validate_strict_w3c_csp3_no_eval(s: &str, x: bool) -> bool { !s.is_empty() }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V182-AUTOCODE-DISC",
+            "relocated/r156/autocode.rs",
+            "fn resolve_task_from_ais_backlog() { let _ = items.first(); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V182-FTS5-SEED",
+            "relocated/r156/entity_cell.rs",
+            "pub struct EntityCell;\nimpl EntityCell { pub fn open() -> Self { Self } }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V182-TRACKER-NO-ANY",
+            "relocated/r156/posthog-tracker.tsx",
+            "export function PostHogTracker() { const w = window as any; return w; }\n",
+            core_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]
