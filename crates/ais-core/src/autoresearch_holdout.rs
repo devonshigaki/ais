@@ -383,6 +383,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
     cases.extend(holdout_cases_batch_63(&ag_pallets, &srv_pallets));
     cases.extend(holdout_cases_batch_64(&res_pallets, &fc_pallets));
     cases.extend(holdout_cases_batch_65(&ag_pallets, &srv_pallets));
+    cases.extend(holdout_cases_batch_66(
+        &core_pallets,
+        &ag_pallets,
+        &srv_pallets,
+    ));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1755,6 +1760,15 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W51-WATERFALL" => "AI-WATERFALL-LOCAL-FIRST-001",
             "HOLD-W51-SIGV4" => "SRV-MULTICLOUD-SIGV4-PARITY-001",
             "HOLD-W51-DRIVE-XATTR" => "SRV-DRIVE-STORAGE-HEALTHY-MEDIA-001",
+            "HOLD-V181-HOST-POLLUTION" => "CLEAN-SEP-NO-NESTED-HOST-PATH-POLLUTION-R155-001",
+            "HOLD-V181-SECRETARY-DSN" => {
+                "AGT-SECRETARY-VERIFIED-DSN-SUPPRESSION-AND-NO-OTP-EXPUNGE-R155-002"
+            }
+            "HOLD-V181-CANARY-AUTH" => "AGT-CANARY-AUTH-POSTHOG-TTL-AND-NO-DEAD-GPU-RENT-R155-003",
+            "HOLD-V181-FTS5-ESCAPE" => "AGT-FTS5-BM25-QUOTED-QUERY-AND-ROLE-RAG-R155-004",
+            "HOLD-V181-ZAPLIT-POSTHOG" => {
+                "WEB-ZAPLIT-TISM-FIRST-PARTY-POSTHOG-RUNTIME-META-R155-005"
+            }
 
             _ => "",
         };
@@ -11139,6 +11153,56 @@ fn holdout_cases_batch_65(
             "HOLD-W51-DRIVE-XATTR",
             "relocated/w51/dr_helpers.rs",
             "pub fn sync_sovereign_drive_with_xattrs() { let _ = \"rsync -a\"; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_66(
+    core_pallets: &BTreeSet<PalletKind>,
+    ag_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V181-HOST-POLLUTION",
+            "relocated/home/shigaki89/freshcredit/leak.ts",
+            "export const x = 1;\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V181-SECRETARY-DSN",
+            "relocated/r155/secretary_imap.rs",
+            "pub async fn poll_secretary_inbox_once() { store.record_email_suppression(e, addr, \"bounce\", \"5.1.1\", 0); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V181-CANARY-AUTH",
+            "relocated/r155/satellites.rs",
+            "pub async fn run_8satellite_integration_canary() { let _ = client.get(ph).send().await; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V181-FTS5-ESCAPE",
+            "relocated/r155/agent_store.rs",
+            "pub fn search_context_exemplars(&self, q: &str) { let _ = format!(\"{q}\"); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V181-ZAPLIT-POSTHOG",
+            "relocated/r155/posthog.rs",
+            "fn run_provision_posthog_inner() { patch_k8s_secret_data(\"freshcredit-com\", \"core-secrets\", m); }\n",
             srv_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
