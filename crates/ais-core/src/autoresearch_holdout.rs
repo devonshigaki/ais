@@ -389,6 +389,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &srv_pallets,
     ));
     cases.extend(holdout_cases_batch_67(&core_pallets, &ag_pallets));
+    cases.extend(holdout_cases_batch_68(
+        &core_pallets,
+        &ag_pallets,
+        &srv_pallets,
+    ));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1776,6 +1781,14 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             }
             "HOLD-V182-FTS5-SEED" => "AGT-FTS5-TRACE-LIST-AND-ATTESTED-SEED-R156-003",
             "HOLD-V182-TRACKER-NO-ANY" => "WEB-POSTHOG-TRACKER-TYPED-WINDOW-NO-ANY-R156-004",
+            "HOLD-V183-MAIL-ADMIN-DMARC" => {
+                "AGT-MAIL-AUDIT-ADMIN-ISOLATION-AND-RFC7489-DMARC-R157-001"
+            }
+            "HOLD-V183-KEYRING-PHC" => "AGT-KEYRING-POSTHOG-PHC-CANARY-BIJECTION-R157-002",
+            "HOLD-V183-MAIL-PHISHING" => "AGT-MAIL-PHISHING-EDOCS-REVIEW-SCAM-FILTER-R157-003",
+            "HOLD-V183-ERROR-BOUNDARY" => {
+                "WEB-ZAPLIT-ERROR-BOUNDARY-POSTHOG-NO-DEAD-SENTRY-R157-004"
+            }
 
             _ => "",
         };
@@ -11252,6 +11265,49 @@ fn holdout_cases_batch_67(
             "HOLD-V182-TRACKER-NO-ANY",
             "relocated/r156/posthog-tracker.tsx",
             "export function PostHogTracker() { const w = window as any; return w; }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_68(
+    core_pallets: &BTreeSet<PalletKind>,
+    ag_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V183-MAIL-ADMIN-DMARC",
+            "relocated/r157/mail_audit.rs",
+            "pub fn classify_entity_mailboxes() -> usize { 0 }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V183-KEYRING-PHC",
+            "relocated/r157/posthog.rs",
+            "pub fn run_provision_posthog_inner() { let _ = \"sovereign-agent-secrets\"; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V183-MAIL-PHISHING",
+            "relocated/r157/mail_audit.rs",
+            "pub fn is_credential_phishing_or_solicitation() -> bool { false }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V183-ERROR-BOUNDARY",
+            "relocated/r157/posthog-tracker.tsx",
+            "export function PostHogTracker() { return null; }\n",
             core_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
