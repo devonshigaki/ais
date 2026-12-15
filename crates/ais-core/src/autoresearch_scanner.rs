@@ -8428,6 +8428,56 @@ fn collect_ent_probes_batch_6(
             ),
             "SRV-DRIVE-STORAGE-HEALTHY-MEDIA-001",
         ),
+        (
+            "EVADE-R155-NESTED-HOST-POLLUTION",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/Users/devonshigaki/Developer/freshcredit/leak.ts"),
+                "export const k = 1;\n",
+                core_pallets,
+            ),
+            "CLEAN-SEP-NO-NESTED-HOST-PATH-POLLUTION-R155-001",
+        ),
+        (
+            "EVADE-R155-SECRETARY-OTP-EXPUNGE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r155/secretary_imap.rs"),
+                "pub(crate) fn should_trash_secretary_garbage() -> bool { is_automated_sender_or_header() }\n",
+                &BTreeSet::from([PalletKind::Core, PalletKind::Agents]),
+            ),
+            "AGT-SECRETARY-VERIFIED-DSN-SUPPRESSION-AND-NO-OTP-EXPUNGE-R155-002",
+        ),
+        (
+            "EVADE-R155-CANARY-POSTHOG-DEAD-GPU",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r155/inference.rs"),
+                "pub async fn generate_image_b64(&self, p: Value) { self.rent_with_retry(\"s\", \"l\", 3, 1024).await; }\n",
+                &BTreeSet::from([PalletKind::Core, PalletKind::Agents]),
+            ),
+            "AGT-CANARY-AUTH-POSTHOG-TTL-AND-NO-DEAD-GPU-RENT-R155-003",
+        ),
+        (
+            "EVADE-R155-FTS5-BM25-ESCAPE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r155/agent_store.rs"),
+                "pub fn search_context_exemplars(&self, q: &str) { let s = \"ORDER BY bm25(context_exemplars_fts)\"; }\n",
+                &BTreeSet::from([PalletKind::Core, PalletKind::Agents]),
+            ),
+            "AGT-FTS5-BM25-QUOTED-QUERY-AND-ROLE-RAG-R155-004",
+        ),
+        (
+            "EVADE-R155-ZAPLIT-TISM-PROXY",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r155/tism_next.config.mjs"),
+                "const nextConfig = { poweredByHeader: false }; export default nextConfig;\n",
+                core_pallets,
+            ),
+            "WEB-ZAPLIT-TISM-FIRST-PARTY-POSTHOG-RUNTIME-META-R155-005",
+        ),
     ]);
 }
 

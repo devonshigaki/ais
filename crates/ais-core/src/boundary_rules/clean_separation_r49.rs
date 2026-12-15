@@ -154,18 +154,23 @@ fn check_rust_r49(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Findin
                 break;
             }
         }
-        for fn_body in extract_all_rust_fn_spans(prod, None, "stage_campaign_in_twenty_crm") {
-            if fn_body.contains("/rest/contentCampaigns")
-                && !fn_body.contains("researchSourceUrl%5Beq%5D")
-            {
-                findings.push(make_finding(
-                    "CASCADE-CAMPAIGN-CRM-IDEMPOTENT-001",
-                    Severity::High,
-                    "stage_campaign_in_twenty_crm must query contentCampaigns?filter=researchSourceUrl[eq] before POST to avoid duplicates",
-                    file.to_path_buf(),
-                    1,
-                ));
-                break;
+        for fn_name in [
+            "stage_campaign_in_twenty_crm",
+            "ensure_xyz_content_campaign",
+        ] {
+            for fn_body in extract_all_rust_fn_spans(prod, None, fn_name) {
+                if fn_body.contains("/rest/contentCampaigns")
+                    && !fn_body.contains("researchSourceUrl%5Beq%5D")
+                {
+                    findings.push(make_finding(
+                        "CASCADE-CAMPAIGN-CRM-IDEMPOTENT-001",
+                        Severity::High,
+                        "stage_campaign_in_twenty_crm must query contentCampaigns?filter=researchSourceUrl[eq] before POST to avoid duplicates",
+                        file.to_path_buf(),
+                        1,
+                    ));
+                    return;
+                }
             }
         }
     }

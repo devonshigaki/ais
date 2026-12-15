@@ -5448,3 +5448,65 @@ pub fn check_dtc_236() -> DiagnosticTroubleCode {
         "One or more AIS v15.3-FC watchmen failed",
     )
 }
+
+#[must_use]
+pub fn check_dtc_237() -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let core_pallets = BTreeSet::from([PalletKind::Core]);
+
+    let host_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("apps/product/website/Users/devonshigaki/Developer/freshcredit/foo.ts"),
+        "export const x = 1;\n",
+        &core_pallets,
+    );
+    let sec_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r155/secretary_imap.rs"),
+        "pub(crate) fn should_trash_secretary_garbage() -> bool { is_automated_sender_or_header() }\n",
+        &ag_pallets,
+    );
+    let can_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r155/satellites.rs"),
+        "pub async fn run_8satellite_integration_canary() { let _ = client.get(ph).send().await; }\n",
+        &ag_pallets,
+    );
+    let fts_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r155/agent_store.rs"),
+        "pub fn search_context_exemplars(&self, q: &str) { let s = \"ORDER BY bm25(context_exemplars_fts)\"; }\n",
+        &ag_pallets,
+    );
+    let web_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r155/zaplit_next.config.mjs"),
+        "const nextConfig = { poweredByHeader: false }; export default nextConfig;\n",
+        &core_pallets,
+    );
+
+    let pass = host_bad
+        .iter()
+        .any(|f| f.rule_code == "CLEAN-SEP-NO-NESTED-HOST-PATH-POLLUTION-R155-001")
+        && sec_bad.iter().any(|f| {
+            f.rule_code == "AGT-SECRETARY-VERIFIED-DSN-SUPPRESSION-AND-NO-OTP-EXPUNGE-R155-002"
+        })
+        && can_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-CANARY-AUTH-POSTHOG-TTL-AND-NO-DEAD-GPU-RENT-R155-003")
+        && fts_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-FTS5-BM25-QUOTED-QUERY-AND-ROLE-RAG-R155-004")
+        && web_bad
+            .iter()
+            .any(|f| f.rule_code == "WEB-ZAPLIT-TISM-FIRST-PARTY-POSTHOG-RUNTIME-META-R155-005");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-237",
+        "AIS v15.5 Anti-Pollution, Trusted DSN/OTP Preservation, Authenticated PostHog Canary, Quoted FTS5 BM25 RAG & Marketing Proxy Watchman",
+        "Asserts Round-155 negative probes trip CLEAN-SEP-NO-NESTED-HOST-PATH-POLLUTION-R155-001, AGT-SECRETARY-VERIFIED-DSN-SUPPRESSION-AND-NO-OTP-EXPUNGE-R155-002, AGT-CANARY-AUTH-POSTHOG-TTL-AND-NO-DEAD-GPU-RENT-R155-003, AGT-FTS5-BM25-QUOTED-QUERY-AND-ROLE-RAG-R155-004, and WEB-ZAPLIT-TISM-FIRST-PARTY-POSTHOG-RUNTIME-META-R155-005",
+        pass,
+        "AIS v15.5 watchmen verified",
+        "One or more AIS v15.5 watchmen failed",
+    )
+}
