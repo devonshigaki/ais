@@ -268,12 +268,19 @@ struct RecordedSink {
     variable_name: String,
 }
 
-#[allow(clippy::needless_range_loop)]
-pub fn analyze_workspace_callgraph(root: &Path) -> InterProceduralGraph {
-    let mut graph = InterProceduralGraph::new();
-    let mut recorded_sinks = Vec::new();
-    let mut qualified_by_name: HashMap<String, Vec<String>> = HashMap::new();
-    let mut raw_calls: Vec<(String, PathBuf, String)> = Vec::new();
+struct CallgraphCollector {
+    graph: InterProceduralGraph,
+    recorded_sinks: Vec<RecordedSink>,
+    qualified_by_name: HashMap<String, Vec<String>>,
+    raw_calls: Vec<(String, PathBuf, String)>,
+}
+
+fn is_ignored_dir_entry(entry: &walkdir::DirEntry) -> bool {
+    entry.file_type().is_dir()
+        && crate::structure::is_ignored_directory_name(&entry.file_name().to_string_lossy())
+}
+
+fn collect_workspace_rust_files(root: &Path) -> Vec<PathBuf> {
     let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
     let inv = crate::structure::WorkspaceInventory::discover(root);
     let scan_dirs = if !inv.source_roots.is_empty() {
@@ -282,170 +289,250 @@ pub fn analyze_workspace_callgraph(root: &Path) -> InterProceduralGraph {
         vec![root.to_path_buf()]
     };
 
+    let mut files = Vec::new();
     for dir in &scan_dirs {
         if !dir.exists() {
             continue;
         }
         for entry in walkdir::WalkDir::new(dir)
             .into_iter()
-            .filter_entry(|e| {
-                if e.file_type().is_dir()
-                    && crate::structure::is_ignored_directory_name(&e.file_name().to_string_lossy())
-                {
-                    return false;
-                }
-                true
-            })
+            .filter_entry(|e| !is_ignored_dir_entry(e))
             .flatten()
-            .filter(|e| {
-                e.file_type().is_file()
-                    && e.path().extension().and_then(|s| s.to_str()) == Some("rs")
-                    && !crate::pallets::is_manifest_excluded(
-                        root,
-                        e.path(),
-                        manifest_excludes.as_ref(),
-                    )
-            })
         {
-            let Ok(content) = std::fs::read_to_string(entry.path()) else {
-                continue;
-            };
-            let eval_content = crate::ast::strip_cfg_test_blocks(&content);
-            let rel_path = entry
-                .path()
-                .strip_prefix(root)
-                .unwrap_or(entry.path())
-                .to_path_buf();
-            let mut current_fn: Option<(String, String)> = None;
-            let mut tainted_sql_vars: HashSet<String> = HashSet::new();
-
-            let lines: Vec<&str> = eval_content.lines().collect();
-            for (idx, line) in lines.iter().enumerate() {
-                let line_no = idx + 1;
-
-                let mut header_line = (*line).to_string();
-                if line.contains("fn ") && !line.contains(')') {
-                    for next_idx in idx + 1..(idx + 8).min(lines.len()) {
-                        header_line.push(' ');
-                        header_line.push_str(lines[next_idx].trim());
-                        if lines[next_idx].contains(')') {
-                            break;
-                        }
-                    }
-                }
-
-                if let Some((fn_name, params)) = extract_fn_and_params(&header_line) {
-                    graph.add_function(&fn_name, rel_path.clone(), line_no);
-                    let fn_key = format!("{}:{}", rel_path.display(), fn_name);
-                    qualified_by_name
-                        .entry(fn_name.clone())
-                        .or_default()
-                        .push(fn_key.clone());
-                    let sources = parse_ingress_params(&params, line_no);
-                    if !sources.is_empty() {
-                        if let Some(node) = graph.nodes.get_mut(&fn_key) {
-                            node.is_ingress = true;
-                            node.ingress_sources.extend(sources);
-                        }
-                    }
-                    tainted_sql_vars.clear();
-                    current_fn = Some((fn_key, fn_name));
-                    continue;
-                }
-
-                if let Some((caller_key, caller_name)) = &current_fn {
-                    for cap in CALL_RE.captures_iter(line) {
-                        if let Some(callee_match) = cap.get(1) {
-                            let callee = callee_match.as_str();
-                            if callee != caller_name && !callee.starts_with("test_") {
-                                raw_calls.push((
-                                    caller_key.clone(),
-                                    rel_path.clone(),
-                                    callee.to_string(),
-                                ));
-                            }
-                        }
-                    }
-
-                    let mut check_line = (*line).to_string();
-                    if line.contains("format!") {
-                        for next_idx in idx + 1..(idx + 4).min(lines.len()) {
-                            check_line.push(' ');
-                            check_line.push_str(lines[next_idx].trim());
-                        }
-                    }
-
-                    if let Some(cap) = LOCAL_SQL_FORMAT_RE.captures(&check_line) {
-                        if let Some(var_m) = cap.get(1) {
-                            tainted_sql_vars.insert(var_m.as_str().to_string());
-                        }
-                    }
-
-                    if let Some(cap) = SQL_FORMAT_SINK.captures(&check_line) {
-                        let var_name = cap
-                            .get(1)
-                            .map(|m| {
-                                m.as_str()
-                                    .split(':')
-                                    .next()
-                                    .unwrap_or("")
-                                    .trim()
-                                    .to_string()
-                            })
-                            .unwrap_or_default();
-                        recorded_sinks.push(RecordedSink {
-                            caller: caller_key.clone(),
-                            sink_kind: TaintSinkKind::DatabaseQuery,
-                            file: rel_path.clone(),
-                            line: line_no,
-                            variable_name: var_name,
-                        });
-                    } else if let Some(cap) = SQL_CALL_VAR_RE.captures(line) {
-                        if let Some(arg_m) = cap.get(1) {
-                            let arg_name = arg_m.as_str();
-                            if tainted_sql_vars.contains(arg_name) {
-                                recorded_sinks.push(RecordedSink {
-                                    caller: caller_key.clone(),
-                                    sink_kind: TaintSinkKind::DatabaseQuery,
-                                    file: rel_path.clone(),
-                                    line: line_no,
-                                    variable_name: arg_name.to_string(),
-                                });
-                            }
-                        }
-                    }
-
-                    for cap in CMD_SINK.captures_iter(&check_line) {
-                        if let Some(var_match) = cap.get(1).or_else(|| cap.get(2)) {
-                            let var_name = var_match.as_str();
-                            recorded_sinks.push(RecordedSink {
-                                caller: caller_key.clone(),
-                                sink_kind: TaintSinkKind::CommandExecution,
-                                file: rel_path.clone(),
-                                line: line_no,
-                                variable_name: var_name.to_string(),
-                            });
-                        }
-                    }
-
-                    if let Some(cap) = HTML_SCRIPT_FORMAT_SINK.captures(&check_line) {
-                        let var_name = cap
-                            .get(1)
-                            .map(|m| m.as_str().to_string())
-                            .unwrap_or_default();
-                        recorded_sinks.push(RecordedSink {
-                            caller: caller_key.clone(),
-                            sink_kind: TaintSinkKind::UnsanitizedTemplateRender,
-                            file: rel_path.clone(),
-                            line: line_no,
-                            variable_name: var_name,
-                        });
-                    }
-                }
+            let is_rs = entry.file_type().is_file()
+                && entry.path().extension().and_then(|s| s.to_str()) == Some("rs");
+            if is_rs
+                && !crate::pallets::is_manifest_excluded(
+                    root,
+                    entry.path(),
+                    manifest_excludes.as_ref(),
+                )
+            {
+                files.push(entry.into_path());
             }
         }
     }
+    files
+}
 
+fn build_fn_header_line(lines: &[&str], idx: usize) -> String {
+    let line = lines[idx];
+    let mut header_line = line.to_string();
+    if line.contains("fn ") && !line.contains(')') {
+        for next_line in &lines[(idx + 1)..(idx + 8).min(lines.len())] {
+            header_line.push(' ');
+            header_line.push_str(next_line.trim());
+            if next_line.contains(')') {
+                break;
+            }
+        }
+    }
+    header_line
+}
+
+fn register_function_node(
+    graph: &mut InterProceduralGraph,
+    qualified_by_name: &mut HashMap<String, Vec<String>>,
+    rel_path: &Path,
+    line_no: usize,
+    fn_name: &str,
+    params: &str,
+) -> (String, String) {
+    graph.add_function(fn_name, rel_path.to_path_buf(), line_no);
+    let fn_key = format!("{}:{}", rel_path.display(), fn_name);
+    qualified_by_name
+        .entry(fn_name.to_string())
+        .or_default()
+        .push(fn_key.clone());
+    let sources = parse_ingress_params(params, line_no);
+    if !sources.is_empty() {
+        if let Some(node) = graph.nodes.get_mut(&fn_key) {
+            node.is_ingress = true;
+            node.ingress_sources.extend(sources);
+        }
+    }
+    (fn_key, fn_name.to_string())
+}
+
+fn collect_line_calls(
+    line: &str,
+    caller_key: &str,
+    caller_name: &str,
+    rel_path: &Path,
+    raw_calls: &mut Vec<(String, PathBuf, String)>,
+) {
+    for cap in CALL_RE.captures_iter(line) {
+        if let Some(callee_match) = cap.get(1) {
+            let callee = callee_match.as_str();
+            if callee != caller_name && !callee.starts_with("test_") {
+                raw_calls.push((
+                    caller_key.to_string(),
+                    rel_path.to_path_buf(),
+                    callee.to_string(),
+                ));
+            }
+        }
+    }
+}
+
+fn build_format_check_line(lines: &[&str], idx: usize) -> String {
+    let line = lines[idx];
+    let mut check_line = line.to_string();
+    if line.contains("format!") {
+        for next_line in &lines[(idx + 1)..(idx + 4).min(lines.len())] {
+            check_line.push(' ');
+            check_line.push_str(next_line.trim());
+        }
+    }
+    check_line
+}
+
+fn record_sql_sinks(
+    line: &str,
+    check_line: &str,
+    caller_key: &str,
+    rel_path: &Path,
+    line_no: usize,
+    tainted_sql_vars: &mut HashSet<String>,
+    recorded_sinks: &mut Vec<RecordedSink>,
+) {
+    if let Some(cap) = LOCAL_SQL_FORMAT_RE.captures(check_line) {
+        if let Some(var_m) = cap.get(1) {
+            tainted_sql_vars.insert(var_m.as_str().to_string());
+        }
+    }
+
+    if let Some(cap) = SQL_FORMAT_SINK.captures(check_line) {
+        let var_name = cap
+            .get(1)
+            .map(|m| {
+                m.as_str()
+                    .split(':')
+                    .next()
+                    .unwrap_or("")
+                    .trim()
+                    .to_string()
+            })
+            .unwrap_or_default();
+        recorded_sinks.push(RecordedSink {
+            caller: caller_key.to_string(),
+            sink_kind: TaintSinkKind::DatabaseQuery,
+            file: rel_path.to_path_buf(),
+            line: line_no,
+            variable_name: var_name,
+        });
+    } else if let Some(cap) = SQL_CALL_VAR_RE.captures(line) {
+        if let Some(arg_m) = cap.get(1) {
+            let arg_name = arg_m.as_str();
+            if tainted_sql_vars.contains(arg_name) {
+                recorded_sinks.push(RecordedSink {
+                    caller: caller_key.to_string(),
+                    sink_kind: TaintSinkKind::DatabaseQuery,
+                    file: rel_path.to_path_buf(),
+                    line: line_no,
+                    variable_name: arg_name.to_string(),
+                });
+            }
+        }
+    }
+}
+
+fn record_cmd_and_html_sinks(
+    check_line: &str,
+    caller_key: &str,
+    rel_path: &Path,
+    line_no: usize,
+    recorded_sinks: &mut Vec<RecordedSink>,
+) {
+    for cap in CMD_SINK.captures_iter(check_line) {
+        if let Some(var_match) = cap.get(1).or_else(|| cap.get(2)) {
+            recorded_sinks.push(RecordedSink {
+                caller: caller_key.to_string(),
+                sink_kind: TaintSinkKind::CommandExecution,
+                file: rel_path.to_path_buf(),
+                line: line_no,
+                variable_name: var_match.as_str().to_string(),
+            });
+        }
+    }
+
+    if let Some(cap) = HTML_SCRIPT_FORMAT_SINK.captures(check_line) {
+        let var_name = cap
+            .get(1)
+            .map(|m| m.as_str().to_string())
+            .unwrap_or_default();
+        recorded_sinks.push(RecordedSink {
+            caller: caller_key.to_string(),
+            sink_kind: TaintSinkKind::UnsanitizedTemplateRender,
+            file: rel_path.to_path_buf(),
+            line: line_no,
+            variable_name: var_name,
+        });
+    }
+}
+
+fn analyze_rust_file(collector: &mut CallgraphCollector, root: &Path, path: &Path) {
+    let Ok(content) = std::fs::read_to_string(path) else {
+        return;
+    };
+    let eval_content = crate::ast::strip_cfg_test_blocks(&content);
+    let rel_path = path.strip_prefix(root).unwrap_or(path).to_path_buf();
+    let mut current_fn: Option<(String, String)> = None;
+    let mut tainted_sql_vars: HashSet<String> = HashSet::new();
+
+    let lines: Vec<&str> = eval_content.lines().collect();
+    for (idx, line) in lines.iter().enumerate() {
+        let line_no = idx + 1;
+        let header_line = build_fn_header_line(&lines, idx);
+
+        if let Some((fn_name, params)) = extract_fn_and_params(&header_line) {
+            let fn_info = register_function_node(
+                &mut collector.graph,
+                &mut collector.qualified_by_name,
+                &rel_path,
+                line_no,
+                &fn_name,
+                &params,
+            );
+            tainted_sql_vars.clear();
+            current_fn = Some(fn_info);
+            continue;
+        }
+
+        if let Some((caller_key, caller_name)) = &current_fn {
+            collect_line_calls(
+                line,
+                caller_key,
+                caller_name,
+                &rel_path,
+                &mut collector.raw_calls,
+            );
+            let check_line = build_format_check_line(&lines, idx);
+            record_sql_sinks(
+                line,
+                &check_line,
+                caller_key,
+                &rel_path,
+                line_no,
+                &mut tainted_sql_vars,
+                &mut collector.recorded_sinks,
+            );
+            record_cmd_and_html_sinks(
+                &check_line,
+                caller_key,
+                &rel_path,
+                line_no,
+                &mut collector.recorded_sinks,
+            );
+        }
+    }
+}
+
+fn resolve_call_edges(
+    graph: &mut InterProceduralGraph,
+    qualified_by_name: &HashMap<String, Vec<String>>,
+    raw_calls: Vec<(String, PathBuf, String)>,
+) {
     // Pass 1.5: Resolve file-qualified call edges (prefer same-file callee, else unambiguous cross-file symbol)
     for (caller_key, caller_file, callee_bare) in raw_calls {
         let same_file_key = format!("{}:{}", caller_file.display(), callee_bare);
@@ -457,49 +544,82 @@ pub fn analyze_workspace_callgraph(root: &Path) -> InterProceduralGraph {
             }
         }
     }
+}
 
-    // Pass 2: Trace reachability from ingress handlers to sinks over file-qualified nodes
-    for sink in recorded_sinks {
-        let mut visited = HashSet::new();
-        let mut queue = std::collections::VecDeque::new();
-        queue.push_back((sink.caller.clone(), 0usize));
-        visited.insert(sink.caller.clone());
+fn build_taint_flow_if_ingress(
+    curr_node: &CallGraphNode,
+    sink: &RecordedSink,
+    depth: usize,
+) -> Option<TaintFlow> {
+    if !curr_node.is_ingress {
+        return None;
+    }
+    let (src, var, sline) = curr_node.ingress_sources.first()?;
+    let final_var = if !sink.variable_name.is_empty() {
+        sink.variable_name.clone()
+    } else {
+        var.clone()
+    };
+    Some(TaintFlow {
+        source_kind: src.clone(),
+        source_file: curr_node.file.clone(),
+        source_line: *sline,
+        sink_kind: sink.sink_kind.clone(),
+        sink_file: sink.file.clone(),
+        sink_line: sink.line,
+        variable_name: final_var,
+        call_depth: depth,
+    })
+}
 
-        while let Some((curr, depth)) = queue.pop_front() {
-            if let Some(curr_node) = graph.nodes.get(&curr) {
-                if curr_node.is_ingress {
-                    if let Some((src, var, sline)) = curr_node.ingress_sources.first() {
-                        let final_var = if !sink.variable_name.is_empty() {
-                            sink.variable_name.clone()
-                        } else {
-                            var.clone()
-                        };
-                        graph.detected_taint_flows.push(TaintFlow {
-                            source_kind: src.clone(),
-                            source_file: curr_node.file.clone(),
-                            source_line: *sline,
-                            sink_kind: sink.sink_kind.clone(),
-                            sink_file: sink.file.clone(),
-                            sink_line: sink.line,
-                            variable_name: final_var,
-                            call_depth: depth,
-                        });
-                        break;
-                    }
-                }
-                if depth < 3 {
-                    for parent in &curr_node.callers {
-                        if !visited.contains(parent) {
-                            visited.insert(parent.clone());
-                            queue.push_back((parent.clone(), depth + 1));
-                        }
-                    }
+fn trace_sink_reachability(graph: &mut InterProceduralGraph, sink: RecordedSink) {
+    let mut visited = HashSet::new();
+    let mut queue = std::collections::VecDeque::new();
+    queue.push_back((sink.caller.clone(), 0usize));
+    visited.insert(sink.caller.clone());
+
+    while let Some((curr, depth)) = queue.pop_front() {
+        let Some(curr_node) = graph.nodes.get(&curr) else {
+            continue;
+        };
+        if let Some(flow) = build_taint_flow_if_ingress(curr_node, &sink, depth) {
+            graph.detected_taint_flows.push(flow);
+            break;
+        }
+        if depth < 3 {
+            for parent in &curr_node.callers {
+                if visited.insert(parent.clone()) {
+                    queue.push_back((parent.clone(), depth + 1));
                 }
             }
         }
     }
+}
 
-    graph
+pub fn analyze_workspace_callgraph(root: &Path) -> InterProceduralGraph {
+    let mut collector = CallgraphCollector {
+        graph: InterProceduralGraph::new(),
+        recorded_sinks: Vec::new(),
+        qualified_by_name: HashMap::new(),
+        raw_calls: Vec::new(),
+    };
+
+    for path in collect_workspace_rust_files(root) {
+        analyze_rust_file(&mut collector, root, &path);
+    }
+
+    resolve_call_edges(
+        &mut collector.graph,
+        &collector.qualified_by_name,
+        collector.raw_calls,
+    );
+
+    // Pass 2: Trace reachability from ingress handlers to sinks over file-qualified nodes
+    for sink in collector.recorded_sinks {
+        trace_sink_reachability(&mut collector.graph, sink);
+    }
+
+    collector.graph
 }
 
 pub fn scan_taint_violations(root: &Path) -> (InterProceduralGraph, Vec<Finding>) {
