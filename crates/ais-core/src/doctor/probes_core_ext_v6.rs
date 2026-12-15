@@ -5838,3 +5838,57 @@ pub fn check_dtc_242() -> DiagnosticTroubleCode {
         "One or more AIS v15.6-FC watchmen failed",
     )
 }
+
+#[must_use]
+pub fn check_dtc_243() -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let core_pallets = BTreeSet::from([PalletKind::Core]);
+
+    let auto_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r158/autocode.rs"),
+        "async fn measure_parity_and_capture() { let _ = (\"--bins\", partition_cargo_packages_by_lib_target); let args = vec![\"check\", \"--lib\", \"--bins\"]; }\n",
+        &ag_pallets,
+    );
+    let conv_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r158/ais_cli_main.rs"),
+        "fn run_converge_signals_inner() { let _ = fs::read_to_string(\"/var/lib/shigaki-srv/hardware_live_report.json\"); }\n",
+        &core_pallets,
+    );
+    let srv_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r158/agent_deploy.rs"),
+        "const DEFAULT_AGENTS_REPO_DIR: &str = \"/var/lib/shigaki-srv/agents\";\n",
+        &srv_pallets,
+    );
+    let mail_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r158/mail_audit.rs"),
+        "fn detect_cross_domain_template_burst_subjects() {}\n",
+        &ag_pallets,
+    );
+
+    let pass = auto_bad
+        .iter()
+        .any(|f| f.rule_code == "AUTOCODE-CARGO-CHECK-BIN-TARGET-PARTITION-R158-001")
+        && conv_bad
+            .iter()
+            .any(|f| f.rule_code == "AIS-CONVERGE-REPO-SCOPED-TELEMETRY-AND-POSTHOG-HOST-R158-002")
+        && srv_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-DEPLOY-CANONICAL-REPO-SETPRIV-AND-MULTI-WEB-R158-003")
+        && mail_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-MAIL-TOKEN-BURST-BOTNET-FILTER-R158-004");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-243",
+        "AIS v15.8 Autocode Bin-Check Partition, Repo-Scoped Signal Convergence, Canonical Deploy SSOT & Token-Burst Mail Filter Watchman",
+        "Asserts Round-158 probes trip AUTOCODE-CARGO-CHECK-BIN-TARGET-PARTITION-R158-001, AIS-CONVERGE-REPO-SCOPED-TELEMETRY-AND-POSTHOG-HOST-R158-002, SRV-DEPLOY-CANONICAL-REPO-SETPRIV-AND-MULTI-WEB-R158-003, and AGT-MAIL-TOKEN-BURST-BOTNET-FILTER-R158-004",
+        pass,
+        "AIS v15.8 watchmen verified",
+        "One or more AIS v15.8 watchmen failed",
+    )
+}

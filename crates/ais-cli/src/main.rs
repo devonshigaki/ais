@@ -2257,13 +2257,20 @@ fn run_converge_signals_inner(root: &Path, json_mode: bool, quiet: bool) -> Exit
         }));
     }
 
-    if let Ok(hw_raw) = std::fs::read_to_string("/var/lib/shigaki-srv/hardware_live_report.json") {
-        if let Ok(hw) = serde_json::from_str::<serde_json::Value>(&hw_raw) {
-            if hw["silicon"]["ups_on_asmedia_xhci"].as_bool() == Some(true) {
-                emitted.push(serde_json::json!({"rule_code":"HOST-TELEMETRY-UPS-XCHI-001","severity":"HIGH","file":"crates/shigaki-srv/src/hw_telemetry.rs","line":329,"message":"USB HID UPS on ASMedia ASM1042 xHCI; move to Intel USB 2.0/3.0","hint":"Move UPS off 05:00.0/09:00.0"}));
-            }
-            if hw["dram_canary"]["flips_detected"].as_u64().unwrap_or(0) > 0 {
-                emitted.push(serde_json::json!({"rule_code":"HOST-TELEMETRY-DRAM-ECC-001","severity":"CRITICAL","file":"crates/shigaki-srv/src/hw_telemetry.rs","line":88,"message":"Non-ECC DRAM canary bit flip","hint":"Run memtester"}));
+    if root
+        .join("crates/shigaki-srv/src/hw_telemetry.rs")
+        .is_file()
+    {
+        if let Ok(hw_raw) =
+            std::fs::read_to_string("/var/lib/shigaki-srv/hardware_live_report.json")
+        {
+            if let Ok(hw) = serde_json::from_str::<serde_json::Value>(&hw_raw) {
+                if hw["silicon"]["ups_on_asmedia_xhci"].as_bool() == Some(true) {
+                    emitted.push(serde_json::json!({"rule_code":"HOST-TELEMETRY-UPS-XCHI-001","severity":"HIGH","file":"crates/shigaki-srv/src/hw_telemetry.rs","line":329,"message":"USB HID UPS on ASMedia ASM1042 xHCI; move to Intel USB 2.0/3.0","hint":"Move UPS off 05:00.0/09:00.0"}));
+                }
+                if hw["dram_canary"]["flips_detected"].as_u64().unwrap_or(0) > 0 {
+                    emitted.push(serde_json::json!({"rule_code":"HOST-TELEMETRY-DRAM-ECC-001","severity":"CRITICAL","file":"crates/shigaki-srv/src/hw_telemetry.rs","line":88,"message":"Non-ECC DRAM canary bit flip","hint":"Run memtester"}));
+                }
             }
         }
     }

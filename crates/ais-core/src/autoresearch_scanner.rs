@@ -8724,6 +8724,46 @@ fn collect_ent_probes_batch_6(
         ("EVADE-W52-SYSTEMONE-SCHEMA", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w52/gemini.rs"), "pub async fn classify_task_complexity() { let _ = \"options\"; }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "SRV-SYSTEMONE-SLOTS-AND-OMP-BOUND-001"),
         ("EVADE-W52-AUTOCODE-V0", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w52/autocode.rs"), "async fn run_autocode_cycle() { measure_parity_and_capture(); resolve_task_from_ais_backlog(); }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AI-AUTOCODE-SCOPED-V0-AND-PORTFOLIO-001"),
         ("EVADE-W52-LEAN-TIER", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w52/AgentHarnessLoopGraph.lean"), "inductive ModelTier | localGpu | hydrogen | carbon\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "LEAN-RUST-ENUM-COUPLING-001"),
+        (
+            "EVADE-R158-CARGO-CHECK-BIN",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r158/autocode.rs"),
+                "async fn measure_parity_and_capture() { let _ = (\"--bins\", partition_cargo_packages_by_lib_target); let args = vec![\"check\", \"--lib\", \"--bins\"]; }\n",
+                &BTreeSet::from([PalletKind::Core, PalletKind::Agents]),
+            ),
+            "AUTOCODE-CARGO-CHECK-BIN-TARGET-PARTITION-R158-001",
+        ),
+        (
+            "EVADE-R158-CONVERGE-HOST-BLEED",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r158/ais_cli_main.rs"),
+                "fn run_converge_signals_inner() { let _ = fs::read_to_string(\"/var/lib/shigaki-srv/hardware_live_report.json\"); }\n",
+                core_pallets,
+            ),
+            "AIS-CONVERGE-REPO-SCOPED-TELEMETRY-AND-POSTHOG-HOST-R158-002",
+        ),
+        (
+            "EVADE-R158-SRV-DEPLOY-SSOT",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r158/agent_deploy.rs"),
+                "const DEFAULT_AGENTS_REPO_DIR: &str = \"/var/lib/shigaki-srv/agents\";\n",
+                srv_pallets,
+            ),
+            "SRV-DEPLOY-CANONICAL-REPO-SETPRIV-AND-MULTI-WEB-R158-003",
+        ),
+        (
+            "EVADE-R158-MAIL-TOKEN-BURST",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r158/mail_audit.rs"),
+                "fn detect_cross_domain_template_burst_subjects() {}\n",
+                &BTreeSet::from([PalletKind::Core, PalletKind::Agents]),
+            ),
+            "AGT-MAIL-TOKEN-BURST-BOTNET-FILTER-R158-004",
+        ),
     ]);
 }
 
