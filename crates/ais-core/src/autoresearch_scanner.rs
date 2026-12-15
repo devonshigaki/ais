@@ -2253,9 +2253,9 @@ pub fn run_empirical_mutation_benchmark(root: &Path) -> (usize, usize, Option<f6
     let pallets = crate::pallets::active_pallets(root);
     let candidates: &[(&str, &str, &str)] = &[
         (
-            "crates/ais-cli/src/main.rs",
-            "Autonomous Iteration System",
-            "apps/product/api",
+            "crates/ais-core/src/pallets.rs",
+            "if p.is_compiled_in()",
+            "if true",
         ),
         (
             "crates/shigaki-srv/src/psi.rs",
@@ -2264,8 +2264,8 @@ pub fn run_empirical_mutation_benchmark(root: &Path) -> (usize, usize, Option<f6
         ),
         (
             "crates/shigaki-srv/src/timers/ups.rs",
-            "\"0764\"",
-            "\"9999\"",
+            "v.eq_ignore_ascii_case(\"0764\")",
+            "v.eq_ignore_ascii_case(\"9999\")",
         ),
         (
             "crates/agent-core/src/inference.rs",
@@ -2280,7 +2280,7 @@ pub fn run_empirical_mutation_benchmark(root: &Path) -> (usize, usize, Option<f6
         (
             "crates/agent-loop/src/autocode.rs",
             "select_initial_waterfall_tier",
-            "ModelEscalationTier::Gemini4Hydrogen",
+            "legacy_tier_stub",
         ),
         (
             "crates/shigaki-gcp-promoter/src/cloud.rs",
@@ -2299,7 +2299,7 @@ pub fn run_empirical_mutation_benchmark(root: &Path) -> (usize, usize, Option<f6
         tested += 1;
         let clean =
             crate::boundary_rules::scan_file_boundaries(root, Path::new(rel), &src, &pallets);
-        let mutated = src.replacen(needle, repl, 1);
+        let mutated = src.replace(needle, repl);
         let mut_hits =
             crate::boundary_rules::scan_file_boundaries(root, Path::new(rel), &mutated, &pallets);
         if mut_hits.len() > clean.len() {
@@ -8558,6 +8558,172 @@ fn collect_ent_probes_batch_6(
             ),
             "WEB-ZAPLIT-ERROR-BOUNDARY-POSTHOG-NO-DEAD-SENTRY-R157-004",
         ),
+        (
+            "EVADE-R154-FC-RL-CONNECT-INFO",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r154_fc/main.rs"),
+                "async fn main() { let r = RateLimitLayer::new(cfg); axum::serve(listener, app).await.unwrap(); }\n",
+                fc_pallets,
+            ),
+            "AXUM-RATE-LIMIT-CONNECT-INFO-002",
+        ),
+        (
+            "EVADE-R154-FC-SWAPPED-AUTH-IDEM",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r154_fc/groups.rs"),
+                "pub fn create_routes(state: AppState) { Router::new().layer(middleware::from_fn_with_state(state, require_auth)).layer(middleware::from_fn(idempotency_middleware_for_mutations)); }\n",
+                fc_pallets,
+            ),
+            "AXUM-ROUTER-IDEMPOTENCY-CSRF-UPLOAD-ORDER-002",
+        ),
+        (
+            "EVADE-R154-FC-WIRING-FACADE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r154_fc/app_reach.rs"),
+                "fn bad() { let _ = crate::wiring_legacy::is_feature_enabled(); }\n",
+                fc_pallets,
+            ),
+            "WIRING-FACADE-ENCAPSULATION-002",
+        ),
+        (
+            "EVADE-R154-FC-STRIPE-REVOKED-DOWNGRADE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r154_fc/stripe_connect.rs"),
+                "pub async fn bind_provider_stripe_account() { let q = \"ON CONFLICT(user_id, provider) DO UPDATE SET status = 'pending'\"; }\n",
+                fc_pallets,
+            ),
+            "STRIPE-CONNECT-REVOCATION-AND-UUID-AUTH-002",
+        ),
+        (
+            "EVADE-R154-FC-BROWSER-CLOSE-SCRUB",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r154_fc/browser_close.js"),
+                "export async function closeDatabase() { dbClient = null; }\n",
+                fc_pallets,
+            ),
+            "BROWSER-DB-CLOSE-SINGLETON-SCRUB-002",
+        ),
+        (
+            "EVADE-R154-FC-SIM-DEAD-ESTIMATOR",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r154_fc/sim_est.rs"),
+                "#[allow(dead_code)]\nfn fit_power_law() -> f64 { 1.5 }\n",
+                res_pallets,
+            ),
+            "SIM-CORE-LIVE-ESTIMATOR-AND-BTREEMAP-002",
+        ),
+        (
+            "EVADE-R155-FC-TURSO-LOOSE-SEG",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r155_fc/turso_url.rs"),
+                "pub fn check_url_path_matches_tenant(p: &str) -> bool { segments.iter().any(|s| s == db) }\n",
+                fc_pallets,
+            ),
+            "TURSO-SYNC-CANONICAL-PIPELINE-PATH-002",
+        ),
+        (
+            "EVADE-R155-FC-NESTED-IDEM",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r155_fc/nested_router.rs"),
+                "pub fn create_routes(state: AppState) { Router::new().nest(\"/wallet\", r).layer(middleware::from_fn_with_state(state, require_auth)); }\n",
+                fc_pallets,
+            ),
+            "NESTED-AUTH-ROUTER-IDEMPOTENCY-002",
+        ),
+        (
+            "EVADE-R155-FC-PAYMENT-SQL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r155_fc/payments.rs"),
+                "async fn u() { let q = \"UPDATE payments SET status = ? WHERE id = ? AND (status NOT IN ('Refunded', 'Cancelled') OR status = ?)\"; }\n",
+                fc_pallets,
+            ),
+            "PAYMENT-STATE-MACHINE-SQL-AND-3DS-002",
+        ),
+        (
+            "EVADE-R155-FC-CAR-NULL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r155_fc/car.js"),
+                "export function computeSalivaryCarMetrics(car) { const c0 = Number(car.cortisol_0_ug_dl); return c0; }\n",
+                fc_pallets,
+            ),
+            "CLIENT-VAULT-CAR-NULL-AND-BACKUP-OWNER-002",
+        ),
+        (
+            "EVADE-R155-FC-SIM-STEP-P",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r155_fc/sim_stat.rs"),
+                "fn p(t_stat: f64) -> f64 { let p_value = if t_stat > 2.0 { 0.05 } else { 0.2 }; p_value }\n",
+                res_pallets,
+            ),
+            "SIM-CONTINUOUS-T-PVALUE-AND-EMPIRICAL-SEM-002",
+        ),
+        (
+            "EVADE-R156-FC-SMART-IP-RL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r156_fc/blockchain_rl.rs"),
+                "pub fn build_rate_limit_layer() { let _ = SmartIpKeyExtractor; }\n",
+                fc_pallets,
+            ),
+            "BLOCKCHAIN-HASH-BOLA-AND-TRUSTED-PROXY-IP-002",
+        ),
+        (
+            "EVADE-R156-FC-HASH-BOLA",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r156_fc/api_bc.rs"),
+                "async fn get_hash(_auth: AuthExtractor) { let _ = record.user_id; }\n",
+                fc_pallets,
+            ),
+            "BLOCKCHAIN-HASH-BOLA-AND-TRUSTED-PROXY-IP-002",
+        ),
+        (
+            "EVADE-R156-FC-TURSO-SRV-PIPELINE",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r156_fc/turso_srv.rs"),
+                "async fn resolve_proxy_target() { let u = format!(\"{}/v2/pipeline\", server_url.trim_end_matches('/')); }\n",
+                fc_pallets,
+            ),
+            "CLEAN-SEP-TURSO-SERVER-PIPELINE-AND-SIM-ADAPTER-WALL-002",
+        ),
+        (
+            "EVADE-R156-FC-SIM-BUCKET-T",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r156_fc/sim_ssot.rs"),
+                "fn t(df: usize) -> f64 { match df { 10..=14 => 2.201, _ => 1.96 } }\n",
+                res_pallets,
+            ),
+            "SIM-T-CRIT-SSOT-AND-FINITE-ICC-FSTAT-002",
+        ),
+        (
+            "EVADE-R156-FC-SIM-ADAPTER-BLEED",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r156_fc/sim_bleed.rs"),
+                "fn f() { let _ = shared_wiring::create_database(&cfg); }\n",
+                res_pallets,
+            ),
+            "CLEAN-SEP-TURSO-SERVER-PIPELINE-AND-SIM-ADAPTER-WALL-002",
+        ),
+        ("EVADE-W52-PALLETS-ENV", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w52/pallets.rs"), "pub fn active_pallets() { let _ = 1; }\n", &BTreeSet::from([PalletKind::Core])), "AIS-FEATURE-CFG-ISOLATION-001"),
+        ("EVADE-W52-CONVERGE-APPEND", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w52/ais_cli_main.rs"), "fn run_converge_signals() { OpenOptions::new(); }\n", &BTreeSet::from([PalletKind::Core])), "AIS-CONVERGE-DEDUP-IDEMPOTENT-001"),
+        ("EVADE-W52-SYSTEMONE-OMP", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w52/sovereign-systemone.service"), "ExecStart=/srv/ai/bin/llama-server -np 4 -t 4\n", &BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv])), "SRV-SYSTEMONE-SLOTS-AND-OMP-BOUND-001"),
+        ("EVADE-W52-SYSTEMONE-SCHEMA", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w52/gemini.rs"), "pub async fn classify_task_complexity() { let _ = \"options\"; }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "SRV-SYSTEMONE-SLOTS-AND-OMP-BOUND-001"),
+        ("EVADE-W52-AUTOCODE-V0", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w52/autocode.rs"), "async fn run_autocode_cycle() { measure_parity_and_capture(); resolve_task_from_ais_backlog(); }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AI-AUTOCODE-SCOPED-V0-AND-PORTFOLIO-001"),
+        ("EVADE-W52-LEAN-TIER", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w52/AgentHarnessLoopGraph.lean"), "inductive ModelTier | localGpu | hydrogen | carbon\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "LEAN-RUST-ENUM-COUPLING-001"),
     ]);
 }
 

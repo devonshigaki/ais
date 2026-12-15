@@ -3584,3 +3584,204 @@ pub(super) fn check_dtc_fc_058(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-153-FC FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_059(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let mcp_main = "apps/product/mcp/src/main.rs";
+    if !ws.join(mcp_main).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-059",
+            "[freshcredit] Round-154-FC MCP ConnectInfo, Archive Chunk Exemption, Outer Provider/Shared Layers, Revoked ON CONFLICT, Browser Singleton Scrub & Live Hill UMVUE Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-154-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let arch = "apps/product/api/src/routes/groups/archives.rs";
+    let acct = "apps/product/api/src/routes/groups/account.rs";
+    let dc = "apps/product/api/src/routes/groups/data_connect.rs";
+    let pl = "apps/product/api/src/routes/groups/plaid.rs";
+    let sso = "apps/product/api/src/routes/groups/sso.rs";
+    let prot_prov = "apps/product/app/src/routes/router/protected/provider.rs";
+    let prot_sh = "apps/product/app/src/routes/router/protected/shared/mod.rs";
+    let own = "apps/product/api/src/services/stripe_connect_ownership.rs";
+    let sc_h = "apps/product/api/src/routes/stripe_connect/handlers.rs";
+    let bdb = "apps/product/app/static/js/libsql-browser-opfs.js";
+    let pde_eeg = "crates/sim-core/src/experiments/pde4b_eeg_criticality.rs";
+    let ult = "crates/sim-core/src/experiments/trust_weighted_ultimatum.rs";
+    let lean_f = "spec/lean/FreshCredit/Financial/SettlementAndFees.lean";
+    let lean_m = "spec/lean/FreshCredit/Simulator/MasterStability.lean";
+
+    let clean_refund_and_sim = std::fs::read_to_string(ws.join(sc_h))
+        .is_ok_and(|s| !s.contains("auth_user_id\n        .parse()"))
+        && std::fs::read_to_string(ws.join(pde_eeg))
+            .is_ok_and(|s| !s.contains("#[allow(dead_code)]"));
+
+    let tokens_ok = clean_refund_and_sim
+        && r97_files_have_tokens(
+            &ws,
+            &[
+                (mcp_main, &["into_make_service_with_connect_info"]),
+                (arch, &["archive_upload_routes", "archive_control_routes"]),
+                (acct, &["idempotency_middleware_for_mutations"]),
+                (dc, &["idempotency_middleware_for_mutations"]),
+                (pl, &["idempotency_middleware_for_mutations"]),
+                (sso, &["idempotency_middleware_for_mutations"]),
+                (prot_prov, &["csrf_middleware"]),
+                (
+                    prot_sh,
+                    &[
+                        "shared_streaming_proxy_routes",
+                        "idempotency_middleware_fn()",
+                    ],
+                ),
+                (own, &["IN ('connected', 'revoked')"]),
+                (bdb, &["authTokenStored = null", "saveSingletonState()"]),
+                (pde_eeg, &["(positive.len() - 1) as f64 / sum_log"]),
+                (ult, &["run_game_stochastic"]),
+                (lean_f, &["revoked_absorbing_over_all_event_sequences"]),
+                (lean_m, &["hill_umvue_unbiased_and_dominated_by_mle"]),
+            ],
+        );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-059",
+        "[freshcredit] Round-154-FC MCP ConnectInfo, Archive Chunk Exemption, Outer Provider/Shared Layers, Revoked ON CONFLICT, Browser Singleton Scrub & Live Hill UMVUE Watchman",
+        "Verifies MCP ConnectInfo, 64MiB archive chunk exemption, uniform API/app idempotency + outer provider CSRF, ON CONFLICT revoked preservation, Entra UUID refund parsing, closeDatabase singleton scrub, live Hill UMVUE + stochastic ultimatum + BTreeMap reductions, and Lean 4 Oracle #249",
+        tokens_ok,
+        "Round-154-FC FreshCredit deep-hardening watchmen verified",
+        "One or more Round-154-FC FreshCredit invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_060(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let url_res = "apps/product/app/src/routes/turso_sync/url_resolver.rs";
+    if !ws.join(url_res).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-060",
+            "[freshcredit] Round-155-FC Canonical Turso Path, Nested Wallet/Internal Idempotency, Payment FSM/3DS, CAR Null Guard, Continuous Student-t & Empirical SEM Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-155-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let wallets_g = "apps/product/api/src/routes/groups/wallets.rs";
+    let internal_g = "apps/product/app/src/routes/router/protected/internal.rs";
+    let pay_stripe = "apps/product/engine/src/usecases/payments/stripe.rs";
+    let pay_crud = "apps/product/adapters/src/db/payments/crud.rs";
+    let pilot_js = "apps/product/app/static/js/pilot-vault-storage.js";
+    let backup_js = "apps/product/app/static/js/vault-backup.js";
+    let sim_stats = "crates/sim-core/src/stats.rs";
+    let sim_cd = "crates/sim-core/src/experiments/cross_domain_correlation.rs";
+    let sim_sc = "crates/sim-core/src/experiments/spectral_coherence.rs";
+    let sim_sem = "crates/sim-core/src/experiments/genomic_sem_specification.rs";
+    let lean_f = "spec/lean/FreshCredit/Financial/SettlementAndFees.lean";
+    let lean_m = "spec/lean/FreshCredit/Simulator/MasterStability.lean";
+
+    let clean_car = std::fs::read_to_string(ws.join(pilot_js))
+        .is_ok_and(|s| !s.contains("Number(car.cortisol_"));
+
+    let tokens_ok = clean_car
+        && r97_files_have_tokens(
+            &ws,
+            &[
+                (
+                    url_res,
+                    &["strip_pipeline_suffix", "\"v1\", \"namespaces\""],
+                ),
+                (wallets_g, &["idempotency_middleware_for_mutations"]),
+                (internal_g, &["idempotency_middleware_fn()"]),
+                (pay_stripe, &["RequiresVerification", "\"requires_action\""]),
+                (
+                    pay_crud,
+                    &[
+                        "'Refunded', 'Cancelled', 'Failed'",
+                        "'Completed', 'Refunding', 'Refunded', 'Disputed'",
+                    ],
+                ),
+                (backup_js, &["assertBackupRowOwnership"]),
+                (sim_stats, &["student_t_two_tailed_p_value"]),
+                (sim_cd, &["student_t_two_tailed_p_value"]),
+                (sim_sc, &["student_t_two_tailed_p_value"]),
+                (sim_sem, &["off_sq_res"]),
+                (lean_f, &["pay_terminal_seq_absorbing"]),
+                (lean_m, &["dyadic_pairs_exceed_agents"]),
+            ],
+        );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-060",
+        "[freshcredit] Round-155-FC Canonical Turso Path, Nested Wallet/Internal Idempotency, Payment FSM/3DS, CAR Null Guard, Continuous Student-t & Empirical SEM Watchman",
+        "Verifies canonical turso_sync path anchoring, wallets/internal idempotency, PaymentStateMachine SQL closure + Stripe requires_action, CAR optNonNegNum + backup null user_id rejection, continuous Student-t p-values + empirical Genomic SEM + Lean 4 Oracle #250",
+        tokens_ok,
+        "Round-155-FC FreshCredit deep-hardening watchmen verified",
+        "One or more Round-155-FC FreshCredit invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_061(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let bc_helpers = "apps/product/blockchain/src/helpers.rs";
+    if !ws.join(bc_helpers).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-061",
+            "[freshcredit] Round-156-FC TrustedProxy IP RateLimit, Commitment BOLA/Redaction, Turso Server Pipeline SSOT & Continuous t-Critical / Hofstede / Calibration F-Stat Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-156-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let api_bc = "apps/product/api/src/routes/blockchain.rs";
+    let bc_verify = "apps/product/blockchain/src/rpc/api/verify.rs";
+    let bc_html = "apps/product/blockchain/src/rpc/html.rs";
+    let turso_rs = "apps/product/app/src/routes/turso_sync.rs";
+    let sim_stats = "crates/sim-core/src/stats.rs";
+    let sim_run_stats = "crates/sim-runner/src/stats.rs";
+    let sim_cv = "crates/sim-service/src/validation/cross_validation/fold.rs";
+    let sim_forest = "crates/sim-service/src/validation/meta/forest.rs";
+    let sim_hof = "crates/sim-core/src/culture/individual.rs";
+    let sim_cal = "crates/sim-core/src/neural/calibration.rs";
+    let lean_f = "spec/lean/FreshCredit/Financial/SettlementAndFees.lean";
+    let lean_m = "spec/lean/FreshCredit/Simulator/MasterStability.lean";
+
+    let clean_smart = std::fs::read_to_string(ws.join(bc_helpers))
+        .is_ok_and(|s| !s.contains("SmartIpKeyExtractor"));
+    let clean_verify = std::fs::read_to_string(ws.join(bc_verify))
+        .is_ok_and(|s| !s.contains("\"user_id\": result.user_id"));
+
+    let tokens_ok = clean_smart
+        && clean_verify
+        && r97_files_have_tokens(
+            &ws,
+            &[
+                (bc_helpers, &["TrustedProxyIpKeyExtractor"]),
+                (
+                    api_bc,
+                    &["record.user_id !=", "project_verified_owner_fields"],
+                ),
+                (bc_html, &["Pseudonymous Commitment"]),
+                (turso_rs, &["strip_pipeline_suffix"]),
+                (sim_stats, &["student_t_two_tailed_critical"]),
+                (sim_run_stats, &["student_t_two_tailed_critical"]),
+                (sim_cv, &["student_t_two_tailed_critical"]),
+                (sim_forest, &["super::dist::z_critical"]),
+                (sim_hof, &["total_var > f32::MIN_POSITIVE"]),
+                (sim_cal, &["valid_falls"]),
+                (lean_f, &["untrusted_peer_ignores_spoofed_xff"]),
+                (lean_m, &["zero_var_partition_finite_and_bounded"]),
+            ],
+        );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-061",
+        "[freshcredit] Round-156-FC TrustedProxy IP RateLimit, Commitment BOLA/Redaction, Turso Server Pipeline SSOT & Continuous t-Critical / Hofstede / Calibration F-Stat Watchman",
+        "Verifies TrustedProxyIpKeyExtractor, blockchain commitment owner redaction & BOLA parity, server Turso strip_pipeline_suffix canonicalization, continuous Student-t critical SSOT, finite zero-variance Hofstede partition, real regression F-stat & Lean 4 Oracle #251",
+        tokens_ok,
+        "Round-156-FC FreshCredit deep-hardening watchmen verified",
+        "One or more Round-156-FC FreshCredit invariants missing",
+    )
+}

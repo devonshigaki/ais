@@ -186,7 +186,6 @@ fn check_rust_w22(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding
             let local_secret_idents = collect_local_secret_idents(body, &const_secret_idents);
             let taint_secret_read = !body.contains("read_secret_file_zeroizing")
                 && !body.contains("read_secret_bytes_zeroizing")
-                && !body.contains("Zeroizing")
                 && const_secret_idents
                     .iter()
                     .chain(local_secret_idents.iter())

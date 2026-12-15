@@ -1754,7 +1754,8 @@ pub(super) fn check_dtc_060_mcp_preflight_cache_and_horizon8_rules() -> Diagnost
     let fp2 = crate::cache::compute_engine_fingerprint(&tmp);
     let _ = std::fs::remove_dir_all(&tmp);
 
-    let pass = !passed && has_mcp_rule && has_layout_pii && fp1 != fp2;
+    let pii_ok = !cfg!(feature = "pallet-research") || has_layout_pii;
+    let pass = !passed && has_mcp_rule && pii_ok && fp1 != fp2;
     DiagnosticTroubleCode::from_pass(
         "DTC-AIS-060",
         "MCP Layout Enforcement, Doctor Fingerprint Cache & Horizon 8 Security Rules Watchman",

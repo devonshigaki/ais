@@ -5579,6 +5579,86 @@ pub fn check_dtc_238() -> DiagnosticTroubleCode {
 }
 
 #[must_use]
+pub fn check_dtc_240() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+
+    let rl_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r154_fc/main.rs"),
+        "async fn main() { let r = RateLimitLayer::new(cfg); axum::serve(listener, app).await.unwrap(); }\n",
+        &fc_pallets,
+    );
+    let ord_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r154_fc/groups.rs"),
+        "pub fn create_routes(state: AppState) { Router::new().layer(middleware::from_fn_with_state(state, require_auth)).layer(middleware::from_fn(idempotency_middleware_for_mutations)); }\n",
+        &fc_pallets,
+    );
+    let csrf_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r154_fc/router.rs"),
+        "pub fn provider_routes(state: AppState) { Router::new().nest(\"/provider\", r.layer(middleware::from_fn_with_state(state, csrf_middleware))).merge(other()); }\n",
+        &fc_pallets,
+    );
+    let wir_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r154_fc/app_reach.rs"),
+        "fn bad() { let _ = crate::wiring_legacy::is_feature_enabled(); }\n",
+        &fc_pallets,
+    );
+    let str_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r154_fc/stripe_connect.rs"),
+        "pub async fn bind_provider_stripe_account() { let q = \"ON CONFLICT(user_id, provider) DO UPDATE SET status = 'pending'\"; }\n",
+        &fc_pallets,
+    );
+    let js_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r154_fc/browser_close.js"),
+        "export async function closeDatabase() { dbClient = null; }\n",
+        &fc_pallets,
+    );
+    let sim_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r154_fc/sim_est.rs"),
+        "#[allow(dead_code)]\nfn fit_power_law() -> f64 { 1.5 }\n",
+        &res_pallets,
+    );
+
+    let pass = rl_bad
+        .iter()
+        .any(|f| f.rule_code == "AXUM-RATE-LIMIT-CONNECT-INFO-002")
+        && ord_bad
+            .iter()
+            .any(|f| f.rule_code == "AXUM-ROUTER-IDEMPOTENCY-CSRF-UPLOAD-ORDER-002")
+        && csrf_bad
+            .iter()
+            .any(|f| f.rule_code == "AXUM-ROUTER-IDEMPOTENCY-CSRF-UPLOAD-ORDER-002")
+        && wir_bad
+            .iter()
+            .any(|f| f.rule_code == "WIRING-FACADE-ENCAPSULATION-002")
+        && str_bad
+            .iter()
+            .any(|f| f.rule_code == "STRIPE-CONNECT-REVOCATION-AND-UUID-AUTH-002")
+        && js_bad
+            .iter()
+            .any(|f| f.rule_code == "BROWSER-DB-CLOSE-SINGLETON-SCRUB-002")
+        && sim_bad
+            .iter()
+            .any(|f| f.rule_code == "SIM-CORE-LIVE-ESTIMATOR-AND-BTREEMAP-002");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-240",
+        "AIS v15.4-FC RateLimit ConnectInfo, Router Layer Order/CSRF/Upload, Wiring Encapsulation, Stripe ON CONFLICT/UUID, Browser Close Scrub & Live Estimator Watchman",
+        "Asserts Round-154-FC negative probes trip AXUM-RATE-LIMIT-CONNECT-INFO-002, AXUM-ROUTER-IDEMPOTENCY-CSRF-UPLOAD-ORDER-002, WIRING-FACADE-ENCAPSULATION-002, STRIPE-CONNECT-REVOCATION-AND-UUID-AUTH-002, BROWSER-DB-CLOSE-SINGLETON-SCRUB-002, and SIM-CORE-LIVE-ESTIMATOR-AND-BTREEMAP-002",
+        pass,
+        "AIS v15.4-FC watchmen verified",
+        "One or more AIS v15.4-FC watchmen failed",
+    )
+}
+
+#[must_use]
 pub fn check_dtc_239() -> DiagnosticTroubleCode {
     let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
     let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
@@ -5632,5 +5712,129 @@ pub fn check_dtc_239() -> DiagnosticTroubleCode {
         pass,
         "AIS v15.7 watchmen verified",
         "One or more AIS v15.7 watchmen failed",
+    )
+}
+
+#[must_use]
+pub fn check_dtc_241() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+
+    let turso_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r155_fc/turso_url.rs"),
+        "pub fn check_url_path_matches_tenant(p: &str) -> bool { segments.iter().any(|s| s == db) }\n",
+        &fc_pallets,
+    );
+    let nest_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r155_fc/nested_router.rs"),
+        "pub fn create_routes(state: AppState) { Router::new().nest(\"/wallet\", r).layer(middleware::from_fn_with_state(state, require_auth)); }\n",
+        &fc_pallets,
+    );
+    let pay_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r155_fc/payments.rs"),
+        "async fn u() { let q = \"UPDATE payments SET status = ? WHERE id = ? AND (status NOT IN ('Refunded', 'Cancelled') OR status = ?)\"; }\n",
+        &fc_pallets,
+    );
+    let car_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r155_fc/car.js"),
+        "export function computeSalivaryCarMetrics(car) { const c0 = Number(car.cortisol_0_ug_dl); return c0; }\n",
+        &fc_pallets,
+    );
+    let sim_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r155_fc/sim_stat.rs"),
+        "fn p(t_stat: f64) -> f64 { let p_value = if t_stat > 2.0 { 0.05 } else { 0.2 }; p_value }\n",
+        &res_pallets,
+    );
+
+    let pass = turso_bad
+        .iter()
+        .any(|f| f.rule_code == "TURSO-SYNC-CANONICAL-PIPELINE-PATH-002")
+        && nest_bad
+            .iter()
+            .any(|f| f.rule_code == "NESTED-AUTH-ROUTER-IDEMPOTENCY-002")
+        && pay_bad
+            .iter()
+            .any(|f| f.rule_code == "PAYMENT-STATE-MACHINE-SQL-AND-3DS-002")
+        && car_bad
+            .iter()
+            .any(|f| f.rule_code == "CLIENT-VAULT-CAR-NULL-AND-BACKUP-OWNER-002")
+        && sim_bad
+            .iter()
+            .any(|f| f.rule_code == "SIM-CONTINUOUS-T-PVALUE-AND-EMPIRICAL-SEM-002");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-241",
+        "AIS v15.5-FC Canonical Turso Path, Nested Idempotency, Payment FSM/3DS, CAR Null Guard & Continuous P-Value/SEM Watchman",
+        "Asserts Round-155-FC negative probes trip TURSO-SYNC-CANONICAL-PIPELINE-PATH-002, NESTED-AUTH-ROUTER-IDEMPOTENCY-002, PAYMENT-STATE-MACHINE-SQL-AND-3DS-002, CLIENT-VAULT-CAR-NULL-AND-BACKUP-OWNER-002, and SIM-CONTINUOUS-T-PVALUE-AND-EMPIRICAL-SEM-002",
+        pass,
+        "AIS v15.5-FC watchmen verified",
+        "One or more AIS v15.5-FC watchmen failed",
+    )
+}
+
+#[must_use]
+pub fn check_dtc_242() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+
+    let bc_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r156_fc/blockchain_rl.rs"),
+        "pub fn build_rate_limit_layer() { let _ = SmartIpKeyExtractor; }\n",
+        &fc_pallets,
+    );
+    let api_bc_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r156_fc/api_bc.rs"),
+        "async fn get_hash(_auth: AuthExtractor) { let _ = record.user_id; }\n",
+        &fc_pallets,
+    );
+    let turso_srv_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r156_fc/turso_srv.rs"),
+        "async fn resolve_proxy_target() { let u = format!(\"{}/v2/pipeline\", server_url.trim_end_matches('/')); }\n",
+        &fc_pallets,
+    );
+    let sim_ssot_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r156_fc/sim_ssot.rs"),
+        "fn t(df: usize) -> f64 { match df { 10..=14 => 2.201, _ => 1.96 } }\n",
+        &res_pallets,
+    );
+    let sim_bleed_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r156_fc/sim_bleed.rs"),
+        "fn f() { let _ = shared_wiring::create_database(&cfg); }\n",
+        &res_pallets,
+    );
+
+    let pass = bc_bad
+        .iter()
+        .any(|f| f.rule_code == "BLOCKCHAIN-HASH-BOLA-AND-TRUSTED-PROXY-IP-002")
+        && api_bc_bad
+            .iter()
+            .any(|f| f.rule_code == "BLOCKCHAIN-HASH-BOLA-AND-TRUSTED-PROXY-IP-002")
+        && turso_srv_bad
+            .iter()
+            .any(|f| f.rule_code == "CLEAN-SEP-TURSO-SERVER-PIPELINE-AND-SIM-ADAPTER-WALL-002")
+        && sim_ssot_bad
+            .iter()
+            .any(|f| f.rule_code == "SIM-T-CRIT-SSOT-AND-FINITE-ICC-FSTAT-002")
+        && sim_bleed_bad
+            .iter()
+            .any(|f| f.rule_code == "CLEAN-SEP-TURSO-SERVER-PIPELINE-AND-SIM-ADAPTER-WALL-002");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-242",
+        "AIS v15.6-FC TrustedProxy RateLimit, Commitment BOLA/Redaction, Turso Server Pipeline SSOT & Sim Stat SSOT / Adapter Wall Watchman",
+        "Asserts Round-156-FC negative probes trip BLOCKCHAIN-HASH-BOLA-AND-TRUSTED-PROXY-IP-002, SIM-T-CRIT-SSOT-AND-FINITE-ICC-FSTAT-002, and CLEAN-SEP-TURSO-SERVER-PIPELINE-AND-SIM-ADAPTER-WALL-002",
+        pass,
+        "AIS v15.6-FC watchmen verified",
+        "One or more AIS v15.6-FC watchmen failed",
     )
 }

@@ -1,4 +1,7 @@
-use super::{extract_all_rust_fn_spans, make_finding, strip_rust_line_comments_quote_aware};
+use super::{
+    extract_all_rust_fn_spans, extract_all_rust_fn_spans_with_2hop_helpers, make_finding,
+    strip_rust_line_comments_quote_aware,
+};
 use crate::findings::{Finding, Severity};
 use crate::pallets::PalletKind;
 use std::collections::BTreeSet;
@@ -64,7 +67,9 @@ fn check_twenty_schema_and_webhook_r40(
         }
     }
     if rel_str.ends_with("lead.rs") || rel_str.contains("holdout_r40_lead") {
-        for fn_body in extract_all_rust_fn_spans(prod, None, "stage_campaign_in_twenty_crm") {
+        for fn_body in
+            extract_all_rust_fn_spans_with_2hop_helpers(prod, None, "stage_campaign_in_twenty_crm")
+        {
             if fn_body.contains("/rest/socialPosts") && !fn_body.contains("!st.is_success()") {
                 findings.push(make_finding(
                     "TWENTY-SCHEMA-PAYLOAD-BIJECTION-001",

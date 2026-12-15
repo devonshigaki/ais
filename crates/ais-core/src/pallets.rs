@@ -39,6 +39,16 @@ impl PalletKind {
         }
     }
 
+    pub fn is_compiled_in(self) -> bool {
+        match self {
+            Self::Core => true,
+            Self::SovereignSrv => cfg!(feature = "pallet-sovereign-srv"),
+            Self::FreshCredit => cfg!(feature = "pallet-freshcredit"),
+            Self::Research => cfg!(feature = "pallet-research"),
+            Self::Agents => cfg!(feature = "pallet-agents"),
+        }
+    }
+
     pub fn id(self) -> &'static str {
         match self {
             Self::Core => "core",
@@ -197,30 +207,25 @@ pub fn active_pallets(root: &Path) -> BTreeSet<PalletKind> {
     if let Ok(env_val) = std::env::var("AIS_PALLETS") {
         let lower = env_val.trim().to_ascii_lowercase();
         if lower == "all" || lower == "*" {
-            set.insert(PalletKind::SovereignSrv);
-            set.insert(PalletKind::FreshCredit);
-            set.insert(PalletKind::Research);
-            set.insert(PalletKind::Agents);
+            for p in all_pallets() {
+                if p.is_compiled_in() {
+                    set.insert(p);
+                }
+            }
             return set;
         }
         for tok in env_val.split(',') {
             if let Some(p) = PalletKind::from_token(tok) {
-                set.insert(p);
+                if p.is_compiled_in() {
+                    set.insert(p);
+                }
             }
         }
     }
-
     let manifest = load_manifest(root);
     for tok in &manifest.pallets {
         if let Some(p) = PalletKind::from_token(tok) {
-            let compiled_in = match p {
-                PalletKind::Core => true,
-                PalletKind::SovereignSrv => cfg!(feature = "pallet-sovereign-srv"),
-                PalletKind::FreshCredit => cfg!(feature = "pallet-freshcredit"),
-                PalletKind::Research => cfg!(feature = "pallet-research"),
-                PalletKind::Agents => cfg!(feature = "pallet-agents"),
-            };
-            if compiled_in {
+            if p.is_compiled_in() {
                 set.insert(p);
             }
         }
@@ -273,7 +278,10 @@ mod tests {
         );
         let active = active_pallets(&dir);
         assert!(active.contains(&PalletKind::Core));
-        assert!(active.contains(&PalletKind::SovereignSrv));
+        assert_eq!(
+            active.contains(&PalletKind::SovereignSrv),
+            cfg!(feature = "pallet-sovereign-srv")
+        );
         assert!(!active.contains(&PalletKind::FreshCredit));
         assert!(!active.contains(&PalletKind::Research));
         let _ = fs::remove_dir_all(&dir);

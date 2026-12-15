@@ -204,4 +204,73 @@ fn check_srv_rust_w51(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Fin
             ));
         }
     }
+
+    if ctx.norm.ends_with("crates/shigaki-srv/src/ops/pro_ssd.rs")
+        || ctx.norm.ends_with("/w51/pro_ssd.rs")
+    {
+        for span in extract_all_rust_fn_spans(prod, None, "run_pro_ssd_forensic_recover") {
+            if !span.contains("latch_blockdev_ro") && !span.contains("--setro") {
+                findings.push(make_finding(
+                    "SRV-PRO-SSD-FORENSIC-RO-GATE-001",
+                    Severity::Critical,
+                    "840 PRO forensic recovery must latch kernel blockdev --setro before mounting",
+                    ctx.file.to_path_buf(),
+                    1,
+                ));
+            }
+        }
+        for span in extract_all_rust_fn_spans(prod, None, "run_pro_ssd_provision_luks2") {
+            if !span.contains("--confirm-dual-forensic-verified")
+                || !span.contains("verify_dual_manifests_match")
+            {
+                findings.push(make_finding(
+                    "SRV-PRO-SSD-FORENSIC-RO-GATE-001",
+                    Severity::Critical,
+                    "840 PRO LUKS2 provisioning must fail closed without --confirm-dual-forensic-verified and dual SHA-256 manifest match",
+                    ctx.file.to_path_buf(),
+                    1,
+                ));
+            }
+        }
+        return;
+    }
+
+    if ctx
+        .norm
+        .ends_with("crates/shigaki-srv/src/verify/security.rs")
+        || ctx.norm.ends_with("/w51/security.rs")
+    {
+        for span in extract_all_rust_fn_spans(prod, None, "check_usb_device_node_perms") {
+            if (span.contains("read_dir") || span.contains("0764"))
+                && !span.contains("is_supported_hid_ups_usb")
+            {
+                findings.push(make_finding(
+                    "SRV-USB-VERIFY-PARITY-001",
+                    Severity::High,
+                    "check_usb_device_node_perms must delegate to is_supported_hid_ups_usb for CyberPower 0764:* wildcard parity",
+                    ctx.file.to_path_buf(),
+                    1,
+                ));
+            }
+        }
+        return;
+    }
+
+    if ctx.norm.ends_with("crates/shigaki-srv/src/ops/host_ops.rs")
+        || ctx.norm.ends_with("/w51/host_ops.rs")
+    {
+        for span in extract_all_rust_fn_spans(prod, None, "run_rtx3060_cutover") {
+            if !span.contains("/usr/local/cuda-12.8/lib64")
+                || span.contains("LLAMA_EXTRA_ARGS=\"--no-mmap")
+            {
+                findings.push(make_finding(
+                    "SRV-CUDA-MMAP-AND-ISOLATED-LIB-001",
+                    Severity::High,
+                    "run_rtx3060_cutover must isolate CUDA LD_LIBRARY_PATH from Vulkan /srv/ai/lib and avoid --no-mmap OOM in aiops.slice",
+                    ctx.file.to_path_buf(),
+                    1,
+                ));
+            }
+        }
+    }
 }

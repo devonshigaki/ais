@@ -99,6 +99,7 @@ pub fn compute_ccn(content: &str) -> usize {
             if in_string {
                 if ch == string_quote {
                     in_string = false;
+                    code_only.push(ch);
                 }
             } else if ch == 'r' && (chars.peek() == Some(&'"') || chars.peek() == Some(&'#')) {
                 in_raw_rust_str = true;
@@ -109,6 +110,7 @@ pub fn compute_ccn(content: &str) -> usize {
             } else if ch == '"' || ch == '\'' || ch == '`' {
                 in_string = true;
                 string_quote = ch;
+                code_only.push(ch);
             } else {
                 code_only.push(ch);
             }
@@ -763,5 +765,11 @@ mod tests {
 
         let rs = "pub struct S { a: i32 }\npub const C: i32 = 1;\nimpl S {\n  pub fn f(&self) -> i32 { self.a }\n}\n";
         assert_eq!(count_functions(rs, "rs"), 1);
+    }
+
+    #[test]
+    fn test_compute_ccn_exempts_string_fallback_literals() {
+        let js = "function norm(r) {\n  return [r.provider || 'unknown', r.currency || \"\", r.note || 'if while &&'];\n}\n";
+        assert_eq!(compute_ccn(js), 1);
     }
 }

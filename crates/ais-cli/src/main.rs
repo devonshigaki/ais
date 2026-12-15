@@ -91,6 +91,8 @@ enum Commands {
         json: bool,
         #[arg(long, default_value_t = 25)]
         limit: usize,
+        #[arg(long)]
+        converge: bool,
     },
     /// Analyze Git commit frequency and empirical defect hazard hotspots
     Churn {
@@ -233,7 +235,16 @@ fn main() -> ExitCode {
             fast,
         } => run_scan(&root, json, sync_docs, fast),
         Commands::Risk { json } => run_risk(&root, json),
-        Commands::Backlog { json, limit } => run_backlog(&root, json, limit),
+        Commands::Backlog {
+            json,
+            limit,
+            converge,
+        } => {
+            if converge {
+                let _ = run_converge_signals_inner(&root, true, true);
+            }
+            run_backlog(&root, json, limit)
+        }
         Commands::Churn { days, json } => run_churn(&root, days, json),
         Commands::Mutate { json } => run_mutate(&root, json),
         Commands::Serve { port } => daemon::run_serve_daemon(&root, port),
@@ -2015,7 +2026,27 @@ fn run_human_report(root: &Path, json_mode: bool, limit: usize) -> ExitCode {
             );
         }
     }
-    println!("3. Recommended Next Step");
+    if let Ok(raw_l) = std::fs::read_to_string(root.join(".ais/lessons.jsonl")) {
+        let rec: Vec<serde_json::Value> = raw_l
+            .lines()
+            .rev()
+            .filter_map(|l| serde_json::from_str::<serde_json::Value>(l.trim()).ok())
+            .take(3)
+            .collect();
+        if !rec.is_empty() {
+            println!("3. Recent Company Brain Lessons (.ais/lessons.jsonl)");
+            for l in rec {
+                println!(
+                    "   - [{}] {}: {}",
+                    l["rule_code"].as_str().unwrap_or("LESSON"),
+                    l["file"].as_str().unwrap_or("."),
+                    l["lesson"].as_str().unwrap_or("")
+                );
+            }
+            println!();
+        }
+    }
+    println!("4. Recommended Next Step");
     println!("   Run `ais context-pack --file <path> --symbol <fn>` before editing, then verify with `ais scan --fast`.\n");
     ExitCode::SUCCESS
 }
@@ -2105,7 +2136,45 @@ fn run_trickle_verify(root: &Path, siblings: &[PathBuf], json_mode: bool) -> Exi
     }
 }
 
+fn lean_has_active_sorry(raw: &str) -> bool {
+    let mut blk = 0usize;
+    for line in raw.lines() {
+        let s = if blk == 0 {
+            line.split_once("--").map_or(line, |(a, _)| a)
+        } else {
+            line
+        };
+        let b = s.as_bytes();
+        let (mut i, mut act) = (0, String::new());
+        while i < b.len() {
+            if i + 1 < b.len() && b[i] == b'/' && b[i + 1] == b'-' {
+                blk += 1;
+                i += 2;
+            } else if blk > 0 && i + 1 < b.len() && b[i] == b'-' && b[i + 1] == b'/' {
+                blk -= 1;
+                i += 2;
+            } else {
+                if blk == 0 {
+                    act.push(b[i] as char);
+                }
+                i += 1;
+            }
+        }
+        if act
+            .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+            .any(|t| t == "sorry")
+        {
+            return true;
+        }
+    }
+    false
+}
+
 fn run_converge_signals(root: &Path, json_mode: bool) -> ExitCode {
+    run_converge_signals_inner(root, json_mode, false)
+}
+
+fn run_converge_signals_inner(root: &Path, json_mode: bool, quiet: bool) -> ExitCode {
     use std::io::Write;
     let mut emitted = Vec::<serde_json::Value>::new();
 
@@ -2129,7 +2198,7 @@ fn run_converge_signals(root: &Path, json_mode: bool) -> ExitCode {
                     .to_string_lossy()
                     .into_owned();
                 let raw = std::fs::read_to_string(&p).unwrap_or_default();
-                if raw.contains("sorry") {
+                if lean_has_active_sorry(&raw) {
                     emitted.push(serde_json::json!({
                         "rule_code": "LEAN-KERNEL-001",
                         "severity": "CRITICAL",
@@ -2188,21 +2257,81 @@ fn run_converge_signals(root: &Path, json_mode: bool) -> ExitCode {
         }));
     }
 
-    let ais_dir = root.join(".ais");
-    let _ = std::fs::create_dir_all(&ais_dir);
-    let telemetry_path = ais_dir.join("telemetry.jsonl");
-    if !emitted.is_empty() {
-        if let Ok(mut f) = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&telemetry_path)
-        {
-            for item in &emitted {
-                let _ = writeln!(f, "{item}");
+    if let Ok(hw_raw) = std::fs::read_to_string("/var/lib/shigaki-srv/hardware_live_report.json") {
+        if let Ok(hw) = serde_json::from_str::<serde_json::Value>(&hw_raw) {
+            if hw["silicon"]["ups_on_asmedia_xhci"].as_bool() == Some(true) {
+                emitted.push(serde_json::json!({"rule_code":"HOST-TELEMETRY-UPS-XCHI-001","severity":"HIGH","file":"crates/shigaki-srv/src/hw_telemetry.rs","line":329,"message":"USB HID UPS on ASMedia ASM1042 xHCI; move to Intel USB 2.0/3.0","hint":"Move UPS off 05:00.0/09:00.0"}));
+            }
+            if hw["dram_canary"]["flips_detected"].as_u64().unwrap_or(0) > 0 {
+                emitted.push(serde_json::json!({"rule_code":"HOST-TELEMETRY-DRAM-ECC-001","severity":"CRITICAL","file":"crates/shigaki-srv/src/hw_telemetry.rs","line":88,"message":"Non-ECC DRAM canary bit flip","hint":"Run memtester"}));
             }
         }
     }
+    let opps = ais_core::opportunities::scan_all_workspace_opportunities(root);
+    for opp in opps
+        .top_opportunities
+        .iter()
+        .filter(|o| o.roi.roce_score >= 50.0)
+        .take(3)
+    {
+        emitted.push(serde_json::json!({"rule_code":opp.signal_code,"severity":"MEDIUM","file":opp.file,"line":opp.line.max(1),"message":format!("{} (ROCE={:.1}, gain={})", opp.title, opp.roi.roce_score, opp.potential_gain),"hint":opp.deterministic_recipe}));
+    }
+    let ais_dir = root.join(".ais");
+    let _ = std::fs::create_dir_all(&ais_dir);
+    let telemetry_path = ais_dir.join("telemetry.jsonl");
+    let prefixes = [
+        "LEAN-KERNEL-",
+        "DTC-",
+        "RATCHET-REGRESSION-",
+        "HOST-TELEMETRY-",
+        "OPP-",
+    ];
+    let mut preserved = Vec::<String>::new();
+    if let Ok(existing) = std::fs::read_to_string(&telemetry_path) {
+        let mut seen = std::collections::HashSet::new();
+        for line in existing.lines() {
+            let t = line.trim();
+            if t.is_empty() {
+                continue;
+            }
+            let conv = serde_json::from_str::<serde_json::Value>(t)
+                .ok()
+                .and_then(|v| {
+                    v["rule_code"]
+                        .as_str()
+                        .map(|c| prefixes.iter().any(|p| c.starts_with(p)))
+                })
+                .unwrap_or(false);
+            if !conv && seen.insert(t.to_string()) {
+                preserved.push(t.to_string());
+            }
+        }
+    }
+    let mut seen_new = std::collections::HashSet::new();
+    for item in &emitted {
+        let key = (
+            item["rule_code"].as_str().unwrap_or("").to_string(),
+            item["file"].as_str().unwrap_or("").to_string(),
+            item["line"].as_u64().unwrap_or(1),
+        );
+        if seen_new.insert(key) {
+            preserved.push(item.to_string());
+        }
+    }
+    let body = if preserved.is_empty() {
+        String::new()
+    } else {
+        format!("{}\n", preserved.join("\n"))
+    };
+    let tmp_tel = ais_dir.join(format!("telemetry.jsonl.tmp.{}", std::process::id()));
+    if std::fs::write(&tmp_tel, body.as_bytes()).is_ok() {
+        let _ = std::fs::rename(&tmp_tel, &telemetry_path);
+    }
+    let _ = std::io::stdout().flush();
 
+    if quiet {
+        return ExitCode::SUCCESS;
+    }
     if json_mode {
         println!(
             "{}",

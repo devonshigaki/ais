@@ -4377,9 +4377,39 @@ pub(super) fn check_dtc_srv_090() -> DiagnosticTroubleCode {
         "pub fn sync_sovereign_drive_with_xattrs() { let _ = \"rsync -a\"; }\n",
         &srv_pallets,
     );
-    let pass = inf_bad
+    let pro_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w51/pro_ssd.rs"),
+        "pub fn run_pro_ssd_provision_luks2() { luksFormat(); }
+",
+        &srv_pallets,
+    );
+    let usb_sec_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w51/security.rs"),
+        "fn check_usb_device_node_perms() { let _ = \"0764:0501\"; }
+",
+        &srv_pallets,
+    );
+    let cuda_lib_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w51/host_ops.rs"),
+        "pub fn run_rtx3060_cutover() { let _ = \"/srv/ai/bin/llama-server-cuda\"; }
+",
+        &srv_pallets,
+    );
+    let pass = pro_bad
         .iter()
-        .any(|f| f.rule_code == "AI-CHASSIS-LOOPBACK-PII-001")
+        .any(|f| f.rule_code == "SRV-PRO-SSD-FORENSIC-RO-GATE-001")
+        && usb_sec_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-USB-VERIFY-PARITY-001")
+        && cuda_lib_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-CUDA-MMAP-AND-ISOLATED-LIB-001")
+        && inf_bad
+            .iter()
+            .any(|f| f.rule_code == "AI-CHASSIS-LOOPBACK-PII-001")
         && imap_bad
             .iter()
             .any(|f| f.rule_code == "MAIL-ADMIN-PRIVILEGE-SEPARATION-001")
@@ -4401,4 +4431,58 @@ pub(super) fn check_dtc_srv_090() -> DiagnosticTroubleCode {
         "All Wave-51 waterfall, loopback PII, admin mail, SigV4 & oCIS xattr watchmen verified",
         "One or more Wave-51 watchmen failed",
     )
+}
+
+pub(super) fn check_dtc_srv_091() -> DiagnosticTroubleCode {
+    let all_p = crate::pallets::all_pallets();
+    let f1 = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w52/pallets.rs"),
+        "pub fn active_pallets() { let _ = 1; }\n",
+        &all_p,
+    );
+    let f2 = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w52/ais_cli_main.rs"),
+        "fn run_converge_signals() { OpenOptions::new(); }\n",
+        &all_p,
+    );
+    let f3 = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w52/sovereign-systemone.service"),
+        "ExecStart=/srv/ai/bin/llama-server -np 4 -t 4\n",
+        &all_p,
+    );
+    let f4 = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w52/gemini.rs"),
+        "pub async fn classify_task_complexity() { let _ = \"options\"; }\n",
+        &all_p,
+    );
+    let f5 = crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w52/autocode.rs"), "async fn run_autocode_cycle() { measure_parity_and_capture(); resolve_task_from_ais_backlog(); }\n", &all_p);
+    let f6 = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("relocated/w52/AgentHarnessLoopGraph.lean"),
+        "inductive ModelTier | localGpu | hydrogen | carbon\n",
+        &all_p,
+    );
+    let pass = f1
+        .iter()
+        .any(|f| f.rule_code == "AIS-FEATURE-CFG-ISOLATION-001")
+        && f2
+            .iter()
+            .any(|f| f.rule_code == "AIS-CONVERGE-DEDUP-IDEMPOTENT-001")
+        && f3
+            .iter()
+            .any(|f| f.rule_code == "SRV-SYSTEMONE-SLOTS-AND-OMP-BOUND-001")
+        && f4
+            .iter()
+            .any(|f| f.rule_code == "SRV-SYSTEMONE-SLOTS-AND-OMP-BOUND-001")
+        && f5
+            .iter()
+            .any(|f| f.rule_code == "AI-AUTOCODE-SCOPED-V0-AND-PORTFOLIO-001")
+        && f6
+            .iter()
+            .any(|f| f.rule_code == "LEAN-RUST-ENUM-COUPLING-001");
+    DiagnosticTroubleCode::from_pass("DTC-SRV-091", "[sovereign-srv] Wave-52 Feature-Gate, Deduplicated Converge, SystemOne OMP/Schema, Scoped V0 & Lean Coupling", "Asserts W52 feature, converge, systemone, autocode-v0 & Lean rules", pass, "All Wave-52 watchmen verified", "One or more Wave-52 watchmen failed")
 }

@@ -160,9 +160,41 @@ fn collect_file_violations(
             "rule": bf.rule_code,
             "line": bf.line,
             "message": bf.message,
+            "why_rationale": rule_why_rationale(&bf.rule_code),
         }));
     }
     violations
+}
+
+fn rule_why_rationale(rule: &str) -> &'static str {
+    if rule.starts_with("SRV-PRO-SSD") {
+        "Prevents silent journal replay or unbacked wipe on returning personal SSD before dual SHA-256 verification."
+    } else if rule.starts_with("SRV-CUDA") {
+        "Prevents ld.so Vulkan shadowing via LD_LIBRARY_PATH and cgroup v2 OOM kills inside aiops.slice."
+    } else if rule.starts_with("SRV-USB") || rule.starts_with("SRV-UPS") {
+        "Keeps CyberPower 0764:* HID wildcard parity and non-world-writable USB permissions."
+    } else if rule.starts_with("AI-CHASSIS-LOOPBACK") || rule.starts_with("AI-WATERFALL") {
+        "Keeps inference local-first and PII roles strictly on chassis loopback."
+    } else {
+        "Enforces deterministic architectural, security, or hardware-envelope safety."
+    }
+}
+
+fn load_matching_lessons(root: &Path, rel: &str) -> Vec<Value> {
+    let p = root.join(".ais/lessons.jsonl");
+    let Ok(raw) = fs::read_to_string(&p) else {
+        return Vec::new();
+    };
+    let crate_prefix = rel.split('/').take(2).collect::<Vec<_>>().join("/");
+    raw.lines()
+        .rev()
+        .filter_map(|l| serde_json::from_str::<Value>(l.trim()).ok())
+        .filter(|v| {
+            let target = v["file"].as_str().unwrap_or("");
+            target == rel || (!crate_prefix.is_empty() && target.starts_with(&crate_prefix))
+        })
+        .take(5)
+        .collect()
 }
 
 pub(super) fn handle_blast_radius(
@@ -742,6 +774,7 @@ pub fn build_context_pack(
         "blast_radius_1hop": blast,
         "structural_violations": violations,
         "lean_specs": lean_guards,
+        "lessons": load_matching_lessons(root, &rel),
         "oracle_cmd": oracle_cmd,
     }))
 }
