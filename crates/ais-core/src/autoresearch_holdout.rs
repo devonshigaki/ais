@@ -397,6 +397,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
     cases.extend(holdout_cases_batch_69(&res_pallets, &fc_pallets));
     cases.extend(holdout_cases_batch_70(&res_pallets, &fc_pallets));
     cases.extend(holdout_cases_batch_71(&res_pallets, &fc_pallets));
+    cases.extend(holdout_cases_batch_72(
+        &core_pallets,
+        &ag_pallets,
+        &srv_pallets,
+    ));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1813,6 +1818,14 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V184-SIM-ADAPTER-BLEED" => {
                 "CLEAN-SEP-TURSO-SERVER-PIPELINE-AND-SIM-ADAPTER-WALL-002"
             }
+            "HOLD-V185-CARGO-CHECK-BIN" => "AUTOCODE-CARGO-CHECK-BIN-TARGET-PARTITION-R158-001",
+            "HOLD-V185-CONVERGE-HOST-BLEED" => {
+                "AIS-CONVERGE-REPO-SCOPED-TELEMETRY-AND-POSTHOG-HOST-R158-002"
+            }
+            "HOLD-V185-SRV-DEPLOY-SSOT" => {
+                "SRV-DEPLOY-CANONICAL-REPO-SETPRIV-AND-MULTI-WEB-R158-003"
+            }
+            "HOLD-V185-MAIL-TOKEN-BURST" => "AGT-MAIL-TOKEN-BURST-BOTNET-FILTER-R158-004",
             "HOLD-W52-PRO-SSD-RO" => "SRV-PRO-SSD-FORENSIC-RO-GATE-001",
             "HOLD-W52-USB-PARITY" => "SRV-USB-VERIFY-PARITY-001",
             "HOLD-W52-CUDA-LIB" => "SRV-CUDA-MMAP-AND-ISOLATED-LIB-001",
@@ -11505,5 +11518,49 @@ fn holdout_cases_batch_71(
         ("HOLD-W52-CONVERGE-APPEND", "relocated/w52/ais_cli_main.rs", "fn run_converge_signals() { OpenOptions::new(); }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W52-AUTOCODE-V0", "relocated/w52/autocode.rs", "async fn run_autocode_cycle() { measure_parity_and_capture(); resolve_task_from_ais_backlog(); }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W52-LEAN-TIER", "relocated/w52/AgentHarnessLoopGraph.lean", "inductive ModelTier | localGpu | hydrogen | carbon\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+    ]
+}
+
+fn holdout_cases_batch_72(
+    core_pallets: &BTreeSet<PalletKind>,
+    ag_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    let _ = core_pallets;
+    vec![
+        (
+            "HOLD-V185-CARGO-CHECK-BIN",
+            "relocated/r158/sandbox.rs",
+            "pub const FORBIDDEN_EDIT_PREFIXES: &[&str] = &[\".github/\", \".env\"];\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V185-CONVERGE-HOST-BLEED",
+            "relocated/r158/sensors.rs",
+            "pub async fn poll_posthog_project_telemetry() { let q = \"SELECT count() FROM events\"; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V185-SRV-DEPLOY-SSOT",
+            "relocated/r158/pro_ssd.rs",
+            "pub fn run_ais_promote() { let _ = Command::new(\"cargo\"); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V185-MAIL-TOKEN-BURST",
+            "relocated/r158/mail_audit.rs",
+            "fn detect_cross_domain_template_burst_subjects() { let _ = 0; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
     ]
 }
