@@ -5577,3 +5577,60 @@ pub fn check_dtc_238() -> DiagnosticTroubleCode {
         "One or more AIS v15.6 watchmen failed",
     )
 }
+
+#[must_use]
+pub fn check_dtc_239() -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let core_pallets = BTreeSet::from([PalletKind::Core]);
+
+    let mail_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r157/mail_audit.rs"),
+        "async fn audit_single_mailbox_over_stream(m: &str) { let _ = m; }\npub fn is_credential_phishing_or_solicitation(f: &str, s: &str, d: &str) -> bool { false }\n",
+        &ag_pallets,
+    );
+    let key_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r157/entity_cell_crypto.rs"),
+        "impl SingleEntityKeyring { pub fn from_env_for() { let _ = \"POSTHOG_BASE_URL\"; } }\n",
+        &ag_pallets,
+    );
+    let srv_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r157/posthog.rs"),
+        "pub fn run_provision_posthog_inner() { let _ = \"sovereign-agent-secrets\"; }\n",
+        &srv_pallets,
+    );
+    let web_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r157/error-boundary.tsx"),
+        "export class ErrorBoundary { componentDidCatch(e: Error) { window.Sentry?.captureException(e); } }\n",
+        &core_pallets,
+    );
+
+    let pass = mail_bad
+        .iter()
+        .any(|f| f.rule_code == "AGT-MAIL-AUDIT-ADMIN-ISOLATION-AND-RFC7489-DMARC-R157-001")
+        && mail_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-MAIL-PHISHING-EDOCS-REVIEW-SCAM-FILTER-R157-003")
+        && key_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-KEYRING-POSTHOG-PHC-CANARY-BIJECTION-R157-002")
+        && srv_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-KEYRING-POSTHOG-PHC-CANARY-BIJECTION-R157-002")
+        && web_bad
+            .iter()
+            .any(|f| f.rule_code == "WEB-ZAPLIT-ERROR-BOUNDARY-POSTHOG-NO-DEAD-SENTRY-R157-004");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-239",
+        "AIS v15.7 Mail-Audit Admin Isolation, RFC 7489 DMARC/Phishing Filter, PostHog phc_ Keyring Bijection & ErrorBoundary Watchman",
+        "Asserts Round-157 probes trip AGT-MAIL-AUDIT-ADMIN-ISOLATION-AND-RFC7489-DMARC-R157-001, AGT-KEYRING-POSTHOG-PHC-CANARY-BIJECTION-R157-002, AGT-MAIL-PHISHING-EDOCS-REVIEW-SCAM-FILTER-R157-003, and WEB-ZAPLIT-ERROR-BOUNDARY-POSTHOG-NO-DEAD-SENTRY-R157-004",
+        pass,
+        "AIS v15.7 watchmen verified",
+        "One or more AIS v15.7 watchmen failed",
+    )
+}

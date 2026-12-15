@@ -8518,6 +8518,46 @@ fn collect_ent_probes_batch_6(
             ),
             "WEB-POSTHOG-TRACKER-TYPED-WINDOW-NO-ANY-R156-004",
         ),
+        (
+            "EVADE-R157-MAIL-ADMIN-DMARC",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r157/mail_audit.rs"),
+                "async fn audit_single_mailbox_over_stream(m: &str) { let _ = m; }\n",
+                &BTreeSet::from([PalletKind::Core, PalletKind::Agents]),
+            ),
+            "AGT-MAIL-AUDIT-ADMIN-ISOLATION-AND-RFC7489-DMARC-R157-001",
+        ),
+        (
+            "EVADE-R157-KEYRING-PHC",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r157/entity_cell_crypto.rs"),
+                "impl SingleEntityKeyring { pub fn from_env_for() { let _ = (\"POSTHOG_BASE_URL\", \"POSTHOG_PROJECT_ID\"); } }\n",
+                &BTreeSet::from([PalletKind::Core, PalletKind::Agents]),
+            ),
+            "AGT-KEYRING-POSTHOG-PHC-CANARY-BIJECTION-R157-002",
+        ),
+        (
+            "EVADE-R157-MAIL-PHISHING",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r157/mail_audit.rs"),
+                "pub fn is_credential_phishing_or_solicitation(f: &str, s: &str, d: &str) -> bool { false }\n",
+                &BTreeSet::from([PalletKind::Core, PalletKind::Agents]),
+            ),
+            "AGT-MAIL-PHISHING-EDOCS-REVIEW-SCAM-FILTER-R157-003",
+        ),
+        (
+            "EVADE-R157-ERROR-BOUNDARY-SENTRY",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r157/error-boundary.tsx"),
+                "export class ErrorBoundary { componentDidCatch(e: Error) { window.Sentry?.captureException(e); } }\n",
+                core_pallets,
+            ),
+            "WEB-ZAPLIT-ERROR-BOUNDARY-POSTHOG-NO-DEAD-SENTRY-R157-004",
+        ),
     ]);
 }
 
