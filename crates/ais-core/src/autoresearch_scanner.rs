@@ -8478,6 +8478,46 @@ fn collect_ent_probes_batch_6(
             ),
             "WEB-ZAPLIT-TISM-FIRST-PARTY-POSTHOG-RUNTIME-META-R155-005",
         ),
+        (
+            "EVADE-R156-W3C-CSP3-NO-EVAL",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r156/security.rs"),
+                "pub async fn run_entity_red_team_probe() { let _ = validate_production_csp_header(s, false); }\n",
+                &BTreeSet::from([PalletKind::Core, PalletKind::Agents]),
+            ),
+            "AGT-REDTEAM-W3C-CSP3-NO-SITE-UNSAFE-EVAL-R156-001",
+        ),
+        (
+            "EVADE-R156-AUTOCODE-SKIP-DISC",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r156/autocode.rs"),
+                "fn resolve_task_from_ais_backlog() { let _ = items.iter().find(|i| !i.is_null()); }\n",
+                &BTreeSet::from([PalletKind::Core, PalletKind::Agents]),
+            ),
+            "AUTOCODE-BACKLOG-SKIP-UNMEASURED-DISC-AND-PROTECTED-R156-002",
+        ),
+        (
+            "EVADE-R156-FTS5-TRACE-LIST",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r156/zaplit_ui.rs"),
+                "pub async fn zaplit_agent_trace_api() { let ex = store.search_context_exemplars(role.as_str(), 5); }\n",
+                &BTreeSet::from([PalletKind::Core, PalletKind::Agents]),
+            ),
+            "AGT-FTS5-TRACE-LIST-AND-ATTESTED-SEED-R156-003",
+        ),
+        (
+            "EVADE-R156-TRACKER-NO-ANY",
+            crate::boundary_rules::scan_file_boundaries(
+                Path::new("."),
+                Path::new("relocated/r156/posthog-tracker.tsx"),
+                "export function PostHogTracker() { const w = window as any; return null; }\n",
+                core_pallets,
+            ),
+            "WEB-POSTHOG-TRACKER-TYPED-WINDOW-NO-ANY-R156-004",
+        ),
     ]);
 }
 

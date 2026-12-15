@@ -354,6 +354,11 @@ pub fn collect_git_tracked_files(root: &Path) -> Vec<PathBuf> {
 }
 /// Resolves owning component or service domain from nearest manifest ancestor or canonical directory
 pub fn resolve_file_service_domain(path: &Path) -> String {
+    resolve_file_service_domain_for(Path::new("."), path)
+}
+
+/// Resolves owning component or service domain using the target workspace root's `ais.yaml`.
+pub fn resolve_file_service_domain_for(root: &Path, path: &Path) -> String {
     let s = path.to_string_lossy();
     if s.contains("tests/fixtures") || s.contains("scanner_canaries") {
         return "test-canary-fixtures".to_string();
@@ -362,7 +367,7 @@ pub fn resolve_file_service_domain(path: &Path) -> String {
     if let Some(parent) = path.parent() {
         let parent_str = parent.to_string_lossy();
         if !parent_str.is_empty() {
-            let layout = crate::layout::WorkspaceLayout::cached_or_default();
+            let layout = crate::layout::WorkspaceLayout::for_root(root);
             let defaults = crate::layout::WorkspaceLayout::default();
             for prefix in layout
                 .domain_prefixes
@@ -492,7 +497,7 @@ pub fn execute_codebase_discovery(root: &Path) -> CodebaseDiscoveryPlan {
             .and_then(|e| e.to_str())
             .unwrap_or("")
             .to_string();
-        let svc = resolve_file_service_domain(rel_path);
+        let svc = resolve_file_service_domain_for(root, rel_path);
         let path_str = rel_path.to_string_lossy();
         let is_fixture = path_str.contains("tests/fixtures") || path_str.contains("canary");
 

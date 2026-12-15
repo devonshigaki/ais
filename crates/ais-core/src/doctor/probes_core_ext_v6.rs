@@ -5510,3 +5510,70 @@ pub fn check_dtc_237() -> DiagnosticTroubleCode {
         "One or more AIS v15.5 watchmen failed",
     )
 }
+
+#[must_use]
+pub fn check_dtc_238() -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let core_pallets = BTreeSet::from([PalletKind::Core]);
+
+    let csp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r156/security.rs"),
+        "pub async fn run_entity_red_team_probe() { let _ = validate_production_csp_header(s, false); }\n",
+        &ag_pallets,
+    );
+    let auto_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r156/autocode.rs"),
+        "fn resolve_task_from_ais_backlog() { let _ = items.iter().find(|i| !i.is_null()); }\n",
+        &ag_pallets,
+    );
+    let fts_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r156/zaplit_ui.rs"),
+        "pub async fn zaplit_agent_trace_api() { let ex = store.search_context_exemplars(role.as_str(), 5); }\n",
+        &ag_pallets,
+    );
+    let web_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r156/posthog-tracker.tsx"),
+        "export function PostHogTracker() { const w = window as any; return null; }\n",
+        &core_pallets,
+    );
+
+    let tmp_root = std::env::temp_dir().join(format!("ais_dtc_238_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp_root);
+    let _ = std::fs::create_dir_all(tmp_root.join("components"));
+    let _ = std::fs::write(
+        tmp_root.join("ais.yaml"),
+        "version: 1.0.0\nworkspace_layout:\n  domain_prefixes:\n    - \"components/\"\n",
+    );
+    let root_layout_ok = crate::discovery::resolve_file_service_domain_for(
+        &tmp_root,
+        Path::new("components/posthog-tracker.tsx"),
+    ) == "components/posthog-tracker.tsx";
+    let _ = std::fs::remove_dir_all(&tmp_root);
+
+    let pass = root_layout_ok
+        && csp_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-REDTEAM-W3C-CSP3-NO-SITE-UNSAFE-EVAL-R156-001")
+        && auto_bad
+            .iter()
+            .any(|f| f.rule_code == "AUTOCODE-BACKLOG-SKIP-UNMEASURED-DISC-AND-PROTECTED-R156-002")
+        && fts_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-FTS5-TRACE-LIST-AND-ATTESTED-SEED-R156-003")
+        && web_bad
+            .iter()
+            .any(|f| f.rule_code == "WEB-POSTHOG-TRACKER-TYPED-WINDOW-NO-ANY-R156-004");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-238",
+        "AIS v15.6 W3C CSP3 Unconditional No-Eval, Backlog Measurability, FTS5 Ordered Trace & Out-of-Tree Root Layout Watchman",
+        "Asserts resolve_file_service_domain_for honors target --root ais.yaml regardless of cwd and Round-156 probes trip AGT-REDTEAM-W3C-CSP3-NO-SITE-UNSAFE-EVAL-R156-001, AUTOCODE-BACKLOG-SKIP-UNMEASURED-DISC-AND-PROTECTED-R156-002, AGT-FTS5-TRACE-LIST-AND-ATTESTED-SEED-R156-003, and WEB-POSTHOG-TRACKER-TYPED-WINDOW-NO-ANY-R156-004",
+        pass,
+        "AIS v15.6 watchmen verified",
+        "One or more AIS v15.6 watchmen failed",
+    )
+}
