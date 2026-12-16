@@ -741,12 +741,26 @@ pub fn check_unauthorized_scripts(root: &Path, findings: &mut Vec<Finding>) -> u
     violations
 }
 
+pub fn clean_git_cmd() -> std::process::Command {
+    let mut cmd = std::process::Command::new("git");
+    for var in [
+        "GIT_INDEX_FILE",
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    ] {
+        cmd.env_remove(var);
+    }
+    cmd
+}
+
 fn collect_git_rs_paths(root: &Path) -> Option<(HashSet<String>, Vec<String>)> {
     if !root.join(".git").exists() {
         return None;
     }
     let root_s = root.to_string_lossy();
-    let st_out = std::process::Command::new("git")
+    let st_out = clean_git_cmd()
         .args([
             "-C",
             &root_s,
@@ -769,7 +783,7 @@ fn collect_git_rs_paths(root: &Path) -> Option<(HashSet<String>, Vec<String>)> {
     if untracked.is_empty() {
         return None;
     }
-    let ls_out = std::process::Command::new("git")
+    let ls_out = clean_git_cmd()
         .args(["-C", &root_s, "ls-files", "--", "*.rs"])
         .output()
         .ok()?;
@@ -882,7 +896,7 @@ pub fn check_staged_mod_targets_tracked(root: &Path, findings: &mut Vec<Finding>
         {
             continue;
         }
-        let Ok(blob) = std::process::Command::new("git")
+        let Ok(blob) = clean_git_cmd()
             .args(["-C", &root.to_string_lossy(), "show", &format!(":{rel}")])
             .output()
         else {
@@ -1077,7 +1091,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("ais_git_mod_test_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("src")).unwrap();
-        let init = std::process::Command::new("git")
+        let init = clean_git_cmd()
             .args(["init", "-q"])
             .current_dir(&dir)
             .status()
@@ -1089,7 +1103,7 @@ mod tests {
         )
         .unwrap();
         fs::write(dir.join("src/missing_mod.rs"), "pub fn ok() {}\n").unwrap();
-        let add = std::process::Command::new("git")
+        let add = clean_git_cmd()
             .args(["add", "src/lib.rs"])
             .current_dir(&dir)
             .status()
@@ -1101,7 +1115,7 @@ mod tests {
         assert_eq!(v, 1);
         assert_eq!(findings[0].rule_code, "GIT-STAGED-MOD-UNTRACKED-TARGET-001");
 
-        let add2 = std::process::Command::new("git")
+        let add2 = clean_git_cmd()
             .args(["add", "src/missing_mod.rs"])
             .current_dir(&dir)
             .status()

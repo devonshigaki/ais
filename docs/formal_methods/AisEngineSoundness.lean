@@ -84,4 +84,16 @@ theorem r161_all_invariants_required_for_pass :
   decide
 
 #print axioms r161_all_invariants_required_for_pass
+
+def r162InvariantsGate (capRoute seatTotal cleanGit auditDiff mailSent sqliteHardened : Bool) : Bool :=
+  capRoute && seatTotal && cleanGit && auditDiff && mailSent && sqliteHardened
+
+theorem r162_all_invariants_required_for_pass :
+    r162InvariantsGate true true true true true true = true ∧
+    r162InvariantsGate false true true true true true = false ∧
+    r162InvariantsGate true true false true true true = false ∧
+    r162InvariantsGate true true true true true false = false := by
+  decide
+
+#print axioms r162_all_invariants_required_for_pass
 end AisEngineSoundness

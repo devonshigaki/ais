@@ -7,7 +7,6 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FileChurnMetric {
@@ -51,7 +50,7 @@ pub fn is_code_source_file(p: &Path) -> bool {
 
 pub fn analyze_workspace_churn(root: &Path, days: usize) -> ChurnAnalysisReport {
     let since_arg = format!("--since={} days ago", days);
-    let output = Command::new("git")
+    let output = crate::structure::clean_git_cmd()
         .args([
             "--no-pager",
             "log",
@@ -117,7 +116,7 @@ pub fn analyze_workspace_churn(root: &Path, days: usize) -> ChurnAnalysisReport 
     }
 
     // Anticipate pending commit for staged/modified tracked files to guarantee pre-commit and post-commit metric parity
-    if let Ok(status_output) = Command::new("git")
+    if let Ok(status_output) = crate::structure::clean_git_cmd()
         .args(["status", "--porcelain"])
         .current_dir(root)
         .output()

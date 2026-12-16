@@ -750,12 +750,12 @@ fn commit_patch(root: &Path, patch: &RemediationPatch) -> bool {
         patch.rule_code, patch.description
     );
 
-    let _ = std::process::Command::new("git")
+    let _ = crate::structure::clean_git_cmd()
         .args(["add", &patch.file_path.to_string_lossy()])
         .current_dir(root)
         .status();
 
-    let commit_res = std::process::Command::new("git")
+    let commit_res = crate::structure::clean_git_cmd()
         .args(["commit", &author_flag, "-m", &msg])
         .current_dir(root)
         .status();
@@ -822,7 +822,7 @@ pub fn execute_autonomous_healer(
             .unwrap_or_default()
             .as_secs();
         let branch_name = format!("ais/auto-heal-{}", timestamp);
-        let _ = std::process::Command::new("git")
+        let _ = crate::structure::clean_git_cmd()
             .args(["checkout", "-b", &branch_name])
             .current_dir(root)
             .status();

@@ -6087,3 +6087,74 @@ pub fn check_dtc_251() -> DiagnosticTroubleCode {
         "One or more AIS v16.1 watchmen failed",
     )
 }
+
+#[must_use]
+pub fn check_dtc_253() -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let core_pallets = BTreeSet::from([PalletKind::Core]);
+
+    let cap_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r162/autocode.rs"),
+        "async fn run_local_plan() { let u = local.is_online(true).await; let _ = run_local_tool_loop().await; }\n",
+        &ag_pallets,
+    );
+    let seat_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r162/secretary_imap.rs"),
+        "async fn flush_single_sales_roi_draft() { let Some(adv) = advisor.filter(|m| m.seat == GovernanceSeat::BoardSecretary) else { return; }; }\n",
+        &ag_pallets,
+    );
+    let git_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r162/autocode_git.rs"),
+        "fn sha() { let _ = Command::new(\"git\").arg(\"status\").output(); }\n",
+        &core_pallets,
+    );
+    let diff_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r162/autocode.rs"),
+        "async fn run_carbon_multimodal_audit() { let _ = clean_git_cmd().args([\"diff\", \"--stat\"]); }\n",
+        &ag_pallets,
+    );
+    let mail_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r162/mail_audit.rs"),
+        "fn is_unthreaded_external_fake_reply() { let all_self_sender_ids = dom == from_org; }\n",
+        &ag_pallets,
+    );
+    let sqlite_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r162/freshprotocol_bridge.rs"),
+        "fn open_hardened_sqlite(p: &Path) { let c = Connection::open(p); }\n",
+        &ag_pallets,
+    );
+
+    let pass = cap_bad
+        .iter()
+        .any(|f| f.rule_code == "AUTOCODE-CAPABILITY-ROUTING-AND-STALL-ESCALATION-R162-001")
+        && seat_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-SECRETARY-DRAFT-ENTITY-SEAT-TOTALITY-R162-002")
+        && git_bad
+            .iter()
+            .any(|f| f.rule_code == "GIT-SUBPROCESS-CLEAN-ENV-ISOLATION-R162-003")
+        && diff_bad
+            .iter()
+            .any(|f| f.rule_code == "AUTOCODE-AUDIT-UNIFIED-DIFF-AND-SINGLE-LEASE-JSON-R162-004")
+        && mail_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-MAIL-RFC5322-SENT-PROVENANCE-FAKE-REPLY-R162-005")
+        && sqlite_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-SQLITE-HARDENED-PRAGMA-AND-PERM-PARITY-R162-006");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-253",
+        "AIS v16.2 Capability Routing, Seat Totality, Clean Git Env, Unified Audit Diff, RFC 5322 Sent Provenance & Hardened SQLite Watchman",
+        "Asserts Round-162 negative probes trip all 6 R162 watchmen",
+        pass,
+        "AIS v16.2 watchmen verified",
+        "One or more AIS v16.2 watchmen failed",
+    )
+}

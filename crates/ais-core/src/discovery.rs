@@ -10,7 +10,6 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum VerticalDepthLevel {
@@ -296,7 +295,7 @@ pub fn discover_manifests(root: &Path) -> Vec<ManifestMetadata> {
 /// Collects all tracked AND untracked non-ignored files using `git ls-files --cached --others --exclude-standard`
 /// (with fallback to recursive walkdir), filtering ignored vendor/build directories.
 pub fn collect_git_tracked_files(root: &Path) -> Vec<PathBuf> {
-    if let Ok(output) = Command::new("git")
+    if let Ok(output) = crate::structure::clean_git_cmd()
         .args([
             "--no-pager",
             "ls-files",

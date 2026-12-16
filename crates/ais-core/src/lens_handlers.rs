@@ -458,7 +458,7 @@ fn collect_preflight_raw_paths(root: &Path, args: &Value) -> (Vec<String>, bool)
         .unwrap_or_default();
     if all_files || paths_val.is_none() || paths_val.is_some_and(Value::is_null) {
         if !all_files {
-            if let Ok(out) = std::process::Command::new("git")
+            if let Ok(out) = crate::structure::clean_git_cmd()
                 .args(["status", "--porcelain"])
                 .current_dir(root)
                 .output()
