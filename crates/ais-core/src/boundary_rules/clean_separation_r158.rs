@@ -1,4 +1,7 @@
-use super::{extract_all_rust_fn_spans, make_finding, RoundScanCtx};
+use super::{
+    extract_all_rust_fn_spans, extract_all_rust_fn_spans_with_1hop_helpers, make_finding,
+    RoundScanCtx,
+};
 use crate::findings::{Finding, Severity};
 use crate::pallets::PalletKind;
 
@@ -130,7 +133,11 @@ fn check_agents_r158(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Find
     }
 
     if ctx.norm.ends_with("agent-loop/src/sensors.rs") || ctx.norm.contains("r158/sensors.rs") {
-        for body in extract_all_rust_fn_spans(prod, None, "poll_posthog_project_telemetry") {
+        for body in extract_all_rust_fn_spans_with_1hop_helpers(
+            prod,
+            None,
+            "poll_posthog_project_telemetry",
+        ) {
             if !body.contains("resolve_surface_posthog_hosts") || !body.contains("properties.$host")
             {
                 findings.push(make_finding(

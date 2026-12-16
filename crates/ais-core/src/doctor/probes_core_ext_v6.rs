@@ -5892,3 +5892,198 @@ pub fn check_dtc_243() -> DiagnosticTroubleCode {
         "One or more AIS v15.8 watchmen failed",
     )
 }
+
+#[must_use]
+pub fn check_dtc_245() -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+
+    let cni_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r159/inference.rs"),
+        "pub fn is_chassis_loopback_url(u: &str) -> bool { u.contains(\"127.0.0.1\") }\n",
+        &ag_pallets,
+    );
+    let emb_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r159/satellites.rs"),
+        "async fn fetch_embedding_vector() { let _ = json!({ \"model\": \"bge-m3\" }); }\n",
+        &ag_pallets,
+    );
+    let ap_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r159/crm_hygiene.rs"),
+        "async fn audit_person_backlog_record() { store.try_consume_daily_apollo_person_credit(); }\n",
+        &ag_pallets,
+    );
+    let calc_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r159/secretary_imap.rs"),
+        "async fn flush_single_sales_roi_draft() { estimate_inputs_for_lead(); }\n",
+        &ag_pallets,
+    );
+    let arxiv_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r159/research.rs"),
+        "pub async fn fetch_arxiv_signals() { let _ = 1; }\n",
+        &ag_pallets,
+    );
+    let web_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r159/calc_route.ts"),
+        "return jsonNoStore({ message: \"Report sent to your email!\" });\n",
+        &fc_pallets,
+    );
+    let ocis_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r159/10-sovereign-drive.yaml"),
+        "        - name: ocis-config\n          emptyDir: {}\n",
+        &srv_pallets,
+    );
+
+    let pass = cni_bad
+        .iter()
+        .any(|f| f.rule_code == "AGT-CHASSIS-CNI-LOOPBACK-AND-SD-PROBE-R159-001")
+        && emb_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-EMBED-ENDPOINT-IDEMPOTENT-AND-HERMETIC-CANARY-R159-002")
+        && ap_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-APOLLO-CREDIT-POST-DEDUCT-AND-COHORT-R159-003")
+        && calc_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-CALC-CUSTOM-INPUTS-AND-DRAFT-DEDUP-R159-004")
+        && arxiv_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-ARXIV-SINGLE-FLIGHT-3S-AND-MEDIA-PRESET-R159-005")
+        && web_bad
+            .iter()
+            .any(|f| f.rule_code == "WEB-CALC-ROUTE-FORWARD-AND-HONEST-COPY-R159-006")
+        && ocis_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-OCIS-PERSISTENT-CONFIG-AND-DUAL-NETPOL-R159-007");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-245",
+        "AIS v15.9 Chassis CNI Bridge, Embed Normalization, Apollo Post-Match Credit, Calculator Fidelity, arXiv 3s Spacing & oCIS Persistence Watchman",
+        "Asserts Round-159 probes trip R159 watchmen",
+        pass,
+        "AIS v15.9 watchmen verified",
+        "One or more AIS v15.9 watchmen failed",
+    )
+}
+
+#[must_use]
+pub fn check_dtc_249() -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+
+    let jail_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r160/autocode.rs"),
+        "fn exec_tool() { if name == \"read_file\" { let p = worktree.join(rel); } }\n",
+        &ag_pallets,
+    );
+    let vd_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r160/sensors.rs"),
+        "pub async fn poll_posthog_project_telemetry() { let q = \"GROUP BY win, event, pathname ORDER BY cnt DESC LIMIT 100\"; }\n",
+        &ag_pallets,
+    );
+    let mail_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r160/mail_audit.rs"),
+        "pub fn is_spoofed_brand_or_unaligned() { let _ = auth_low.contains(\"dmarc=pass\"); }\n",
+        &ag_pallets,
+    );
+    let emb_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r160/inference.rs"),
+        "pub async fn embed_text(&self, e: &str, t: &str) -> Result<Vec<f32>, String> { Ok(vec![]) }\n",
+        &ag_pallets,
+    );
+    let imap_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r160/secretary_imap.rs"),
+        "pub async fn append_draft_to_mailbox_imaps() { draft_exists_over_imap_stream(); }\n",
+        &ag_pallets,
+    );
+
+    let pass = jail_bad
+        .iter()
+        .any(|f| f.rule_code == "AUTOCODE-WORKTREE-FAILCLOSED-READ-AND-RG-TERMINATOR-R160-001")
+        && vd_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-POSTHOG-VISITOR-DAY-UNTRUNCATED-FUNNEL-R160-002")
+        && mail_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-MAIL-RFC8601-TOPMOST-AUTHSERV-COMMENT-STRIP-R160-003")
+        && emb_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-CHASSIS-LOOPBACK-EMBED-AND-SYSTEMONE-R160-004")
+        && imap_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-IMAP-SINGLE-SESSION-DRAFT-DEDUP-APPEND-R160-005");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-249",
+        "AIS v16.0 Autocode Worktree Jail/rg Terminator, Visitor-Day Funnel, RFC 8601 Topmost AuthServ, Chassis Embed/SystemOne & Single-Session IMAP Watchman",
+        "Asserts Round-160 probes trip R160 watchmen",
+        pass,
+        "AIS v16.0 watchmen verified",
+        "One or more AIS v16.0 watchmen failed",
+    )
+}
+
+#[must_use]
+pub fn check_dtc_251() -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let core_pallets = BTreeSet::from([PalletKind::Core]);
+
+    let draft_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r161/secretary_imap.rs"),
+        "async fn flush_single_sales_roi_draft() { let Some(adv) = advisor.filter(|m| m.team_unit == TeamUnit::SalesAdvisors) else { return false; }; }\n",
+        &ag_pallets,
+    );
+    let placeholder_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r161/crm_hygiene.rs"),
+        "pub fn is_grounded_entity_outbound_draft(d: &str) -> bool { d.contains(\"[industry]\") }\n",
+        &ag_pallets,
+    );
+    let autocode_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r161/autocode.rs"),
+        "async fn run_local_tool_loop() { let t = gov.rent_gpu_slot().await; while messages.len() > 4 { messages.remove(2); } }\n",
+        &ag_pallets,
+    );
+    let cargo_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r161/ais_cli_main.rs"),
+        "fn main() { let _ = Command::new(\"cargo\").status(); }\n",
+        &core_pallets,
+    );
+
+    let pass = draft_bad
+        .iter()
+        .any(|f| f.rule_code == "AGT-SALES-DRAFT-TERMINAL-CLAIM-AND-PLACEHOLDER-R161-001")
+        && placeholder_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-SALES-DRAFT-TERMINAL-CLAIM-AND-PLACEHOLDER-R161-001")
+        && autocode_bad
+            .iter()
+            .any(|f| f.rule_code == "AUTOCODE-GPU-RETRY-NONORPHAN-TOOL-AND-GREP-FALLBACK-R161-002")
+        && cargo_bad
+            .iter()
+            .any(|f| f.rule_code == "AIS-CLI-CARGO-BIN-PATH-RESOLUTION-R161-003");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-251",
+        "AIS v16.1 Terminal Sales Draft Claim, Placeholder Grounding, Autocode GPU/History/Grep & CLI Cargo Path Watchman",
+        "Asserts Round-161 negative probes trip AGT-SALES-DRAFT-TERMINAL-CLAIM-AND-PLACEHOLDER-R161-001, AUTOCODE-GPU-RETRY-NONORPHAN-TOOL-AND-GREP-FALLBACK-R161-002, and AIS-CLI-CARGO-BIN-PATH-RESOLUTION-R161-003",
+        pass,
+        "AIS v16.1 watchmen verified",
+        "One or more AIS v16.1 watchmen failed",
+    )
+}

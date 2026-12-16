@@ -11,6 +11,26 @@ use clap::{Parser, Subcommand};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
+fn resolve_cargo_bin() -> PathBuf {
+    if let Ok(cargo_env) = std::env::var("CARGO") {
+        let p = PathBuf::from(cargo_env.trim());
+        if p.is_file() {
+            return p;
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        let p = PathBuf::from(home).join(".cargo/bin/cargo");
+        if p.is_file() {
+            return p;
+        }
+    }
+    let srv_cargo = PathBuf::from("/home/shigaki89/.cargo/bin/cargo");
+    if srv_cargo.is_file() {
+        return srv_cargo;
+    }
+    PathBuf::from("cargo")
+}
+
 #[derive(Parser)]
 #[command(name = "ais", author = "Autonomous Iteration System Contributors")]
 #[command(
@@ -658,7 +678,7 @@ fn run_ratchet(root: &Path, ci: bool, update: bool, json_mode: bool) -> ExitCode
     };
 
     if !json_mode && valid_root.join("xtask/Cargo.toml").exists() {
-        let mut cmd = Command::new("cargo");
+        let mut cmd = Command::new(resolve_cargo_bin());
         cmd.args(["xtask", "ratchet"]).current_dir(&valid_root);
         if ci {
             cmd.arg("--ci");
@@ -670,7 +690,7 @@ fn run_ratchet(root: &Path, ci: bool, update: bool, json_mode: bool) -> ExitCode
             Ok(status) => {
                 if status.success() {
                     if update {
-                        let _ = Command::new("cargo")
+                        let _ = Command::new(resolve_cargo_bin())
                             .args(["xtask", "report"])
                             .current_dir(&valid_root)
                             .status();
@@ -898,7 +918,7 @@ fn run_scan(root: &Path, json: bool, sync_docs: bool, fast: bool) -> ExitCode {
         manifest_err.is_none() && qg_mi_ok && qg_ccn_ok && qg_file_mi_ok && qg_file_ccn_ok;
     if json {
         let rustfmt_ok = if root.join("Cargo.toml").exists() {
-            Command::new("cargo")
+            Command::new(resolve_cargo_bin())
                 .args(["fmt", "--all", "--", "--check"])
                 .current_dir(root)
                 .stdout(std::process::Stdio::null())
@@ -1019,7 +1039,7 @@ fn run_scan(root: &Path, json: bool, sync_docs: bool, fast: bool) -> ExitCode {
     // Check 1: Code Formatting (only when Cargo.toml exists)
     let fmt_ok = if root.join("Cargo.toml").exists() {
         print!("  • Code Formatting (rustfmt)... ");
-        let fmt_status = Command::new("cargo")
+        let fmt_status = Command::new(resolve_cargo_bin())
             .args(["fmt", "--all", "--", "--check"])
             .current_dir(root)
             .status();
@@ -1058,7 +1078,7 @@ fn run_scan(root: &Path, json: bool, sync_docs: bool, fast: bool) -> ExitCode {
                     .map(|s| s.success())
                     .unwrap_or(false);
             }
-            Command::new("cargo")
+            Command::new(resolve_cargo_bin())
                 .arg("xtask")
                 .args(args)
                 .env("CARGO_TARGET_DIR", root.join(".ais/xtask-target"))
@@ -1150,7 +1170,7 @@ fn run_scan(root: &Path, json: bool, sync_docs: bool, fast: bool) -> ExitCode {
                 .current_dir(root)
                 .status()
         } else {
-            Command::new("cargo")
+            Command::new(resolve_cargo_bin())
                 .args(["xtask", "reconcile"])
                 .env("CARGO_TARGET_DIR", root.join(".ais/xtask-target"))
                 .current_dir(root)
@@ -1255,7 +1275,7 @@ fn run_scan(root: &Path, json: bool, sync_docs: bool, fast: bool) -> ExitCode {
     if sync_docs && has_xtask {
         println!("\n📝 Synchronizing Codebase Documentation & Living Backlog...");
         print!("  • Updating docs/BACKLOG.md (RICE & Financial Debt Ledger)... ");
-        let backlog_status = Command::new("cargo")
+        let backlog_status = Command::new(resolve_cargo_bin())
             .args(["xtask", "harvest-backlog"])
             .current_dir(root)
             .status();
@@ -1266,7 +1286,7 @@ fn run_scan(root: &Path, json: bool, sync_docs: bool, fast: bool) -> ExitCode {
         }
 
         print!("  • Updating audit/compliance-executive-summary.md & telemetry... ");
-        let report_status = Command::new("cargo")
+        let report_status = Command::new(resolve_cargo_bin())
             .args(["xtask", "report"])
             .current_dir(root)
             .status();
