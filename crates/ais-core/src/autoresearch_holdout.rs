@@ -402,6 +402,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &ag_pallets,
         &srv_pallets,
     ));
+    cases.extend(holdout_cases_batch_73(
+        &core_pallets,
+        &ag_pallets,
+        &srv_pallets,
+    ));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1826,6 +1831,26 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
                 "SRV-DEPLOY-CANONICAL-REPO-SETPRIV-AND-MULTI-WEB-R158-003"
             }
             "HOLD-V185-MAIL-TOKEN-BURST" => "AGT-MAIL-TOKEN-BURST-BOTNET-FILTER-R158-004",
+            "HOLD-V188-CNI-BRIDGE-RAW" => "AGT-CHASSIS-CNI-LOOPBACK-AND-SD-PROBE-R159-001",
+            "HOLD-V188-EMBED-CANARY" => {
+                "AGT-EMBED-ENDPOINT-IDEMPOTENT-AND-HERMETIC-CANARY-R159-002"
+            }
+            "HOLD-V188-VERTICAL-AUTO" => "AGT-APOLLO-CREDIT-POST-DEDUCT-AND-COHORT-R159-003",
+            "HOLD-V188-CALC-WEBHOOK" => "AGT-CALC-CUSTOM-INPUTS-AND-DRAFT-DEDUP-R159-004",
+            "HOLD-V188-MEDIA-PRESET" => "AGT-ARXIV-SINGLE-FLIGHT-3S-AND-MEDIA-PRESET-R159-005",
+            "HOLD-V188-OCIS-NETPOL" => "SRV-OCIS-PERSISTENT-CONFIG-AND-DUAL-NETPOL-R159-007",
+            "HOLD-V192-AUTOCODE-RG" => {
+                "AUTOCODE-WORKTREE-FAILCLOSED-READ-AND-RG-TERMINATOR-R160-001"
+            }
+            "HOLD-V192-POSTHOG-VD" => "AGT-POSTHOG-VISITOR-DAY-UNTRUNCATED-FUNNEL-R160-002",
+            "HOLD-V192-MAIL-TOPMOST" => "AGT-MAIL-RFC8601-TOPMOST-AUTHSERV-COMMENT-STRIP-R160-003",
+            "HOLD-V192-SYS1-LOOPBACK" => "AGT-CHASSIS-LOOPBACK-EMBED-AND-SYSTEMONE-R160-004",
+            "HOLD-V192-IMAP-SINGLE" => "AGT-IMAP-SINGLE-SESSION-DRAFT-DEDUP-APPEND-R160-005",
+            "HOLD-V194-DRAFT-TERMINAL" => "AGT-SALES-DRAFT-TERMINAL-CLAIM-AND-PLACEHOLDER-R161-001",
+            "HOLD-V194-AUTOCODE-GREP" => {
+                "AUTOCODE-GPU-RETRY-NONORPHAN-TOOL-AND-GREP-FALLBACK-R161-002"
+            }
+            "HOLD-V194-AIS-CARGO-BIN" => "AIS-CLI-CARGO-BIN-PATH-RESOLUTION-R161-003",
             "HOLD-W52-PRO-SSD-RO" => "SRV-PRO-SSD-FORENSIC-RO-GATE-001",
             "HOLD-W52-USB-PARITY" => "SRV-USB-VERIFY-PARITY-001",
             "HOLD-W52-CUDA-LIB" => "SRV-CUDA-MMAP-AND-ISOLATED-LIB-001",
@@ -11560,6 +11585,119 @@ fn holdout_cases_batch_72(
             "relocated/r158/mail_audit.rs",
             "fn detect_cross_domain_template_burst_subjects() { let _ = 0; }\n",
             ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_73(
+    core_pallets: &BTreeSet<PalletKind>,
+    ag_pallets: &BTreeSet<PalletKind>,
+    srv_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V188-CNI-BRIDGE-RAW",
+            "relocated/r159/inference.rs",
+            "pub async fn chat_raw_openai_for() { if !is_local_inference_url(url) {} }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V188-EMBED-CANARY",
+            "relocated/r159/satellites.rs",
+            "pub async fn run_8satellite_integration_canary() { let u = keyring.secret(\"JITSI_BASE_URL\").unwrap_or(\"https://meet.example.com\"); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V188-VERTICAL-AUTO",
+            "relocated/r159/crm_analytics.rs",
+            "fn is_disqualified_vertical_text(s: &str) -> bool { const BAD: &[&str] = &[\"automotive\"]; BAD.contains(&s) }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V188-CALC-WEBHOOK",
+            "relocated/r159/service_lib.rs",
+            "async fn webhook_forms() { persist_form_to_twenty_crm().await; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V188-MEDIA-PRESET",
+            "relocated/r159/media_lib.rs",
+            "pub async fn synthesize_and_composite_asset() { let (w, h) = (1200u32, 627u32); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V188-OCIS-NETPOL",
+            "relocated/r159/02-network-policies.yaml",
+            "spec:\n  podSelector:\n    matchLabels:\n      app: sovereign-agent\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V192-AUTOCODE-RG",
+            "relocated/r160/autocode.rs",
+            "fn exec_tool() { let _ = Command::new(\"rg\").args([\"-n\", pat]).arg(&target); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V192-POSTHOG-VD",
+            "relocated/r160/sensors.rs",
+            "pub async fn poll_posthog_project_telemetry() { let q = \"GROUP BY win, event, pathname ORDER BY cnt DESC LIMIT 100\"; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V192-MAIL-TOPMOST",
+            "relocated/r160/secretary_imap.rs",
+            "fn has_authenticated_dmarc_or_dkim_pass(s: &str) -> bool { s.contains(\"dmarc=pass\") }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V192-SYS1-LOOPBACK",
+            "relocated/r160/satellites.rs",
+            "async fn fetch_embedding_vector(e: &str) { let _ = normalize_embed_endpoint(e); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V192-IMAP-SINGLE",
+            "relocated/r160/secretary_imap.rs",
+            "pub async fn append_draft_to_mailbox_imaps() { append_draft_over_imap_stream(); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V194-DRAFT-TERMINAL",
+            "relocated/r161/crm_hygiene.rs",
+            "pub fn is_grounded_entity_outbound_draft(d: &str) -> bool { d.contains(\"[industry]\") }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V194-AUTOCODE-GREP",
+            "relocated/r161/autocode.rs",
+            "fn exec_tool() { let _ = Command::new(\"rg\").args([\"-e\", pat, \"--\"]).output(); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V194-AIS-CARGO-BIN",
+            "relocated/r161/ais_cli_main.rs",
+            "fn run_fmt() { let _ = Command::new(\"cargo\").arg(\"fmt\").status(); }\n",
+            core_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]
