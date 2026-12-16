@@ -62,7 +62,8 @@ fn check_apollo_credit_tx_and_preflight_r133(
         for b in extract_all_rust_fn_spans(prod, None, "audit_person_backlog_record") {
             if let (Some(stage_pos), Some(consume_pos)) = (
                 b.find("EligibleForStageC"),
-                b.find("try_consume_daily_apollo_person_credit"),
+                b.find("try_consume_daily_apollo_person_credit")
+                    .or_else(|| b.find("fetch_or_cache_stage_c_apollo_person")),
             ) {
                 let slice = &b[stage_pos..consume_pos];
                 if !slice.contains("primaryEmail") {

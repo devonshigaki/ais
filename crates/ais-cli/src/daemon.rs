@@ -33,7 +33,7 @@ use serde_json::{json, Value};
 use std::collections::HashSet;
 use std::convert::Infallible;
 use std::path::{Component, Path, PathBuf};
-use std::process::{Command, ExitCode};
+use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::{broadcast, RwLock};
@@ -426,7 +426,7 @@ async fn poll_git_status_and_refresh_topology(
     }
     let root_clone = state.root.clone();
     let dirty_res = tokio::task::spawn_blocking(move || {
-        let out = Command::new("git")
+        let out = ais_core::structure::clean_git_cmd()
             .args(["--no-optional-locks", "status", "--porcelain"])
             .current_dir(&root_clone)
             .output()

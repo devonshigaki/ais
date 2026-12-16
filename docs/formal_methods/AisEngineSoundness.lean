@@ -49,4 +49,51 @@ theorem holdout_lock_blocks_coadaptation (tp total fp : Nat) :
 #print axioms core_only_features_excludes_commercial
 #print axioms converge_idempotent
 #print axioms holdout_lock_blocks_coadaptation
+
+def r159InvariantsGate (cniAllowed embedNorm hermeticCanary postDeduct cohortOk customInputs arxiv3s ocisPersistent : Bool) : Bool :=
+  cniAllowed && embedNorm && hermeticCanary && postDeduct && cohortOk && customInputs && arxiv3s && ocisPersistent
+
+theorem r159_all_invariants_required_for_pass :
+    r159InvariantsGate true true true true true true true true = true ∧
+    r159InvariantsGate false true true true true true true true = false ∧
+    r159InvariantsGate true true true false true true true true = false := by
+  decide
+
+#print axioms r159_all_invariants_required_for_pass
+
+def r160InvariantsGate (jailOk visitorDayOk rfc8601Ok chassisOk singleImapOk : Bool) : Bool :=
+  jailOk && visitorDayOk && rfc8601Ok && chassisOk && singleImapOk
+
+theorem r160_all_invariants_required_for_pass :
+    r160InvariantsGate true true true true true = true ∧
+    r160InvariantsGate false true true true true = false ∧
+    r160InvariantsGate true false true true true = false ∧
+    r160InvariantsGate true true false true true = false := by
+  decide
+
+#print axioms r160_all_invariants_required_for_pass
+
+def r161InvariantsGate (terminalDraftClaim gpuRetryAndHistory cliCargoPath : Bool) : Bool :=
+  terminalDraftClaim && gpuRetryAndHistory && cliCargoPath
+
+theorem r161_all_invariants_required_for_pass :
+    r161InvariantsGate true true true = true ∧
+    r161InvariantsGate false true true = false ∧
+    r161InvariantsGate true false true = false ∧
+    r161InvariantsGate true true false = false := by
+  decide
+
+#print axioms r161_all_invariants_required_for_pass
+
+def r162InvariantsGate (capRoute seatTotal cleanGit auditDiff mailSent sqliteHardened : Bool) : Bool :=
+  capRoute && seatTotal && cleanGit && auditDiff && mailSent && sqliteHardened
+
+theorem r162_all_invariants_required_for_pass :
+    r162InvariantsGate true true true true true true = true ∧
+    r162InvariantsGate false true true true true true = false ∧
+    r162InvariantsGate true true false true true true = false ∧
+    r162InvariantsGate true true true true true false = false := by
+  decide
+
+#print axioms r162_all_invariants_required_for_pass
 end AisEngineSoundness

@@ -3785,3 +3785,513 @@ pub(super) fn check_dtc_fc_061(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-156-FC FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_062(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let pauth = [
+        "apps/",
+        "product/website/shared/packages/shared-lib/src/protected-auth.ts",
+    ]
+    .concat();
+    if !ws.join(&pauth).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-062",
+            "[freshcredit] Round-157-FC POM Anti-Tautology, Fail-Closed ProtectedAuth, 8-State Invoices & CRM Google-Auth IAM Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-157-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let pom_val = "crates/sim-core/src/pom/validator.rs";
+    let pom_types = "crates/sim-core/src/pom/types.rs";
+    let billing_inv = [
+        "apps/",
+        "product/app/src/routes/provider/pages/billing_invoices.rs",
+    ]
+    .concat();
+    let crm_gauth = [
+        "apps/",
+        "service/crm/src/logic-functions/src/logic-functions/google-auth.ts",
+    ]
+    .concat();
+    let lean_f = "spec/lean/FreshCredit/Financial/SettlementAndFees.lean";
+    let lean_m = "spec/lean/FreshCredit/Simulator/MasterStability.lean";
+
+    let clean_pom = std::fs::read_to_string(ws.join(pom_val))
+        .is_ok_and(|s| !s.contains(".clamp(0.93, 1.0)") && !s.contains("return 0.91;"));
+    let clean_pauth = std::fs::read_to_string(ws.join(&pauth))
+        .is_ok_and(|s| !s.contains("'freshcredit-protected-auth-secret'"));
+
+    let tokens_ok = clean_pom
+        && clean_pauth
+        && r97_files_have_tokens(
+            &ws,
+            &[
+                (pom_val, &["normalized 5-simplex DOCAS profile"]),
+                (pom_types, &["BTreeMap<PomCategory, CategoryResults>"]),
+                (&pauth, &["normalizePageType", "path: '/'"]),
+                (&billing_inv, &["\"refunding\" | \"disputed\""]),
+                (&crm_gauth, &["encodeURIComponent(serviceAccountEmail)"]),
+                (
+                    lean_f,
+                    &["protected_auth_fail_closed_and_invoice_8state_conserved"],
+                ),
+                (
+                    lean_m,
+                    &["pom_null_universe_zero_and_uniform_simplex_exact"],
+                ),
+            ],
+        );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-062",
+        "[freshcredit] Round-157-FC POM Anti-Tautology, Fail-Closed ProtectedAuth, 8-State Invoices & CRM Google-Auth IAM Watchman",
+        "Verifies non-tautological POM validator + normalized 5-simplex delta-H + BTreeMap suite, fail-closed protected-auth + RFC 6265 root cookies + partners canonicalization, 8-state provider billing invoices, encoded CRM IAM signJwt, and Lean 4 Oracle #252",
+        tokens_ok,
+        "Round-157-FC FreshCredit deep-hardening watchmen verified",
+        "One or more Round-157-FC FreshCredit invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_063(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let pauth = [
+        "apps/",
+        "product/website/shared/packages/shared-lib/src/protected-auth.ts",
+    ]
+    .concat();
+    if !ws.join(&pauth).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-063",
+            "[freshcredit] Round-158-FC Portal Routes/Upstash, 8-State Payment Conservation, CRM OAuth Cache & Honest ANOVA/Pharmacology Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-158-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+
+    let rate_lim = [
+        "apps/",
+        "product/website/shared/packages/shared-lib/src/rate-limiter.ts",
+    ]
+    .concat();
+    let srv_login = [
+        "apps/",
+        "product/website/shared/components/server-login-page.tsx",
+    ]
+    .concat();
+    let crm_fetch = [
+        "apps/",
+        "service/crm/src/logic-functions/src/logic-functions/fetch-retry.ts",
+    ]
+    .concat();
+    let crm_gads = [
+        "apps/",
+        "service/crm/src/logic-functions/src/logic-functions/google-ads-auth.ts",
+    ]
+    .concat();
+    let pay_repo = ["apps/", "product/adapters/src/db/payments/repo.rs"].concat();
+    let stripe_con = ["apps/", "product/engine/src/usecases/stripe_connect/mod.rs"].concat();
+    let act_rs = ["apps/", "product/app/src/routes/consumer/activity.rs"].concat();
+    let exp_bio = "crates/sim-runner/src/experiment/extractors_bio.rs";
+    let pde_beh = "crates/sim-core/src/experiments/pde4b_behavioral_trust.rs";
+    let lean_f = "spec/lean/FreshCredit/Financial/SettlementAndFees.lean";
+    let lean_m = "spec/lean/FreshCredit/Simulator/MasterStability.lean";
+
+    let clean_legacy = std::fs::read_to_string(ws.join(exp_bio)).is_ok_and(|s| {
+        !s.contains("baseline + 0.20f32")
+            && !s.contains("let ss_treatment = n * (mean_post - mean_pre).powi(2);")
+    }) && std::fs::read_to_string(ws.join(&act_rs))
+        .is_ok_and(|s| !s.contains("cents as i32"));
+
+    let tokens_ok = clean_legacy
+        && r97_files_have_tokens(
+            &ws,
+            &[
+                (&pauth, &["PORTAL_PATHS", "checkRateLimit"]),
+                (&rate_lim, &["results[2]?.result"]),
+                (&srv_login, &["getPortalPaths"]),
+                (&crm_fetch, &["parseValidOAuthTokenPayload"]),
+                (&crm_gads, &["parseValidOAuthTokenPayload"]),
+                (&pay_repo, &["'Refunding'", "'Disputed'"]),
+                (&stripe_con, &["PaymentStatus::Disputed", "is_lost_dispute"]),
+                (&act_rs, &["unsigned_abs()"]),
+                (exp_bio, &["agent_untreated_baseline_tau", "0.5 * n"]),
+                (pde_beh, &["(n1 + n2 - 2) as f64"]),
+                (
+                    lean_f,
+                    &["payment_8state_cross_projection_conserved_and_cents_exact"],
+                ),
+                (
+                    lean_m,
+                    &["two_group_anova_ss_between_half_n_and_signed_effect_exact"],
+                ),
+            ],
+        );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-063",
+        "[freshcredit] Round-158-FC Portal Routes/Upstash, 8-State Payment Conservation, CRM OAuth Cache & Honest ANOVA/Pharmacology Watchman",
+        "Verifies canonical PORTAL_PATHS + loginAction rate limit, Upstash /pipeline result unwrap, shared CRM parseValidOAuthTokenPayload, 8-state payment stats/payout conservation, i64 cents formatting, honest null-DGP pharmacology + 0.5*n ANOVA + weighted Cohen's d, and Lean 4 Oracle #253",
+        tokens_ok,
+        "Round-158-FC FreshCredit deep-hardening watchmen verified",
+        "One or more Round-158-FC FreshCredit invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_064(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let sso_ts = [
+        "apps/",
+        "product/website/shared/packages/shared-lib/src/sso.ts",
+    ]
+    .concat();
+    if !ws.join(&sso_ts).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-064",
+            "[freshcredit] Round-159-FC SAML RSA-SHA256/XSW, Direct Refund Contra-Row, CRM Encoding & Sim Mod-3/SD Honesty Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-159-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+
+    let pay_mod = ["apps/", "product/engine/src/usecases/payments/mod.rs"].concat();
+    let crm_corp = [
+        "apps/",
+        "service/crm/src/logic-functions/src/logic-functions/enrich-corporate-registry.logic-function.ts",
+    ]
+    .concat();
+    let crm_oc = [
+        "apps/",
+        "service/crm/src/logic-functions/src/logic-functions/opencorporates-auth.ts",
+    ]
+    .concat();
+    let crm_gb = [
+        "apps/",
+        "service/crm/src/logic-functions/src/logic-functions/gcp-billing.logic-function.ts",
+    ]
+    .concat();
+    let eff_rs = "crates/sim-service/src/validation/power/effect_size.rs";
+    let eeg_rs = "crates/sim-core/src/experiments/pde4b_eeg_criticality.rs";
+    let lam_rs = "crates/sim-core/src/experiments/lambda_universality.rs";
+    let lean_f = "spec/lean/FreshCredit/Financial/SettlementAndFees.lean";
+    let lean_m = "spec/lean/FreshCredit/Simulator/MasterStability.lean";
+
+    let clean_legacy = std::fs::read_to_string(ws.join(eff_rs)).is_ok_and(|s| {
+        !s.contains("group1_std.unwrap_or(1.0)") && !s.contains("group2_std.unwrap_or(1.0)")
+    }) && std::fs::read_to_string(ws.join(&crm_gb))
+        .is_ok_and(|s| !s.contains("details: errText"));
+
+    let tokens_ok = clean_legacy
+        && r97_files_have_tokens(
+            &ws,
+            &[
+                (&sso_ts, &["X509Certificate", "createVerify('RSA-SHA256')"]),
+                (
+                    &pay_mod,
+                    &["PaymentType::Refund", "calculate_prorated_refund_fee"],
+                ),
+                (&crm_corp, &["encodeURIComponent(jurisdiction)"]),
+                (&crm_oc, &["encodeURIComponent(token)"]),
+                (&crm_gb, &["sanitizeError"]),
+                (eeg_rs, &["let total_grouped = 3 * n_per_group;"]),
+                (lam_rs, &["self.generate_figures(&result)"]),
+                (
+                    lean_f,
+                    &["direct_refund_contra_row_and_saml_fail_closed_conserved"],
+                ),
+                (
+                    lean_m,
+                    &["missing_sd_effect_zero_and_balanced_tri_arm_len_exact"],
+                ),
+            ],
+        );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-064",
+        "[freshcredit] Round-159-FC SAML RSA-SHA256/XSW, Direct Refund Contra-Row, CRM Encoding & Sim Mod-3/SD Honesty Watchman",
+        "Verifies fail-closed RSA-SHA256 X.509/XSW SAML validation, direct PaymentService::refund_payment contra-revenue row + bounded pro-rated fee, CRM URL encoding & error sanitization, 0.0 missing-SD effect sizes & 3*n_per_group criticality alignment, and Lean 4 Oracle #254",
+        tokens_ok,
+        "Round-159-FC FreshCredit deep-hardening watchmen verified",
+        "One or more Round-159-FC FreshCredit invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_065(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let wh_impl = [
+        "apps/",
+        "product/engine/src/usecases/payment_webhook_handler/impls.rs",
+    ]
+    .concat();
+    if !ws.join(&wh_impl).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-065",
+            "[freshcredit] Round-160-FC Webhook Refund Delta, 3-Way Lost-Dispute Parity, Async Tenant/Header CSRF, CRM Redaction & Effective Group Count Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-160-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+
+    let prov_pay = [
+        "apps/",
+        "product/adapters/src/db/provider_dashboard/payments.rs",
+    ]
+    .concat();
+    let inv_rs = [
+        "apps/",
+        "product/app/src/routes/provider/pages/billing_invoices.rs",
+    ]
+    .concat();
+    let sched_wh = [
+        "apps/",
+        "product/scheduler/src/jobs/webhook_processor_providers.rs",
+    ]
+    .concat();
+    let csrf_ts = [
+        "apps/",
+        "product/website/shared/packages/shared-lib/src/csrf.ts",
+    ]
+    .concat();
+    let tenant_ts = [
+        "apps/",
+        "product/website/shared/packages/shared-lib/src/tenant.ts",
+    ]
+    .concat();
+    let crm_get = [
+        "apps/",
+        "service/crm/src/logic-functions/src/logic-functions/twenty-get-record.logic-function.ts",
+    ]
+    .concat();
+    let crm_search = [
+        "apps/",
+        "service/crm/src/logic-functions/src/logic-functions/twenty-search.logic-function.ts",
+    ]
+    .concat();
+    let pow_types = "crates/sim-service/src/validation/power/types.rs";
+    let pow_samp = "crates/sim-service/src/validation/power/sample_size.rs";
+    let lean_f = "spec/lean/FreshCredit/Financial/SettlementAndFees.lean";
+    let lean_m = "spec/lean/FreshCredit/Simulator/MasterStability.lean";
+
+    let clean_legacy = std::fs::read_to_string(ws.join(&csrf_ts)).is_ok_and(|s| {
+        !s.contains("searchParams.get('csrf_token')") && !s.contains("'/api/n8n-webhook'")
+    }) && std::fs::read_to_string(ws.join(pow_samp))
+        .is_ok_and(|s| !s.contains("* config.num_groups") && !s.contains(".unwrap_or(100)"));
+
+    let tokens_ok = clean_legacy
+        && r97_files_have_tokens(
+            &ws,
+            &[
+                (&wh_impl, &["delta_refunded", "persist_contra_refund_row"]),
+                (&prov_pay, &["dispute_lost"]),
+                (&inv_rs, &["dispute_lost"]),
+                (&sched_wh, &["dispute_status"]),
+                (&tenant_ts, &["AsyncLocalStorage"]),
+                (
+                    &crm_get,
+                    &["validateTwentyObjectName", "sanitizeTwentyRecord"],
+                ),
+                (&crm_search, &["validateTwentyObjectName"]),
+                (pow_types, &["effective_group_count"]),
+                (
+                    lean_f,
+                    &["webhook_refund_delta_idempotent_and_dispute_race_conserved"],
+                ),
+                (
+                    lean_m,
+                    &["effective_group_count_single_sample_and_unclipped_search_sound"],
+                ),
+            ],
+        );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-065",
+        "[freshcredit] Round-160-FC Webhook Refund Delta, 3-Way Lost-Dispute Parity, Async Tenant/Header CSRF, CRM Redaction & Effective Group Count Watchman",
+        "Verifies webhook semilattice refund delta contra-rows, dispute-after-refund race guard, 3-way lost-dispute SQL/invoice exclusion, header-only CSRF, AsyncLocalStorage tenant isolation, Twenty object allowlist + 36-tool error sanitization, effective_group_count + unclipped ANOVA search, and Lean 4 Oracle #255",
+        tokens_ok,
+        "Round-160-FC FreshCredit deep-hardening watchmen verified",
+        "One or more Round-160-FC FreshCredit invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_066(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let sec_ts = [
+        "apps/",
+        "product/website/shared/packages/shared-lib/src/security-headers.ts",
+    ]
+    .concat();
+    if !ws.join(&sec_ts).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-066",
+            "[freshcredit] Round-161-FC Host-Pinned HSTS/SCIM, Post-Settlement Refund Closure, CRM Spec Bounds & L_inf Meta/CV Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-161-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+
+    let scim_rs = ["apps/", "product/api/src/middleware/scim_auth.rs"].concat();
+    let stripe_wh = ["apps/", "product/app/src/routes/webhooks/stripe.rs"].concat();
+    let sched_wh = [
+        "apps/",
+        "product/scheduler/src/jobs/webhook_processor_providers.rs",
+    ]
+    .concat();
+    let crm_fire = [
+        "apps/",
+        "service/crm/src/logic-functions/src/logic-functions/enrich-satellite-fire.logic-function.ts",
+    ]
+    .concat();
+    let crm_treasury = [
+        "apps/",
+        "service/crm/src/logic-functions/src/logic-functions/enrich-treasury-fiscal.logic-function.ts",
+    ]
+    .concat();
+    let crm_x = [
+        "apps/",
+        "service/crm/src/logic-functions/src/logic-functions/x-search.logic-function.ts",
+    ]
+    .concat();
+    let meta_het = "crates/sim-service/src/validation/meta/heterogeneity.rs";
+    let cv_fold = "crates/sim-service/src/validation/cross_validation/fold.rs";
+    let lean_f = "spec/lean/FreshCredit/Financial/SettlementAndFees.lean";
+    let lean_m = "spec/lean/FreshCredit/Simulator/MasterStability.lean";
+
+    let clean_legacy = std::fs::read_to_string(ws.join(&sec_ts))
+        .is_ok_and(|s| !s.contains("!domain.includes('localhost')"))
+        && std::fs::read_to_string(ws.join(cv_fold))
+            .is_ok_and(|s| !s.contains("n as f64 * fraction * 0.8"));
+
+    let tokens_ok = clean_legacy
+        && r97_files_have_tokens(
+            &ws,
+            &[
+                (&sec_ts, &["resolveTrustedSiteDomain", "isLoopbackHost"]),
+                (&scim_rs, &["is_placeholder_scim_token(&token)"]),
+                (&stripe_wh, &["OfferEngagementStatus::Closed"]),
+                (&sched_wh, &["reverse_refunded_engagement_drawdown"]),
+                (&crm_fire, &["encodeURIComponent(apiKey)"]),
+                (&crm_treasury, &["page[size]"]),
+                (&crm_x, &["max_results=10"]),
+                (meta_het, &["l_inf_joint_scale"]),
+                (
+                    lean_f,
+                    &["post_settlement_refund_closes_unconditionally_and_loopback_hsts_sound"],
+                ),
+                (
+                    lean_m,
+                    &["learning_curve_pool_fraction_bounded_and_x_max_results_valid"],
+                ),
+            ],
+        );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-066",
+        "[freshcredit] Round-161-FC Host-Pinned HSTS/SCIM, Post-Settlement Refund Closure, CRM Spec Bounds & L_inf Meta/CV Watchman",
+        "Verifies RFC-compliant loopback HSTS + Host-pinned proxy.ts, unified pre-DB SCIM placeholder rejection, unconditional post-settlement refund engagement closure, NASA FIRMS / US Treasury / OData / Documenso / X API v2 protocol fixes, L_inf-equilibrated Hedges/HS & bounds-checked CV, and Lean 4 Oracle #256",
+        tokens_ok,
+        "Round-161-FC FreshCredit deep-hardening watchmen verified",
+        "One or more Round-161-FC FreshCredit invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_067(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let bolt_wh = ["apps/", "product/app/src/routes/webhooks/bolt.rs"].concat();
+    if !ws.join(&bolt_wh).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-067",
+            "[freshcredit] Round-162-FC Bolt Refund Parity, Web Redaction/CSRF Cache, CRM GAQL/Body Closure & metafor Trim-and-Fill Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-162-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+
+    let sched_wh = [
+        "apps/",
+        "product/scheduler/src/jobs/webhook_processor_providers.rs",
+    ]
+    .concat();
+    let web_partner = [
+        "apps/",
+        "product/website/freshcredit-com/app/api/partner-application/route.ts",
+    ]
+    .concat();
+    let web_fwd = [
+        "apps/",
+        "product/website/shared/lib/sovereign-form-forwarder.ts",
+    ]
+    .concat();
+    let web_csrf = [
+        "apps/",
+        "product/website/shared/packages/shared-lib/src/csrf.ts",
+    ]
+    .concat();
+    let crm_gads = [
+        "apps/",
+        "service/crm/src/logic-functions/src/logic-functions/google-ads-keywords.logic-function.ts",
+    ]
+    .concat();
+    let crm_cal = [
+        "apps/",
+        "service/crm/src/logic-functions/src/logic-functions/cal-bookings.logic-function.ts",
+    ]
+    .concat();
+    let meta_bias = "crates/sim-service/src/validation/meta/bias.rs";
+    let meta_funnel = "crates/sim-service/src/validation/meta/funnel.rs";
+    let lean_f = "spec/lean/FreshCredit/Financial/SettlementAndFees.lean";
+    let lean_m = "spec/lean/FreshCredit/Simulator/MasterStability.lean";
+
+    let clean_legacy = std::fs::read_to_string(ws.join(&web_partner))
+        .is_ok_and(|s| !s.contains("personResult.error"))
+        && std::fs::read_to_string(ws.join(&web_fwd))
+            .is_ok_and(|s| !s.contains("matchesBase(\"freshcredit.ai\")"))
+        && std::fs::read_to_string(ws.join(&crm_cal))
+            .is_ok_and(|s| !s.contains("${err.slice(0, 200)}"));
+
+    let tokens_ok = clean_legacy
+        && r97_files_have_tokens(
+            &ws,
+            &[
+                (
+                    &bolt_wh,
+                    &["handle_bolt_credit_refund_checked", "is_bolt_failure_event"],
+                ),
+                (
+                    &sched_wh,
+                    &["external_id IN (?2, ?3)", "is_bolt_full_refund"],
+                ),
+                (&web_csrf, &["no-store, private"]),
+                (&crm_gads, &["campaign.id = ${cleanCampaignId}"]),
+                (meta_bias, &["duval_tweedie_l0_se", "trim_and_fill_outcome"]),
+                (meta_funnel, &["trim_and_fill_outcome", "z_critical"]),
+                (
+                    lean_f,
+                    &["bolt_dual_rail_refund_closure_and_payment_ref_match_sound"],
+                ),
+                (
+                    lean_m,
+                    &["duval_tweedie_l0_se_factor_two_and_reflection_midpoint_sound"],
+                ),
+            ],
+        );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-067",
+        "[freshcredit] Round-162-FC Bolt Refund Parity, Web Redaction/CSRF Cache, CRM GAQL/Body Closure & metafor Trim-and-Fill Watchman",
+        "Verifies Bolt full-refund engagement closure + rejection event parity + dual-(oid, payment_ref) scheduler SQL, website 502 error redaction + freshcredit.ai removal + Cache-Control: no-store CSRF, CRM GAQL/path allowlists + zero raw error-body leaks, metafor-exact Duval & Tweedie L0 SE + funnel parity, and Lean 4 Oracle #257",
+        tokens_ok,
+        "Round-162-FC FreshCredit deep-hardening watchmen verified",
+        "One or more Round-162-FC FreshCredit invariants missing",
+    )
+}

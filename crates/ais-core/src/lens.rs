@@ -749,6 +749,7 @@ pub fn handle_mcp_jsonrpc_with_topology(
                     | "ais_active_agents"
                     | "ais_doctor_status"
                     | "ais_autoresearch"
+                    | "ais_context_pack"
             ) {
                 return (
                     Some(json!({
@@ -872,6 +873,34 @@ mod tests {
             .clone();
         assert_eq!(tools_arr.len(), 10);
         assert!(tools_arr.iter().any(|t| t["name"] == "ais_context_pack"));
+        for tool in &tools_arr {
+            let name = tool["name"].as_str().unwrap();
+            let args = match name {
+                "ais_lens_file" | "ais_context_pack" => json!({ "path": "Cargo.toml" }),
+                "ais_blast_radius" => json!({ "target": "Cargo.toml" }),
+                "ais_ast_search" => json!({ "query": "AgentRegistry" }),
+                "ais_claim_scope" => json!({ "agent_id": "test-bijection", "path": "Cargo.toml" }),
+                "ais_autoresearch" => json!({ "budget_secs": 1, "seed": 7 }),
+                _ => json!({}),
+            };
+            let req = json!({
+                "jsonrpc": "2.0",
+                "id": 99,
+                "method": "tools/call",
+                "params": { "name": name, "arguments": args }
+            });
+            let (resp, _) = handle_mcp_jsonrpc(&root, &req, &mut reg);
+            let resp = resp.unwrap();
+            assert!(
+                resp.get("error").is_none(),
+                "manifest tool {name} rejected by JSON-RPC dispatcher: {resp}"
+            );
+            assert_ne!(
+                resp["result"]["isError"].as_bool(),
+                Some(true),
+                "manifest tool {name} returned isError: {resp}"
+            );
+        }
         let auto_req = json!({
             "jsonrpc": "2.0",
             "id": 3,

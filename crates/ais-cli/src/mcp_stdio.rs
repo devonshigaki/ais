@@ -143,7 +143,12 @@ pub(crate) fn ensure_cached_topology<'a>(
             .get("params")
             .and_then(|p| p.get("name"))
             .and_then(Value::as_str)
-            .is_some_and(|n| matches!(n, "ais_architecture_map" | "ais_blast_radius")),
+            .is_some_and(|n| {
+                matches!(
+                    n,
+                    "ais_architecture_map" | "ais_blast_radius" | "ais_context_pack"
+                )
+            }),
         "resources/read" => req
             .get("params")
             .and_then(|p| p.get("uri"))
@@ -406,6 +411,17 @@ mod tests {
         assert!(
             cache.is_none(),
             "non-topology tools must not build full workspace topology"
+        );
+        let ctx_pack_req = json!({
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": { "name": "ais_context_pack", "arguments": { "path": "Cargo.toml" } }
+        });
+        assert!(ensure_cached_topology(&root, &ctx_pack_req, &mut cache).is_some());
+        assert!(
+            cache.is_some(),
+            "ais_context_pack must populate cached workspace topology"
         );
     }
 

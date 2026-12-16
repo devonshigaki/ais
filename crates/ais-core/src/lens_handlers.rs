@@ -458,7 +458,7 @@ fn collect_preflight_raw_paths(root: &Path, args: &Value) -> (Vec<String>, bool)
         .unwrap_or_default();
     if all_files || paths_val.is_none() || paths_val.is_some_and(Value::is_null) {
         if !all_files {
-            if let Ok(out) = std::process::Command::new("git")
+            if let Ok(out) = crate::structure::clean_git_cmd()
                 .args(["status", "--porcelain"])
                 .current_dir(root)
                 .output()
@@ -749,7 +749,7 @@ pub fn build_context_pack(
     .map(|(v, _)| v)
     .unwrap_or_else(|_| json!({ "impacted_count": 0, "impacted": [] }));
 
-    let lean_guards: Vec<String> = fs::read_dir(root.join("docs/formal_methods"))
+    let mut lean_guards: Vec<String> = fs::read_dir(root.join("docs/formal_methods"))
         .into_iter()
         .flatten()
         .flatten()
@@ -758,8 +758,8 @@ pub fn build_context_pack(
             (p.extension().and_then(|x| x.to_str()) == Some("lean"))
                 .then(|| sanitize_relative_path(root, &p))
         })
-        .take(8)
         .collect();
+    lean_guards.sort();
 
     let oracle_cmd = if root.join("Cargo.toml").is_file() {
         "cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && ais scan --fast".to_string()

@@ -4486,3 +4486,77 @@ pub(super) fn check_dtc_srv_091() -> DiagnosticTroubleCode {
             .any(|f| f.rule_code == "LEAN-RUST-ENUM-COUPLING-001");
     DiagnosticTroubleCode::from_pass("DTC-SRV-091", "[sovereign-srv] Wave-52 Feature-Gate, Deduplicated Converge, SystemOne OMP/Schema, Scoped V0 & Lean Coupling", "Asserts W52 feature, converge, systemone, autocode-v0 & Lean rules", pass, "All Wave-52 watchmen verified", "One or more Wave-52 watchmen failed")
 }
+
+pub(super) fn check_dtc_srv_092() -> DiagnosticTroubleCode {
+    let all_p = crate::pallets::all_pallets();
+    let probes: &[(&str, &str, &str)] = &[
+        (
+            "relocated/w53/lens.rs",
+            "pub fn handle_mcp_jsonrpc_with_topology() { let _ = matches!(tool_name, \"ais_lens_file\"); }\n",
+            "AIS-MCP-TOOL-BIJECTION-001",
+        ),
+        (
+            "relocated/w53/mcp_stdio.rs",
+            "pub(crate) fn ensure_cached_topology() { let _ = \"ais_blast_radius\"; }\n",
+            "AIS-MCP-TOOL-BIJECTION-001",
+        ),
+        (
+            "relocated/w53/aiops.slice",
+            "[Slice]\nMemoryHigh=6G\nMemoryMax=8G\nMemorySwapMax=0\n",
+            "SRV-CGROUP-SWAPLESS-HIERARCHY-008",
+        ),
+        (
+            "relocated/w53/cgroups.rs",
+            "pub async fn enforce_slices() { let _ = (\"aiops.slice\", Some(8 * 1024 * 1024 * 1024)); }\n",
+            "SRV-CGROUP-SWAPLESS-HIERARCHY-008",
+        ),
+        (
+            "relocated/w53/backup.rs",
+            "fn backup_host_configs() { let req_paths = [\"etc/freshcredit\"]; }\n",
+            "SRV-ETC-SSOT-FALLBACK-001",
+        ),
+        (
+            "relocated/w53/agent_deploy.rs",
+            "pub fn run_agent_deploy(args: &[String]) -> bool { true }\n",
+            "SRV-DEPLOY-PROVENANCE-TOTALITY-001",
+        ),
+        (
+            "relocated/w53/cloud.rs",
+            "pub struct AwsAdapter; fn e() -> String { env_or(\"AWS_API_BASE\", \"https://amazonaws.com\") }\n",
+            "SRV-AWS-WIRE-PROTOCOL-001",
+        ),
+        (
+            "relocated/w53/parity.rs",
+            "pub fn check_dr_bare_git_heads() { let _ = \"shigaki-srv.git\"; }\n",
+            "CLEAN-SEP-PORTFOLIO-8REPO-001",
+        ),
+        (
+            "relocated/w53/hw_telemetry.rs",
+            "fn collect_cooler_telemetry() { c.thermal_resistance_c_per_w = cold; }\n",
+            "SRV-PORTFOLIO-VERIFY-PARITY-001",
+        ),
+        (
+            "relocated/w53/Check.lean",
+            "example : True := trivial\n",
+            "FORMAL-LAKE-AXIOM-COUPLING-002",
+        ),
+        (
+            "relocated/w53/autoresearch_eval.rs",
+            "pub fn compute_frozen_evaluator_sha256() -> String { let _ = include_bytes!(\"hw_ratchet.rs\"); String::new() }\n",
+            "AUTO-HARNESS-CLOSURE-003",
+        ),
+    ];
+    let pass = probes.iter().all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &all_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-092",
+        "[sovereign-srv] Wave-53 MCP Bijection, 8-Repo Parity, Deploy Provenance, Swapless Cgroup, AWS Wire, Lean & Autoresearch Watchman",
+        "Asserts W53 MCP, 8-repo parity, deploy provenance, /etc SSOT, cgroup, AWS wire, admission/telemetry, Lean & autoresearch rules",
+        pass,
+        "All Wave-53 watchmen verified",
+        "One or more Wave-53 watchmen failed",
+    )
+}

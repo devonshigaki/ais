@@ -5838,3 +5838,641 @@ pub fn check_dtc_242() -> DiagnosticTroubleCode {
         "One or more AIS v15.6-FC watchmen failed",
     )
 }
+
+#[must_use]
+pub fn check_dtc_243() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+
+    let pom_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r157_fc/pom_val.rs"),
+        "fn f() -> f32 { if n < 2 { return 0.91; } (0.5 + x).clamp(0.88, 0.94) }\n",
+        &res_pallets,
+    );
+    let pauth_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r157_fc/protected_auth.ts"),
+        "const pepper = process.env.PASSWORD_HASH_PEPPER || 'freshcredit-protected-auth-secret';\nredirect(`/${locale}/${pageType}/login`);\n",
+        &fc_pallets,
+    );
+    let inv_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r157_fc/billing_inv.rs"),
+        "pub(super) fn build_invoices_from_payments_with_prepaid(p: &[R]) { if status == \"completed\" {} }\n",
+        &fc_pallets,
+    );
+    let gauth_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r157_fc/google_auth.ts"),
+        "const signUrl = `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${serviceAccountEmail}:signJwt`;\n",
+        &fc_pallets,
+    );
+
+    let pass = pom_bad
+        .iter()
+        .any(|f| f.rule_code == "POM-VALIDATOR-ANTI-TAUTOLOGY-002")
+        && pauth_bad
+            .iter()
+            .any(|f| f.rule_code == "PROTECTED-AUTH-FAIL-CLOSED-AND-RFC6265-002")
+        && inv_bad
+            .iter()
+            .any(|f| f.rule_code == "BILLING-INVOICE-8STATE-AND-CRM-IAM-002")
+        && gauth_bad
+            .iter()
+            .any(|f| f.rule_code == "BILLING-INVOICE-8STATE-AND-CRM-IAM-002");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-243",
+        "AIS v15.7-FC POM Anti-Tautology, Fail-Closed ProtectedAuth, 8-State Invoices & CRM IAM Watchman",
+        "Asserts Round-157-FC negative probes trip POM-VALIDATOR-ANTI-TAUTOLOGY-002, PROTECTED-AUTH-FAIL-CLOSED-AND-RFC6265-002, and BILLING-INVOICE-8STATE-AND-CRM-IAM-002",
+        pass,
+        "AIS v15.7-FC watchmen verified",
+        "One or more AIS v15.7-FC watchmen failed",
+    )
+}
+
+#[must_use]
+pub fn check_dtc_244() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+
+    let exp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r158_fc/exp_honesty.rs"),
+        "fn f() { let ss_treatment = n * (mean_post - mean_pre).powi(2); let mut by_parents: HashMap<u64, Vec<f32>> = HashMap::new(); }\n",
+        &res_pallets,
+    );
+    let portal_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r158_fc/portal_rl.ts"),
+        "export async function loginAction() { return { success: true }; }\nredirect(`/${locale}/${pageType}`);\nconst requestCount = results[2];\n",
+        &fc_pallets,
+    );
+    let pay_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r158_fc/pay_cons.rs"),
+        "fn f(cents: i64) -> String { format!(\"${:.2}\", f64::from(cents as i32) / 100.0) }\nfn payment_activity_status(s: &PaymentStatus) -> String { match s { _ => \"pending\".into() } }\n",
+        &fc_pallets,
+    );
+    let crm_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r158_fc/crm_oauth.ts"),
+        "cachedToken = { token: data.access_token, expiry: Date.now() + (data.expires_in * 1000) };\n",
+        &fc_pallets,
+    );
+
+    let pass = exp_bad
+        .iter()
+        .any(|f| f.rule_code == "EXPERIMENT-EXTRACTOR-HONESTY-AND-BTREEMAP-001")
+        && portal_bad
+            .iter()
+            .any(|f| f.rule_code == "PROTECTED-PORTAL-ROUTE-TABLE-AND-UPSTASH-PIPELINE-001")
+        && pay_bad
+            .iter()
+            .any(|f| f.rule_code == "PAYMENT-8STATE-CONSERVATION-AND-I64-CENTS-001")
+        && crm_bad
+            .iter()
+            .any(|f| f.rule_code == "CRM-OAUTH-TOKEN-CACHE-VALIDATION-001");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-244",
+        "AIS v15.8-FC Experiment Honesty, Protected Portal Routes / Upstash Pipeline, 8-State Payment Conservation & CRM OAuth Cache Watchman",
+        "Asserts Round-158-FC negative probes trip EXPERIMENT-EXTRACTOR-HONESTY-AND-BTREEMAP-001, PROTECTED-PORTAL-ROUTE-TABLE-AND-UPSTASH-PIPELINE-001, PAYMENT-8STATE-CONSERVATION-AND-I64-CENTS-001, and CRM-OAUTH-TOKEN-CACHE-VALIDATION-001",
+        pass,
+        "AIS v15.8-FC watchmen verified",
+        "One or more AIS v15.8-FC watchmen failed",
+    )
+}
+
+#[must_use]
+pub fn check_dtc_245() -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+
+    let cni_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r159/inference.rs"),
+        "pub fn is_chassis_loopback_url(u: &str) -> bool { u.contains(\"127.0.0.1\") }\n",
+        &ag_pallets,
+    );
+    let emb_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r159/satellites.rs"),
+        "async fn fetch_embedding_vector() { let _ = json!({ \"model\": \"bge-m3\" }); }\n",
+        &ag_pallets,
+    );
+    let ap_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r159/crm_hygiene.rs"),
+        "async fn audit_person_backlog_record() { store.try_consume_daily_apollo_person_credit(); }\n",
+        &ag_pallets,
+    );
+    let calc_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r159/secretary_imap.rs"),
+        "async fn flush_single_sales_roi_draft() { estimate_inputs_for_lead(); }\n",
+        &ag_pallets,
+    );
+    let arxiv_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r159/research.rs"),
+        "pub async fn fetch_arxiv_signals() { let _ = 1; }\n",
+        &ag_pallets,
+    );
+    let web_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r159/calc_route.ts"),
+        "return jsonNoStore({ message: \"Report sent to your email!\" });\n",
+        &fc_pallets,
+    );
+    let ocis_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r159/10-sovereign-drive.yaml"),
+        "        - name: ocis-config\n          emptyDir: {}\n",
+        &srv_pallets,
+    );
+
+    let pass = cni_bad
+        .iter()
+        .any(|f| f.rule_code == "AGT-CHASSIS-CNI-LOOPBACK-AND-SD-PROBE-R159-001")
+        && emb_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-EMBED-ENDPOINT-IDEMPOTENT-AND-HERMETIC-CANARY-R159-002")
+        && ap_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-APOLLO-CREDIT-POST-DEDUCT-AND-COHORT-R159-003")
+        && calc_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-CALC-CUSTOM-INPUTS-AND-DRAFT-DEDUP-R159-004")
+        && arxiv_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-ARXIV-SINGLE-FLIGHT-3S-AND-MEDIA-PRESET-R159-005")
+        && web_bad
+            .iter()
+            .any(|f| f.rule_code == "WEB-CALC-ROUTE-FORWARD-AND-HONEST-COPY-R159-006")
+        && ocis_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-OCIS-PERSISTENT-CONFIG-AND-DUAL-NETPOL-R159-007");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-245",
+        "AIS v15.9 Chassis CNI Bridge, Embed Normalization, Apollo Post-Match Credit, Calculator Fidelity, arXiv 3s Spacing & oCIS Persistence Watchman",
+        "Asserts Round-159 probes trip AGT-CHASSIS-CNI-LOOPBACK-AND-SD-PROBE-R159-001, AGT-EMBED-ENDPOINT-IDEMPOTENT-AND-HERMETIC-CANARY-R159-002, AGT-APOLLO-CREDIT-POST-DEDUCT-AND-COHORT-R159-003, AGT-CALC-CUSTOM-INPUTS-AND-DRAFT-DEDUP-R159-004, AGT-ARXIV-SINGLE-FLIGHT-3S-AND-MEDIA-PRESET-R159-005, WEB-CALC-ROUTE-FORWARD-AND-HONEST-COPY-R159-006, and SRV-OCIS-PERSISTENT-CONFIG-AND-DUAL-NETPOL-R159-007",
+        pass,
+        "AIS v15.9 watchmen verified",
+        "One or more AIS v15.9 watchmen failed",
+    )
+}
+
+#[must_use]
+pub fn check_dtc_246() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+
+    let sso_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r159_fc/sso.ts"),
+        "async validateSAMLResponse(r: string) { if (!decoded.includes('SignatureValue')) throw new Error(); }\n",
+        &fc_pallets,
+    );
+    let ref_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r159_fc/direct_refund.rs"),
+        "pub async fn refund_payment(&self, r: Req) -> Result<Payment> { self.payment_repo.update_payment(&p).await }\n",
+        &fc_pallets,
+    );
+    let crm_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r159_fc/crm_corp.ts"),
+        "const p = `/companies/${jurisdiction}/${number}/officers`;\n",
+        &fc_pallets,
+    );
+    let sim_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r159_fc/sim_power.rs"),
+        "fn f() { let sd1 = data.group1_std.unwrap_or(1.0); }\n",
+        &res_pallets,
+    );
+
+    let pass = sso_bad
+        .iter()
+        .any(|f| f.rule_code == "SAML-TS-CRYPTO-SIG-AND-XSW-001")
+        && ref_bad
+            .iter()
+            .any(|f| f.rule_code == "PAYMENT-DIRECT-REFUND-CONTRA-ROW-AND-FEE-001")
+        && crm_bad
+            .iter()
+            .any(|f| f.rule_code == "CRM-PATH-ENCODE-AND-BILLING-REDACT-001")
+        && sim_bad
+            .iter()
+            .any(|f| f.rule_code == "SIM-EFFECT-SIZE-NO-UNIT-SD-AND-MOD3-001");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-246",
+        "AIS v15.9-FC SAML X.509/XSW, Direct Refund Contra-Row, CRM Encoding/Redaction & Effect-Size/Mod3 Watchman",
+        "Asserts Round-159-FC negative probes trip SAML-TS-CRYPTO-SIG-AND-XSW-001, PAYMENT-DIRECT-REFUND-CONTRA-ROW-AND-FEE-001, CRM-PATH-ENCODE-AND-BILLING-REDACT-001, and SIM-EFFECT-SIZE-NO-UNIT-SD-AND-MOD3-001",
+        pass,
+        "AIS v15.9-FC watchmen verified",
+        "One or more AIS v15.9-FC watchmen failed",
+    )
+}
+
+#[must_use]
+pub fn check_dtc_247() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+
+    let wh_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r160_fc/webhook_refund.rs"),
+        "async fn handle_charge_refunded(&self, ev: &Value) -> Result<()> { self.payment_service.payment_repo.update_payment(&payment).await?; Ok(()) }\n",
+        &fc_pallets,
+    );
+    let csrf_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r160_fc/csrf.ts"),
+        "const queryToken = url.searchParams.get('csrf_token');\n",
+        &fc_pallets,
+    );
+    let crm_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r160_fc/crm_logic.ts"),
+        "try { const u = `/rest/${objectName}/${id}`; } catch (error: any) { return { error: error.message }; }\n",
+        &fc_pallets,
+    );
+    let sim_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r160_fc/power_groups.rs"),
+        "fn f() -> usize { let total_n = n_target * config.num_groups; total_n }\n",
+        &res_pallets,
+    );
+
+    let pass = wh_bad
+        .iter()
+        .any(|f| f.rule_code == "WEBHOOK-REFUND-DELTA-AND-DISPUTE-PARITY-001")
+        && csrf_bad
+            .iter()
+            .any(|f| f.rule_code == "CSRF-NO-QUERY-TOKEN-AND-ASYNC-TENANT-001")
+        && crm_bad
+            .iter()
+            .any(|f| f.rule_code == "CRM-TWENTY-OBJECT-ALLOWLIST-AND-ERROR-REDACT-001")
+        && sim_bad
+            .iter()
+            .any(|f| f.rule_code == "SIM-POWER-EFFECTIVE-GROUPS-AND-UNCLIPPED-SEARCH-001");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-247",
+        "AIS v16.0-FC Webhook Refund Delta, Header CSRF / Async Tenant, CRM REST Allowlist & Effective Group Count Watchman",
+        "Asserts Round-160-FC negative probes trip WEBHOOK-REFUND-DELTA-AND-DISPUTE-PARITY-001, CSRF-NO-QUERY-TOKEN-AND-ASYNC-TENANT-001, CRM-TWENTY-OBJECT-ALLOWLIST-AND-ERROR-REDACT-001, and SIM-POWER-EFFECTIVE-GROUPS-AND-UNCLIPPED-SEARCH-001",
+        pass,
+        "AIS v16.0-FC watchmen verified",
+        "One or more AIS v16.0-FC watchmen failed",
+    )
+}
+
+#[must_use]
+pub fn check_dtc_248() -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_pallets = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let core_pallets = BTreeSet::from([PalletKind::Core]);
+
+    let auto_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r158/autocode.rs"),
+        "async fn measure_parity_and_capture() { let _ = (\"--bins\", partition_cargo_packages_by_lib_target); let args = vec![\"check\", \"--lib\", \"--bins\"]; }\n",
+        &ag_pallets,
+    );
+    let conv_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r158/ais_cli_main.rs"),
+        "fn run_converge_signals_inner() { let _ = fs::read_to_string(\"/var/lib/shigaki-srv/hardware_live_report.json\"); }\n",
+        &core_pallets,
+    );
+    let srv_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r158/agent_deploy.rs"),
+        "const DEFAULT_AGENTS_REPO_DIR: &str = \"/var/lib/shigaki-srv/agents\";\n",
+        &srv_pallets,
+    );
+    let mail_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r158/mail_audit.rs"),
+        "fn detect_cross_domain_template_burst_subjects() {}\n",
+        &ag_pallets,
+    );
+
+    let pass = auto_bad
+        .iter()
+        .any(|f| f.rule_code == "AUTOCODE-CARGO-CHECK-BIN-TARGET-PARTITION-R158-001")
+        && conv_bad
+            .iter()
+            .any(|f| f.rule_code == "AIS-CONVERGE-REPO-SCOPED-TELEMETRY-AND-POSTHOG-HOST-R158-002")
+        && srv_bad
+            .iter()
+            .any(|f| f.rule_code == "SRV-DEPLOY-CANONICAL-REPO-SETPRIV-AND-MULTI-WEB-R158-003")
+        && mail_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-MAIL-TOKEN-BURST-BOTNET-FILTER-R158-004");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-248",
+        "AIS v15.8 Autocode Bin-Check Partition, Repo-Scoped Signal Convergence, Canonical Deploy SSOT & Token-Burst Mail Filter Watchman",
+        "Asserts Round-158 probes trip AUTOCODE-CARGO-CHECK-BIN-TARGET-PARTITION-R158-001, AIS-CONVERGE-REPO-SCOPED-TELEMETRY-AND-POSTHOG-HOST-R158-002, SRV-DEPLOY-CANONICAL-REPO-SETPRIV-AND-MULTI-WEB-R158-003, and AGT-MAIL-TOKEN-BURST-BOTNET-FILTER-R158-004",
+        pass,
+        "AIS v15.8 watchmen verified",
+        "One or more AIS v15.8 watchmen failed",
+    )
+}
+
+#[must_use]
+pub fn check_dtc_249() -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+
+    let jail_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r160/autocode.rs"),
+        "fn exec_tool() { if name == \"read_file\" { let p = worktree.join(rel); } }\n",
+        &ag_pallets,
+    );
+    let vd_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r160/sensors.rs"),
+        "pub async fn poll_posthog_project_telemetry() { let q = \"GROUP BY win, event, pathname ORDER BY cnt DESC LIMIT 100\"; }\n",
+        &ag_pallets,
+    );
+    let mail_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r160/mail_audit.rs"),
+        "pub fn is_spoofed_brand_or_unaligned() { let _ = auth_low.contains(\"dmarc=pass\"); }\n",
+        &ag_pallets,
+    );
+    let emb_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r160/inference.rs"),
+        "pub async fn embed_text(&self, e: &str, t: &str) -> Result<Vec<f32>, String> { Ok(vec![]) }\n",
+        &ag_pallets,
+    );
+    let imap_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r160/secretary_imap.rs"),
+        "pub async fn append_draft_to_mailbox_imaps() { draft_exists_over_imap_stream(); }\n",
+        &ag_pallets,
+    );
+
+    let pass = jail_bad
+        .iter()
+        .any(|f| f.rule_code == "AUTOCODE-WORKTREE-FAILCLOSED-READ-AND-RG-TERMINATOR-R160-001")
+        && vd_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-POSTHOG-VISITOR-DAY-UNTRUNCATED-FUNNEL-R160-002")
+        && mail_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-MAIL-RFC8601-TOPMOST-AUTHSERV-COMMENT-STRIP-R160-003")
+        && emb_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-CHASSIS-LOOPBACK-EMBED-AND-SYSTEMONE-R160-004")
+        && imap_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-IMAP-SINGLE-SESSION-DRAFT-DEDUP-APPEND-R160-005");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-249",
+        "AIS v16.0 Autocode Worktree Jail/rg Terminator, Visitor-Day Funnel, RFC 8601 Topmost AuthServ, Chassis Embed/SystemOne & Single-Session IMAP Watchman",
+        "Asserts Round-160 probes trip AUTOCODE-WORKTREE-FAILCLOSED-READ-AND-RG-TERMINATOR-R160-001, AGT-POSTHOG-VISITOR-DAY-UNTRUNCATED-FUNNEL-R160-002, AGT-MAIL-RFC8601-TOPMOST-AUTHSERV-COMMENT-STRIP-R160-003, AGT-CHASSIS-LOOPBACK-EMBED-AND-SYSTEMONE-R160-004, and AGT-IMAP-SINGLE-SESSION-DRAFT-DEDUP-APPEND-R160-005",
+        pass,
+        "AIS v16.0 watchmen verified",
+        "One or more AIS v16.0 watchmen failed",
+    )
+}
+
+#[must_use]
+pub fn check_dtc_250() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+
+    let hdr_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r161_fc/sec_headers.ts"),
+        "export function generateSecurityHeaders(domain: string) { if (!domain.includes('localhost')) {} }\n",
+        &fc_pallets,
+    );
+    let wh_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r161_fc/stripe_wh.rs"),
+        "async fn handle_stripe_charge_refunded(s: &AppState, d: &Value) { reverse_provider_checkout_drawdown(s, \"p\", \"e\").await; }\n",
+        &fc_pallets,
+    );
+    let crm_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r161_fc/crm_bounds.ts"),
+        "const u = `https://firms.modaps.eosdis.nasa.gov/api/area/csv/VIIRS_NOAA20_NRT/${bbox}/${dateRange}/${apiKey}`;\n",
+        &fc_pallets,
+    );
+    let sim_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r161_fc/meta_het.rs"),
+        "pub fn hedges_estimator(s: &[Study], v: &[f64]) -> f64 { 0.0 }\n",
+        &res_pallets,
+    );
+
+    let pass = hdr_bad
+        .iter()
+        .any(|f| f.rule_code == "WEB-HOST-PINNED-CSP-HSTS-AND-SCIM-001")
+        && wh_bad
+            .iter()
+            .any(|f| f.rule_code == "WEBHOOK-POST-SETTLEMENT-REFUND-CLOSURE-001")
+        && crm_bad
+            .iter()
+            .any(|f| f.rule_code == "CRM-FIRMS-TREASURY-ODATA-AND-X-BOUNDS-001")
+        && sim_bad
+            .iter()
+            .any(|f| f.rule_code == "SIM-META-LINFINITY-HEDGES-HS-AND-CV-BOUNDS-001");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-250",
+        "AIS v16.1-FC Host-Pinned HSTS/SCIM, Post-Settlement Refund Closure, CRM Spec Bounds & L_inf Meta/CV Watchman",
+        "Asserts Round-161-FC negative probes trip WEB-HOST-PINNED-CSP-HSTS-AND-SCIM-001, WEBHOOK-POST-SETTLEMENT-REFUND-CLOSURE-001, CRM-FIRMS-TREASURY-ODATA-AND-X-BOUNDS-001, and SIM-META-LINFINITY-HEDGES-HS-AND-CV-BOUNDS-001",
+        pass,
+        "AIS v16.1-FC watchmen verified",
+        "One or more AIS v16.1-FC watchmen failed",
+    )
+}
+
+#[must_use]
+pub fn check_dtc_251() -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let core_pallets = BTreeSet::from([PalletKind::Core]);
+
+    let draft_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r161/secretary_imap.rs"),
+        "async fn flush_single_sales_roi_draft() { let Some(adv) = advisor.filter(|m| m.team_unit == TeamUnit::SalesAdvisors) else { return false; }; }\n",
+        &ag_pallets,
+    );
+    let placeholder_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r161/crm_hygiene.rs"),
+        "pub fn is_grounded_entity_outbound_draft(d: &str) -> bool { d.contains(\"[industry]\") }\n",
+        &ag_pallets,
+    );
+    let autocode_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r161/autocode.rs"),
+        "async fn run_local_tool_loop() { let t = gov.rent_gpu_slot().await; while messages.len() > 4 { messages.remove(2); } }\n",
+        &ag_pallets,
+    );
+    let cargo_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r161/ais_cli_main.rs"),
+        "fn main() { let _ = Command::new(\"cargo\").status(); }\n",
+        &core_pallets,
+    );
+
+    let pass = draft_bad
+        .iter()
+        .any(|f| f.rule_code == "AGT-SALES-DRAFT-TERMINAL-CLAIM-AND-PLACEHOLDER-R161-001")
+        && placeholder_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-SALES-DRAFT-TERMINAL-CLAIM-AND-PLACEHOLDER-R161-001")
+        && autocode_bad
+            .iter()
+            .any(|f| f.rule_code == "AUTOCODE-GPU-RETRY-NONORPHAN-TOOL-AND-GREP-FALLBACK-R161-002")
+        && cargo_bad
+            .iter()
+            .any(|f| f.rule_code == "AIS-CLI-CARGO-BIN-PATH-RESOLUTION-R161-003");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-251",
+        "AIS v16.1 Terminal Sales Draft Claim, Placeholder Grounding, Autocode GPU/History/Grep & CLI Cargo Path Watchman",
+        "Asserts Round-161 negative probes trip AGT-SALES-DRAFT-TERMINAL-CLAIM-AND-PLACEHOLDER-R161-001, AUTOCODE-GPU-RETRY-NONORPHAN-TOOL-AND-GREP-FALLBACK-R161-002, and AIS-CLI-CARGO-BIN-PATH-RESOLUTION-R161-003",
+        pass,
+        "AIS v16.1 watchmen verified",
+        "One or more AIS v16.1 watchmen failed",
+    )
+}
+
+#[must_use]
+pub fn check_dtc_252() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+
+    let bolt_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r162_fc/bolt_wh.rs"),
+        "async fn process_bolt_transaction_event(s: &AppState, et: &str, d: &Value) { if et == \"payment\" {} }\n",
+        &fc_pallets,
+    );
+    let web_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r162_fc/web_form.ts"),
+        "export async function POST() { return jsonNoStore({ message: personResult.error }, { status: 502 }); }\n",
+        &fc_pallets,
+    );
+    let crm_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r162_fc/crm_gaql.ts"),
+        "const q = `SELECT id FROM keyword_view WHERE campaign.id = '${campaignId}'`;\n",
+        &fc_pallets,
+    );
+    let sim_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r162_fc/meta_bias.rs"),
+        "pub fn trim_and_fill(c: &MetaAnalysisConfig, s: &[Study]) -> BiasTestResult { BiasTestResult::default() }\n",
+        &res_pallets,
+    );
+
+    let pass = bolt_bad
+        .iter()
+        .any(|f| f.rule_code == "BOLT-REFUND-REJECTION-AND-PAYMENT-REF-PARITY-001")
+        && web_bad
+            .iter()
+            .any(|f| f.rule_code == "WEB-FORM-NO-UPSTREAM-LEAK-AND-RETIRED-DOMAIN-001")
+        && crm_bad
+            .iter()
+            .any(|f| f.rule_code == "CRM-GAQL-PATH-ALLOWLIST-AND-ERROR-BODY-REDACT-001")
+        && sim_bad
+            .iter()
+            .any(|f| f.rule_code == "SIM-TRIMFILL-DUVAL-TWEEDIE-VARSR-AND-FUNNEL-PARITY-001");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-252",
+        "AIS v16.2-FC Bolt Refund Parity, Web Redaction/No-Store CSRF, CRM GAQL/Body Closure & metafor Trim-and-Fill Watchman",
+        "Asserts Round-162-FC negative probes trip BOLT-REFUND-REJECTION-AND-PAYMENT-REF-PARITY-001, WEB-FORM-NO-UPSTREAM-LEAK-AND-RETIRED-DOMAIN-001, CRM-GAQL-PATH-ALLOWLIST-AND-ERROR-BODY-REDACT-001, and SIM-TRIMFILL-DUVAL-TWEEDIE-VARSR-AND-FUNNEL-PARITY-001",
+        pass,
+        "AIS v16.2-FC watchmen verified",
+        "One or more AIS v16.2-FC watchmen failed",
+    )
+}
+
+#[must_use]
+pub fn check_dtc_253() -> DiagnosticTroubleCode {
+    let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let core_pallets = BTreeSet::from([PalletKind::Core]);
+
+    let cap_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r162/autocode.rs"),
+        "async fn run_local_plan() { let u = local.is_online(true).await; let _ = run_local_tool_loop().await; }\n",
+        &ag_pallets,
+    );
+    let seat_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r162/secretary_imap.rs"),
+        "async fn flush_single_sales_roi_draft() { let Some(adv) = advisor.filter(|m| m.seat == GovernanceSeat::BoardSecretary) else { return; }; }\n",
+        &ag_pallets,
+    );
+    let git_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r162/autocode_git.rs"),
+        "fn sha() { let _ = Command::new(\"git\").arg(\"status\").output(); }\n",
+        &core_pallets,
+    );
+    let diff_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r162/autocode.rs"),
+        "async fn run_carbon_multimodal_audit() { let _ = clean_git_cmd().args([\"diff\", \"--stat\"]); }\n",
+        &ag_pallets,
+    );
+    let mail_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r162/mail_audit.rs"),
+        "fn is_unthreaded_external_fake_reply() { let all_self_sender_ids = dom == from_org; }\n",
+        &ag_pallets,
+    );
+    let sqlite_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r162/freshprotocol_bridge.rs"),
+        "fn open_hardened_sqlite(p: &Path) { let c = Connection::open(p); }\n",
+        &ag_pallets,
+    );
+
+    let pass = cap_bad
+        .iter()
+        .any(|f| f.rule_code == "AUTOCODE-CAPABILITY-ROUTING-AND-STALL-ESCALATION-R162-001")
+        && seat_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-SECRETARY-DRAFT-ENTITY-SEAT-TOTALITY-R162-002")
+        && git_bad
+            .iter()
+            .any(|f| f.rule_code == "GIT-SUBPROCESS-CLEAN-ENV-ISOLATION-R162-003")
+        && diff_bad
+            .iter()
+            .any(|f| f.rule_code == "AUTOCODE-AUDIT-UNIFIED-DIFF-AND-SINGLE-LEASE-JSON-R162-004")
+        && mail_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-MAIL-RFC5322-SENT-PROVENANCE-FAKE-REPLY-R162-005")
+        && sqlite_bad
+            .iter()
+            .any(|f| f.rule_code == "AGT-SQLITE-HARDENED-PRAGMA-AND-PERM-PARITY-R162-006");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-253",
+        "AIS v16.2 Capability Routing, Seat Totality, Clean Git Env, Unified Audit Diff, RFC 5322 Sent Provenance & Hardened SQLite Watchman",
+        "Asserts Round-162 negative probes trip all 6 R162 watchmen",
+        pass,
+        "AIS v16.2 watchmen verified",
+        "One or more AIS v16.2 watchmen failed",
+    )
+}
