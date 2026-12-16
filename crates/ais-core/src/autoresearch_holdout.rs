@@ -406,6 +406,7 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
     cases.extend(holdout_cases_batch_78(&core_pallets));
     cases.extend(holdout_cases_batch_79(&res_pallets, &fc_pallets));
     cases.extend(holdout_cases_batch_80(&core_pallets));
+    cases.extend(holdout_cases_batch_81(&res_pallets, &fc_pallets));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1897,6 +1898,10 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V196-AUDIT-DIFF" => "AUTOCODE-AUDIT-UNIFIED-DIFF-AND-SINGLE-LEASE-JSON-R162-004",
             "HOLD-V196-MAIL-SENT" => "AGT-MAIL-RFC5322-SENT-PROVENANCE-FAKE-REPLY-R162-005",
             "HOLD-V196-SQLITE-PERM" => "AGT-SQLITE-HARDENED-PRAGMA-AND-PERM-PARITY-R162-006",
+            "HOLD-V197-REDIS-ZADD" => "WEB-REDIS-RATELIMIT-ATOMIC-EVAL-AND-TOKEN-GUARD-001",
+            "HOLD-V197-CAL-ROOM" => "CRM-CLOUDFN-ROOM-UUID-AND-WEBHOOK-REDACTION-001",
+            "HOLD-V197-VOTE-READ" => "VOTE-API-READ-AUTH-PARITY-001",
+            "HOLD-V197-SIM-R2" => "SIM-SCALE-EQUIVARIANT-R2-EXACT-NCF-AND-OUTLIER-IDX-001",
             _ => "",
         };
         let _ = op;
@@ -12104,6 +12109,48 @@ fn holdout_cases_batch_80(
             "relocated/r162/gemini.rs",
             "pub fn open(p: &Path) { let c = Connection::open(p); let _ = \"gemini_spend\"; }\n",
             ag_pallets,
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_81(
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V197-REDIS-ZADD",
+            "relocated/r163_fc/rate_lim.ts",
+            "export function isRedisAvailable() { return !!process.env.UPSTASH_REDIS_REST_URL; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V197-CAL-ROOM",
+            "relocated/r163_fc/cal_wh.js",
+            "async function writeMeetingMetadata(roomName, m) { const objectName = `metadata/${roomName}.json`; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V197-VOTE-READ",
+            "relocated/r163_fc/vote_handlers.rs",
+            "pub async fn list_cards(State(state): State<Arc<RwLock<AppState>>>) -> Result<Json<Vec<BaseballCard>>, (StatusCode, String)> { Ok(Json(vec![])) }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V197-SIM-R2",
+            "relocated/r163_fc/cv_metrics.rs",
+            "pub fn r2(p: &Predictions) -> f64 { (1.0 - (ss_res / ss_tot)).min(1.0) }\n",
+            res_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]

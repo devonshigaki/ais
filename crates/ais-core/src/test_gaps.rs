@@ -71,6 +71,107 @@ static TEST_FILE_CACHE: std::sync::LazyLock<
     std::sync::RwLock<std::collections::HashMap<PathBuf, std::sync::Arc<String>>>,
 > = std::sync::LazyLock::new(|| std::sync::RwLock::new(std::collections::HashMap::new()));
 
+#[derive(Clone)]
+struct CrateSrcTestIndex {
+    inline_test_corpora: String,
+    modules: std::collections::HashMap<String, (bool, String)>,
+}
+
+static CRATE_SRC_TEST_CACHE: std::sync::LazyLock<
+    std::sync::RwLock<std::collections::HashMap<PathBuf, std::sync::Arc<CrateSrcTestIndex>>>,
+> = std::sync::LazyLock::new(|| std::sync::RwLock::new(std::collections::HashMap::new()));
+
+fn get_crate_src_test_index(crate_dir: &Path) -> std::sync::Arc<CrateSrcTestIndex> {
+    if let Ok(cache) = CRATE_SRC_TEST_CACHE.read() {
+        if let Some(idx) = cache.get(crate_dir) {
+            return idx.clone();
+        }
+    }
+    let mut inline_test_corpora = String::new();
+    let mut modules: std::collections::HashMap<String, (bool, String)> =
+        std::collections::HashMap::new();
+    let src_dir = crate_dir.join("src");
+    if src_dir.is_dir() {
+        for entry in walkdir::WalkDir::new(&src_dir).into_iter().flatten() {
+            let p = entry.path();
+            if p.is_file() && p.extension().and_then(|e| e.to_str()) == Some("rs") {
+                if let Some(c) = get_cached_test_content(p) {
+                    let stem = p
+                        .file_stem()
+                        .and_then(|s| s.to_str())
+                        .unwrap_or("")
+                        .to_string();
+                    let sub_inline = has_substantive_inline_rust_tests(&c);
+                    if let Some((_, test_part)) = split_inline_rust_test_block(&c) {
+                        inline_test_corpora.push('\n');
+                        inline_test_corpora.push_str(test_part);
+                    }
+                    if !stem.is_empty() && stem != "lib" && stem != "main" {
+                        let clean_code = strip_rust_strings_and_comments(&c);
+                        if clean_code.contains("mod ") {
+                            modules
+                                .entry(stem)
+                                .and_modify(|(t, body)| {
+                                    *t |= sub_inline;
+                                    body.push('\n');
+                                    body.push_str(&clean_code);
+                                })
+                                .or_insert((sub_inline, clean_code));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let arc = std::sync::Arc::new(CrateSrcTestIndex {
+        inline_test_corpora,
+        modules,
+    });
+    if let Ok(mut cache) = CRATE_SRC_TEST_CACHE.write() {
+        cache.insert(crate_dir.to_path_buf(), arc.clone());
+    }
+    arc
+}
+
+fn mod_declares_and_uses(parent_clean_code: &str, child_stem: &str) -> bool {
+    let decl_a = format!("mod {child_stem};");
+    if !parent_clean_code.contains(&decl_a) {
+        return false;
+    }
+    let use_prefix = format!("{child_stem}::");
+    parent_clean_code.contains(&use_prefix)
+}
+
+fn dispatcher_module_is_tested(
+    index: &CrateSrcTestIndex,
+    disp_stem: &str,
+    disp_clean_code: &str,
+    disp_has_inline: bool,
+    depth: u8,
+) -> bool {
+    if disp_has_inline
+        || test_references_module(&index.inline_test_corpora, disp_stem, disp_stem, &[])
+    {
+        return true;
+    }
+    let syms = extract_rust_defined_symbols(disp_clean_code);
+    if test_references_module(&index.inline_test_corpora, disp_stem, disp_stem, &syms) {
+        return true;
+    }
+    if depth >= 2 {
+        return false;
+    }
+    for (grand_stem, (grand_inline, grand_code)) in &index.modules {
+        if grand_stem != disp_stem
+            && mod_declares_and_uses(grand_code, disp_stem)
+            && dispatcher_module_is_tested(index, grand_stem, grand_code, *grand_inline, depth + 1)
+        {
+            return true;
+        }
+    }
+    false
+}
+
 fn get_cached_test_content(path: &Path) -> Option<std::sync::Arc<String>> {
     if let Ok(cache) = TEST_FILE_CACHE.read() {
         if let Some(c) = cache.get(path) {
@@ -889,6 +990,36 @@ fn rust_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
                         )
                     {
                         return true;
+                    }
+                }
+            }
+
+            if root.join(rel_path).is_file() {
+                let crate_src_index = get_crate_src_test_index(&root.join(dir));
+                if !crate_src_index.inline_test_corpora.is_empty()
+                    && test_references_module(
+                        &crate_src_index.inline_test_corpora,
+                        file_stem,
+                        effective_name,
+                        &type_names,
+                    )
+                {
+                    return true;
+                }
+                if !is_generic_module_stem(file_stem) {
+                    for (disp_stem, (disp_inline, disp_code)) in &crate_src_index.modules {
+                        if disp_stem != file_stem
+                            && mod_declares_and_uses(disp_code, file_stem)
+                            && dispatcher_module_is_tested(
+                                &crate_src_index,
+                                disp_stem,
+                                disp_code,
+                                *disp_inline,
+                                0,
+                            )
+                        {
+                            return true;
+                        }
                     }
                 }
             }
@@ -1766,6 +1897,39 @@ mod tests {
             !file_has_tests(&temp, route_path, route_src),
             "Unreferenced route file must not receive blanket E2E directory credit"
         );
+        let _ = std::fs::remove_dir_all(&temp);
+    }
+
+    #[test]
+    fn test_intra_crate_dispatcher_and_dead_sibling_isolation() {
+        let temp = std::env::temp_dir().join(format!(
+            "ais_disp_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos())
+        ));
+        let _ = std::fs::create_dir_all(temp.join("src/rules"));
+        std::fs::write(temp.join("Cargo.toml"), "[package]\nname = \"disp\"\n").unwrap();
+        let leaf_src = "pub(super) fn check_leaf() -> bool { true }\n";
+        let dead_src = "pub fn dead_unused_helper() -> bool { false }\n";
+        let disp_src = "mod leaf_rule;\npub fn dispatch() -> bool { leaf_rule::check_leaf() }\n";
+        let entry_src = "mod dispatcher;\npub fn run_scan() -> bool { dispatcher::dispatch() }\n#[cfg(test)]\nmod tests { #[test] fn ok() { assert!(super::run_scan()); } }\n";
+        std::fs::write(temp.join("src/rules/leaf_rule.rs"), leaf_src).unwrap();
+        std::fs::write(temp.join("src/rules/dead_unused.rs"), dead_src).unwrap();
+        std::fs::write(temp.join("src/rules/dispatcher.rs"), disp_src).unwrap();
+        std::fs::write(temp.join("src/rules/entry.rs"), entry_src).unwrap();
+
+        assert!(file_has_tests(
+            &temp,
+            Path::new("src/rules/leaf_rule.rs"),
+            leaf_src
+        ));
+        assert!(!file_has_tests(
+            &temp,
+            Path::new("src/rules/dead_unused.rs"),
+            dead_src
+        ));
         let _ = std::fs::remove_dir_all(&temp);
     }
 }

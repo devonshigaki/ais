@@ -6476,3 +6476,56 @@ pub fn check_dtc_253() -> DiagnosticTroubleCode {
         "One or more AIS v16.2 watchmen failed",
     )
 }
+
+#[must_use]
+pub fn check_dtc_254() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+
+    let rl_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r163_fc/rate_lim.ts"),
+        "export function isRedisAvailable() { return !!process.env.UPSTASH_REDIS_REST_URL; }\n",
+        &fc_pallets,
+    );
+    let cf_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r163_fc/cal_wh.js"),
+        "async function writeMeetingMetadata(roomName, m) { const objectName = `metadata/${roomName}.json`; }\n",
+        &fc_pallets,
+    );
+    let vote_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r163_fc/vote_handlers.rs"),
+        "pub async fn list_cards(State(state): State<Arc<RwLock<AppState>>>) -> Result<Json<Vec<BaseballCard>>, (StatusCode, String)> { Ok(Json(vec![])) }\n",
+        &fc_pallets,
+    );
+    let sim_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r163_fc/cv_metrics.rs"),
+        "pub fn r2(p: &Predictions) -> f64 { (1.0 - (ss_res / ss_tot)).min(1.0) }\n",
+        &res_pallets,
+    );
+
+    let pass = rl_bad
+        .iter()
+        .any(|f| f.rule_code == "WEB-REDIS-RATELIMIT-ATOMIC-EVAL-AND-TOKEN-GUARD-001")
+        && cf_bad
+            .iter()
+            .any(|f| f.rule_code == "CRM-CLOUDFN-ROOM-UUID-AND-WEBHOOK-REDACTION-001")
+        && vote_bad
+            .iter()
+            .any(|f| f.rule_code == "VOTE-API-READ-AUTH-PARITY-001")
+        && sim_bad
+            .iter()
+            .any(|f| f.rule_code == "SIM-SCALE-EQUIVARIANT-R2-EXACT-NCF-AND-OUTLIER-IDX-001");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-254",
+        "AIS v16.3-FC Atomic Redis Rate-Limit, CloudFn Room/UUID Redaction, Vote Read Auth & Scale-Equivariant Validation Watchman",
+        "Asserts Round-163-FC negative probes trip WEB-REDIS-RATELIMIT-ATOMIC-EVAL-AND-TOKEN-GUARD-001, CRM-CLOUDFN-ROOM-UUID-AND-WEBHOOK-REDACTION-001, VOTE-API-READ-AUTH-PARITY-001, and SIM-SCALE-EQUIVARIANT-R2-EXACT-NCF-AND-OUTLIER-IDX-001",
+        pass,
+        "AIS v16.3-FC watchmen verified",
+        "One or more AIS v16.3-FC watchmen failed",
+    )
+}

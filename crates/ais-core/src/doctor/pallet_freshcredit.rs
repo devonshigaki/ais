@@ -2312,10 +2312,7 @@ pub(super) fn check_dtc_fc_041(root: &Path) -> DiagnosticTroubleCode {
             ),
             (
                 metrics_rel,
-                &[
-                    "(1.0 - (ss_res / ss_tot)).min(1.0)",
-                    "scores[j].0 == scores[i].0",
-                ],
+                &["(1.0 - ratio).min(1.0)", "scores[j].0 == scores[i].0"],
             ),
             (
                 bias_rel,
@@ -4293,5 +4290,95 @@ pub(super) fn check_dtc_fc_067(root: &Path) -> DiagnosticTroubleCode {
         tokens_ok,
         "Round-162-FC FreshCredit deep-hardening watchmen verified",
         "One or more Round-162-FC FreshCredit invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_068(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let rate_lim = [
+        "apps/",
+        "product/website/shared/packages/shared-lib/src/rate-limiter.ts",
+    ]
+    .concat();
+    if !ws.join(&rate_lim).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-068",
+            "[freshcredit] Round-163-FC Atomic Redis Rate-Limit, CloudFn Redaction, Vote Read Auth & Exact Non-Central Power / Scale-Equivariance Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-163-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+
+    let mcp_main = ["apps/", "product/mcp/src/main.rs"].concat();
+    let cal_wh = ["apps/", "service/crm/cloud-functions/cal-webhook/index.js"].concat();
+    let apollo_ph = [
+        "apps/",
+        "service/crm/cloud-functions/apollo-phone-webhook/index.js",
+    ]
+    .concat();
+    let vote_prof = ["apps/", "service/vote/src/handlers/profiles.rs"].concat();
+    let vote_sess = ["apps/", "service/vote/src/handlers/sessions.rs"].concat();
+    let cv_metrics = "crates/sim-service/src/validation/cross_validation/metrics.rs";
+    let pwr_calc = "crates/sim-service/src/validation/power/calculator.rs";
+    let sim_stats = "crates/sim-core/src/stats.rs";
+    let lean_f = "spec/lean/FreshCredit/Financial/SettlementAndFees.lean";
+    let lean_m = "spec/lean/FreshCredit/Simulator/MasterStability.lean";
+
+    let clean_legacy = std::fs::read_to_string(ws.join(&rate_lim))
+        .is_ok_and(|s| !s.contains("['ZADD', fullKey"))
+        && std::fs::read_to_string(ws.join(&cal_wh))
+            .is_ok_and(|s| !s.contains("metadata/${roomName}.json"))
+        && std::fs::read_to_string(ws.join(cv_metrics))
+            .is_ok_and(|s| !s.contains("(1.0 - (ss_res / ss_tot)).min(1.0)"))
+        && std::fs::read_to_string(ws.join(sim_stats))
+            .is_ok_and(|s| !s.contains("detect_outliers(&clean_values)"));
+
+    let tokens_ok = clean_legacy
+        && r97_files_have_tokens(
+            &ws,
+            &[
+                (
+                    &rate_lim,
+                    &["SLIDING_WINDOW_CLAIM_LUA", "MAX_MEMORY_ENTRIES"],
+                ),
+                (
+                    &mcp_main,
+                    &[
+                        "mcp_security_headers_middleware_for_env",
+                        "X_CONTENT_TYPE_OPTIONS",
+                    ],
+                ),
+                (
+                    &cal_wh,
+                    &[
+                        "Meeting metadata delivery failed",
+                        "metadata/${safeRoom}.json",
+                    ],
+                ),
+                (&apollo_ph, &["SAFE_ID_RE", "encodeURIComponent"]),
+                (&vote_prof, &["verify_vote_state_auth"]),
+                (&vote_sess, &["verify_vote_state_auth"]),
+                (cv_metrics, &["let scale = pairs"]),
+                (pwr_calc, &["noncentral_f_cdf", "noncentral_chi_square_cdf"]),
+                (
+                    lean_f,
+                    &["atomic_sliding_window_non_lockout_and_vote_read_parity_sound"],
+                ),
+                (
+                    lean_m,
+                    &["variance_ratio_scale_invariant_and_kfold_train_nonempty"],
+                ),
+            ],
+        );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-068",
+        "[freshcredit] Round-163-FC Atomic Redis Rate-Limit, CloudFn Redaction, Vote Read Auth & Exact Non-Central Power / Scale-Equivariance Watchman",
+        "Verifies atomic Lua EVAL Redis rate limiting + bounded MemoryRateLimiter, MCP security headers + /health redaction, CRM Cloud Functions room/UUID/error closure, vote GET /api/* bearer auth parity, exact Poisson-mixture non-central F/chi2 power, L_inf-equilibrated R2/EV/CohenD/Sobol, raw outlier indices, and Lean 4 Oracle #258",
+        tokens_ok,
+        "Round-163-FC FreshCredit deep-hardening watchmen verified",
+        "One or more Round-163-FC FreshCredit invariants missing",
     )
 }
