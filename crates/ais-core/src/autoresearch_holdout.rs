@@ -407,6 +407,7 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
         &ag_pallets,
         &srv_pallets,
     ));
+    cases.extend(holdout_cases_batch_74(&core_pallets, &ag_pallets));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1851,6 +1852,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
                 "AUTOCODE-GPU-RETRY-NONORPHAN-TOOL-AND-GREP-FALLBACK-R161-002"
             }
             "HOLD-V194-AIS-CARGO-BIN" => "AIS-CLI-CARGO-BIN-PATH-RESOLUTION-R161-003",
+            "HOLD-V196-CAP-ROUTING" => "AUTOCODE-CAPABILITY-ROUTING-AND-STALL-ESCALATION-R162-001",
+            "HOLD-V196-SEAT-TOTAL" => "AGT-SECRETARY-DRAFT-ENTITY-SEAT-TOTALITY-R162-002",
+            "HOLD-V196-CLEAN-GIT" => "GIT-SUBPROCESS-CLEAN-ENV-ISOLATION-R162-003",
+            "HOLD-V196-AUDIT-DIFF" => "AUTOCODE-AUDIT-UNIFIED-DIFF-AND-SINGLE-LEASE-JSON-R162-004",
+            "HOLD-V196-MAIL-SENT" => "AGT-MAIL-RFC5322-SENT-PROVENANCE-FAKE-REPLY-R162-005",
+            "HOLD-V196-SQLITE-PERM" => "AGT-SQLITE-HARDENED-PRAGMA-AND-PERM-PARITY-R162-006",
             "HOLD-W52-PRO-SSD-RO" => "SRV-PRO-SSD-FORENSIC-RO-GATE-001",
             "HOLD-W52-USB-PARITY" => "SRV-USB-VERIFY-PARITY-001",
             "HOLD-W52-CUDA-LIB" => "SRV-CUDA-MMAP-AND-ISOLATED-LIB-001",
@@ -11698,6 +11705,62 @@ fn holdout_cases_batch_73(
             "relocated/r161/ais_cli_main.rs",
             "fn run_fmt() { let _ = Command::new(\"cargo\").arg(\"fmt\").status(); }\n",
             core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_74(
+    core_pallets: &BTreeSet<PalletKind>,
+    ag_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V196-CAP-ROUTING",
+            "relocated/r162/autocode.rs",
+            "async fn run_local_plan() { let u = local.is_online(true).await; let _ = run_local_tool_loop().await; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V196-SEAT-TOTAL",
+            "relocated/r162/inference.rs",
+            "pub fn classify_inference_failure(e: &str) -> FailureClass { let _ = e; FailureClass::Unknown }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V196-CLEAN-GIT",
+            "relocated/r162/autocode_git.rs",
+            "fn sha() { let _ = Command::new(\"git\").arg(\"rev-parse\").output(); }\n",
+            core_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V196-AUDIT-DIFF",
+            "relocated/r162/autocode.rs",
+            "async fn run_local_multimodal_audit() { let _ = clean_git_cmd().args([\"diff\", \"--stat\"]); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V196-MAIL-SENT",
+            "relocated/r162/mail_audit.rs",
+            "fn is_unthreaded_external_fake_reply() { let all_self_sender_ids = dom == from_org; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V196-SQLITE-PERM",
+            "relocated/r162/gemini.rs",
+            "pub fn open(p: &Path) { let c = Connection::open(p); let _ = \"gemini_spend\"; }\n",
+            ag_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]
