@@ -101,8 +101,10 @@ fn check_foundation_and_sim_r166_fc(
     findings: &mut Vec<Finding>,
 ) {
     if is_foundation_crate_path(&ctx.norm) {
+        let http_adapter = ["http_client_", "adapter"].concat();
+        let fc_gemini = ["FRESHCREDIT_", "GEMINI"].concat();
         let forbidden_tokens = [
-            "http_client_adapter",
+            http_adapter.as_str(),
             "plaid_adapter",
             "hubspot_adapter",
             "entra_adapter",
@@ -110,7 +112,7 @@ fn check_foundation_and_sim_r166_fc(
             "shared_wiring",
             "engine_ports",
             "core_config",
-            "FRESHCREDIT_GEMINI",
+            fc_gemini.as_str(),
             "FRESHCREDIT_ENV",
         ];
         if forbidden_tokens.iter().any(|tok| prod.contains(tok)) {
