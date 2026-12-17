@@ -625,6 +625,9 @@ const SECURITY_RULE_PREFIXES_A: &[&str] = &[
     "SRV-AGENT-DEPLOY-LOOP-",
     "AGT-AUTOCODE-QUARANTINE-",
     "AGT-HRANA-PIPELINE-BATCH-",
+    "SRV-RTX3060-170W-",
+    "SRV-AUDIO-WAKE-",
+    "SRV-MODEL-VAULT-DUAL-",
 ];
 
 fn is_security_rule_a(rule_code: &str) -> bool {

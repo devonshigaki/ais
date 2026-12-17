@@ -4770,3 +4770,55 @@ pub(super) fn check_dtc_srv_096() -> DiagnosticTroubleCode {
         "One or more Wave-57 watchmen failed",
     )
 }
+
+pub(super) fn check_dtc_srv_097() -> DiagnosticTroubleCode {
+    let srv_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let probes = [
+        (
+            "infra/systemd/aiops.slice",
+            "[Slice]\nAllowedCPUs=3,7\n",
+            "SRV-RTX3060-170W-STOCK-TDP-AND-NO-DRAFT-MAX-001",
+        ),
+        (
+            "infra/tuning/models.ini",
+            "[qwen4-35b-a3b]\ndraft-max = 2\n",
+            "SRV-RTX3060-170W-STOCK-TDP-AND-NO-DRAFT-MAX-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/host_ops.rs",
+            "pub fn run_power_tune() -> bool { nvidia(\"-pl\", \"150\"); true }\n",
+            "SRV-RTX3060-170W-STOCK-TDP-AND-NO-DRAFT-MAX-001",
+        ),
+        (
+            "crates/shigaki-srv/src/audio.rs",
+            "pub fn speak_blocking() -> bool { false }\n",
+            "SRV-AUDIO-WAKE-PILOT-QUIET-HOURS-AND-NOPOP-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/beta_deploy.rs",
+            "pub fn sync_live_systemd_and_traefik() { let _ = 1; }\n",
+            "SRV-AUDIO-WAKE-PILOT-QUIET-HOURS-AND-NOPOP-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/host_ops.rs",
+            "pub fn run_model_vault_sync() -> bool { let _ = \"/archive/ai-models-vault\"; true }\n",
+            "SRV-MODEL-VAULT-DUAL-SSD-AND-ARCHIVE-PARITY-001",
+        ),
+    ];
+    let pass = probes.iter().all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &srv_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-097",
+        "[sovereign-srv] Wave-58 170W Stock TDP, 2-Core aiops.slice, Speculative Flag Hygiene, YU4 Wake Pilot & DR-SSD Model Vault Watchman",
+        "Asserts W58 170W TDP, AllowedCPUs=2,3,6,7, spec-draft-n-max, CUDA_MODULE_LOADING=LAZY, Kanto YU4 wake-pilot/quiet-hours/8ch & /mnt/dr_ssd model vault",
+        pass,
+        "All Wave-58 watchmen verified",
+        "One or more Wave-58 watchmen failed",
+    )
+}
