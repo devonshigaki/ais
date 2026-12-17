@@ -6821,3 +6821,56 @@ pub fn check_dtc_259() -> DiagnosticTroubleCode {
         "One or more AIS v16.8-FC watchmen failed",
     )
 }
+
+#[must_use]
+pub fn check_dtc_260() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+
+    let clip_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r169_fc/dp_clip.rs"),
+        "pub fn l2_clip(values: &mut [f32], clip: f64) -> f64 { let shrink = (clip / post_norm) as f32; shrink as f64 }\n",
+        &fc_pallets,
+    );
+    let pna_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r169_fc/sim_main.rs"),
+        "fn cors_layer() -> CorsLayer { CorsLayer::new().allow_private_network(AllowPrivateNetwork::yes()) }\n",
+        &res_pallets,
+    );
+    let cert_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r169_fc/sim_report.rs"),
+        "pub fn generate_determinism_certificate(&self, seeds: &[u64], checksums: &[String]) { let verified = checksums.windows(2).all(|w| w[0] == w[1]); }\n",
+        &res_pallets,
+    );
+    let ent_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r169_fc/fl_privacy.rs"),
+        "pub fn compute_entropy(&self, probs: &[f32]) -> f32 { let p_norm = (p.max(0.0) / sum).clamp(1e-12, 1.0); 0.0 }\n",
+        &res_pallets,
+    );
+
+    let pass = clip_bad
+        .iter()
+        .any(|f| f.rule_code == "DP-CLIP-STRICT-IEEE754-POST-NORM-R169-FC-001")
+        && pna_bad
+            .iter()
+            .any(|f| f.rule_code == "SEC-HEADER-XSS-ZERO-AND-SIM-PNA-SSE-R169-FC-002")
+        && cert_bad
+            .iter()
+            .any(|f| f.rule_code == "SIM-REPORT-NONVACUOUS-CERT-AND-POM-SAT-R169-FC-003")
+        && ent_bad.iter().any(|f| {
+            f.rule_code == "SIM-NEURAL-ENTROPY-ZERO-SUPPORT-AND-SCORING-FINITE-R169-FC-004"
+        });
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-260",
+        "AIS v16.9-FC DP L2 Closure, PNA/XSS-0, Non-Vacuous Cert & Neural Entropy/Scoring Watchman",
+        "Asserts Round-169-FC negative probes trip all 4 Round-169-FC boundary rules",
+        pass,
+        "AIS v16.9-FC watchmen verified",
+        "One or more AIS v16.9-FC watchmen failed",
+    )
+}

@@ -417,6 +417,8 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
     cases.extend(holdout_cases_batch_89(&srv_pallets, &ag_pallets));
     cases.extend(holdout_cases_batch_90(&res_pallets, &fc_pallets));
     cases.extend(holdout_cases_batch_91(&srv_pallets));
+    cases.extend(holdout_cases_batch_92(&res_pallets, &fc_pallets));
+    cases.extend(holdout_cases_batch_93(&srv_pallets));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1983,6 +1985,23 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
                 "SRV-AUDIO-WAKE-PILOT-QUIET-HOURS-AND-NOPOP-001"
             }
             "HOLD-W58-DRSSD-VAULT" => "SRV-MODEL-VAULT-DUAL-SSD-AND-ARCHIVE-PARITY-001",
+            "HOLD-V203-PI-CAPTURE" | "HOLD-V203-DP-CLIP" => {
+                "DP-CLIP-STRICT-IEEE754-POST-NORM-R169-FC-001"
+            }
+            "HOLD-V203-XSS-BLOCK" | "HOLD-V203-SIM-SSE" => {
+                "SEC-HEADER-XSS-ZERO-AND-SIM-PNA-SSE-R169-FC-002"
+            }
+            "HOLD-V203-POM-UNDERFLOW" => "SIM-REPORT-NONVACUOUS-CERT-AND-POM-SAT-R169-FC-003",
+            "HOLD-V203-PM-RES" | "HOLD-V203-PM-AMM" => {
+                "SIM-NEURAL-ENTROPY-ZERO-SUPPORT-AND-SCORING-FINITE-R169-FC-004"
+            }
+            "HOLD-W59-AMP-COLD-DRAIN" => "SRV-AMPERE-GOVERNOR-NO-KEPLER-COLD-DRAIN-001",
+            "HOLD-W59-TUNING-SSOT" | "HOLD-W59-PARITY-MODELS" => {
+                "SRV-BETA-DEPLOY-TUNING-AND-EARLYOOM-SSOT-001"
+            }
+            "HOLD-W59-STOCK-150W" | "HOLD-W59-KEPLER-BASE" => {
+                "SRV-STOCK-SPECS-170W-AND-CUDA-BASELINES-001"
+            }
             _ => "",
         };
         let _ = op;
@@ -12788,6 +12807,117 @@ fn holdout_cases_batch_91(
             "HOLD-W58-DRSSD-VAULT",
             "relocated/w58/host_ops.rs",
             "pub fn run_model_vault_sync() -> bool { let _ = \"/archive/ai-models-vault\"; true }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_92(
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V203-PI-CAPTURE",
+            "relocated/r169_fc/pi_webhook.rs",
+            "fn validate_payment_intent_succeeded_payload(v: &Value) { let _ = v.get(\"amount_received\").or_else(|| v.get(\"amount\")); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V203-DP-CLIP",
+            "relocated/r169_fc/dp_clip.rs",
+            "pub fn l2_clip(values: &mut [f32], clip: f64) -> f64 { let shrink = (clip / post_norm) as f32; shrink as f64 }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V203-XSS-BLOCK",
+            "relocated/r169_fc/sec_headers.rs",
+            "fn hdrs() { let _ = HeaderValue::from_static(\"1; mode=block\"); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V203-SIM-SSE",
+            "relocated/r169_fc/sim_handlers.rs",
+            "pub async fn stream_experiment_progress() { let body = read_bounded_text_sim(resp, 1024).await; }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V203-POM-UNDERFLOW",
+            "relocated/r169_fc/sim_report.rs",
+            "fn summarize_pom(total: usize, passed: usize) -> usize { let failed = total - passed; failed }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V203-PM-RES",
+            "relocated/r169_fc/pm_scoring.rs",
+            "pub fn resolution(predictions: &[f64], outcomes: &[f64]) -> f64 { outcomes.len() as f64 }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V203-PM-AMM",
+            "relocated/r169_fc/pm_amm.rs",
+            "impl LMSR { fn cost(&self) -> f64 { self.b * (self.q_yes / self.b).exp() } }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_93(
+    srv_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-W59-AMP-COLD-DRAIN",
+            "relocated/w59/gpu_governor.rs",
+            "pub fn evaluate_gpu_thermal_state(max_temp_c: f64, max_delta_5m_c: f64) { if max_temp_c >= 48.0 && max_delta_5m_c >= 8.0 {} }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W59-TUNING-SSOT",
+            "relocated/w59/beta_deploy.rs",
+            "pub fn sync_live_systemd_and_traefik() { let _ = 1; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W59-PARITY-MODELS",
+            "relocated/w59/security.rs",
+            "fn check_live_repo_parity() { let _ = 1; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W59-STOCK-150W",
+            "relocated/w59/stock_specs.json",
+            "{\"gpus\":[{\"configured_power_cap_watts\": 150.0}]}\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W59-KEPLER-BASE",
+            "relocated/w59/autoresearch_baselines.json",
+            "{\"_config_snapshot\":{\"vulkan\":{\"llama_env_sha256\":\"abc\"}}}\n",
             srv_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),

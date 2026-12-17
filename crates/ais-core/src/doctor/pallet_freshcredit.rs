@@ -4757,3 +4757,81 @@ pub(super) fn check_dtc_fc_073(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-168-FC FreshCredit invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_074(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let dp_clip = "crates/fl/dp/src/clip.rs";
+    if !ws.join(dp_clip).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-074",
+            "[freshcredit] Round-169-FC DP L2 Closure, Stripe PI Capture SSOT, PNA/XSS-0 & Sim Neural/Report Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-169-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+
+    let ep_wh = "crates/engine-ports/src/webhook.rs";
+    let pay_impls = "apps/product/engine/src/usecases/payment_webhook_handler/impls.rs";
+    let sched_wh = "apps/product/scheduler/src/jobs/webhook_processor_providers.rs";
+    let sw_hdr = "crates/shared-wiring/src/security_headers.rs";
+    let api_hdr = "apps/product/api/src/middleware/security_headers.rs";
+    let caddy = "apps/service/analytics/infra/docker/Caddyfile";
+    let nginx = "infra/nginx/nginx.conf";
+    let web_nginx = "infra/nginx/website.conf";
+    let sim_main = "apps/product/simulator/src/main.rs";
+    let sim_handlers = "apps/product/simulator/src/handlers.rs";
+    let sim_report = "crates/sim-report/src/lib.rs";
+    let fl_priv = "crates/sim-core/src/neural/fl_attacks/privacy.rs";
+    let pm_score = "crates/sim-core/src/neural/prediction_market/scoring.rs";
+    let pm_amm = "crates/sim-core/src/neural/prediction_market/amm.rs";
+    let lean_f = "spec/lean/FreshCredit/Financial/SettlementAndFees.lean";
+    let lean_m = "spec/lean/FreshCredit/Simulator/MasterStability.lean";
+
+    let clean_legacy = std::fs::read_to_string(ws.join(dp_clip))
+        .is_ok_and(|s| !s.contains("(clip / post_norm) as f32"))
+        && std::fs::read_to_string(ws.join(pay_impls))
+            .is_ok_and(|s| !s.contains(".or_else(|| event_data.get(\"amount\"))"))
+        && std::fs::read_to_string(ws.join(sched_wh))
+            .is_ok_and(|s| !s.contains(".or_else(|| data.get(\"amount\"))"))
+        && [sw_hdr, api_hdr, caddy, nginx, web_nginx]
+            .into_iter()
+            .all(|p| {
+                std::fs::read_to_string(ws.join(p)).is_ok_and(|s| !s.contains("1; mode=block"))
+            });
+
+    let tokens_ok = clean_legacy
+        && r97_files_have_tokens(
+            &ws,
+            &[
+                (dp_clip, &["step_toward_zero_f32", "to_bits() - 1"]),
+                (ep_wh, &["stripe_payment_intent_succeeded_admitted"]),
+                (pay_impls, &["stripe_payment_intent_succeeded_admitted"]),
+                (sched_wh, &["stripe_payment_intent_succeeded_admitted"]),
+                (sim_main, &["is_hosted_env", "allow_private_network"]),
+                (sim_handlers, &["seg != \".\"", "build_sse_response"]),
+                (sim_report, &["checksums.len() >= 2", "saturating_sub"]),
+                (fl_priv, &["p_pos > 0.0", "is_finite()"]),
+                (pm_score, &["total_valid", "is_finite()"]),
+                (pm_amm, &["is_finite()"]),
+                (
+                    lean_f,
+                    &["stripe_payment_intent_capture_and_header_gate_sound"],
+                ),
+                (
+                    lean_m,
+                    &["non_vacuous_determinism_cert_and_post_clip_l2_contraction_sound"],
+                ),
+            ],
+        );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-074",
+        "[freshcredit] Round-169-FC DP L2 Closure, Stripe PI Capture SSOT, PNA/XSS-0 & Sim Neural/Report Watchman",
+        "Verifies exact f32 L2 clipping closure, SSOT Stripe payment_intent.succeeded capture admission, X-XSS-Protection: 0, hosted simulator PNA/SSE/segment gates, non-vacuous determinism certs, and neural entropy/scoring/AMM finite guards",
+        tokens_ok,
+        "Round-169-FC FreshCredit deep-hardening watchmen verified",
+        "One or more Round-169-FC FreshCredit invariants missing",
+    )
+}

@@ -4822,3 +4822,55 @@ pub(super) fn check_dtc_srv_097() -> DiagnosticTroubleCode {
         "One or more Wave-58 watchmen failed",
     )
 }
+
+pub(super) fn check_dtc_srv_098() -> DiagnosticTroubleCode {
+    let srv_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let probes = [
+        (
+            "infra/systemd/sovereign-llama-burst.service",
+            "[Service]\nExecStart=/srv/ai/bin/llama-server-cuda --port 8094\n",
+            "SRV-BETA-DEPLOY-TUNING-AND-EARLYOOM-SSOT-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/beta_deploy.rs",
+            "pub fn sync_live_systemd_and_traefik() { let _ = 1; }\n",
+            "SRV-BETA-DEPLOY-TUNING-AND-EARLYOOM-SSOT-001",
+        ),
+        (
+            "crates/shigaki-srv/src/verify/security.rs",
+            "fn check_live_repo_parity() { let _ = 1; }\n",
+            "SRV-BETA-DEPLOY-TUNING-AND-EARLYOOM-SSOT-001",
+        ),
+        (
+            "crates/shigaki-srv/src/gpu_governor.rs",
+            "pub fn evaluate_gpu_thermal_state(max_temp_c: f64, max_delta_5m_c: f64) { if max_temp_c >= 48.0 && max_delta_5m_c >= 8.0 {} }\n",
+            "SRV-AMPERE-GOVERNOR-NO-KEPLER-COLD-DRAIN-001",
+        ),
+        (
+            "infra/hardware/stock_specs.json",
+            "{\"gpus\":[{\"configured_power_cap_watts\": 150.0}]}\n",
+            "SRV-STOCK-SPECS-170W-AND-CUDA-BASELINES-001",
+        ),
+        (
+            "audit/raw/autoresearch_baselines.json",
+            "{\"_config_snapshot\":{\"vulkan\":{\"llama_env_sha256\":\"abc\"}}}\n",
+            "SRV-STOCK-SPECS-170W-AND-CUDA-BASELINES-001",
+        ),
+    ];
+    let pass = probes.iter().all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &srv_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-098",
+        "[sovereign-srv] Wave-59 Burst OOMScoreAdjust, Tuning SSOT Sync, Ampere 65C/15C Thermal Guard & Ratified CUDA Baselines Watchman",
+        "Asserts W59 OOMScoreAdjust=800, beta_deploy/parity models.ini + llama_vulkan.env SSOT, Ampere >=65C/>=15C guard & 170W CUDA baselines",
+        pass,
+        "All Wave-59 watchmen verified",
+        "One or more Wave-59 watchmen failed",
+    )
+}
