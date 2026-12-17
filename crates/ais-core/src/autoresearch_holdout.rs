@@ -416,6 +416,7 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
     cases.extend(holdout_cases_batch_88(&res_pallets, &fc_pallets));
     cases.extend(holdout_cases_batch_89(&srv_pallets, &ag_pallets));
     cases.extend(holdout_cases_batch_90(&res_pallets, &fc_pallets));
+    cases.extend(holdout_cases_batch_91(&srv_pallets));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1975,6 +1976,13 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W57-AGENT-DIST" => "SRV-AGENT-DEPLOY-LOOP-BIN-AND-CLEAN-DIST-001",
             "HOLD-W57-AUTOCODE-DIAG" => "AGT-AUTOCODE-QUARANTINE-DIAG-AND-DIRTY-PREFLIGHT-001",
             "HOLD-W57-HRANA-BATCH" => "AGT-HRANA-PIPELINE-BATCH-ANCHORS-001",
+            "HOLD-W58-170W-TDP" | "HOLD-W58-MODELS-DRAFT" | "HOLD-W58-AIOPS-CPU" => {
+                "SRV-RTX3060-170W-STOCK-TDP-AND-NO-DRAFT-MAX-001"
+            }
+            "HOLD-W58-AUDIO-WAKE" | "HOLD-W58-AUDIO-MODPROBE" => {
+                "SRV-AUDIO-WAKE-PILOT-QUIET-HOURS-AND-NOPOP-001"
+            }
+            "HOLD-W58-DRSSD-VAULT" => "SRV-MODEL-VAULT-DUAL-SSD-AND-ARCHIVE-PARITY-001",
             _ => "",
         };
         let _ = op;
@@ -12726,6 +12734,61 @@ fn holdout_cases_batch_90(
             "relocated/r168_fc/sim_icc.rs",
             "fn calculate_icc(measurements: &[Vec<f64>]) -> f64 { if ms_between + ms_within == 0.0 { 0.0 } else { 1.0 } }\n",
             res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_91(
+    srv_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-W58-170W-TDP",
+            "relocated/w58/host_ops.rs",
+            "pub fn run_power_tune() -> bool { nvidia(\"-pl\", \"150\"); true }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W58-MODELS-DRAFT",
+            "relocated/w58/models.ini",
+            "[qwen4-35b-a3b]\ndraft-max = 2\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W58-AIOPS-CPU",
+            "relocated/w58/aiops.slice",
+            "[Slice]\nAllowedCPUs=3,7\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W58-AUDIO-WAKE",
+            "relocated/w58/audio.rs",
+            "pub fn speak_blocking() -> bool { false }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W58-AUDIO-MODPROBE",
+            "relocated/w58/beta_deploy.rs",
+            "pub fn sync_live_systemd_and_traefik() { let _ = 1; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W58-DRSSD-VAULT",
+            "relocated/w58/host_ops.rs",
+            "pub fn run_model_vault_sync() -> bool { let _ = \"/archive/ai-models-vault\"; true }\n",
+            srv_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]
