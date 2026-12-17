@@ -407,6 +407,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
     cases.extend(holdout_cases_batch_79(&res_pallets, &fc_pallets));
     cases.extend(holdout_cases_batch_80(&core_pallets));
     cases.extend(holdout_cases_batch_81(&res_pallets, &fc_pallets));
+    cases.extend(holdout_cases_batch_82(&srv_pallets));
+    cases.extend(holdout_cases_batch_83(&res_pallets, &fc_pallets));
+    cases.extend(holdout_cases_batch_84(&srv_pallets));
+    cases.extend(holdout_cases_batch_85(&res_pallets, &fc_pallets));
+    cases.extend(holdout_cases_batch_86(&res_pallets, &fc_pallets));
+    cases.extend(holdout_cases_batch_87(&srv_pallets, &ag_pallets));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1902,6 +1908,46 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V197-CAL-ROOM" => "CRM-CLOUDFN-ROOM-UUID-AND-WEBHOOK-REDACTION-001",
             "HOLD-V197-VOTE-READ" => "VOTE-API-READ-AUTH-PARITY-001",
             "HOLD-V197-SIM-R2" => "SIM-SCALE-EQUIVARIANT-R2-EXACT-NCF-AND-OUTLIER-IDX-001",
+            "HOLD-V198-MEET-ORIGIN" => "MEET-AUTH-ORIGIN-AUTHORITY-AND-CSP-HSTS-R164-FC-001",
+            "HOLD-V198-MEDIA-REPLAY" => "MEDIA-GATEWAY-PREAUTH-ADMISSION-AND-REPLAY-R164-FC-002",
+            "HOLD-V198-TRANSCRIBE-KEY" => "MEET-TRANSCRIBE-HEADER-KEY-AND-ILIKE-EXACT-R164-FC-003",
+            "HOLD-V198-WEB-UUID" => "WEB-PUBLIC-FORM-NO-CRM-UUID-LEAK-R164-FC-004",
+            "HOLD-V198-SIM-TESTDIR" => "SIM-EXPERIMENT-QUICK-TEMPDIR-ISOLATION-R164-FC-005",
+            "HOLD-V198-SIM-BCA" => "SIM-SCALE-EQUIVARIANT-STABILITY-SENSITIVITY-RUNNER-R164-FC-006",
+            "HOLD-V199-RECEIPT-LEN" => "MEDIA-RECEIPT-KEY-PARITY-AND-LEN-PREFIXED-MAC-R165-FC-001",
+            "HOLD-V199-CRM-SERVER" => "CRM-WEBHOOK-SERVER-SAFE-URL-AND-HEADERS-R165-FC-002",
+            "HOLD-V199-TRANSCRIBER-UTF8" => {
+                "MEET-TRANSCRIBER-UTF8-CHUNK-JIBRI-SLUG-AND-ILIKE-R165-FC-003"
+            }
+            "HOLD-V199-META-VARSCALE" => "SIM-META-SCALE-INVARIANT-WEIGHTS-AND-LL-R165-FC-004",
+            "HOLD-V199-SOBOL-CI" => "SIM-MORRIS-SOBOL-CI-AND-CV-FOLD-EQUIVARIANCE-R165-FC-005",
+            "HOLD-V200-FOUNDATION-CARGO" => "BND-FOUNDATION-ZERO-BLEED-AND-CUTOVER-R166-FC-001",
+            "HOLD-V200-SQLD-URL" => "SQLD-ADAPTER-SAFE-NAMESPACE-AND-URL-R166-FC-002",
+            "HOLD-V200-VOTE-STATE" => {
+                "VOTE-WEBHOOK-STATE-AUTH-BOUNDED-STORE-AND-SSE-NOSTORE-R166-FC-003"
+            }
+            "HOLD-V200-SIM-META-AGG" | "HOLD-V200-FUNNEL-NAN" => {
+                "SIM-CROSS-SCALE-CV-METRICS-AND-META-EQUIVARIANCE-R166-FC-004"
+            }
+            "HOLD-W54-PCIE-ROOTPORT" => "SRV-PCIE-ROOTPORT-TOPOLOGY-INVARIANCE-001",
+            "HOLD-W54-WLAN-IFACE" => "SRV-WLAN-DYNAMIC-IFACE-DISCOVERY-001",
+            "HOLD-W54-GPU-RGB-SRAM" => "SRV-GPU-I2C-RGB-FLASH-WEAR-AND-HANDSHAKE-001",
+            "HOLD-W54-PRO-SSD-MOUNT" => "SRV-PRO-SSD-MOUNT-GUARD-AND-SMART-PARITY-001",
+            "HOLD-W54-RTX3060-UNHOLD" => "SRV-RTX3060-APT-HOLD-AND-POWERTUNE-PARITY-001",
+            "HOLD-W54-SATA-ROOFLINE" => "AUTO-ROOFLINE-DYNAMIC-SATA-LINK-004",
+            "HOLD-W55-STOCK-SPECS" => "SRV-STOCK-SPECS-HARDWARE-SSOT-001",
+            "HOLD-W55-CUDA-FA-KV" => "SRV-CUDA-FA-SYMMETRIC-KV-AND-CACHE-RAM-001",
+            "HOLD-W55-GOV-POOL" => "SRV-GPU-GOVERNOR-SINGLE-CARD-POOL-001",
+            "HOLD-W55-SLA-PEUKERT" => "SRV-SLA-AMPERE-AND-PEUKERT-216WH-001",
+            "HOLD-W55-STRESS-STRICT" => "SRV-STRESS-STRICT-CONCURRENT-GATE-001",
+            "HOLD-W55-SQLITE-LOCK" => "SRV-SQLITE-FLOCK-FAILCLOSED-001",
+            "HOLD-W56-ANON-RSS" => "SRV-CGROUP-ANON-RSS-RECLAIM-001",
+            "HOLD-W56-WHISPER-T4" | "HOLD-W56-NVIDIA-470" => {
+                "SRV-WHISPER-CPUSET-THREADS-AND-580-HOLD-001"
+            }
+            "HOLD-W56-PRO-SSD-BIND" | "HOLD-W56-PRO-SSD-RPO" => "SRV-PRO-SSD-BIND-AND-TRI-RPO-001",
+            "HOLD-W56-HYDRATE-SEQ" => "SRV-HYDRATE-SQLD-BOUNDED-CONCURRENCY-001",
+            "HOLD-W56-SYS1-30S" => "AGT-SYSTEMONE-CPU-BOUNDED-DEADLINE-001",
             _ => "",
         };
         let _ = op;
@@ -12151,6 +12197,333 @@ fn holdout_cases_batch_81(
             "relocated/r163_fc/cv_metrics.rs",
             "pub fn r2(p: &Predictions) -> f64 { (1.0 - (ss_res / ss_tot)).min(1.0) }\n",
             res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_82(
+    srv_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-W54-PCIE-ROOTPORT",
+            "relocated/w54/hw_telemetry.rs",
+            "pub fn detect_ups_on_asmedia_xhci() -> Option<bool> { Some(s.contains(\"0000:05:00.0\")) }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W54-WLAN-IFACE",
+            "relocated/w54/flipper.rs",
+            "fn run_wan_failover_tick() { let _ = run_cmd_bounded(\"ip\", &[\"addr\", \"wlp4s0\"], 3); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W54-GPU-RGB-SRAM",
+            "relocated/w54/daemon.rs",
+            "pub fn build_gigabyte_rtx3060_sram_packets(h: &str) { let save = [0xAA, 0, 0, 0, 0, 0, 0, 0]; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W54-PRO-SSD-MOUNT",
+            "relocated/w54/beta_deploy.rs",
+            "pub fn sync_live_systemd_and_traefik(d: &Path) { let _ = \"hdparm.conf\"; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W54-RTX3060-UNHOLD",
+            "relocated/w54/host_ops.rs",
+            "pub fn run_power_tune() -> bool { if g.contains(\"RTX 3060\") { run(\"nvidia-smi\", &[\"-pl\", \"125\"]); } true }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W54-SATA-ROOFLINE",
+            "relocated/w54/hw_ratchet.rs",
+            "pub fn validate_physical_roofline(t: &str) { let c = match t { \"pro_ssd\" => 310.0, _ => 600.0 }; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_83(
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V198-MEET-ORIGIN",
+            "relocated/r164_fc/meet_auth.rs",
+            "fn is_same_origin_post(o: &str) -> bool { o.split(':').next() == Some(\"meet\") }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V198-MEDIA-REPLAY",
+            "relocated/r164_fc/media_gw.rs",
+            "impl ReplayGuard { fn claim(&self) -> bool { if let Some(k) = map.iter().min_by_key(|(_, ts)| ts).map(|(k, _)| k.clone()) { map.remove(&k); } true } }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V198-TRANSCRIBE-KEY",
+            "relocated/r164_fc/transcribe.py",
+            "def review_with_gemini(t):\n    url = f\"{GEMINI_ENDPOINT}?key={GEMINI_API_KEY}\"\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V198-WEB-UUID",
+            "relocated/r164_fc/web_form.ts",
+            "export async function POST() { return jsonNoStore({ success: true, crmId: res.id, noteId }); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V198-SIM-TESTDIR",
+            "relocated/r164_fc/exp_mod.rs",
+            "impl ExperimentConfig { pub fn quick() -> Self { Self { output_dir: \"./test_output\".to_string() } } }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V198-SIM-BCA",
+            "relocated/r164_fc/runner_stats.rs",
+            "pub fn bca_bootstrap_ci(d: &[f64]) { if den > 1e-12 {} }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_85(
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V199-RECEIPT-LEN",
+            "relocated/r165_fc/worker_receipt.rs",
+            "fn canonical_receipt_message(job_id: &str, user_id: &str, modality: &str) -> String { format!(\"{job_id}|{user_id}|{modality}\") }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V199-CRM-SERVER",
+            "relocated/r165_fc/crm_server.js",
+            "const server = http.createServer((req, res) => { const u = new URL(req.url, 'http://localhost'); });\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V199-TRANSCRIBER-UTF8",
+            "relocated/r165_fc/transcriber_main.rs",
+            "pub fn chunk_transcript(text: &str, max_chars: usize) -> Vec<String> { vec![] }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V199-META-VARSCALE",
+            "relocated/r165_fc/meta_analysis.rs",
+            "pub fn analyze() { let var_scale = se_scale * se_scale; }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V199-SOBOL-CI",
+            "relocated/r165_fc/sobol.rs",
+            "pub fn analyze() { confidence_intervals.insert(k, (s1_lower.max(0.0), s1_upper.min(1.0))); }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_86(
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V200-FOUNDATION-CARGO",
+            "relocated/r166_fc/foundation_Cargo.toml",
+            "[dependencies]\nshared-wiring = { path = \"../shared-wiring\" }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V200-SQLD-URL",
+            "relocated/r166_fc/sqld_lib.rs",
+            "pub fn format_sqld_data_url_for_cluster_base(db_name: &str, base: &str) -> String { format!(\"{base}/v1/namespaces/{db_name}\") }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V200-VOTE-STATE",
+            "relocated/r166_fc/vote_state.rs",
+            "pub struct AppState { pub data: AppData }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V200-SIM-META-AGG",
+            "relocated/r166_fc/sim_meta_agg.rs",
+            "impl MetaAggregator { fn smd_sampling_variances(&self) -> f64 { (4.0 / eff_n) + (d * d) / (2.0 * eff_n) } }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V200-FUNNEL-NAN",
+            "relocated/r166_fc/funnel.rs",
+            "impl FunnelPlot { pub fn generate() { let p = if sr.standard_error <= 0.0 { 0.0 } else { 1.0 / sr.standard_error }; } }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_84(
+    srv_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-W55-STOCK-SPECS",
+            "relocated/w55/stock_specs.json",
+            "{\"ups\":{\"model\":\"APC Back-UPS ES 600M1\",\"nominal_real_power_watts\":330.0}}",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W55-CUDA-FA-KV",
+            "relocated/w55/host_ops.rs",
+            "pub const MODELS_RTX3060_INI: &str = \"ctv = iq4_nl\";\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W55-GOV-POOL",
+            "relocated/w55/gpu_governor.rs",
+            "impl G { fn try_rent_slot(&mut self) { if self.gpu_count == 1 {} } }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W55-SLA-PEUKERT",
+            "relocated/w55/hw_reliability.rs",
+            "fn query_live_smart_inputs() { if gpu_names[0].contains(\"3060\") { compute_kepler_gpu_risk(); } }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W55-STRESS-STRICT",
+            "relocated/w55/verify_cli.rs",
+            "pub fn run_stress_test() -> bool { println!(\"GTX 670\"); passed == total }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W55-SQLITE-LOCK",
+            "relocated/w55/ai_gsd.rs",
+            "fn sqlite_exec() { let _sqlite_lock = acquire_named_lock(\"x\", 10); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_87(
+    srv_pallets: &BTreeSet<PalletKind>,
+    ag_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-W56-ANON-RSS",
+            "relocated/w56/daemon.rs",
+            "async fn check_and_recycle_idle_llama() { let m = fs::read_to_string(format!(\"{cg}/memory.current\")); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W56-WHISPER-T4",
+            "relocated/w56/steward.rs",
+            "pub fn run_whisper_launch() -> bool { cmd.args([\"-t\", \"4\"]); false }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W56-NVIDIA-470",
+            "relocated/w56/host_ops.rs",
+            "pub fn run_system_update() -> bool { hold(\"nvidia-driver-470\"); false }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W56-PRO-SSD-BIND",
+            "relocated/w56/chassis_vault.rs",
+            "pub fn unlock_and_mount_pro_ssd_if_present() { fs::set_permissions(PRO_SSD_MOUNT, Permissions::from_mode(0o700)); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W56-PRO-SSD-RPO",
+            "relocated/w56/rpo.rs",
+            "pub fn run_rpo_sync() -> bool { super::sync_dr_ssd_hourly_rpo(); true }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W56-HYDRATE-SEQ",
+            "relocated/w56/hydrate_sqld.rs",
+            "async fn hydrate_all_namespaces() { for (ns, sha) in namespaces { hydrate_single_namespace(c, cfg, tok, &ns, Some(sha)).await?; } }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W56-SYS1-30S",
+            "relocated/w56/inference.rs",
+            "impl C { pub async fn evaluate_systemone_triage(&self, state: &str) { let body = json!({\"state\": state,}); self.client.post(u).timeout(Duration::from_secs(30)).send().await; } }\n",
+            ag_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]
