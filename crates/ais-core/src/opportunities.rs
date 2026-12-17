@@ -1535,6 +1535,8 @@ pub fn scan_async_waterfall_opportunities(index: &WorkspaceSourceIndex) -> Vec<O
                     || loop_text.contains("page_token")
                     || loop_text.contains("marker =")
                     || loop_text.contains("cursor =")
+                    || loop_text.contains("messages.push(")
+                    || loop_text.contains("for turn in")
                 {
                     continue;
                 }

@@ -3056,7 +3056,7 @@ pub(super) fn check_dtc_fc_051(root: &Path) -> DiagnosticTroubleCode {
                 ),
                 (comp_rel, &["!(1..=1000).contains(&limit)"]),
                 (olap_rel, &["compute_variance_from_m2", "has_centered_m2"]),
-                (stats_rel, &["f32::EPSILON * max_sq", ".min(1.0)"]),
+                (stats_rel, &["compute_r2_clean_f64", ".min(1.0)"]),
             ],
         );
 
@@ -4588,5 +4588,93 @@ pub(super) fn check_dtc_fc_071(root: &Path) -> DiagnosticTroubleCode {
         tokens_ok,
         "Round-166-FC FreshCredit deep-hardening watchmen verified",
         "One or more Round-166-FC FreshCredit invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_072(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let telemetry_rs = "apps/product/app/src/routes/telemetry_proxy.rs";
+    if !ws.join(telemetry_rs).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-072",
+            "[freshcredit] Round-167-FC Telemetry Proxy SSRF/Method Gate, Browser Vault KDF/Ownership, Testnet Bridge & Runner Stats Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-167-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+
+    let user_vault = "apps/product/api/src/services/user_vault.rs";
+    let turso_plat = "apps/product/app/src/services/turso_platform.rs";
+    let uspto_html = "apps/product/app/templates/shared/connect/index_js_uspto_a.html";
+    let reown_js = "apps/product/app/static/js/wallet-connect-reown.js";
+    let pilot_js = "apps/product/app/static/js/pilot-vault-storage.js";
+    let pay_js = "apps/product/app/static/js/payments-vault-feed.js";
+    let bridge_h = "crates/testnet-agent-bridge/src/handlers.rs";
+    let bridge_m = "crates/testnet-agent-bridge/src/main.rs";
+    let bridge_met = "crates/testnet-agent-bridge/src/metrics.rs";
+    let runner_st = "crates/sim-runner/src/experiment/stats.rs";
+    let lean_f = "spec/lean/FreshCredit/Financial/SettlementAndFees.lean";
+    let lean_m = "spec/lean/FreshCredit/Simulator/MasterStability.lean";
+
+    let clean_legacy = std::fs::read_to_string(ws.join(uspto_html))
+        .is_ok_and(|s| !s.contains("'border-border') hover-secondary"))
+        && std::fs::read_to_string(ws.join(reown_js)).is_ok_and(|s| {
+            !s.contains("@reown/appkit@latest") && !s.contains("'Value: ' + projectId")
+        })
+        && std::fs::read_to_string(ws.join(pilot_js))
+            .is_ok_and(|s| !s.contains("if (bundle.sha256_manifest) {"))
+        && std::fs::read_to_string(ws.join(runner_st))
+            .is_ok_and(|s| !s.contains("let max_sq: f32 = clean"));
+
+    let tokens_ok = clean_legacy
+        && r97_files_have_tokens(
+            &ws,
+            &[
+                (
+                    telemetry_rs,
+                    &[
+                        "shared_no_redirect_client",
+                        "is_ssrf_safe_url_syntax",
+                        "METHOD_NOT_ALLOWED",
+                    ],
+                ),
+                (user_vault, &["is_safe_sqld_namespace_id"]),
+                (turso_plat, &["is_safe_sqld_namespace_id", ":8081"]),
+                (reown_js, &["EVM_ADDR_RE", "@reown/appkit@2.0.0"]),
+                (
+                    pilot_js,
+                    &["MIN_PBKDF2_ITERATIONS", "MAX_PBKDF2_ITERATIONS"],
+                ),
+                (pay_js, &["rowMatchesActiveUser"]),
+                (
+                    bridge_h,
+                    &["Anchor request failed", "Verify request failed"],
+                ),
+                (bridge_m, &["security_and_timeout_middleware"]),
+                (bridge_met, &["y_dev_max"]),
+                (
+                    runner_st,
+                    &["compute_r2_clean_f64", "pearson_from_clean_f32"],
+                ),
+                (
+                    lean_f,
+                    &["telemetry_proxy_allowlist_and_wallet_bounds_sound"],
+                ),
+                (
+                    lean_m,
+                    &["equilibrated_qr_scale_invariance_and_runner_r2_decoupled"],
+                ),
+            ],
+        );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-072",
+        "[freshcredit] Round-167-FC Telemetry Proxy SSRF/Method Gate, Browser Vault KDF/Ownership, Testnet Bridge & Runner Stats Watchman",
+        "Verifies telemetry_proxy allowlist/SSRF/headers, sqld namespace checks in user_vault/turso_platform, live template JS fix, Reown ESM pinning & redaction, PBKDF2 & ownership bounds in browser vault JS, testnet-agent-bridge redaction/timeout/QR equilibration, sim-runner decoupled R²/Pearson, and Lean 4 Oracles #263–#264",
+        tokens_ok,
+        "Round-167-FC FreshCredit deep-hardening watchmen verified",
+        "One or more Round-167-FC FreshCredit invariants missing",
     )
 }

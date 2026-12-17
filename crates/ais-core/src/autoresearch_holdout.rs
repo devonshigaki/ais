@@ -413,6 +413,7 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
     cases.extend(holdout_cases_batch_85(&res_pallets, &fc_pallets));
     cases.extend(holdout_cases_batch_86(&res_pallets, &fc_pallets));
     cases.extend(holdout_cases_batch_87(&srv_pallets, &ag_pallets));
+    cases.extend(holdout_cases_batch_88(&res_pallets, &fc_pallets));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1929,6 +1930,14 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V200-SIM-META-AGG" | "HOLD-V200-FUNNEL-NAN" => {
                 "SIM-CROSS-SCALE-CV-METRICS-AND-META-EQUIVARIANCE-R166-FC-004"
             }
+            "HOLD-V201-TURSO-NS" => "TELEMETRY-PROXY-SSRF-AND-VAULT-NS-R167-FC-001",
+            "HOLD-V201-REOWN-PIN" | "HOLD-V201-PAY-FEED" => {
+                "WALLET-REOWN-PIN-AND-VAULT-KDF-BOUNDS-R167-FC-002"
+            }
+            "HOLD-V201-BRIDGE-MAIN" | "HOLD-V201-BRIDGE-QR" => {
+                "TESTNET-BRIDGE-REDACT-TIMEOUT-AND-EQUILIBRATED-QR-R167-FC-003"
+            }
+            "HOLD-V201-RUNNER-R2" => "SIM-RUNNER-DECOUPLED-R2-AND-PEARSON-EQUIVARIANCE-R167-FC-004",
             "HOLD-W54-PCIE-ROOTPORT" => "SRV-PCIE-ROOTPORT-TOPOLOGY-INVARIANCE-001",
             "HOLD-W54-WLAN-IFACE" => "SRV-WLAN-DYNAMIC-IFACE-DISCOVERY-001",
             "HOLD-W54-GPU-RGB-SRAM" => "SRV-GPU-I2C-RGB-FLASH-WEAR-AND-HANDSHAKE-001",
@@ -12524,6 +12533,62 @@ fn holdout_cases_batch_87(
             "relocated/w56/inference.rs",
             "impl C { pub async fn evaluate_systemone_triage(&self, state: &str) { let body = json!({\"state\": state,}); self.client.post(u).timeout(Duration::from_secs(30)).send().await; } }\n",
             ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_88(
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V201-TURSO-NS",
+            "relocated/r167_fc/turso_platform.rs",
+            "impl T { async fn create_internal_sqld_namespace(&self, db_name: &str) -> Result<String, String> { let u = format!(\"{}/v1/namespaces/{db_name}/create\", self.api_base()); Ok(u) } }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V201-REOWN-PIN",
+            "relocated/r167_fc/wallet_reown.js",
+            "const URL = 'https://esm.sh/@reown/appkit-adapter-ethers@latest';\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V201-PAY-FEED",
+            "relocated/r167_fc/payments_feed.js",
+            "export async function syncPaymentRecords(db) { return db; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V201-BRIDGE-MAIN",
+            "relocated/r167_fc/bridge_main.rs",
+            "async fn main() { let app = Router::new().route(\"/health\", get(health_handler)); }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V201-BRIDGE-QR",
+            "relocated/r167_fc/bridge_metrics.rs",
+            "fn ols_qr_rss(cols: &[Vec<f64>], y: &[f64]) -> Option<(f64, usize)> { let mut mat: Vec<Vec<f64>> = cols.to_vec(); None }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V201-RUNNER-R2",
+            "relocated/r167_fc/runner_stats2.rs",
+            "pub(crate) fn compute_r2(actual: &[f32], predicted: &[f32]) -> Option<f32> { let max_sq: f32 = clean.iter().fold(0.0, f32::max); None }\n",
+            res_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]

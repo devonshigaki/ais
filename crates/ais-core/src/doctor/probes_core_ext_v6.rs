@@ -6715,3 +6715,56 @@ pub fn check_dtc_257() -> DiagnosticTroubleCode {
         "One or more AIS v16.6-FC watchmen failed",
     )
 }
+
+#[must_use]
+pub fn check_dtc_258() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+
+    let proxy_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r167_fc/telemetry_proxy.rs"),
+        "async fn proxy_ingest() { let _ = state.http_client.get(&target).send().await; }\n",
+        &fc_pallets,
+    );
+    let wallet_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r167_fc/wallet_reown.js"),
+        "const APPKIT_URL = 'https://esm.sh/@reown/appkit@latest';\n",
+        &fc_pallets,
+    );
+    let bridge_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r167_fc/bridge_handlers.rs"),
+        "pub async fn anchor_handler() -> Result<(), (StatusCode, String)> { Err((StatusCode::INTERNAL_SERVER_ERROR, e)) }\n",
+        &res_pallets,
+    );
+    let runner_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r167_fc/runner_stats2.rs"),
+        "pub(crate) fn compute_r2(actual: &[f32], predicted: &[f32]) -> Option<f32> { let max_sq: f32 = clean.iter().fold(0.0, f32::max); None }\n",
+        &res_pallets,
+    );
+
+    let pass = proxy_bad
+        .iter()
+        .any(|f| f.rule_code == "TELEMETRY-PROXY-SSRF-AND-VAULT-NS-R167-FC-001")
+        && wallet_bad
+            .iter()
+            .any(|f| f.rule_code == "WALLET-REOWN-PIN-AND-VAULT-KDF-BOUNDS-R167-FC-002")
+        && bridge_bad.iter().any(|f| {
+            f.rule_code == "TESTNET-BRIDGE-REDACT-TIMEOUT-AND-EQUILIBRATED-QR-R167-FC-003"
+        })
+        && runner_bad
+            .iter()
+            .any(|f| f.rule_code == "SIM-RUNNER-DECOUPLED-R2-AND-PEARSON-EQUIVARIANCE-R167-FC-004");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-258",
+        "AIS v16.7-FC Telemetry Proxy, Browser Vault KDF/Pin, Testnet Bridge & Runner Stats Watchman",
+        "Asserts Round-167-FC negative probes trip all 4 Round-167-FC boundary rules",
+        pass,
+        "AIS v16.7-FC watchmen verified",
+        "One or more AIS v16.7-FC watchmen failed",
+    )
+}

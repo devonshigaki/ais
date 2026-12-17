@@ -4717,3 +4717,56 @@ pub(super) fn check_dtc_srv_095() -> DiagnosticTroubleCode {
         "One or more Wave-56 watchmen failed",
     )
 }
+
+pub(super) fn check_dtc_srv_096() -> DiagnosticTroubleCode {
+    let all_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let probes = [
+        (
+            "infra/systemd/sovereign-llama-burst.service",
+            "[Service]\nExecStart=/srv/ai/bin/llama-burst-vulkan --port 8094\n",
+            "SRV-SYSTEMD-SSOT-NO-KEPLER-OR-DROPIN-SHADOW-001",
+        ),
+        (
+            "infra/systemd/sovereign-autocode.service",
+            "[Service]\nCARGO_TARGET_DIR=/srv/samsung_raid0/cargo_target/autocode\nMemoryHigh=12G\nMemoryMax=14G\n",
+            "SRV-SYSTEMD-SSOT-NO-KEPLER-OR-DROPIN-SHADOW-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/beta_deploy.rs",
+            "fn sync_live_systemd_units() { let _ = 1; }\n",
+            "SRV-SYSTEMD-SSOT-NO-KEPLER-OR-DROPIN-SHADOW-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/agent_deploy.rs",
+            "pub fn run_agent_deploy() -> bool { build(\"agent-service\"); true }\n",
+            "SRV-AGENT-DEPLOY-LOOP-BIN-AND-CLEAN-DIST-001",
+        ),
+        (
+            "crates/agent-loop/src/autocode.rs",
+            "async fn run_autocode_cycle() { q.record_failure(fp, 0, \"inflight_pre_compile_strike\"); }\n",
+            "AGT-AUTOCODE-QUARANTINE-DIAG-AND-DIRTY-PREFLIGHT-001",
+        ),
+        (
+            "crates/agent-core/src/freshprotocol_bridge.rs",
+            "async fn reconcile_pending_anchors_with_substrate() { sqld_hrana_pipeline().await; }\n",
+            "AGT-HRANA-PIPELINE-BATCH-ANCHORS-001",
+        ),
+    ];
+    let pass = probes.iter().all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &all_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-096",
+        "[sovereign-srv] Wave-57 Systemd SSOT (No Kepler/Drop-In Shadow), Agent-Loop Clean Deploy, Quarantine Diag & Hrana Batch Watchman",
+        "Asserts W57 retired Kepler/GTX 670 purge, autocode /mnt/pro_ssd target, beta_deploy cuda.conf prune, agent-loop + clean dist, autocode dirty preflight & Hrana batching",
+        pass,
+        "All Wave-57 watchmen verified",
+        "One or more Wave-57 watchmen failed",
+    )
+}

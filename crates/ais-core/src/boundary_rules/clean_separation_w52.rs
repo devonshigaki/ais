@@ -18,6 +18,7 @@ pub(super) fn check_w52_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding
         if ctx.raw.contains("-t 4")
             || (ctx.raw.contains("llama-server")
                 && !ctx.raw.contains("llama-server-vulkan")
+                && !ctx.raw.contains("llama-server-cuda")
                 && !ctx.raw.contains("-np 4"))
         {
             findings.push(make_finding(
