@@ -6768,3 +6768,56 @@ pub fn check_dtc_258() -> DiagnosticTroubleCode {
         "One or more AIS v16.7-FC watchmen failed",
     )
 }
+
+#[must_use]
+pub fn check_dtc_259() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+
+    let slug_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r168_fc/shared_wiring_slug.rs"),
+        "fn is_valid_sqld_namespace_slug(ns: &str) -> bool { !ns.is_empty() && ns.len() <= 63 }\n",
+        &fc_pallets,
+    );
+    let csp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r168_fc/sec_headers.rs"),
+        "const CSP_TEMPLATE: &str = \"script-src 'self' https://unpkg.com\";\n",
+        &fc_pallets,
+    );
+    let econ_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r168_fc/econ_comp.rs"),
+        "fn run() { let m = json!({\"solow_r2\": data.iter().map(|c| c.gdp_per_capita).collect::<Vec<_>>()}); }\n",
+        &res_pallets,
+    );
+    let egger_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r168_fc/meta_bias_egger.rs"),
+        "pub fn egger_test() { let mse = ss_resid / (n - 2.0).max(1.0); }\n",
+        &res_pallets,
+    );
+
+    let pass = slug_bad
+        .iter()
+        .any(|f| f.rule_code == "PROTOCOL-SQLD-NAMESPACE-AND-DISPUTE-PARITY-R168-FC-001")
+        && csp_bad
+            .iter()
+            .any(|f| f.rule_code == "CSP-NO-DEAD-OPEN-CDN-HTMX-NOEVAL-AND-SRI-R168-FC-002")
+        && econ_bad
+            .iter()
+            .any(|f| f.rule_code == "SIM-ECON-SOLOW-METRIC-SCALE-AIC-AND-R2-R168-FC-003")
+        && egger_bad
+            .iter()
+            .any(|f| f.rule_code == "SIM-ANOVA-TOTAL-VAR-ICC-PEARSON-SSOT-AND-EGGER-R168-FC-004");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-259",
+        "AIS v16.8-FC sqld Slug/Dispute Parity, CSP/SRI Hardening & Econ/ANOVA/Egger Watchman",
+        "Asserts Round-168-FC negative probes trip all 4 Round-168-FC boundary rules",
+        pass,
+        "AIS v16.8-FC watchmen verified",
+        "One or more AIS v16.8-FC watchmen failed",
+    )
+}

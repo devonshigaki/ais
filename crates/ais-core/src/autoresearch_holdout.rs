@@ -415,6 +415,7 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
     cases.extend(holdout_cases_batch_87(&srv_pallets, &ag_pallets));
     cases.extend(holdout_cases_batch_88(&res_pallets, &fc_pallets));
     cases.extend(holdout_cases_batch_89(&srv_pallets, &ag_pallets));
+    cases.extend(holdout_cases_batch_90(&res_pallets, &fc_pallets));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1939,6 +1940,16 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
                 "TESTNET-BRIDGE-REDACT-TIMEOUT-AND-EQUILIBRATED-QR-R167-FC-003"
             }
             "HOLD-V201-RUNNER-R2" => "SIM-RUNNER-DECOUPLED-R2-AND-PEARSON-EQUIVARIANCE-R167-FC-004",
+            "HOLD-V202-DISPUTE-WARN" | "HOLD-V202-PROV-REFUND" => {
+                "PROTOCOL-SQLD-NAMESPACE-AND-DISPUTE-PARITY-R168-FC-001"
+            }
+            "HOLD-V202-CALC-SRI" | "HOLD-V202-HTMX-EVAL" => {
+                "CSP-NO-DEAD-OPEN-CDN-HTMX-NOEVAL-AND-SRI-R168-FC-002"
+            }
+            "HOLD-V202-ECON-AIC" => "SIM-ECON-SOLOW-METRIC-SCALE-AIC-AND-R2-R168-FC-003",
+            "HOLD-V202-MUSIC-ETA" | "HOLD-V202-ICC-DENOM" => {
+                "SIM-ANOVA-TOTAL-VAR-ICC-PEARSON-SSOT-AND-EGGER-R168-FC-004"
+            }
             "HOLD-W54-PCIE-ROOTPORT" => "SRV-PCIE-ROOTPORT-TOPOLOGY-INVARIANCE-001",
             "HOLD-W54-WLAN-IFACE" => "SRV-WLAN-DYNAMIC-IFACE-DISCOVERY-001",
             "HOLD-W54-GPU-RGB-SRAM" => "SRV-GPU-I2C-RGB-FLASH-WEAR-AND-HANDSHAKE-001",
@@ -12652,6 +12663,69 @@ fn holdout_cases_batch_89(
             "relocated/w57/freshprotocol_bridge.rs",
             "async fn reconcile_pending_anchors_with_substrate() { sqld_hrana_pipeline().await; }\n",
             ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_90(
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V202-DISPUTE-WARN",
+            "relocated/r168_fc/pay_webhook_impls.rs",
+            "async fn handle_dispute_closed(status: &str) { if status == \"won\" {} }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V202-PROV-REFUND",
+            "relocated/r168_fc/prov_payments.rs",
+            "fn map_row(from_consumer_id: &str) { let _ = &from_consumer_id[..8.min(from_consumer_id.len())]; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V202-CALC-SRI",
+            "relocated/r168_fc/calc_pdf.js",
+            "async function loadScript(src) { const s = document.createElement('script'); s.src = src; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V202-HTMX-EVAL",
+            "relocated/r168_fc/htmx_cfg.js",
+            "htmx.config.globalViewTransitions = true;\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V202-ECON-AIC",
+            "relocated/r168_fc/econ_comp.rs",
+            "impl E { fn aic(&self) -> f64 { let variance_est = (rss / n).max(1e-12); variance_est } }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V202-MUSIC-ETA",
+            "relocated/r168_fc/sim_music.rs",
+            "fn point_biserial_correlation() -> f32 { let mut ss_between = 0.0f32; ss_between }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V202-ICC-DENOM",
+            "relocated/r168_fc/sim_icc.rs",
+            "fn calculate_icc(measurements: &[Vec<f64>]) -> f64 { if ms_between + ms_within == 0.0 { 0.0 } else { 1.0 } }\n",
+            res_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]

@@ -2876,7 +2876,7 @@ pub(super) fn check_dtc_fc_048(root: &Path) -> DiagnosticTroubleCode {
                     meta_het,
                     &["equilibrate_variances", "eval_norm_reml_ll_and_step"],
                 ),
-                (meta_bias, &["median_positive_se", "xx_floor"]),
+                (meta_bias, &["median_positive_se", "ss_xx_norm"]),
                 (causal_rel, &["test_order2_single_neighborhood", "var_a_c"]),
             ],
         );
@@ -4676,5 +4676,84 @@ pub(super) fn check_dtc_fc_072(root: &Path) -> DiagnosticTroubleCode {
         tokens_ok,
         "Round-167-FC FreshCredit deep-hardening watchmen verified",
         "One or more Round-167-FC FreshCredit invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_073(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let sw_lib = "crates/shared-wiring/src/lib.rs";
+    if !ws.join(sw_lib).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-073",
+            "[freshcredit] Round-168-FC Unified sqld Slug, Stripe warning_closed, CSP/SRI & Econometric/ANOVA Honesty Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-168-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+
+    let pay_impls = "apps/product/engine/src/usecases/payment_webhook_handler/impls.rs";
+    let prov_pay = "apps/product/adapters/src/db/provider_dashboard/payments.rs";
+    let sec_hdr = "apps/product/app/src/middleware/security_headers.rs";
+    let htmx_cfg = "apps/product/app/static/js/htmx-config.js";
+    let calc_pdf = "apps/product/app/static/js/calculator-pdf.js";
+    let qr_js = "apps/product/app/static/js/pages/consumer-settings-index.html.js";
+    let smoldot_js = "apps/product/app/static/js/smoldot-client.js";
+    let econ_rs = "crates/sim-core/src/experiments/economic_model_comparison.rs";
+    let music_rs = "crates/sim-core/src/music.rs";
+    let icc_rs = "crates/sim-core/src/experiments/trust_measurement_specification.rs";
+    let bias_rs = "crates/sim-service/src/validation/meta/bias.rs";
+    let lean_f = "spec/lean/FreshCredit/Financial/SettlementAndFees.lean";
+    let lean_m = "spec/lean/FreshCredit/Simulator/MasterStability.lean";
+
+    let clean_legacy = std::fs::read_to_string(ws.join(sec_hdr)).is_ok_and(|s| {
+        !s.contains("https://unpkg.com")
+            && !s.contains("https://cdnjs.cloudflare.com")
+            && !s.contains("https://d3js.org")
+            && !s.contains("https://esm.run")
+    }) && std::fs::read_to_string(ws.join(qr_js))
+        .is_ok_and(|s| !s.contains("cdn.jsdelivr.net/npm/qrcode"))
+        && std::fs::read_to_string(ws.join(econ_rs))
+            .is_ok_and(|s| !s.contains("(rss / n).max(1e-12)"))
+        && std::fs::read_to_string(ws.join(bias_rs))
+            .is_ok_and(|s| !s.contains("let mse = ss_resid /"));
+
+    let tokens_ok = clean_legacy
+        && r97_files_have_tokens(
+            &ws,
+            &[
+                (sw_lib, &["b == b'_'", "ns.len() <= 64"]),
+                (pay_impls, &["warning_closed"]),
+                (prov_pay, &["lost_after_partial_refund", "chars().take(8)"]),
+                (sec_hdr, &["sanitize_env_csp_origin"]),
+                (htmx_cfg, &["allowEval = false"]),
+                (calc_pdf, &["sha384-"]),
+                (smoldot_js, &["/static/js/smoldot.bundle.js"]),
+                (
+                    econ_rs,
+                    &["\"solow_r2\": solow.r_squared", "\"mrw_r2\": mrw.r_squared"],
+                ),
+                (music_rs, &["cat < 5"]),
+                (icc_rs, &["ms_between + (k - 1.0) * ms_within"]),
+                (bias_rs, &["r_scale"]),
+                (
+                    lean_f,
+                    &["unified_sqld_slug_dispute_warning_closed_and_sri_gate_sound"],
+                ),
+                (
+                    lean_m,
+                    &["scale_invariant_delta_aic_and_common_sample_anova_eta_bounded"],
+                ),
+            ],
+        );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-073",
+        "[freshcredit] Round-168-FC Unified sqld Slug, Stripe warning_closed, CSP/SRI & Econometric/ANOVA Honesty Watchman",
+        "Verifies unified sqld slug grammar, warning_closed reinstatement, provider dashboard refund parity, W3C CSP3 pruning & SRI, scale-invariant ΔAIC/Solow R²/ANOVA/ICC/Egger, and Lean 4 Oracles #265–#266",
+        tokens_ok,
+        "Round-168-FC FreshCredit deep-hardening watchmen verified",
+        "One or more Round-168-FC FreshCredit invariants missing",
     )
 }
