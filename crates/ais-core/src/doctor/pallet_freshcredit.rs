@@ -4360,7 +4360,7 @@ pub(super) fn check_dtc_fc_068(root: &Path) -> DiagnosticTroubleCode {
                 (&apollo_ph, &["SAFE_ID_RE", "encodeURIComponent"]),
                 (&vote_prof, &["verify_vote_state_auth"]),
                 (&vote_sess, &["verify_vote_state_auth"]),
-                (cv_metrics, &["let scale = pairs"]),
+                (cv_metrics, &["max_pair_abs_scale"]),
                 (pwr_calc, &["noncentral_f_cdf", "noncentral_chi_square_cdf"]),
                 (
                     lean_f,
@@ -4380,5 +4380,213 @@ pub(super) fn check_dtc_fc_068(root: &Path) -> DiagnosticTroubleCode {
         tokens_ok,
         "Round-163-FC FreshCredit deep-hardening watchmen verified",
         "One or more Round-163-FC FreshCredit invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_069(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let meet_auth = ["apps/", "service/meet/auth-rs/src/main.rs"].concat();
+    if !ws.join(&meet_auth).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-069",
+            "[freshcredit] Round-164-FC Meet/Media Auth, Transcribe ILIKE/Header, Web UUID Redaction, Tempdir Isolation & L_inf Stats Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-164-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+
+    let media_gw = ["apps/", "service/media-gateway/src/main.rs"].concat();
+    let transcribe_py = ["apps/", "service/meet/functions/transcribe/main.py"].concat();
+    let contact_ts = ["apps/", "product/website/shared/lib/contact-handler.ts"].concat();
+    let exp_mod = "crates/sim-core/src/experiments/mod.rs";
+    let stab_rs = "crates/sim-service/src/validation/reproducibility/stability.rs";
+    let sens_local = "crates/sim-service/src/validation/sensitivity/local.rs";
+    let runner_stats = "crates/sim-runner/src/stats.rs";
+    let core_metrics = "crates/sim-core/src/stats/metrics.rs";
+    let lean_f = "spec/lean/FreshCredit/Financial/SettlementAndFees.lean";
+    let lean_m = "spec/lean/FreshCredit/Simulator/MasterStability.lean";
+
+    let clean_legacy = std::fs::read_to_string(ws.join(&transcribe_py))
+        .is_ok_and(|s| !s.contains("?key={GEMINI_API_KEY}"))
+        && std::fs::read_to_string(ws.join(&contact_ts)).is_ok_and(|s| !s.contains("crmId:"))
+        && std::fs::read_to_string(ws.join(exp_mod))
+            .is_ok_and(|s| !s.contains("\"./test_output\""))
+        && std::fs::read_to_string(ws.join(sens_local)).is_ok_and(|s| !s.contains(").min(100.0)"));
+
+    let tokens_ok = clean_legacy
+        && r97_files_have_tokens(
+            &ws,
+            &[
+                (&meet_auth, &["parse_origin_host", "LOGIN_CSP"]),
+                (
+                    &media_gw,
+                    &["prevalidate_post_hmac_headers", "MAX_CONCURRENT_CONNS"],
+                ),
+                (
+                    &transcribe_py,
+                    &["_escape_like_pattern", "_is_ignored_internal_object"],
+                ),
+                (stab_rs, &["linf_mean_std_cv"]),
+                (runner_stats, &["max_diff"]),
+                (core_metrics, &["pearson_r_f64"]),
+                (
+                    lean_f,
+                    &["active_window_replay_fail_closed_and_origin_authority_sound"],
+                ),
+                (lean_m, &["bca_jackknife_cubed_deviation_scale_invariant"]),
+            ],
+        );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-069",
+        "[freshcredit] Round-164-FC Meet/Media Auth, Transcribe ILIKE/Header, Web UUID Redaction, Tempdir Isolation & L_inf Stats Watchman",
+        "Verifies meet-auth RFC 6454 origin authority + CSP/HSTS, media-gateway pre-auth admission + fail-closed replay + RFC 9112 parsing, transcribe x-goog-api-key header + ILIKE wildcard escape + archive prefix skip, public form CRM UUID redaction, ExperimentConfig::quick tempdir isolation, L_inf stats across sim-core/sim-service/sim-runner, and Lean 4 Oracle #259",
+        tokens_ok,
+        "Round-164-FC FreshCredit deep-hardening watchmen verified",
+        "One or more Round-164-FC FreshCredit invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_070(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let worker_receipt = "crates/workers/media-processor/src/receipt.rs";
+    if !ws.join(worker_receipt).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-070",
+            "[freshcredit] Round-165-FC Receipt Key Parity, CRM Server Crash-Safety, Meet Transcriber UTF-8/Jibri/ILIKE & Meta/Morris/Sobol Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-165-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+
+    let worker_lib = "crates/workers/media-processor/src/lib.rs";
+    let media_lib = ["apps/", "service/media-gateway/src/lib.rs"].concat();
+    let crm_srv = ["apps/", "service/crm/cloud-functions/server.js"].concat();
+    let tr_main = ["apps/", "service/meet/transcriber-rs/src/main.rs"].concat();
+    let tr_crm = ["apps/", "service/meet/transcriber-rs/src/crm.rs"].concat();
+    let meta_az = "crates/sim-service/src/validation/meta/analysis.rs";
+    let morris_rs = "crates/sim-service/src/validation/sensitivity/morris.rs";
+    let sobol_rs = "crates/sim-service/src/validation/sensitivity/sobol.rs";
+    let cv_fold = "crates/sim-service/src/validation/cross_validation/fold.rs";
+    let lean_f = "spec/lean/FreshCredit/Financial/SettlementAndFees.lean";
+    let lean_m = "spec/lean/FreshCredit/Simulator/MasterStability.lean";
+
+    let clean_legacy = std::fs::read_to_string(ws.join(worker_lib))
+        .is_ok_and(|s| !s.contains("MEDIA_RECEIPT_HMAC_SECRET\").map(|s| s.into_bytes())"))
+        && std::fs::read_to_string(ws.join(&crm_srv))
+            .is_ok_and(|s| !s.contains("const u = new URL("))
+        && std::fs::read_to_string(ws.join(meta_az))
+            .is_ok_and(|s| !s.contains("let var_scale = se_scale * se_scale;"))
+        && std::fs::read_to_string(ws.join(sobol_rs))
+            .is_ok_and(|s| !s.contains("s1_lower.max(0.0)"));
+
+    let tokens_ok = clean_legacy
+        && r97_files_have_tokens(
+            &ws,
+            &[
+                (
+                    worker_receipt,
+                    &["decode_receipt_hmac_secret", "fc-destruction-receipt-v1|"],
+                ),
+                (worker_lib, &["decode_receipt_hmac_secret"]),
+                (&media_lib, &["fc-media-hpke-aad-v1|"]),
+                (&crm_srv, &["SECURITY_HEADERS", "createWebhookServer"]),
+                (&tr_main, &["is_uuid_prefix", "max_chars == 0"]),
+                (&tr_crm, &["escape_like_pattern"]),
+                (meta_az, &["calculate_model_fit_from_norm"]),
+                (morris_rs, &["max_e"]),
+                (sobol_rs, &["s1_lower.clamp(0.0, 1.0)"]),
+                (cv_fold, &["max_abs"]),
+                (
+                    lean_f,
+                    &["length_prefixed_pair_encoding_injective_and_key_parity_sound"],
+                ),
+                (
+                    lean_m,
+                    &["clamped_unit_interval_ci_ordered_and_scale_free_weights_sound"],
+                ),
+            ],
+        );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-070",
+        "[freshcredit] Round-165-FC Receipt Key Parity, CRM Server Crash-Safety, Meet Transcriber UTF-8/Jibri/ILIKE & Meta/Morris/Sobol Watchman",
+        "Verifies 64-hex receipt HMAC key parity & length-prefixed MAC/HPKE AAD, CRM server.js safe URL parsing & headers, meet-transcriber UTF-8/Jibri slug/ILIKE fixes, scale-invariant MetaAnalyzer/Morris/Sobol/CV fold math, and Lean 4 Oracle #260",
+        tokens_ok,
+        "Round-165-FC FreshCredit deep-hardening watchmen verified",
+        "One or more Round-165-FC FreshCredit invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_071(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let sqld_lib = "crates/adapters/sqld-adapter/src/lib.rs";
+    if !ws.join(sqld_lib).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-071",
+            "[freshcredit] Round-166-FC Foundation Zero-Bleed, sqld Safe Namespace, Vote Webhook/Bounds & Cross-Scale Regression/Meta Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-166-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+
+    let vote_int = ["apps/", "service/vote/src/handlers/integrations.rs"].concat();
+    let vote_state = ["apps/", "service/vote/src/state.rs"].concat();
+    let org_sse = "apps/product/website/freshcredit-org/app/api/blocks/events/route.ts";
+    let xyz_sse = "apps/product/website/freshcredit-xyz/app/api/pulse/stream/route.ts";
+    let cv_metrics = "crates/sim-service/src/validation/cross_validation/metrics.rs";
+    let sim_meta = "crates/sim-core/src/meta_analysis/aggregator.rs";
+    let funnel_rs = "crates/sim-service/src/validation/meta/funnel.rs";
+    let lean_f = "spec/lean/FreshCredit/Financial/SettlementAndFees.lean";
+    let lean_m = "spec/lean/FreshCredit/Simulator/MasterStability.lean";
+
+    let clean_legacy = std::fs::read_to_string(ws.join(&vote_int))
+        .is_ok_and(|s| !s.contains("verify_vote_webhook_auth_with(&headers,"))
+        && std::fs::read_to_string(ws.join(cv_metrics))
+            .is_ok_and(|s| !s.contains("Self::mse(predictions).sqrt()"))
+        && std::fs::read_to_string(ws.join(sim_meta))
+            .is_ok_and(|s| !s.contains("(4.0 / eff_n) + (d * d) / (2.0 * eff_n)"))
+        && std::fs::read_to_string(ws.join(funnel_rs))
+            .is_ok_and(|s| !s.contains("if sr.standard_error <= 0.0"));
+
+    let tokens_ok = clean_legacy
+        && r97_files_have_tokens(
+            &ws,
+            &[
+                (sqld_lib, &["is_safe_sqld_namespace_id"]),
+                (&vote_int, &["verify_vote_state_webhook_auth"]),
+                (
+                    &vote_state,
+                    &["MAX_CARDS", "MAX_SESSIONS", "MAX_VOTES_PER_SESSION"],
+                ),
+                (org_sse, &["'Cache-Control': 'no-store'"]),
+                (xyz_sse, &["'Cache-Control': 'no-store'"]),
+                (cv_metrics, &["safe_scale_ratio_result"]),
+                (sim_meta, &["smd_sampling_ses"]),
+                (funnel_rs, &["safe_precision_from_se"]),
+                (
+                    lean_f,
+                    &["sqld_namespace_projection_safe_and_vote_webhook_fail_closed"],
+                ),
+                (
+                    lean_m,
+                    &["rmse_one_homogeneous_and_decoupled_r2_strictly_negative"],
+                ),
+            ],
+        );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-071",
+        "[freshcredit] Round-166-FC Foundation Zero-Bleed, sqld Safe Namespace, Vote Webhook/Bounds & Cross-Scale Regression/Meta Watchman",
+        "Verifies foundation zero-bleed & protocol cutover invariants, sqld-adapter safe namespace & URL checks, vote state-scoped webhook auth & bounded collections, SSE 429 no-store, 1-homogeneous RMSE & decoupled R², scale-safe MetaAggregator/FunnelPlot, and Lean 4 Oracles #261–#262",
+        tokens_ok,
+        "Round-166-FC FreshCredit deep-hardening watchmen verified",
+        "One or more Round-166-FC FreshCredit invariants missing",
     )
 }

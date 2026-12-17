@@ -180,6 +180,12 @@ mod clean_separation_r162;
 mod clean_separation_r162_fc;
 #[path = "clean_separation_r163_fc.rs"]
 mod clean_separation_r163_fc;
+#[path = "clean_separation_r164_fc.rs"]
+mod clean_separation_r164_fc;
+#[path = "clean_separation_r165_fc.rs"]
+mod clean_separation_r165_fc;
+#[path = "clean_separation_r166_fc.rs"]
+mod clean_separation_r166_fc;
 #[path = "clean_separation_r17.rs"]
 mod clean_separation_r17;
 #[path = "clean_separation_r18.rs"]
@@ -420,6 +426,12 @@ mod clean_separation_w51;
 mod clean_separation_w52;
 #[path = "clean_separation_w53.rs"]
 mod clean_separation_w53;
+#[path = "clean_separation_w54.rs"]
+mod clean_separation_w54;
+#[path = "clean_separation_w55.rs"]
+mod clean_separation_w55;
+#[path = "clean_separation_w56.rs"]
+mod clean_separation_w56;
 
 pub(super) fn should_ignore_fc_path(norm: &str, allow_visual_regression: bool) -> bool {
     norm.contains("crates/ais-core/")
@@ -784,6 +796,9 @@ pub(super) fn check_all(
         clean_separation_r162::check_round162_rules(&ctx, findings);
         clean_separation_r162_fc::check_round162_fc_rules(&ctx, findings);
         clean_separation_r163_fc::check_round163_fc_rules(&ctx, findings);
+        clean_separation_r164_fc::check_round164_fc_rules(&ctx, findings);
+        clean_separation_r165_fc::check_round165_fc_rules(&ctx, findings);
+        clean_separation_r166_fc::check_round166_fc_rules(&ctx, findings);
         clean_separation_srv_w18::check_srv_w18_rules(&ctx, findings);
         clean_separation_srv_w19::check_srv_w19_rules(&ctx, findings);
         clean_separation_srv_w20::check_srv_w20_rules(&ctx, findings);
@@ -820,6 +835,9 @@ pub(super) fn check_all(
         clean_separation_w51::check_w51_rules(&ctx, findings);
         clean_separation_w52::check_w52_rules(&ctx, findings);
         clean_separation_w53::check_w53_rules(&ctx, findings);
+        clean_separation_w54::check_w54_rules(&ctx, findings);
+        clean_separation_w55::check_w55_rules(&ctx, findings);
+        clean_separation_w56::check_w56_rules(&ctx, findings);
     }
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {

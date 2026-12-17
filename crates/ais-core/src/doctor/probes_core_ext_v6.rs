@@ -6529,3 +6529,189 @@ pub fn check_dtc_254() -> DiagnosticTroubleCode {
         "One or more AIS v16.3-FC watchmen failed",
     )
 }
+
+#[must_use]
+pub fn check_dtc_255() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+
+    let meet_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r164_fc/meet_auth.rs"),
+        "fn is_same_origin_post(o: &str) -> bool { o.split(':').next() == Some(\"meet\") }\n",
+        &fc_pallets,
+    );
+    let media_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r164_fc/media_gw.rs"),
+        "impl ReplayGuard { fn claim(&self) -> bool { if let Some(k) = map.iter().min_by_key(|(_, ts)| ts).map(|(k, _)| k.clone()) { map.remove(&k); } true } }\n",
+        &fc_pallets,
+    );
+    let py_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r164_fc/transcribe.py"),
+        "def review_with_gemini(t):\n    url = f\"{GEMINI_ENDPOINT}?key={GEMINI_API_KEY}\"\n",
+        &fc_pallets,
+    );
+    let web_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r164_fc/web_form.ts"),
+        "export async function POST() { return jsonNoStore({ success: true, crmId: res.id, noteId }); }\n",
+        &fc_pallets,
+    );
+    let exp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r164_fc/exp_mod.rs"),
+        "impl ExperimentConfig { pub fn quick() -> Self { Self { output_dir: \"./test_output\".to_string() } } }\n",
+        &res_pallets,
+    );
+    let sim_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r164_fc/runner_stats.rs"),
+        "pub fn bca_bootstrap_ci(d: &[f64]) { if den > 1e-12 {} }\n",
+        &res_pallets,
+    );
+
+    let pass = meet_bad
+        .iter()
+        .any(|f| f.rule_code == "MEET-AUTH-ORIGIN-AUTHORITY-AND-CSP-HSTS-R164-FC-001")
+        && media_bad
+            .iter()
+            .any(|f| f.rule_code == "MEDIA-GATEWAY-PREAUTH-ADMISSION-AND-REPLAY-R164-FC-002")
+        && py_bad
+            .iter()
+            .any(|f| f.rule_code == "MEET-TRANSCRIBE-HEADER-KEY-AND-ILIKE-EXACT-R164-FC-003")
+        && web_bad
+            .iter()
+            .any(|f| f.rule_code == "WEB-PUBLIC-FORM-NO-CRM-UUID-LEAK-R164-FC-004")
+        && exp_bad
+            .iter()
+            .any(|f| f.rule_code == "SIM-EXPERIMENT-QUICK-TEMPDIR-ISOLATION-R164-FC-005")
+        && sim_bad.iter().any(|f| {
+            f.rule_code == "SIM-SCALE-EQUIVARIANT-STABILITY-SENSITIVITY-RUNNER-R164-FC-006"
+        });
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-255",
+        "AIS v16.4-FC Meet/Media Pre-Auth & Replay, Transcribe ILIKE/Header, Public Form UUID Redaction, Tempdir Isolation & L_inf Stats Watchman",
+        "Asserts Round-164-FC negative probes trip all 6 Round-164-FC boundary rules",
+        pass,
+        "AIS v16.4-FC watchmen verified",
+        "One or more AIS v16.4-FC watchmen failed",
+    )
+}
+
+#[must_use]
+pub fn check_dtc_256() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+
+    let receipt_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r165_fc/worker_receipt.rs"),
+        "fn canonical_receipt_message(job_id: &str, user_id: &str, modality: &str) -> String { format!(\"{job_id}|{user_id}|{modality}\") }\n",
+        &fc_pallets,
+    );
+    let srv_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r165_fc/crm_server.js"),
+        "const server = http.createServer((req, res) => { const u = new URL(req.url, 'http://localhost'); });\n",
+        &fc_pallets,
+    );
+    let tr_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r165_fc/transcriber_main.rs"),
+        "pub fn chunk_transcript(text: &str, max_chars: usize) -> Vec<String> { vec![] }\npub fn extract_room_from_filename(m: &str) -> String { m.to_string() }\n",
+        &fc_pallets,
+    );
+    let meta_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r165_fc/meta_analysis.rs"),
+        "pub fn analyze() { let var_scale = se_scale * se_scale; }\n",
+        &res_pallets,
+    );
+    let sobol_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r165_fc/sobol.rs"),
+        "pub fn analyze() { confidence_intervals.insert(k, (s1_lower.max(0.0), s1_upper.min(1.0))); }\n",
+        &res_pallets,
+    );
+
+    let pass = receipt_bad
+        .iter()
+        .any(|f| f.rule_code == "MEDIA-RECEIPT-KEY-PARITY-AND-LEN-PREFIXED-MAC-R165-FC-001")
+        && srv_bad
+            .iter()
+            .any(|f| f.rule_code == "CRM-WEBHOOK-SERVER-SAFE-URL-AND-HEADERS-R165-FC-002")
+        && tr_bad
+            .iter()
+            .any(|f| f.rule_code == "MEET-TRANSCRIBER-UTF8-CHUNK-JIBRI-SLUG-AND-ILIKE-R165-FC-003")
+        && meta_bad
+            .iter()
+            .any(|f| f.rule_code == "SIM-META-SCALE-INVARIANT-WEIGHTS-AND-LL-R165-FC-004")
+        && sobol_bad
+            .iter()
+            .any(|f| f.rule_code == "SIM-MORRIS-SOBOL-CI-AND-CV-FOLD-EQUIVARIANCE-R165-FC-005");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-256",
+        "AIS v16.5-FC Receipt Key Parity/Len-Prefix, CRM Server URL/Headers, Meet Transcriber UTF-8/ILIKE, Meta Weights/LL & Morris/Sobol/CV Watchman",
+        "Asserts Round-165-FC negative probes trip all 5 Round-165-FC boundary rules",
+        pass,
+        "AIS v16.5-FC watchmen verified",
+        "One or more AIS v16.5-FC watchmen failed",
+    )
+}
+
+#[must_use]
+pub fn check_dtc_257() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+
+    let foundation_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r166_fc/foundation_bleed.rs"),
+        "fn f() { let _ = shared_wiring::byok_enabled(); }\n",
+        &res_pallets,
+    );
+    let sqld_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r166_fc/sqld_lib.rs"),
+        "pub fn namespace_for_user(user_id: &str) -> String { if user_id.starts_with(\"usr_\") { user_id.to_string() } else { \"u\".into() } }\n",
+        &fc_pallets,
+    );
+    let vote_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r166_fc/vote_int.rs"),
+        "pub async fn meet_webhook(headers: HeaderMap) { let _ = verify_vote_webhook_auth_with(&headers, |k| std::env::var(k).ok()); }\n",
+        &fc_pallets,
+    );
+    let sim_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r166_fc/cv_metrics2.rs"),
+        "impl RegressionMetrics { pub fn rmse(predictions: &Predictions) -> f64 { Self::mse(predictions).sqrt() } }\n",
+        &res_pallets,
+    );
+
+    let pass = foundation_bad
+        .iter()
+        .any(|f| f.rule_code == "BND-FOUNDATION-ZERO-BLEED-AND-CUTOVER-R166-FC-001")
+        && sqld_bad
+            .iter()
+            .any(|f| f.rule_code == "SQLD-ADAPTER-SAFE-NAMESPACE-AND-URL-R166-FC-002")
+        && vote_bad.iter().any(|f| {
+            f.rule_code == "VOTE-WEBHOOK-STATE-AUTH-BOUNDED-STORE-AND-SSE-NOSTORE-R166-FC-003"
+        })
+        && sim_bad
+            .iter()
+            .any(|f| f.rule_code == "SIM-CROSS-SCALE-CV-METRICS-AND-META-EQUIVARIANCE-R166-FC-004");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-257",
+        "AIS v16.6-FC Foundation Zero-Bleed, sqld Namespace/URL Safety, Vote Webhook/Store & Cross-Scale Sim Watchman",
+        "Asserts Round-166-FC negative probes trip all 4 Round-166-FC boundary rules",
+        pass,
+        "AIS v16.6-FC watchmen verified",
+        "One or more AIS v16.6-FC watchmen failed",
+    )
+}

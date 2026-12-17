@@ -4560,3 +4560,160 @@ pub(super) fn check_dtc_srv_092() -> DiagnosticTroubleCode {
         "One or more Wave-53 watchmen failed",
     )
 }
+
+pub(super) fn check_dtc_srv_093() -> DiagnosticTroubleCode {
+    let all_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let probes = [
+        (
+            "relocated/w54/flipper.rs",
+            "pub fn evaluate_pam_gate() { if actual != trusted { return Err(\"no\"); } }\n",
+            "SRV-PCIE-ROOTPORT-TOPOLOGY-INVARIANCE-001",
+        ),
+        (
+            "relocated/w54/security.rs",
+            "fn check_docker_firewall_and_iface() { let _ = Path::new(\"/sys/class/net/wlp4s0\"); }\n",
+            "SRV-WLAN-DYNAMIC-IFACE-DISCOVERY-001",
+        ),
+        (
+            "relocated/w54/daemon.rs",
+            "pub fn set_cooler_led_hex(h: &str) { let _ = h; }\n",
+            "SRV-GPU-I2C-RGB-FLASH-WEAR-AND-HANDSHAKE-001",
+        ),
+        (
+            "relocated/w54/pro_ssd.rs",
+            "pub fn run_pro_ssd_forensic_recover() -> bool { let _ = latch_blockdev_ro; true }\n",
+            "SRV-PRO-SSD-MOUNT-GUARD-AND-SMART-PARITY-001",
+        ),
+        (
+            "relocated/w54/host_ops.rs",
+            "pub fn run_rtx3060_cutover() -> bool { apt(\"*nvidia*470*\", \"nvidia-driver-580-server\", \"cuda-nvcc-12-8\", \"/usr/local/cuda-12.8/lib64\"); true }\n",
+            "SRV-RTX3060-APT-HOLD-AND-POWERTUNE-PARITY-001",
+        ),
+        (
+            "relocated/w54/hw_ratchet.rs",
+            "pub fn validate_physical_roofline(t: &str) { let cap = match t { \"pro_ssd\" => 310.0, _ => 600.0 }; }\n",
+            "AUTO-ROOFLINE-DYNAMIC-SATA-LINK-004",
+        ),
+    ];
+    let pass = probes.iter().all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &all_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-093",
+        "[sovereign-srv] Wave-54 PCIe Root-Port Invariance, Dynamic WLAN, GPU I2C SRAM RGB, Pro-SSD Mount/SMART & Dynamic SATA Roofline Watchman",
+        "Asserts W54 PCIe root-port invariance, dynamic WLAN discovery, GPU I2C SRAM RGB sync, Pro-SSD mount/smartd parity, RTX 3060 apt-unhold/power-tune & dynamic SATA roofline",
+        pass,
+        "All Wave-54 watchmen verified",
+        "One or more Wave-54 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_094() -> DiagnosticTroubleCode {
+    let all_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let probes = [
+        (
+            "relocated/w55/stock_specs.json",
+            "{\"gpus\":[{\"model\":\"NVIDIA GeForce GTX 670\"}],\"ups\":{\"model\":\"APC Back-UPS\"}}",
+            "SRV-STOCK-SPECS-HARDWARE-SSOT-001",
+        ),
+        (
+            "relocated/w55/host_ops.rs",
+            "pub fn run_rtx3060_cutover() -> bool { let a = \"-ctv iq4_nl\"; true }\n",
+            "SRV-CUDA-FA-SYMMETRIC-KV-AND-CACHE-RAM-001",
+        ),
+        (
+            "relocated/w55/gpu_governor.rs",
+            "impl G { fn has_cross_lane_conflict(&self) -> bool { self.active_heavy.is_none() } }\n",
+            "SRV-GPU-GOVERNOR-SINGLE-CARD-POOL-001",
+        ),
+        (
+            "relocated/w55/hw_reliability.rs",
+            "fn query_live_smart_inputs() { if gpu_names[0].contains(\"3060\") { compute_kepler_gpu_risk(); } }\n",
+            "SRV-SLA-AMPERE-AND-PEUKERT-216WH-001",
+        ),
+        (
+            "relocated/w55/verify_cli.rs",
+            "pub fn run_stress_test() -> bool { let total = 7usize; passed >= total - 1 }\n",
+            "SRV-STRESS-STRICT-CONCURRENT-GATE-001",
+        ),
+        (
+            "relocated/w55/ai_gsd.rs",
+            "fn sqlite_exec() { let _sqlite_lock = acquire(); }\n",
+            "SRV-SQLITE-FLOCK-FAILCLOSED-001",
+        ),
+    ];
+    let pass = probes.iter().all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &all_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-094",
+        "[sovereign-srv] Wave-55 RTX 3060 Symmetric CUDA FA, Stock Specs SSOT, Single-GPU Governor, Ampere SLA, Strict Stress & Fail-Closed SQLite Watchman",
+        "Asserts W55 symmetric CUDA FA KV cache, stock_specs hardware parity, single-GPU combined pool cap, Ampere SLA + 216Wh Peukert, strict stress-test & fail-closed sqlite flock",
+        pass,
+        "All Wave-55 watchmen verified",
+        "One or more Wave-55 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_095() -> DiagnosticTroubleCode {
+    let all_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let probes = [
+        (
+            "crates/shigaki-srv/src/daemon.rs",
+            "async fn check_and_recycle_idle_llama() { let m = fs::read_to_string(format!(\"{cg}/memory.current\")); }\n",
+            "SRV-CGROUP-ANON-RSS-RECLAIM-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/steward.rs",
+            "pub fn run_whisper_launch() -> bool { cmd.args([\"-t\", \"4\"]); false }\n",
+            "SRV-WHISPER-CPUSET-THREADS-AND-580-HOLD-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/host_ops.rs",
+            "pub fn run_system_update() -> bool { hold(\"nvidia-driver-470\"); false }\n",
+            "SRV-WHISPER-CPUSET-THREADS-AND-580-HOLD-001",
+        ),
+        (
+            "crates/shigaki-srv/src/chassis_vault.rs",
+            "pub fn unlock_and_mount_pro_ssd_if_present() { fs::set_permissions(PRO_SSD_MOUNT, Permissions::from_mode(0o700)); }\n",
+            "SRV-PRO-SSD-BIND-AND-TRI-RPO-001",
+        ),
+        (
+            "crates/shigaki-gcp-promoter/src/bin/hydrate_sqld.rs",
+            "async fn hydrate_all_namespaces() { for (ns, sha) in namespaces { hydrate_single_namespace(c, cfg, tok, &ns, Some(sha)).await?; } }\n",
+            "SRV-HYDRATE-SQLD-BOUNDED-CONCURRENCY-001",
+        ),
+        (
+            "crates/agent-core/src/inference.rs",
+            "impl C { pub async fn evaluate_systemone_triage(&self, state: &str) { let body = json!({\"state\": state,}); self.client.post(u).timeout(Duration::from_secs(30)).send().await; } }\n",
+            "AGT-SYSTEMONE-CPU-BOUNDED-DEADLINE-001",
+        ),
+    ];
+    let pass = probes.iter().all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &all_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-095",
+        "[sovereign-srv] Wave-56 Anon-RSS Reclaim, Whisper 2-Thread & 580-Server Hold, /mnt/pro_ssd Bind/Tri-RPO, Bounded Hydration & SystemOne CPU Deadline Watchman",
+        "Asserts W56 cgroup anon-RSS, Whisper -t 2 + nvidia-driver-580-server hold, /mnt/pro_ssd cargo_target bind + RPO, JoinSet hydration & SystemOne 60s/1200-char bound",
+        pass,
+        "All Wave-56 watchmen verified",
+        "One or more Wave-56 watchmen failed",
+    )
+}

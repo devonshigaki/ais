@@ -1526,6 +1526,15 @@ pub fn scan_async_waterfall_opportunities(index: &WorkspaceSourceIndex) -> Vec<O
                     || loop_text.contains("SCHEMA")
                     || loop_text.contains("STATEMENTS")
                     || loop_text.contains("ensure_tables")
+                    || loop_text.contains("next_marker")
+                    || loop_text.contains("NextMarker")
+                    || loop_text.contains("next_page_token")
+                    || loop_text.contains("continuation_token")
+                    || loop_text.contains("NextContinuationToken")
+                    || loop_text.contains("cont_token")
+                    || loop_text.contains("page_token")
+                    || loop_text.contains("marker =")
+                    || loop_text.contains("cursor =")
                 {
                     continue;
                 }
@@ -2089,7 +2098,8 @@ pub fn scan_perf_cache_opportunities(index: &WorkspaceSourceIndex) -> Vec<Opport
         {
             continue;
         }
-        for (line_idx, line) in file.clean_content.lines().enumerate() {
+        let lines: Vec<&str> = file.clean_content.lines().collect();
+        for (line_idx, line) in lines.iter().enumerate() {
             let trimmed = line.trim();
             if trimmed.starts_with("//") {
                 continue;
@@ -2098,6 +2108,17 @@ pub fn scan_perf_cache_opportunities(index: &WorkspaceSourceIndex) -> Vec<Opport
                 || trimmed.contains("Argon2::new(")
                 || trimmed.contains("Pbkdf2")
             {
+                let start = line_idx.saturating_sub(8);
+                let end = (line_idx + 9).min(lines.len());
+                let window = lines[start..end].join("\n");
+                if window.contains("Zeroizing")
+                    || window.contains("zeroize")
+                    || window.contains("getrandom")
+                    || window.contains("CSPRNG")
+                    || window.contains("derive_kek")
+                {
+                    continue;
+                }
                 signals.push(OpportunitySignal {
                     signal_code: "OPP-PERF-CACHE".to_string(),
                     category: OpportunityCategory::AsyncPerformance,
