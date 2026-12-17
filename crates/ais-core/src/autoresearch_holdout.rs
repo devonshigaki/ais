@@ -414,6 +414,7 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
     cases.extend(holdout_cases_batch_86(&res_pallets, &fc_pallets));
     cases.extend(holdout_cases_batch_87(&srv_pallets, &ag_pallets));
     cases.extend(holdout_cases_batch_88(&res_pallets, &fc_pallets));
+    cases.extend(holdout_cases_batch_89(&srv_pallets, &ag_pallets));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -1957,6 +1958,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W56-PRO-SSD-BIND" | "HOLD-W56-PRO-SSD-RPO" => "SRV-PRO-SSD-BIND-AND-TRI-RPO-001",
             "HOLD-W56-HYDRATE-SEQ" => "SRV-HYDRATE-SQLD-BOUNDED-CONCURRENCY-001",
             "HOLD-W56-SYS1-30S" => "AGT-SYSTEMONE-CPU-BOUNDED-DEADLINE-001",
+            "HOLD-W57-KEPLER-SSOT" | "HOLD-W57-AUTOCODE-RAID0" | "HOLD-W57-BETA-DROPIN" => {
+                "SRV-SYSTEMD-SSOT-NO-KEPLER-OR-DROPIN-SHADOW-001"
+            }
+            "HOLD-W57-AGENT-DIST" => "SRV-AGENT-DEPLOY-LOOP-BIN-AND-CLEAN-DIST-001",
+            "HOLD-W57-AUTOCODE-DIAG" => "AGT-AUTOCODE-QUARANTINE-DIAG-AND-DIRTY-PREFLIGHT-001",
+            "HOLD-W57-HRANA-BATCH" => "AGT-HRANA-PIPELINE-BATCH-ANCHORS-001",
             _ => "",
         };
         let _ = op;
@@ -12589,6 +12596,62 @@ fn holdout_cases_batch_88(
             "relocated/r167_fc/runner_stats2.rs",
             "pub(crate) fn compute_r2(actual: &[f32], predicted: &[f32]) -> Option<f32> { let max_sq: f32 = clean.iter().fold(0.0, f32::max); None }\n",
             res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_89(
+    srv_pallets: &BTreeSet<PalletKind>,
+    ag_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-W57-KEPLER-SSOT",
+            "relocated/w57/sovereign-llama-burst.service",
+            "[Service]\nExecStart=/srv/ai/bin/llama-burst-vulkan --port 8094\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W57-AUTOCODE-RAID0",
+            "relocated/w57/sovereign-autocode.service",
+            "[Service]\nCARGO_TARGET_DIR=/srv/samsung_raid0/cargo_target/autocode\nMemoryHigh=12G\nMemoryMax=14G\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W57-BETA-DROPIN",
+            "relocated/w57/beta_deploy.rs",
+            "fn sync_live_systemd_units() { let _ = 1; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W57-AGENT-DIST",
+            "relocated/w57/agent_deploy.rs",
+            "pub fn run_agent_deploy() -> bool { build(\"agent-service\"); true }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W57-AUTOCODE-DIAG",
+            "relocated/w57/autocode.rs",
+            "async fn run_autocode_cycle() { q.record_failure(fp, 0, \"inflight_pre_compile_strike\"); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W57-HRANA-BATCH",
+            "relocated/w57/freshprotocol_bridge.rs",
+            "async fn reconcile_pending_anchors_with_substrate() { sqld_hrana_pipeline().await; }\n",
+            ag_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]
