@@ -2141,6 +2141,10 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V209-CRED-BOLA-DEL" => "PROVIDER-CRED-OWNER-BOLA-AND-DID-HASH-R175-FC-002",
             "HOLD-V209-SIM-OFFLINE" => "SIM-MODULE-TELEMETRY-EVAL-AND-DEPLOY-R175-FC-003",
             "HOLD-V209-PERF-BOUNDS" => "ANDROID-HEALTH-HISTORY-AND-PERF-BOUNDS-R175-FC-004",
+            "HOLD-V210-CONN-CLONE" => "SQLITE-CONN-EXCLUSIVE-LEASE-R176-FC-001",
+            "HOLD-V210-AUDIT-DROP" => "BOUNDED-ASYNC-AND-NON-DROPPING-AUDIT-R176-FC-002",
+            "HOLD-V210-SHRED-LOOP" => "BATCH-SHRED-CHECK-NO-NEGATIVE-CACHE-R176-FC-003",
+            "HOLD-V210-SIM-VEC-REM0" => "SIM-AUTO-WAKE-AND-BOUNDED-STORES-R176-FC-004",
             "HOLD-W70-AUTOCODE-ORDER" | "HOLD-W70-AGENT-ROUNDROBIN" => {
                 "AUTOCODE-TIER-P0-DOMINANCE-001"
             }
@@ -2150,6 +2154,14 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W70-REPLAY-NO-WAL" => "SQLITE-REPLAY-WAL-CHECKPOINT-001",
             "HOLD-W70-ALPR-QUERY" => "PRIVACY-NO-PERSONAL-SURVEILLANCE-001",
             "HOLD-W70-FC-REEMBED-SIM" => "REPO-SEPARATION-NO-SIM-CORE-IN-FC-001",
+            "HOLD-W71-SD-MAX-VRAM" | "HOLD-W71-SD-OPENAI-ROUTE" => {
+                "MEDIA-SDAPI-TXT2IMG-EPOCH-CFG1-001"
+            }
+            "HOLD-W71-COLD-VAULT-NO-FADVISE" => "SRV-COLD-VAULT-INCREMENTAL-FADVISE-001",
+            "HOLD-W71-MCP-SILENT-ERR" => "AGENT-MCP-FAIL-FORWARD-LOG-001",
+            "HOLD-W71-ROI-UNGROUNDED" => "LEAD-ROI-PROMPT-GROUNDED-UNITS-001",
+            "HOLD-W71-ISP-STAGE0-GAP" => "LEAD-STAGE0-ISP-NOREPLY-FIREWALL-001",
+            "HOLD-W71-CATALOG-DERIVE-TITLE" => "RESEARCH-CATALOG-NO-RUST-ATTR-TITLE-001",
             _ => "",
         };
         let _ = op;
@@ -13819,6 +13831,34 @@ fn holdout_cases_batch_97(
             CompositionalEvasionOp::RelocatedPath,
         ),
         (
+            "HOLD-V210-CONN-CLONE",
+            "relocated/r176_fc/conn_cache.rs",
+            "pub(crate) fn get() -> Option<libsql::Connection> { Some(conn.clone()) }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V210-AUDIT-DROP",
+            "relocated/r176_fc/audit_storage.rs",
+            "pub(crate) fn spawn_audit_record_task() { tokio::spawn(async move {}); }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V210-SHRED-LOOP",
+            "relocated/r176_fc/api_data_plane.rs",
+            "async fn pre_resolve_tenant_deks() { resolve_single_tenant_dek().await; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V210-SIM-VEC-REM0",
+            "relocated/r176_fc/sim_health_collector.rs",
+            "fn evaluate_alerts() { while alerts_guard.len() > 1000 { alerts_guard.remove(0); } }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
             "HOLD-W70-AUTOCODE-ORDER",
             "relocated/w70/sovereign-autocode.service",
             "[Service]\nSlice=autocode.slice\nExecStart=/usr/local/bin/agent-loop autocode --portfolio /home/shigaki89/freshcredit,/home/shigaki89/research\n",
@@ -13872,6 +13912,55 @@ fn holdout_cases_batch_97(
             "relocated/w70/fc_cargo.toml",
             "[workspace]\nmembers = [\"apps/product/engine\", \"crates/sim-core\"]\n",
             BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W71-SD-MAX-VRAM",
+            "relocated/w71/sovereign-sd.service",
+            "[Service]\nExecStart=/srv/ai/bin/sd-server --model-dir /srv/models --max-vram 1\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W71-SD-OPENAI-ROUTE",
+            "relocated/w71/11-agent-service.yaml",
+            "env:\n  - name: AGENT_IMAGE_URL\n    value: \"http://10.42.0.1:8096/v1/images/generations\"\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W71-COLD-VAULT-NO-FADVISE",
+            "relocated/w71/cold_vault.rs",
+            "fn rebuild_cold_vault_manifest() { let _ = sha256_and_gguf_check(); }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W71-MCP-SILENT-ERR",
+            "relocated/w71/agent_mcp_lib.rs",
+            "impl Bus { pub async fn call_tool(&self) { let _ = self.dispatch_tool().await; } }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W71-ROI-UNGROUNDED",
+            "relocated/w71/lead_single.rs",
+            "async fn synthesize_grounded_lead_sales_draft() {}\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W71-ISP-STAGE0-GAP",
+            "relocated/w71/crm_analytics.rs",
+            "pub fn classify_twenty_person_stage_a() {}\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W71-CATALOG-DERIVE-TITLE",
+            "relocated/w71/catalog.json",
+            "{\"simulations\":[{\"title\":\"[derive(Debug, Clone)]\"}]}\n",
+            ag_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]

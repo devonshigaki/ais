@@ -36,14 +36,11 @@ fn check_beta_zero_clone_and_sim_layout(
             ));
         }
     }
-    if rel_str.ends_with("scripts/sync-foundations.sh")
-        && content.contains("${DEV_DIR}/simulator")
-        && !content.contains("research/simulator")
-    {
+    if rel_str.ends_with("scripts/sync-foundations.sh") && content.contains("research/simulator") {
         findings.push(make_finding(
             "CLEAN-SEP-SIM-IN-RESEARCH-002",
             Severity::High,
-            "sync-foundations.sh SIM_DIR must point to canonical ${DEV_DIR}/research/simulator",
+            "sync-foundations.sh SIM_DIR must point to top-level ${DEV_DIR}/simulator (not nested under research/)",
             file.to_path_buf(),
             1,
         ));

@@ -7179,3 +7179,53 @@ pub fn check_dtc_266() -> DiagnosticTroubleCode {
         "One or more AIS v17.5-FC watchmen failed",
     )
 }
+
+pub fn check_dtc_267() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let conn_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r176_fc/conn_cache.rs"),
+        "pub(crate) fn get() -> Option<libsql::Connection> { Some(conn.clone()) }\n",
+        &fc_pallets,
+    );
+    let audit_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r176_fc/audit_storage.rs"),
+        "pub(crate) fn spawn_audit_record_task() { tokio::spawn(async move {}); }\n",
+        &fc_pallets,
+    );
+    let shred_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r176_fc/api_data_plane.rs"),
+        "async fn pre_resolve_tenant_deks() { resolve_single_tenant_dek().await; }\n",
+        &fc_pallets,
+    );
+    let sim_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r176_fc/sim_health_collector.rs"),
+        "fn evaluate_alerts() { while alerts_guard.len() > 1000 { alerts_guard.remove(0); } }\n",
+        &fc_pallets,
+    );
+
+    let pass = conn_bad
+        .iter()
+        .any(|f| f.rule_code == "SQLITE-CONN-EXCLUSIVE-LEASE-R176-FC-001")
+        && audit_bad
+            .iter()
+            .any(|f| f.rule_code == "BOUNDED-ASYNC-AND-NON-DROPPING-AUDIT-R176-FC-002")
+        && shred_bad
+            .iter()
+            .any(|f| f.rule_code == "BATCH-SHRED-CHECK-NO-NEGATIVE-CACHE-R176-FC-003")
+        && sim_bad
+            .iter()
+            .any(|f| f.rule_code == "SIM-AUTO-WAKE-AND-BOUNDED-STORES-R176-FC-004");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-267",
+        "AIS v17.6-FC Exclusive SQLite Pool Lease, Non-Dropping Audit Queue, Batch Shred Check & Sim Wake/VecDeque Watchman",
+        "Asserts Round-176-FC negative probes trip all 4 Round-176-FC boundary rules",
+        pass,
+        "AIS v17.6-FC watchmen verified",
+        "One or more AIS v17.6-FC watchmen failed",
+    )
+}

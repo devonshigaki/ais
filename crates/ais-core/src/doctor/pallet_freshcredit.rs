@@ -1174,7 +1174,7 @@ fn resolve_fc_or_sim_path(ws: &Path, rel: &str) -> Option<std::path::PathBuf> {
         return Some(direct);
     }
     if is_external_sim_rel(rel) {
-        let sim_root = ws.parent()?.join("research/simulator");
+        let sim_root = ws.parent()?.join("simulator");
         if !sim_root.is_dir() {
             return None;
         }
@@ -1682,37 +1682,37 @@ pub(super) fn check_dtc_fc_031(root: &Path) -> DiagnosticTroubleCode {
         for (local_rel, up_rel, lbl) in [
             (
                 "crates/sim-core/src",
-                "research/simulator/crates/sim-core/src",
+                "simulator/crates/sim-core/src",
                 "sim-core",
             ),
             (
                 "crates/sim-artifacts/src",
-                "research/simulator/crates/sim-artifacts/src",
+                "simulator/crates/sim-artifacts/src",
                 "sim-artifacts",
             ),
             (
                 "crates/sim-report/src",
-                "research/simulator/crates/sim-report/src",
+                "simulator/crates/sim-report/src",
                 "sim-report",
             ),
             (
                 "crates/sim-runner/src",
-                "research/simulator/crates/sim-runner/src",
+                "simulator/crates/sim-runner/src",
                 "sim-runner",
             ),
             (
                 "crates/sim-service/src",
-                "research/simulator/crates/sim-service/src",
+                "simulator/crates/sim-service/src",
                 "sim-service",
             ),
             (
                 "crates/testnet-agent-bridge/src",
-                "research/simulator/crates/testnet-agent-bridge/src",
+                "simulator/crates/testnet-agent-bridge/src",
                 "testnet-agent-bridge",
             ),
             (
                 sim_app_rel.as_str(),
-                "research/simulator/apps/simulator/src",
+                "simulator/apps/simulator/src",
                 "simulator-app",
             ),
         ] {
@@ -1728,7 +1728,7 @@ pub(super) fn check_dtc_fc_031(root: &Path) -> DiagnosticTroubleCode {
     DiagnosticTroubleCode::from_pass(
         "DTC-FC-031",
         "[freshcredit] AIS & Simulator 9-Package Bidirectional Source Bijection Watchman",
-        "Verifies freshcredit/crates/{ais-core,ais-cli,sim-*} maintains 100% bidirectional .rs source bijection with canonical ais and research/simulator",
+        "Verifies freshcredit/crates/{ais-core,ais-cli,sim-*} maintains 100% bidirectional .rs source bijection with canonical ais and simulator",
         drifted.is_empty(),
         "9-package AIS & simulator source bijection verified",
         &format!("Foundation source drift detected: {:?}", &drifted[..drifted.len().min(5)]),
@@ -2087,10 +2087,7 @@ pub(super) fn check_dtc_fc_037(root: &Path) -> DiagnosticTroubleCode {
     let sim_app_parity =
         std::fs::read_to_string(ws.join(["apps/", "product/simulator/Cargo.toml"].concat()))
             .ok()
-            .zip(
-                std::fs::read_to_string(ws.join("../research/simulator/apps/simulator/Cargo.toml"))
-                    .ok(),
-            )
+            .zip(std::fs::read_to_string(ws.join("../simulator/apps/simulator/Cargo.toml")).ok())
             .is_none_or(|(a, b)| !a.contains("FreshCredit") && !b.contains("FreshCredit"));
 
     DiagnosticTroubleCode::from_pass(
@@ -2296,7 +2293,7 @@ pub(super) fn check_dtc_fc_040(root: &Path) -> DiagnosticTroubleCode {
         ],
     );
     let sync_ok = std::fs::read_to_string(ws.join("scripts/sync-foundations.sh")).is_ok_and(|s| {
-        !s.contains("SKIP (active local edits in simulator)") && s.contains("research/simulator")
+        !s.contains("SKIP (active local edits in simulator)") && s.contains("DEV_DIR}/simulator\"")
     });
     DiagnosticTroubleCode::from_pass(
         "DTC-FC-040",
@@ -5016,7 +5013,7 @@ pub(super) fn check_dtc_fc_076(root: &Path) -> DiagnosticTroubleCode {
         "[freshcredit] Clean Simulator Extraction & Zero In-Tree Simulator Watchman",
         "Verifies simulator crates, app, forked UI template, and Lean Simulator directory are extracted out of freshcredit",
         clean,
-        "Simulator cleanly extracted to external research/simulator module",
+        "Simulator cleanly extracted to external top-level simulator module",
         "In-tree simulator artifacts detected inside freshcredit",
     )
 }
@@ -5433,5 +5430,80 @@ pub(super) fn check_dtc_fc_083(root: &Path) -> DiagnosticTroubleCode {
         tokens_ok,
         "Round-175-FC launch & deep-hardening invariants verified",
         "One or more Round-175-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_084(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let conn_cache_rs = "crates/shared-wiring/src/conn_cache.rs";
+    if !ws.join(conn_cache_rs).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-084",
+            "[freshcredit] Exclusive SQLite Pool Lease, Non-Dropping Audit Worker, Batch Shred Check & Sim Wake",
+            "Skipped outside freshcredit workspace",
+            true,
+            "DTC-FC-084 skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let fc_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                conn_cache_rs,
+                &["PooledHardenedConnection", "is_autocommit"],
+            ),
+            (
+                "apps/product/mcp/src/db/mod.rs",
+                &["connect_hardened_arc", "PooledHardenedConnection"],
+            ),
+            (
+                "apps/product/adapters/src/db/share_access_log/mod.rs",
+                &["http_client: reqwest::Client", "anchor_semaphore"],
+            ),
+            (
+                "apps/product/app/src/middleware/audit_logger/storage.rs",
+                &["AUDIT_QUEUE_CAPACITY", "TrySendError::Full"],
+            ),
+            (
+                "apps/product/api/src/routes/data_plane.rs",
+                &[
+                    "batch_check_shredded_vaults",
+                    "batch_resolve_dids_to_user_ids",
+                ],
+            ),
+            (
+                "apps/product/adapters/src/db/pool/impls.rs",
+                &["CHECKPOINT_IN_FLIGHT", "checkpoint_wal_serialized_arc"],
+            ),
+        ],
+    );
+    let sim_ok = match ws.parent().map(|p| p.join("simulator")) {
+        Some(sim_root) if sim_root.is_dir() => r97_files_have_tokens(
+            &sim_root,
+            &[
+                (
+                    "crates/sim-service/src/live/endpoints.rs",
+                    &["wake_on_viewer_connect"],
+                ),
+                (
+                    "crates/sim-service/src/live.rs",
+                    &["ADMIN_PAUSED", "auto_pause_idle"],
+                ),
+                (
+                    "crates/sim-service/src/health/collector.rs",
+                    &["VecDeque", "pop_front", "MAX_ALERTS"],
+                ),
+            ],
+        ),
+        _ => true,
+    };
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-084",
+        "[freshcredit] Exclusive SQLite Pool Lease, Non-Dropping Audit Worker, Batch Shred Check & Sim Wake",
+        "Verifies exclusive RAII PooledHardenedConnection freelist, coalesced WAL checkpoints, bounded non-dropping audit worker, authoritative batch shred check, and simulator passive-viewer auto-wake + VecDeque bounds",
+        fc_ok && sim_ok,
+        "Round-176-FC perf, isolation & concurrency invariants verified",
+        "One or more Round-176-FC invariants missing",
     )
 }

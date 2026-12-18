@@ -2978,7 +2978,7 @@ pub fn check_dtc_082_v16_nomt_ipfs_ddl_and_sim_nested() -> DiagnosticTroubleCode
     let sim_bad = crate::boundary_rules::scan_file_boundaries(
         Path::new("."),
         Path::new("code/tools/test_cross_repo_parity.py"),
-        "p = os.path.join(sibling_root, \"simulator\")\n",
+        "p = os.path.join(sibling_root, \"research/simulator\")\n",
         &res_pallets,
     );
     let pass = nomt_bad

@@ -5666,3 +5666,139 @@ pub(super) fn check_dtc_srv_110() -> DiagnosticTroubleCode {
         &detail,
     )
 }
+
+pub(super) fn check_dtc_srv_111() -> DiagnosticTroubleCode {
+    let srv_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let ag_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let srv_ok = [
+        (
+            "infra/systemd/sovereign-sd.service",
+            "[Service]\nExecStart=/srv/ai/bin/sd-server --model-dir /srv/models --max-vram 1\n",
+            "MEDIA-SDAPI-TXT2IMG-EPOCH-CFG1-001",
+        ),
+        (
+            "infra/k8s/11-agent-service.yaml",
+            "env:\n  - name: AGENT_IMAGE_URL\n    value: \"http://10.42.0.1:8096/v1/images/generations\"\n",
+            "MEDIA-SDAPI-TXT2IMG-EPOCH-CFG1-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/cold_vault.rs",
+            "fn rebuild_cold_vault_manifest() { let _ = sha256_and_gguf_check(); }\n",
+            "SRV-COLD-VAULT-INCREMENTAL-FADVISE-001",
+        ),
+        (
+            "crates/shigaki-srv/src/gpu_governor.rs",
+            "async fn post_loopback_llama_model_cmd() { let _ = Duration::from_secs(8); }\n",
+            "SRV-COLD-VAULT-INCREMENTAL-FADVISE-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &srv_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let ag_ok = [
+        (
+            "data/research_simulations_catalog.json",
+            "{\"simulations\":[{\"title\":\"[derive(Debug, Clone)]\"}]}\n",
+            "RESEARCH-CATALOG-NO-RUST-ATTR-TITLE-001",
+        ),
+        (
+            "data/visual_style_manifest.toml",
+            "default_cfg_scale = 1.5\n",
+            "MEDIA-SDAPI-TXT2IMG-EPOCH-CFG1-001",
+        ),
+        (
+            "crates/agent-mcp/src/lib.rs",
+            "impl Bus { pub async fn call_tool(&self) { let _ = self.dispatch_tool().await; } }\n",
+            "AGENT-MCP-FAIL-FORWARD-LOG-001",
+        ),
+        (
+            "crates/agent-core/src/inference.rs",
+            "impl Lease { pub async fn generate_image_b64(&self) {} }\n",
+            "AGENT-MCP-FAIL-FORWARD-LOG-001",
+        ),
+        (
+            "crates/agent-roles/src/lead_single.rs",
+            "async fn synthesize_grounded_lead_sales_draft() {}\n",
+            "LEAD-ROI-PROMPT-GROUNDED-UNITS-001",
+        ),
+        (
+            "crates/agent-roles/src/roi_calculator.rs",
+            "pub fn build_advisor_roi_sales_email_draft() {}\n",
+            "LEAD-ROI-PROMPT-GROUNDED-UNITS-001",
+        ),
+        (
+            "crates/agent-mcp/src/crm_analytics.rs",
+            "pub fn classify_twenty_person_stage_a() {}\n",
+            "LEAD-STAGE0-ISP-NOREPLY-FIREWALL-001",
+        ),
+        (
+            "crates/agent-roles/src/crm_hygiene.rs",
+            "const FREEMAIL_DOMAINS: [&str; 1] = [\"gmail.com\"];\n",
+            "LEAD-STAGE0-ISP-NOREPLY-FIREWALL-001",
+        ),
+        (
+            "crates/agent-roles/src/research_cascade.rs",
+            "pub fn load_research_simulation_catalog() { vec![] }\n",
+            "RESEARCH-CATALOG-NO-RUST-ATTR-TITLE-001",
+        ),
+        (
+            "crates/agent-roles/src/lead.rs",
+            "pub async fn synthesize_review_card_png() {}\n",
+            "MEDIA-SDAPI-TXT2IMG-EPOCH-CFG1-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &ag_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-111",
+        "[sovereign-srv] Wave-71 Fail-Forward Telemetry, Grounded ROI, ISP/Typo Stage-0, Clean Catalog, Cold-Vault fadvise & FLUX txt2img Watchman",
+        "Asserts AGENT-MCP-FAIL-FORWARD-LOG-001, LEAD-ROI-PROMPT-GROUNDED-UNITS-001, LEAD-STAGE0-ISP-NOREPLY-FIREWALL-001, RESEARCH-CATALOG-NO-RUST-ATTR-TITLE-001, SRV-COLD-VAULT-INCREMENTAL-FADVISE-001 & MEDIA-SDAPI-TXT2IMG-EPOCH-CFG1-001",
+        srv_ok && ag_ok,
+        "All Wave-71 static boundary watchmen verified",
+        "One or more Wave-71 static boundary watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_112() -> DiagnosticTroubleCode {
+    let mut detail = String::from("Live cold-vault manifest/cache & sd-server host state nominal");
+    let mut ok = true;
+    let vault_dir = Path::new("/archive/ai-models-vault");
+    if vault_dir.is_dir() {
+        let manifest_p = vault_dir.join("cold_vault_manifest.sha256");
+        if !manifest_p.is_file() {
+            ok = false;
+            detail = "cold_vault_manifest.sha256 missing in /archive/ai-models-vault".into();
+        }
+    }
+    let sd_bin = Path::new("/srv/ai/bin/sd-server");
+    let sd_unit = Path::new("/etc/systemd/system/sovereign-sd.service");
+    if sd_bin.is_file() && sd_unit.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(sd_unit) {
+            if raw.contains("--max-vram") || !raw.contains("--diffusion-model") {
+                ok = false;
+                detail = "Live sovereign-sd.service still carries obsolete --max-vram or lacks --diffusion-model".into();
+            }
+        }
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-112",
+        "[sovereign-srv] Live Cold-Vault Manifest & FLUX sd-server Unit Parity Watchman",
+        "Verifies live /archive/ai-models-vault/cold_vault_manifest.sha256 and sovereign-sd.service CLI flags on shigaki-srv",
+        ok,
+        &detail,
+        &detail,
+    )
+}

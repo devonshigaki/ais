@@ -2458,7 +2458,7 @@ fn collect_ent_probes_batch_0(
             crate::boundary_rules::scan_file_boundaries(
                 Path::new("."),
                 Path::new("scripts/sync-foundations.sh"),
-                "SIM_DIR=\"${DEV_DIR}/simulator\"\n",
+                "SIM_DIR=\"${DEV_DIR}/research/simulator\"\n",
                 core_pallets,
             ),
             "CLEAN-SEP-SIM-IN-RESEARCH-002",
@@ -8917,6 +8917,10 @@ fn collect_ent_probes_batch_6(
         ("EVADE-R175-FC-CRED-BOLA", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r175_fc/settings_db.rs"), "async fn delete(&self, id: &String) { let sql = \"DELETE FROM api_keys WHERE id = ?\"; }\n", fc_pallets), "PROVIDER-CRED-OWNER-BOLA-AND-DID-HASH-R175-FC-002"),
         ("EVADE-R175-FC-SIM-EVAL", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r175_fc/simulator_proxy.rs"), "fn authorize_module_proxy_request() { let _ = is_safe_read; }\n", fc_pallets), "SIM-MODULE-TELEMETRY-EVAL-AND-DEPLOY-R175-FC-003"),
         ("EVADE-R175-FC-PERF-ANDROID", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r175_fc/AndroidManifest.xml"), "<manifest><application/></manifest>\n", fc_pallets), "ANDROID-HEALTH-HISTORY-AND-PERF-BOUNDS-R175-FC-004"),
+        ("EVADE-R176-FC-CONN-CLONE", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r176_fc/conn_cache.rs"), "pub(crate) fn get() -> Option<libsql::Connection> { Some(conn.clone()) }\n", fc_pallets), "SQLITE-CONN-EXCLUSIVE-LEASE-R176-FC-001"),
+        ("EVADE-R176-FC-AUDIT-DROP", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r176_fc/audit_storage.rs"), "pub(crate) fn spawn_audit_record_task() { tokio::spawn(async move {}); }\n", fc_pallets), "BOUNDED-ASYNC-AND-NON-DROPPING-AUDIT-R176-FC-002"),
+        ("EVADE-R176-FC-SHRED-LOOP", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r176_fc/api_data_plane.rs"), "async fn pre_resolve_tenant_deks() { resolve_single_tenant_dek().await; }\n", fc_pallets), "BATCH-SHRED-CHECK-NO-NEGATIVE-CACHE-R176-FC-003"),
+        ("EVADE-R176-FC-SIM-VEC-REM0", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r176_fc/sim_health_collector.rs"), "fn evaluate_alerts() { while alerts_guard.len() > 1000 { alerts_guard.remove(0); } }\n", fc_pallets), "SIM-AUTO-WAKE-AND-BOUNDED-STORES-R176-FC-004"),
         ("EVADE-W70-AUTOCODE-ORDER", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w70/sovereign-autocode.service"), "[Service]\nSlice=autocode.slice\nExecStart=/usr/local/bin/agent-loop autocode --portfolio /home/shigaki89/freshcredit,/home/shigaki89/research\n", srv_pallets), "AUTOCODE-TIER-P0-DOMINANCE-001"),
         ("EVADE-W70-GOV-NO-SWAP", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w70/gpu_governor.rs"), "async fn route_governor_request() { let _ = \"/v1/gpu/rent\"; }\n", srv_pallets), "GPU-SWAP-EPOCH-EXCLUSIVE-001"),
         ("EVADE-W70-COLD-NO-SMART", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w70/cold_vault.rs"), "pub fn run_model_cold_vault() -> bool { true }\n", srv_pallets), "SRV-COLD-VAULT-SMART-QUOTA-001"),
@@ -8925,6 +8929,13 @@ fn collect_ent_probes_batch_6(
         ("EVADE-W70-REPLAY-NO-WAL", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w70/crypto.rs"), "impl ReplayGuard { pub fn prune_expired(&self) -> usize { 0 } }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "SQLITE-REPLAY-WAL-CHECKPOINT-001"),
         ("EVADE-W70-ALPR-QUERY", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w70/research_gov.rs"), "pub async fn fetch_alpr() { let u = \"https://flocksafety.com/api\"; }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "PRIVACY-NO-PERSONAL-SURVEILLANCE-001"),
         ("EVADE-W70-FC-REEMBED-SIM", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w70/fc_cargo.toml"), "[workspace]\nmembers = [\"apps/product/engine\", \"crates/sim-core\"]\n", fc_pallets), "REPO-SEPARATION-NO-SIM-CORE-IN-FC-001"),
+        ("EVADE-W71-SD-MAX-VRAM", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w71/sovereign-sd.service"), "[Service]\nExecStart=/srv/ai/bin/sd-server --model-dir /srv/models --max-vram 1\n", srv_pallets), "MEDIA-SDAPI-TXT2IMG-EPOCH-CFG1-001"),
+        ("EVADE-W71-SD-OPENAI-ROUTE", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w71/11-agent-service.yaml"), "env:\n  - name: AGENT_IMAGE_URL\n    value: \"http://10.42.0.1:8096/v1/images/generations\"\n", srv_pallets), "MEDIA-SDAPI-TXT2IMG-EPOCH-CFG1-001"),
+        ("EVADE-W71-COLD-VAULT-NO-FADVISE", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w71/cold_vault.rs"), "fn rebuild_cold_vault_manifest() { let _ = sha256_and_gguf_check(); }\n", srv_pallets), "SRV-COLD-VAULT-INCREMENTAL-FADVISE-001"),
+        ("EVADE-W71-MCP-SILENT-ERR", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w71/agent_mcp_lib.rs"), "impl Bus { pub async fn call_tool(&self) { let _ = self.dispatch_tool().await; } }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-MCP-FAIL-FORWARD-LOG-001"),
+        ("EVADE-W71-ROI-UNGROUNDED", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w71/lead_single.rs"), "async fn synthesize_grounded_lead_sales_draft() {}\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "LEAD-ROI-PROMPT-GROUNDED-UNITS-001"),
+        ("EVADE-W71-ISP-STAGE0-GAP", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w71/crm_analytics.rs"), "pub fn classify_twenty_person_stage_a() {}\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "LEAD-STAGE0-ISP-NOREPLY-FIREWALL-001"),
+        ("EVADE-W71-CATALOG-DERIVE-TITLE", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w71/catalog.json"), "{\"simulations\":[{\"title\":\"[derive(Debug, Clone)]\"}]}\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "RESEARCH-CATALOG-NO-RUST-ATTR-TITLE-001"),
     ]);
 }
 
@@ -16925,7 +16936,7 @@ mod tests {
                 "Live freshcredit r112 subtractive mutation missed {expected_rule} on {rel}"
             );
         }
-        let sim_root = dev_root.join("research/simulator");
+        let sim_root = dev_root.join("simulator");
         let sim_cargo_root = if fc_root.join("crates/sim-core/Cargo.toml").is_file() {
             fc_root.clone()
         } else {
@@ -17062,7 +17073,7 @@ mod tests {
             return;
         };
         let fc_root = dev_root.join("freshcredit");
-        let sim_root = dev_root.join("research/simulator");
+        let sim_root = dev_root.join("simulator");
         let gdpr_rel = ["crates/shared", "-wiring/src/gdpr_erasure.rs"].concat();
         let mcp_auth_rel = ["apps/", "product/mcp/src/auth.rs"].concat();
         let mcp_dp_rel = ["apps/", "product/mcp/src/tools/dataplane.rs"].concat();
@@ -17345,11 +17356,9 @@ mod tests {
                 Path::new("/Users/devonshigaki/Developer/freshcredit").to_path_buf()
             });
         let sim_root = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../research/simulator")
+            .join("../../../simulator")
             .canonicalize()
-            .unwrap_or_else(|_| {
-                Path::new("/Users/devonshigaki/Developer/research/simulator").to_path_buf()
-            });
+            .unwrap_or_else(|_| Path::new("/Users/devonshigaki/Developer/simulator").to_path_buf());
         let udb_rel = ["apps/", "product/app/src/services/user_database.rs"].concat();
         let del_rel = ["apps/", "product/app/src/services/account_deletion.rs"].concat();
         let ps_rel = ["apps/", "product/app/src/services/plaid_sync.rs"].concat();
@@ -17575,11 +17584,9 @@ mod tests {
                 Path::new("/Users/devonshigaki/Developer/freshcredit").to_path_buf()
             });
         let sim_root = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../research/simulator")
+            .join("../../../simulator")
             .canonicalize()
-            .unwrap_or_else(|_| {
-                Path::new("/Users/devonshigaki/Developer/research/simulator").to_path_buf()
-            });
+            .unwrap_or_else(|_| Path::new("/Users/devonshigaki/Developer/simulator").to_path_buf());
         let vb_rel = ["apps/", "product/app/static/js/vault-backup.js"].concat();
         let vote_rel = ["apps/", "service/vote/src/auth.rs"].concat();
         let bc_hlp_rel = ["apps/", "product/blockchain/src/helpers.rs"].concat();
@@ -17678,11 +17685,9 @@ mod tests {
                 Path::new("/Users/devonshigaki/Developer/freshcredit").to_path_buf()
             });
         let sim_root = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../research/simulator")
+            .join("../../../simulator")
             .canonicalize()
-            .unwrap_or_else(|_| {
-                Path::new("/Users/devonshigaki/Developer/research/simulator").to_path_buf()
-            });
+            .unwrap_or_else(|_| Path::new("/Users/devonshigaki/Developer/simulator").to_path_buf());
 
         let sw_rel = ["apps/", "product/app/static/service-worker.js"].concat();
         let logout_rel = ["apps/", "product/app/static/js/logout.js"].concat();
@@ -17799,7 +17804,7 @@ mod tests {
         };
         let (fc_root, sim_root, fp_root) = (
             dev_root.join("freshcredit"),
-            dev_root.join("research/simulator"),
+            dev_root.join("simulator"),
             dev_root.join("freshprotocol"),
         );
         let anchor_rel = ["apps/", "product/blockchain/src/rpc/api/anchor.rs"].concat();
@@ -17867,7 +17872,7 @@ mod tests {
                 ),
                 (
                     "scripts/sync-foundations.sh",
-                    "echo -e \"${GREEN}  ✓ Simulator (research/simulator): cleanly extracted standalone repository${NC}\"",
+                    "echo -e \"${GREEN}  ✓ Simulator (simulator): cleanly extracted standalone repository${NC}\"",
                     "echo \"SKIP (active local edits in simulator)\"",
                     "FOUNDATION-SYNC-PARITY-NO-SKIP-001",
                 ),
@@ -19081,7 +19086,7 @@ mod tests {
             "",
             "CRYPTO-CONFIRM-OWNERSHIP-BOUND-001",
         );
-        let sim_root = dev_root.join("research/simulator");
+        let sim_root = dev_root.join("simulator");
         let sim_auc_root = if fc_root
             .join("crates/sim-core/src/experiments/auc_validation.rs")
             .is_file()

@@ -791,7 +791,7 @@ fn check_toolchain_parity_and_split_brain(
         }
         if pallets.contains(&PalletKind::FreshCredit) && root.join("crates/sim-core/src").is_dir() {
             if let Some(parent) = root.parent() {
-                let sim_repo = parent.join("research/simulator");
+                let sim_repo = parent.join("simulator");
                 if sim_repo.join("crates/sim-core/src").is_dir() {
                     let app_sim_rel = ["apps/", "product/simulator"].concat();
                     let pairs = [
@@ -819,7 +819,7 @@ fn check_toolchain_parity_and_split_brain(
                             "SIM-FOUNDATION-SRC-BIJECTION-001",
                             Severity::High,
                             format!(
-                                "Simulator foundation drift against ../research/simulator ({}); run scripts/sync-foundations.sh --push-sim",
+                                "Simulator foundation drift against ../simulator ({}); run scripts/sync-foundations.sh --push-sim",
                                 drift_path.display()
                             ),
                             drift_path,
@@ -909,13 +909,14 @@ fn find_first_sim_bijection_drift(
 
 fn check_tlc_formal_file(file: &Path, rel_str: &str, content: &str, findings: &mut Vec<Finding>) {
     if (rel_str.ends_with(".py") || rel_str.ends_with(".sh"))
-        && (content.contains("os.path.join(sibling_root, \"simulator\")")
-            || content.contains("DEV_DIR}/simulator\""))
+        && (content.contains("os.path.join(sibling_root, \"research/simulator\")")
+            || content.contains("DEV_DIR}/research/simulator\"")
+            || content.contains("RESEARCH_DIR}/simulator"))
     {
         findings.push(make_finding(
             "CLEAN-SEP-SIM-NESTED-003",
             Severity::High,
-            "Scripts must reference canonical research/simulator instead of retired sibling ../simulator fallback",
+            "Scripts must reference top-level simulator instead of nested research/simulator path",
             file.to_path_buf(),
             1,
         ));

@@ -294,7 +294,7 @@ fn check_sbom_lockfile_parity(
                     "research/code/simulations/repair_era/gtt_field_emergence/Cargo.lock",
                 ],
             ),
-            ("simulator", &["research/simulator/Cargo.lock"]),
+            ("simulator", &["simulator/Cargo.lock"]),
         ];
         for (sib, rel_locks) in sib_specs {
             let existing_locks: Vec<std::path::PathBuf> = rel_locks
