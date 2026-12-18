@@ -282,7 +282,9 @@ fn check_biostat_r125(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Fin
 }
 
 fn check_sync_foundations_r125(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
-    let missing_strict_pairs = ctx.raw.contains("STRICT_FOUNDATION_PARITY")
+    let extracted_sim = ctx.raw.contains("cleanly extracted standalone repository");
+    let missing_strict_pairs = !extracted_sim
+        && ctx.raw.contains("STRICT_FOUNDATION_PARITY")
         && (!ctx.raw.contains("crates/sim-service") || !ctx.raw.contains("apps/simulator"));
     if ctx.raw.contains("SKIP (active local edits in simulator)") || missing_strict_pairs {
         findings.push(make_finding(

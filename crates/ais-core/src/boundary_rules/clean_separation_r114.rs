@@ -34,6 +34,9 @@ pub(super) fn check_round114_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fi
     }
 
     if is_fc && ctx.norm.ends_with("scripts/sync-foundations.sh") {
+        if ctx.raw.contains("cleanly extracted standalone repository") {
+            return;
+        }
         let sim_app_manifest = ["apps/", "product/simulator/Cargo.toml"].concat();
         if ctx.raw.contains("verify_ais_source_parity()")
             && (!ctx.raw.contains(&sim_app_manifest) || !ctx.raw.contains("\"$SIM_DIR\""))

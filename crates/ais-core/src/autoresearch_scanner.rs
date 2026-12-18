@@ -8769,6 +8769,58 @@ fn collect_ent_probes_batch_6(
         ("EVADE-W59-AMP-COLD-DRAIN", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w59/gpu_governor.rs"), "pub fn evaluate_gpu_thermal_state(max_temp_c: f64, max_delta_5m_c: f64) { if max_temp_c >= 48.0 && max_delta_5m_c >= 8.0 {} }\n", srv_pallets), "SRV-AMPERE-GOVERNOR-NO-KEPLER-COLD-DRAIN-001"),
         ("EVADE-W59-TUNING-SSOT", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w59/beta_deploy.rs"), "pub fn sync_live_systemd_and_traefik() { let _ = 1; }\n", srv_pallets), "SRV-BETA-DEPLOY-TUNING-AND-EARLYOOM-SSOT-001"),
         ("EVADE-W59-STOCK-150W", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w59/stock_specs.json"), "{\"gpus\":[{\"configured_power_cap_watts\": 150.0}]}\n", srv_pallets), "SRV-STOCK-SPECS-170W-AND-CUDA-BASELINES-001"),
+        ("EVADE-W60-SABLIER-STEWARD", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w60/scheduler.rs"), "async fn run_staggered_entity_agent_sweeps() { let crm_awake = if true { false } else { true }; if !crm_awake { let _ = AgentRoleSlug::CrmHygiene; } }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGT-SABLIER-COLD-STEWARD-HYSTERESIS-001"),
+        ("EVADE-W60-AIOPS-10G", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w60/aiops.slice"), "[Slice]\nMemoryHigh=10G\nMemoryMax=10G\n", srv_pallets), "SRV-AIOPS-12G-LLAMA-7G-AND-CONTROLPLANE-NOSWAP-001"),
+        ("EVADE-W60-LLAMA-5G", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w60/sovereign-llama.service"), "[Service]\nMemoryMax=5120M\n", srv_pallets), "SRV-AIOPS-12G-LLAMA-7G-AND-CONTROLPLANE-NOSWAP-001"),
+        ("EVADE-W60-CONTROLPLANE-SWAP", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w60/cgroups.rs"), "pub fn enforce_vault_no_swap() { let _ = 1; }\n", srv_pallets), "SRV-AIOPS-12G-LLAMA-7G-AND-CONTROLPLANE-NOSWAP-001"),
+        ("EVADE-W60-NIC-AUTONEG", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w60/host_ops.rs"), "pub fn run_nic_affinity() -> bool { run_cmd_bounded(\"ethtool\", &[\"-A\", \"eno1\", \"rx\", \"off\"], 10); true }\n", srv_pallets), "SRV-NIC-PAUSE-AUTONEG-OFF-AND-PODLOG-PRUNE-001"),
+        ("EVADE-W60-PODLOG-PRUNE", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w60/disk_healer.rs"), "fn run_disk_healer_tick(state: &mut DiskHealerState) { let _ = state; }\n", srv_pallets), "SRV-NIC-PAUSE-AUTONEG-OFF-AND-PODLOG-PRUNE-001"),
+        ("EVADE-W61-AUTOCODE-ZERO-EDIT", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w61/autocode.rs"), "async fn run_autocode_cycle() { let _ = \"zero_edit_attempt\"; return Err(\"abort\".into()); }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGT-AUTOCODE-ZERO-EDIT-ESCALATE-AND-QUARANTINE-001"),
+        ("EVADE-W61-AUTOCODE-TIMER-30S", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w61/sovereign-autocode.timer"), "[Timer]\nOnBootSec=45s\nOnUnitInactiveSec=30s\n", srv_pallets), "AGT-AUTOCODE-ZERO-EDIT-ESCALATE-AND-QUARANTINE-001"),
+        ("EVADE-W61-ZAPLIT-QUOTA", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w61/00-namespace.yaml"), "limits.cpu: \"80\"\nlimits.cpu: \"16\"\nlimits.memory: 12Gi\n", srv_pallets), "SRV-K8S-FIVE-NS-QUOTA-SURGE-HEADROOM-001"),
+        ("EVADE-W61-PARENT-RA", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w61/host_ops.rs"), "fn tune_block_and_disk_apm() { let _ = 1; }\n", srv_pallets), "SRV-STOCK-SPECS-SYSFS-PARENT-QUEUE-AND-NO-VULKAN-PROC-001"),
+        ("EVADE-W61-RETIRED-VU", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w61/hardware.rs"), "fn check_dm_queue_alignment() { let _ = \"llama-server-vu\"; }\n", srv_pallets), "SRV-STOCK-SPECS-SYSFS-PARENT-QUEUE-AND-NO-VULKAN-PROC-001"),
+        ("EVADE-W62-AMP-PREAMBLE-AGT", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w62/inference.rs"), "pub const CANONICAL_KV_SYSTEM_PREAMBLE: &str = \"Shigaki-Srv Dual-Kepler GK104\";\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "CLEAN-SEP-NO-DUAL-KEPLER-PREAMBLE-OR-LEDGER-001"),
+        ("EVADE-W62-AMP-PREAMBLE-GSD", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w62/ai_gsd.rs"), "const S: &str = \"Shigaki-Srv Dual-Kepler GK104\";\n", srv_pallets), "CLEAN-SEP-NO-DUAL-KEPLER-PREAMBLE-OR-LEDGER-001"),
+        ("EVADE-W62-SAT-CPU3", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w62/04-satellites.yaml"), "          resources:\n            limits:\n              cpu: \"3.0\"\n", srv_pallets), "SRV-SAT-CPU-5-ENTITY-AUTOVAC-AND-PENDING-GRACE-001"),
+        ("EVADE-W62-PENDING-GRACE", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w62/workloads.rs"), "fn count_ns_pods_phase(ns: &str) { if starting == 0 { return Ok((running, pending)); } }\n", srv_pallets), "SRV-SAT-CPU-5-ENTITY-AUTOVAC-AND-PENDING-GRACE-001"),
+        ("EVADE-W62-AUTOCODE-8TURN", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w62/autocode.rs"), "async fn run_autocode_cycle() { let mut stall = StallDetector::new(tier, true, 4); }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGT-AUTOCODE-8TURN-WATERFALL-AND-COLD-TASKS-ONLY-WAKE-001"),
+        ("EVADE-W62-COLD-TASKS-ONLY", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w62/scheduler.rs"), "fn should_wake_crm_for_entity(cell: &EntityCell) -> bool { !cell.store.list_pending_crm_activities(1).is_empty() }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGT-AUTOCODE-8TURN-WATERFALL-AND-COLD-TASKS-ONLY-WAKE-001"),
+        ("EVADE-W63-MODELS-NOMMAP", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w63/models.ini"), "[qwen36-35b-a3b]\nmodel = /srv/x.gguf\nc = 32768\n", srv_pallets), "SRV-MODELS-MMAP-AND-AUTOCODE-LOCAL-FIRST-001"),
+        ("EVADE-W63-AUTOCODE-HYBRID", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w63/sovereign-autocode.service"), "[Service]\nExecStart=/usr/local/bin/agent-loop autocode --mode hybrid\n", srv_pallets), "SRV-MODELS-MMAP-AND-AUTOCODE-LOCAL-FIRST-001"),
+        ("EVADE-W63-GEMINI-CLAMP-2048", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w63/gemini.rs"), "async fn chat_tools_with_json(&self) { let max_tokens = n_ctx.saturating_sub(1).clamp(256, 2048); }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGT-RTX3060-OUTPUT-AND-IDLE-GATE-001"),
+        ("EVADE-W63-WATERFALL-C5-MAC", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w63/lib.rs"), "pub const fn select_initial_waterfall_tier(complexity: u8, local_online: bool, macbook_online: bool, external_only: bool) -> ModelEscalationTier { if local_online && complexity <= 4 { return ModelEscalationTier::LocalGpu; } ModelEscalationTier::MacBookPeer }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGT-RTX3060-OUTPUT-AND-IDLE-GATE-001"),
+        ("EVADE-W63-AUTOCODE-NO-IDLE-GATE", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w63/autocode.rs"), "async fn run_autocode_cycle() { let _ = 1; }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGT-RTX3060-OUTPUT-AND-IDLE-GATE-001"),
+        ("EVADE-W64-SLEEP-90", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w64/models.ini"), "[qwen36-35b-a3b]\nload-mode = mmap\nsleep-idle-seconds = 90\n", srv_pallets), "SRV-BURST-NO-SLEEP-RELOAD-CRASH-AND-PRO-SSD-TARGET-001"),
+        ("EVADE-W64-NO-JAIL", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w64/sandbox.rs"), "pub const FORBIDDEN_EDIT_PREFIXES: &[&str] = &[\".env\"];\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGT-AUTOCODE-SELF-MOD-AND-EVALUATOR-JAIL-001"),
+        ("EVADE-W64-INDEX-POISON", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w64/sensors.rs"), "pub fn evaluate_codebase_inactivity(repo_dir: &Path) { let _ = \".git/index\"; }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGT-NO-GIT-INDEX-SELF-POISON-AND-PTY-QUIESCENCE-001"),
+        ("EVADE-W64-PREMATURE-ATTEMPT2", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w64/autocode.rs"), "async fn run_autocode_cycle() { if attempt == 2 { return Err(\"x\".into()); } }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGT-WATERFALL-5ATTEMPT-UNLOAD-YIELD-AND-WIP-ROTATION-001"),
+        ("EVADE-W65-MOE-NO-CPUMOE", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w65/models.ini"), "[qwen3-coder-30b-a3b]\nload-mode = mmap\nc = 16384\n", srv_pallets), "SRV-MOE-CPUMOE-FLASH-ATTN-AND-SAFE-DOCKER-PRUNE-001"),
+        ("EVADE-W65-PARTIAL-LOOP-JAIL", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w65/sandbox.rs"), "pub const FORBIDDEN_EDIT_PREFIXES: &[&str] = &[\"crates/agent-loop/src/autocode.rs\"];\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGT-WHOLE-CRATE-LOOP-HARNESS-JAIL-AND-BRANCH-GC-001"),
+        ("EVADE-W65-EOD-HASH-CLOBBER", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w65/support.rs"), "async fn enrich_eod_audit_with_ai_and_crm() { env.evidence_hash = sha256_hex(env.summary.as_bytes()); }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGT-EOD-EMAIL-STABLE-HASH-AND-CACHED-TRIAGE-001"),
+        ("EVADE-W65-TEST-TAKE-1000", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w65/autocode.rs"), "fn run_targeted_cargo_tests() { let _ = x.take(1000); }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGT-SINGLE-PASS-TEST-TAIL-AND-GH-WIP-STAMP-001"),
+        ("EVADE-W66-IMAGE-GC-UNPROTECTED", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w66/disk_healer.rs"), "pub fn prune_unused_tagged_docker_images_if_idle(repo_dir: &Path) { let _ = repo_dir; }\n", srv_pallets), "SRV-PROM-UPS-750W-BETA-PRO-SSD-AND-SAFE-IMAGE-GC-001"),
+        ("EVADE-W66-AMPERE-UNPINNED", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w66/ampere_autoresearch.rs"), "pub const LOCKED_AMPERE_EVALUATOR_SHA256: &str = \"pending_pin_until_ratified\";\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGT-AMPERE-PIN-1000W-AND-NO-RETIRED-SPEC-001"),
+        ("EVADE-W66-CARGO-NO-MEMO", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w66/autocode.rs"), "async fn run_local_tool_loop_inner() { let _ = exec_tool(); }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGT-FAST-CARGO-LLD-MEMO-AND-LIB-PARTITION-001"),
+        ("EVADE-W66-MAC-IDLE-NOAUTH", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w66/main.rs"), "fn cmd_mac_idle_serve(args: &[String]) { let _ = args; }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGT-MAC-IDLE-SERVE-BEARER-CT-AUTH-001"),
+        ("EVADE-W67-LOCKFILE-EXISTS", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w67/disk_healer.rs"), "fn prune_legacy() { if Path::new(\"/run/lock/shigaki-agent-deploy.lock\").exists() {} }\n", srv_pallets), "SRV-NO-LOCKFILE-EXISTS-LIVENESS-001"),
+        ("EVADE-W67-DEPLOY-ROOT-TARGET", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w67/host_ops.rs"), "pub fn run_build_deploy(args: &[String]) -> bool { let _ = args; true }\n", srv_pallets), "SRV-ALL-DEPLOYS-PRO-SSD-CARGO-TARGET-001"),
+        ("EVADE-W67-MOE-NGRAM-BATCH", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w67/models.ini"), "[qwen3-coder-30b-a3b]\ncpu-moe = true\nspec-type = ngram-mod\n", srv_pallets), "SRV-MOE-NO-SPEC-BATCH-POLL0-AND-SLICE-MEM-FIT-001"),
+        ("EVADE-W67-IMAGE-GC-NO-DIGESTS", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w67/disk_healer.rs"), "fn prune_unused_tagged_docker_images_unlocked() { let _ = docker; }\n", srv_pallets), "SRV-SABLIER-DIGEST-AND-TAG-SAFE-GC-001"),
+        ("EVADE-W67-PAM-NO-UID0", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w67/flipper.rs"), "fn verify_pam_gate() -> bool { false }\n", srv_pallets), "SRV-PAM-SSHD-ANCESTOR-AND-UID0-PARITY-001"),
+        ("EVADE-W67-AUTOCODE-LIMIT10", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w67/autocode.rs"), "fn resolve_task_from_ais_backlog() { cmd.args([\"backlog\", \"--json\", \"--limit\", \"10\", \"--root\"]); }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGT-SYSTEMONE-CACHE-CLEAN-RESET-AND-WATERFALL-BUDGET-001"),
+        ("EVADE-W68-STEWARD-TIMER-0208", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w68/sovereign-ai-steward.timer"), "[Timer]\nOnCalendar=*-*-* 02:08:00 UTC\n", srv_pallets), "SRV-BURST-UNIVERSAL-UNLOAD-AND-POST-DR-STEWARD-001"),
+        ("EVADE-W68-STEWARD-NO-UNLOAD", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w68/steward.rs"), "fn query_gpu_ai_on_with_priority() { http_sync_request(); }\n", srv_pallets), "SRV-BURST-UNIVERSAL-UNLOAD-AND-POST-DR-STEWARD-001"),
+        ("EVADE-W68-VISION-NO-UNLOAD", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w68/gemini.rs"), "impl LocalOpenAiClient { pub async fn chat_multimodal_vision(&self) -> Result<String, String> { Ok(String::new()) } }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "SRV-BURST-UNIVERSAL-UNLOAD-AND-POST-DR-STEWARD-001"),
+        ("EVADE-W68-RESEARCH-RAW-HASH", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w68/research.rs"), "pub async fn run_entity_research_sweep() { let ev = sha256_hex(summary.as_bytes()); }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGT-DETERMINISTIC-RESEARCH-DIGEST-AND-ZERO-EDIT-ESCALATE-001"),
+        ("EVADE-W68-ZERO-EDIT-SPIN", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w68/autocode.rs"), "async fn run_autocode_cycle() { if stall.current_tier() == ModelEscalationTier::LocalGpu && !local_burst_escalated { local_burst_escalated = true; } }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGT-DETERMINISTIC-RESEARCH-DIGEST-AND-ZERO-EDIT-ESCALATE-001"),
+        ("EVADE-W69-AUTOCODE-SLICE-MULTI", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w69/sovereign-autocode.service"), "[Service]\nSlice=burstllm.slice\nExecStart=/usr/local/bin/agent-loop autocode --portfolio /home/shigaki89/shigaki-srv,/home/shigaki89/freshcredit\n", srv_pallets), "SRV-AUTOCODE-FRESHCREDIT-SLICE-AND-MAC-GATE-001"),
+        ("EVADE-W69-CCN-METRICS-KEY", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w69/autocode.rs"), "fn query_max_fn_ccn_for_files() { let _ = val[\"files\"]; }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "SRV-AUTOCODE-FRESHCREDIT-SLICE-AND-MAC-GATE-001"),
+        ("EVADE-W69-SINGLE-LEAD-PIPE", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w69/crm_hygiene.rs"), "pub async fn run_lead_cursor_and_outbound_sweep() { let _ = 1; }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGT-CRM-SINGLE-LEAD-FREE-FIRST-APOLLO-GATE-001"),
+        ("EVADE-W69-ROI-DEBUG-FOOTER", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w69/roi_calculator.rs"), "pub fn build_advisor_roi_sales_email_draft() { let _ = \"Drafted for review by\"; }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGT-ROI-CALCULATOR-NUMERIC-URL-PARITY-001"),
+        ("EVADE-W69-COST-NO-URL-HYDRATE", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w69/cost-calculator.tsx"), "export function CostCalculator() { return null; }\n", fc_pallets), "AGT-ROI-CALCULATOR-NUMERIC-URL-PARITY-001"),
+        ("EVADE-W69-SECRETARY-NO-CAP", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w69/secretary_tunnel.rs"), "pub async fn dispatch_daily_priority_reminders() { let _ = 1; }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGT-SECRETARY-DAILY-CAP-AND-PLAIN-PROSE-001"),
+        ("EVADE-W69-MEDIA-NO-ENTROPY", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w69/agent_media_lib.rs"), "pub async fn synthesize_and_composite_asset_for_preset() { let _ = 1; }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGT-MEDIA-PRE-REVIEW-ENTROPY-GATE-001"),
         ("EVADE-R159-CHASSIS-CNI", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r159/inference.rs"), "pub fn is_chassis_loopback_url(u: &str) -> bool { u.contains(\"127.0.0.1\") }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGT-CHASSIS-CNI-LOOPBACK-AND-SD-PROBE-R159-001"),
         ("EVADE-R159-EMBED-URL", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r159/mcp_lib.rs"), "fn f() { let _ = std::env::var(\"EMBEDDING_URL\"); }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGT-EMBED-ENDPOINT-IDEMPOTENT-AND-HERMETIC-CANARY-R159-002"),
         ("EVADE-R159-APOLLO-CREDIT", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r159/crm_hygiene.rs"), "async fn audit_person_backlog_record() { store.try_consume_daily_apollo_person_credit(); }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGT-APOLLO-CREDIT-POST-DEDUCT-AND-COHORT-R159-003"),
@@ -8841,6 +8893,38 @@ fn collect_ent_probes_batch_6(
         ("EVADE-R169-FC-SIM-PNA", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r169_fc/sim_main.rs"), "fn cors_layer() -> CorsLayer { CorsLayer::new().allow_private_network(AllowPrivateNetwork::yes()) }\n", res_pallets), "SEC-HEADER-XSS-ZERO-AND-SIM-PNA-SSE-R169-FC-002"),
         ("EVADE-R169-FC-SIM-CERT", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r169_fc/sim_report.rs"), "pub fn generate_determinism_certificate(&self, seeds: &[u64], checksums: &[String]) { let verified = checksums.windows(2).all(|w| w[0] == w[1]); }\n", res_pallets), "SIM-REPORT-NONVACUOUS-CERT-AND-POM-SAT-R169-FC-003"),
         ("EVADE-R169-FC-FL-ENTROPY", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r169_fc/fl_privacy.rs"), "pub fn compute_entropy(&self, probs: &[f32]) -> f32 { let p_norm = (p.max(0.0) / sum).clamp(1e-12, 1.0); 0.0 }\n", res_pallets), "SIM-NEURAL-ENTROPY-ZERO-SUPPORT-AND-SCORING-FINITE-R169-FC-004"),
+        ("EVADE-R170-FC-APP-EVAL", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r170_fc/app_sec_headers.rs"), "const S: &str = \"script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'\";\n", fc_pallets), "CSP-APP-NO-UNSAFE-EVAL-WASM-ONLY-R170-FC-001"),
+        ("EVADE-R170-FC-INTEG-BOLA", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r170_fc/integrations.rs"), "pub async fn stage_items() { let _ = resolve_user(&state, &req).await; }\n", fc_pallets), "API-KEY-SCOPE-SANDBOX-AND-STAGING-BOLA-R170-FC-002"),
+        ("EVADE-R170-FC-STRIPE-OUTBOX", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r170_fc/stripe_outbox.rs"), "async fn process_stripe_dispute_closed_event() { let s = if st == \"won\" { \"Completed\" } else { \"Disputed\" }; }\n", fc_pallets), "STRIPE-OUTBOX-SYNC-DISPUTE-AND-REFUND-SSOT-R170-FC-003"),
+        ("EVADE-R170-FC-FPMM", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r170_fc/pm_amm.rs"), "impl ConstantProductAMM { fn buy_yes(&mut self, amount: f64) -> f64 { self.get_output_amount(amount, self.no_reserve, self.yes_reserve) } }\n", res_pallets), "SIM-META-PI-DF-AND-FPMM-COMPLETE-SET-R170-FC-004"),
+        ("EVADE-R171-FC-SIM-PROXY", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r171_fc/simulator_proxy.rs"), "pub fn create_router() { let _ = build_target_url(); }\n", fc_pallets), "SIM-PLUGGABLE-PROXY-AND-SSE-AUTH-R171-FC-001"),
+        ("EVADE-R171-FC-GEMINI-QUERY", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r171_fc/cred_verify.rs"), "async fn verify_ai_provider(api_key: &str) { let u = format!(\"https://generativelanguage.googleapis.com/v1/models?key={api_key}\"); }\n", fc_pallets), "SATELLITE-GEMINI-HEADER-POSTHOG-AND-VAULT-LOOKUP-R171-FC-002"),
+        ("EVADE-R171-FC-PILOT-K25", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r171_fc/pilot_calib.rs"), "pub const MIN_CALIBRATION_COHORT_K: usize = 5;\npub fn build_dp_calibration_bundle() {}\n", fc_pallets), "PILOT-CALIBRATION-K25-AND-P2P-MONETIZATION-R171-FC-003"),
+        ("EVADE-R171-FC-SHRED-CLEAR", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r171_fc/vault_keys_cache.rs"), "fn store_shred_cache(user_id: &str, shredded: bool) { if map.len() >= 4096 { map.clear(); } }\n", fc_pallets), "PERF-VAULT-SHRED-TOMBSTONE-AND-PINNED-POOL-R171-FC-004"),
+        ("EVADE-R172-FC-PROXY-RBAC", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r172_fc/simulator_proxy.rs"), "async fn simulator_proxy() { let _ = forward_proxy_request(); }\n", fc_pallets), "SIM-PROXY-BOUNDARY-AND-VISUAL-TARGET-R172-FC-001"),
+        ("EVADE-R172-FC-DR-PAY", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r172_fc/data_requests_routes.rs"), "pub async fn pay_data_request() { if rec.target_id.is_some() && rec.target_email.is_some() {} }\n", fc_pallets), "DATA-REQUEST-SETTLEMENT-EXPIRY-AND-GDPR-R172-FC-002"),
+        ("EVADE-R172-FC-DP-CLIP", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r172_fc/pilot_calib_engine.rs"), "fn compute() { fl_dp::add_gaussian_noise(&mut means, sigma, 2.0 / k); }\n", fc_pallets), "PILOT-DP-UNCLIPPED-MEAN-DIM5-AND-ATOMIC-ODO-R172-FC-003"),
+        ("EVADE-R172-FC-TOMBSTONE-WIPE", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r172_fc/vault_keys_cache.rs"), "fn store_shred_cache() { if state.tombstones.len() >= 100_000 { state.tombstones.clear(); } }\n", fc_pallets), "NATIVE-APPLINKS-ROUTING-AND-FIFO-TOMBSTONES-R172-FC-004"),
+        ("EVADE-R173-FC-CI-SIM", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r173_fc/cloudbuild.yaml"), "steps:\n  - id: 'build-sim'\n    args: ['-f', 'infra/docker/Dockerfile.sim-service', '.']\n", fc_pallets), "CLEAN-SEPARATION-INFRA-CI-NO-EXTRACTED-SIM-R173-FC-001"),
+        ("EVADE-R173-FC-DR-ESCROW", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r173_fc/data_request_domain.rs"), "pub const fn fulfillment_admitted() -> bool { match mode { PricingMode::Free | PricingMode::BountyToOwner => true } }\n", fc_pallets), "DATA-REQUEST-SINGLE-USE-ESCROW-AND-COUNTERPARTY-R173-FC-002"),
+        ("EVADE-R173-FC-DP-ORACLE", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r173_fc/pilot_calib_engine.rs"), "pub fn build_dp_calibration_bundle() -> Result<(), String> { Err(format!(\"cohort size {k} below floor\")) }\n", fc_pallets), "PILOT-DP-NO-COUNT-ORACLE-AND-CANONICAL-DIGEST-R173-FC-003"),
+        ("EVADE-R173-FC-PASSKEY-WK", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r173_fc/debug.entitlements"), "<plist><dict/></plist>\n", fc_pallets), "NATIVE-WELL-KNOWN-PASSKEY-MULTICERT-AND-ENTITLEMENTS-R173-FC-004"),
+        ("EVADE-R174-FC-MOD-PROXY", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r174_fc/simulator_proxy.rs"), "async fn simulator_module_path_proxy() { forward_proxy_request().await }\n", fc_pallets), "SIM-MODULE-PROXY-MUTATING-RBAC-AND-RFC9110-CONN-R174-FC-001"),
+        ("EVADE-R174-FC-DP-GET", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r174_fc/pilot_calib_route.rs"), "pub async fn get_calibration_bundle() { let _ = repo.step_calibration_atomic(f).await; }\n", fc_pallets), "PILOT-DP-SAFE-GET-COOLDOWN-AND-CANON-WITHDRAWAL-R174-FC-002"),
+        ("EVADE-R174-FC-DR-SHARE", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r174_fc/data_requests_routes.rs"), "pub async fn fulfill_data_request() { persist_data_request_fulfillment().await }\n", fc_pallets), "DATA-REQUEST-HASHED-SHARE-VERIFY-AND-EXPIRY-R174-FC-003"),
+        ("EVADE-R174-FC-PERF-CACHE", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r174_fc/vault_keys_cache.rs"), "struct ShredCacheState { entries: HashMap<String, (bool, Instant)> }\n", fc_pallets), "PERF-SCHEMA-MEMO-SHRED-CACHE-DNS-CANON-AND-P2P-POLL-R174-FC-004"),
+        ("EVADE-R175-FC-PILOT-BIAS", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r175_fc/pilot_calib_engine.rs"), "fn compute_dp_docas_means_and_priors() { let x = avg_stress.abs(); }\n", fc_pallets), "PILOT-UNBIASED-DP-PRIORS-AND-SHRUNK-Z-R175-FC-001"),
+        ("EVADE-R175-FC-CRED-BOLA", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r175_fc/settings_db.rs"), "async fn delete(&self, id: &String) { let sql = \"DELETE FROM api_keys WHERE id = ?\"; }\n", fc_pallets), "PROVIDER-CRED-OWNER-BOLA-AND-DID-HASH-R175-FC-002"),
+        ("EVADE-R175-FC-SIM-EVAL", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r175_fc/simulator_proxy.rs"), "fn authorize_module_proxy_request() { let _ = is_safe_read; }\n", fc_pallets), "SIM-MODULE-TELEMETRY-EVAL-AND-DEPLOY-R175-FC-003"),
+        ("EVADE-R175-FC-PERF-ANDROID", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r175_fc/AndroidManifest.xml"), "<manifest><application/></manifest>\n", fc_pallets), "ANDROID-HEALTH-HISTORY-AND-PERF-BOUNDS-R175-FC-004"),
+        ("EVADE-W70-AUTOCODE-ORDER", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w70/sovereign-autocode.service"), "[Service]\nSlice=autocode.slice\nExecStart=/usr/local/bin/agent-loop autocode --portfolio /home/shigaki89/freshcredit,/home/shigaki89/research\n", srv_pallets), "AUTOCODE-TIER-P0-DOMINANCE-001"),
+        ("EVADE-W70-GOV-NO-SWAP", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w70/gpu_governor.rs"), "async fn route_governor_request() { let _ = \"/v1/gpu/rent\"; }\n", srv_pallets), "GPU-SWAP-EPOCH-EXCLUSIVE-001"),
+        ("EVADE-W70-COLD-NO-SMART", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w70/cold_vault.rs"), "pub fn run_model_cold_vault() -> bool { true }\n", srv_pallets), "SRV-COLD-VAULT-SMART-QUOTA-001"),
+        ("EVADE-W70-AGENT-ROUNDROBIN", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w70/agent_loop_main.rs"), "fn main() { let _ = \"--portfolio\"; }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AUTOCODE-TIER-P0-DOMINANCE-001"),
+        ("EVADE-W70-QUEUE-NO-DLQ", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w70/cell_store.rs"), "pub fn enqueue_entity_task() {}\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "QUEUE-ZERO-DROP-DURABLE-INGRESS-001"),
+        ("EVADE-W70-REPLAY-NO-WAL", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w70/crypto.rs"), "impl ReplayGuard { pub fn prune_expired(&self) -> usize { 0 } }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "SQLITE-REPLAY-WAL-CHECKPOINT-001"),
+        ("EVADE-W70-ALPR-QUERY", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w70/research_gov.rs"), "pub async fn fetch_alpr() { let u = \"https://flocksafety.com/api\"; }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "PRIVACY-NO-PERSONAL-SURVEILLANCE-001"),
+        ("EVADE-W70-FC-REEMBED-SIM", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w70/fc_cargo.toml"), "[workspace]\nmembers = [\"apps/product/engine\", \"crates/sim-core\"]\n", fc_pallets), "REPO-SEPARATION-NO-SIM-CORE-IN-FC-001"),
     ]);
 }
 
@@ -16811,12 +16895,6 @@ mod tests {
                 "updated_at TEXT NOT NULL)",
                 "HOTPATH-STRICT-DDL-AND-CACHED-SCHEMA-ENSURE-001",
             ),
-            (
-                "crates/sim-core/Cargo.toml",
-                "authors = [\"Agent Society Simulator Contributors\"]",
-                "authors = [\"FreshCredit Simulation Team\"]",
-                "CLEAN-SEP-ALL-FOUNDATIONS-MANIFEST-AND-SRC-BIJECTION-001",
-            ),
         ];
         for (rel, needle, repl, expected_rule) in live_cases {
             let live_src =
@@ -16845,6 +16923,47 @@ mod tests {
             assert!(
                 hits.iter().any(|f| f.rule_code == expected_rule),
                 "Live freshcredit r112 subtractive mutation missed {expected_rule} on {rel}"
+            );
+        }
+        let sim_root = dev_root.join("research/simulator");
+        let sim_cargo_root = if fc_root.join("crates/sim-core/Cargo.toml").is_file() {
+            fc_root.clone()
+        } else {
+            sim_root
+        };
+        let sim_cargo_rel = "crates/sim-core/Cargo.toml";
+        if sim_cargo_root.join(sim_cargo_rel).is_file() {
+            let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+            let live_src = std::fs::read_to_string(sim_cargo_root.join(sim_cargo_rel))
+                .expect("read live sim-core Cargo.toml");
+            let clean = crate::boundary_rules::scan_file_boundaries(
+                &sim_cargo_root,
+                Path::new(sim_cargo_rel),
+                &live_src,
+                &res_pallets,
+            );
+            assert!(
+                !clean.iter().any(|f| {
+                    f.rule_code == "CLEAN-SEP-ALL-FOUNDATIONS-MANIFEST-AND-SRC-BIJECTION-001"
+                }),
+                "Clean live file {sim_cargo_rel} triggered manifest purity rule: {clean:?}"
+            );
+            let sabotaged = live_src.replace(
+                "authors = [\"Agent Society Simulator Contributors\"]",
+                "authors = [\"FreshCredit Simulation Team\"]",
+            );
+            assert_ne!(sabotaged, live_src, "sim-core Cargo.toml needle missed");
+            let hits = crate::boundary_rules::scan_file_boundaries(
+                &sim_cargo_root,
+                Path::new(sim_cargo_rel),
+                &sabotaged,
+                &res_pallets,
+            );
+            assert!(
+                hits.iter().any(|f| {
+                    f.rule_code == "CLEAN-SEP-ALL-FOUNDATIONS-MANIFEST-AND-SRC-BIJECTION-001"
+                }),
+                "Live sim-core r112 subtractive mutation missed manifest purity rule"
             );
         }
     }
@@ -17748,8 +17867,8 @@ mod tests {
                 ),
                 (
                     "scripts/sync-foundations.sh",
-                    "crates/sim-service",
-                    "crates/noop-sim",
+                    "echo -e \"${GREEN}  ✓ Simulator (research/simulator): cleanly extracted standalone repository${NC}\"",
+                    "echo \"SKIP (active local edits in simulator)\"",
                     "FOUNDATION-SYNC-PARITY-NO-SKIP-001",
                 ),
             ];
@@ -18962,12 +19081,46 @@ mod tests {
             "",
             "CRYPTO-CONFIRM-OWNERSHIP-BOUND-001",
         );
-        assert_mut(
-            "crates/sim-core/src/experiments/auc_validation.rs",
-            &res_pallets,
-            "let final_auc = self.compute_empirical_roc_auc(&scores);",
-            "let final_auc = (empirical_auc * 0.2 + target_auc * 0.8).clamp(0.0, 1.0);",
-            "SIM-EXPERIMENT-NO-TARGET-BLEND-001",
-        );
+        let sim_root = dev_root.join("research/simulator");
+        let sim_auc_root = if fc_root
+            .join("crates/sim-core/src/experiments/auc_validation.rs")
+            .is_file()
+        {
+            &fc_root
+        } else {
+            &sim_root
+        };
+        let sim_auc_rel = "crates/sim-core/src/experiments/auc_validation.rs";
+        if sim_auc_root.join(sim_auc_rel).is_file() {
+            let src = std::fs::read_to_string(sim_auc_root.join(sim_auc_rel))
+                .expect("read live sim auc_validation.rs");
+            assert!(
+                !crate::boundary_rules::scan_file_boundaries(
+                    sim_auc_root,
+                    Path::new(sim_auc_rel),
+                    &src,
+                    &res_pallets
+                )
+                .iter()
+                .any(|f| f.rule_code == "SIM-EXPERIMENT-NO-TARGET-BLEND-001"),
+                "Clean {sim_auc_rel} triggered SIM-EXPERIMENT-NO-TARGET-BLEND-001"
+            );
+            let bad = src.replace(
+                "let final_auc = self.compute_empirical_roc_auc(&scores);",
+                "let final_auc = (empirical_auc * 0.2 + target_auc * 0.8).clamp(0.0, 1.0);",
+            );
+            assert_ne!(bad, src, "R152-FC needle missed {sim_auc_rel}");
+            assert!(
+                crate::boundary_rules::scan_file_boundaries(
+                    sim_auc_root,
+                    Path::new(sim_auc_rel),
+                    &bad,
+                    &res_pallets
+                )
+                .iter()
+                .any(|f| f.rule_code == "SIM-EXPERIMENT-NO-TARGET-BLEND-001"),
+                "R152-FC missed SIM-EXPERIMENT-NO-TARGET-BLEND-001 on {sim_auc_rel}"
+            );
+        }
     }
 }

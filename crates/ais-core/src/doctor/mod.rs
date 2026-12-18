@@ -374,6 +374,12 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext_v6::check_dtc_258(),
         probes_core_ext_v6::check_dtc_259(),
         probes_core_ext_v6::check_dtc_260(),
+        probes_core_ext_v6::check_dtc_261(),
+        probes_core_ext_v6::check_dtc_262(),
+        probes_core_ext_v6::check_dtc_263(),
+        probes_core_ext_v6::check_dtc_264(),
+        probes_core_ext_v6::check_dtc_265(),
+        probes_core_ext_v6::check_dtc_266(),
     ] {
         report.record(dtc);
     }
@@ -478,6 +484,18 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_sovereign_srv::check_dtc_srv_096(),
             pallet_sovereign_srv::check_dtc_srv_097(),
             pallet_sovereign_srv::check_dtc_srv_098(),
+            pallet_sovereign_srv::check_dtc_srv_099(),
+            pallet_sovereign_srv::check_dtc_srv_100(),
+            pallet_sovereign_srv::check_dtc_srv_101(),
+            pallet_sovereign_srv::check_dtc_srv_102(),
+            pallet_sovereign_srv::check_dtc_srv_103(),
+            pallet_sovereign_srv::check_dtc_srv_104(),
+            pallet_sovereign_srv::check_dtc_srv_105(),
+            pallet_sovereign_srv::check_dtc_srv_106(),
+            pallet_sovereign_srv::check_dtc_srv_107(),
+            pallet_sovereign_srv::check_dtc_srv_108(),
+            pallet_sovereign_srv::check_dtc_srv_109(),
+            pallet_sovereign_srv::check_dtc_srv_110(),
         ] {
             report.record(dtc);
         }
@@ -559,6 +577,15 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_freshcredit::check_dtc_fc_072(root),
             pallet_freshcredit::check_dtc_fc_073(root),
             pallet_freshcredit::check_dtc_fc_074(root),
+            pallet_freshcredit::check_dtc_fc_075(root),
+            pallet_freshcredit::check_dtc_fc_076(root),
+            pallet_freshcredit::check_dtc_fc_077(root),
+            pallet_freshcredit::check_dtc_fc_078(root),
+            pallet_freshcredit::check_dtc_fc_079(root),
+            pallet_freshcredit::check_dtc_fc_080(root),
+            pallet_freshcredit::check_dtc_fc_081(root),
+            pallet_freshcredit::check_dtc_fc_082(root),
+            pallet_freshcredit::check_dtc_fc_083(root),
         ] {
             report.record(dtc);
         }

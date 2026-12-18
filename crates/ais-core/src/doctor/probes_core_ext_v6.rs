@@ -6874,3 +6874,308 @@ pub fn check_dtc_260() -> DiagnosticTroubleCode {
         "One or more AIS v16.9-FC watchmen failed",
     )
 }
+
+#[must_use]
+pub fn check_dtc_261() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+
+    let csp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r170_fc/app_sec_headers.rs"),
+        "const S: &str = \"script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'\";\n",
+        &fc_pallets,
+    );
+    let integ_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r170_fc/integrations.rs"),
+        "pub async fn stage_items() { let _ = resolve_user(&state, &req).await; }\n",
+        &fc_pallets,
+    );
+    let stripe_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r170_fc/stripe_outbox.rs"),
+        "async fn process_stripe_dispute_closed_event() { let s = if st == \"won\" { \"Completed\" } else { \"Disputed\" }; }\n",
+        &fc_pallets,
+    );
+    let fpmm_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r170_fc/pm_amm.rs"),
+        "impl ConstantProductAMM { fn buy_yes(&mut self, amount: f64) -> f64 { self.get_output_amount(amount, self.no_reserve, self.yes_reserve) } }\n",
+        &res_pallets,
+    );
+
+    let pass = csp_bad
+        .iter()
+        .any(|f| f.rule_code == "CSP-APP-NO-UNSAFE-EVAL-WASM-ONLY-R170-FC-001")
+        && integ_bad
+            .iter()
+            .any(|f| f.rule_code == "API-KEY-SCOPE-SANDBOX-AND-STAGING-BOLA-R170-FC-002")
+        && stripe_bad
+            .iter()
+            .any(|f| f.rule_code == "STRIPE-OUTBOX-SYNC-DISPUTE-AND-REFUND-SSOT-R170-FC-003")
+        && fpmm_bad
+            .iter()
+            .any(|f| f.rule_code == "SIM-META-PI-DF-AND-FPMM-COMPLETE-SET-R170-FC-004");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-261",
+        "AIS v17.0-FC W3C CSP3 No-Eval, API-Key Scope/BOLA, Stripe Dispute/Refund SSOT & Meta-PI/FPMM Watchman",
+        "Asserts Round-170-FC negative probes trip all 4 Round-170-FC boundary rules",
+        pass,
+        "AIS v17.0-FC watchmen verified",
+        "One or more AIS v17.0-FC watchmen failed",
+    )
+}
+
+#[must_use]
+pub fn check_dtc_262() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let proxy_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r171_fc/simulator_proxy.rs"),
+        "pub fn create_router() { let _ = build_target_url(); }\n",
+        &fc_pallets,
+    );
+    let gemini_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r171_fc/cred_verify.rs"),
+        "async fn verify_ai_provider(api_key: &str) { let u = format!(\"https://generativelanguage.googleapis.com/v1/models?key={api_key}\"); }\n",
+        &fc_pallets,
+    );
+    let calib_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r171_fc/pilot_calib.rs"),
+        "pub const MIN_CALIBRATION_COHORT_K: usize = 5;\npub fn build_dp_calibration_bundle() {}\n",
+        &fc_pallets,
+    );
+    let cache_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r171_fc/vault_keys_cache.rs"),
+        "fn store_shred_cache(user_id: &str, shredded: bool) { if map.len() >= 4096 { map.clear(); } }\n",
+        &fc_pallets,
+    );
+
+    let pass = proxy_bad
+        .iter()
+        .any(|f| f.rule_code == "SIM-PLUGGABLE-PROXY-AND-SSE-AUTH-R171-FC-001")
+        && gemini_bad
+            .iter()
+            .any(|f| f.rule_code == "SATELLITE-GEMINI-HEADER-POSTHOG-AND-VAULT-LOOKUP-R171-FC-002")
+        && calib_bad
+            .iter()
+            .any(|f| f.rule_code == "PILOT-CALIBRATION-K25-AND-P2P-MONETIZATION-R171-FC-003")
+        && cache_bad
+            .iter()
+            .any(|f| f.rule_code == "PERF-VAULT-SHRED-TOMBSTONE-AND-PINNED-POOL-R171-FC-004");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-262",
+        "AIS v17.1-FC Pluggable Sim Proxy, Satellite/Vault Lookup, Pilot DP k>=25 & Tombstone/Pool Perf Watchman",
+        "Asserts Round-171-FC negative probes trip all 4 Round-171-FC boundary rules",
+        pass,
+        "AIS v17.1-FC watchmen verified",
+        "One or more AIS v17.1-FC watchmen failed",
+    )
+}
+
+pub fn check_dtc_263() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let proxy_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r172_fc/simulator_proxy.rs"),
+        "async fn simulator_proxy() { let _ = forward_proxy_request(); }\n",
+        &fc_pallets,
+    );
+    let dr_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r172_fc/data_requests_routes.rs"),
+        "pub async fn pay_data_request() { if rec.target_id.is_some() && rec.target_email.is_some() {} }\n",
+        &fc_pallets,
+    );
+    let calib_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r172_fc/pilot_calib_engine.rs"),
+        "fn compute() { fl_dp::add_gaussian_noise(&mut means, sigma, 2.0 / k); }\n",
+        &fc_pallets,
+    );
+    let cache_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r172_fc/vault_keys_cache.rs"),
+        "fn store_shred_cache() { if state.tombstones.len() >= 100_000 { state.tombstones.clear(); } }\n",
+        &fc_pallets,
+    );
+
+    let pass = proxy_bad
+        .iter()
+        .any(|f| f.rule_code == "SIM-PROXY-BOUNDARY-AND-VISUAL-TARGET-R172-FC-001")
+        && dr_bad
+            .iter()
+            .any(|f| f.rule_code == "DATA-REQUEST-SETTLEMENT-EXPIRY-AND-GDPR-R172-FC-002")
+        && calib_bad
+            .iter()
+            .any(|f| f.rule_code == "PILOT-DP-UNCLIPPED-MEAN-DIM5-AND-ATOMIC-ODO-R172-FC-003")
+        && cache_bad
+            .iter()
+            .any(|f| f.rule_code == "NATIVE-APPLINKS-ROUTING-AND-FIFO-TOMBSTONES-R172-FC-004");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-263",
+        "AIS v17.2-FC Proxy RBAC, Verified P2P Pay/GDPR, Unclipped DP Signal & FIFO Tombstone Watchman",
+        "Asserts Round-172-FC negative probes trip all 4 Round-172-FC boundary rules",
+        pass,
+        "AIS v17.2-FC watchmen verified",
+        "One or more AIS v17.2-FC watchmen failed",
+    )
+}
+
+pub fn check_dtc_264() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let res_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Research]);
+    let ci_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r173_fc/cloudbuild.yaml"),
+        "steps:\n  - id: 'build-simulator'\n    args: ['-f', 'infra/docker/Dockerfile.simulator', '.']\n",
+        &fc_pallets,
+    );
+    let dr_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r173_fc/data_request_domain.rs"),
+        "pub const fn fulfillment_admitted() -> bool { match mode { PricingMode::Free | PricingMode::BountyToOwner => true } }\n",
+        &fc_pallets,
+    );
+    let dp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r173_fc/sim_endpoints.rs"),
+        "pub async fn apply_pilot_calibration_bundle() { if !req.content_sha256.is_empty() {} }\n",
+        &res_pallets,
+    );
+    let wk_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r173_fc/public_routes.rs"),
+        "async fn android_asset_links() { let r = \"delegate_permission/common.handle_all_urls\"; }\n",
+        &fc_pallets,
+    );
+
+    let pass = ci_bad
+        .iter()
+        .any(|f| f.rule_code == "CLEAN-SEPARATION-INFRA-CI-NO-EXTRACTED-SIM-R173-FC-001")
+        && dr_bad
+            .iter()
+            .any(|f| f.rule_code == "DATA-REQUEST-SINGLE-USE-ESCROW-AND-COUNTERPARTY-R173-FC-002")
+        && dp_bad
+            .iter()
+            .any(|f| f.rule_code == "PILOT-DP-NO-COUNT-ORACLE-AND-CANONICAL-DIGEST-R173-FC-003")
+        && wk_bad.iter().any(|f| {
+            f.rule_code == "NATIVE-WELL-KNOWN-PASSKEY-MULTICERT-AND-ENTITLEMENTS-R173-FC-004"
+        });
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-264",
+        "AIS v17.3-FC Extracted CI Separation, Single-Use DR Escrow, DP Anti-Oracle & Passkey Well-Known Watchman",
+        "Asserts Round-173-FC negative probes trip all 4 Round-173-FC boundary rules",
+        pass,
+        "AIS v17.3-FC watchmen verified",
+        "One or more AIS v17.3-FC watchmen failed",
+    )
+}
+
+pub fn check_dtc_265() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let proxy_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r174_fc/simulator_proxy.rs"),
+        "async fn simulator_module_path_proxy() { forward_proxy_request().await }\n",
+        &fc_pallets,
+    );
+    let dp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r174_fc/pilot_calib_route.rs"),
+        "pub async fn get_calibration_bundle() { let _ = repo.step_calibration_atomic(f).await; }\n",
+        &fc_pallets,
+    );
+    let dr_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r174_fc/data_requests_routes.rs"),
+        "pub async fn fulfill_data_request() { persist_data_request_fulfillment().await }\n",
+        &fc_pallets,
+    );
+    let perf_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r174_fc/vault_keys_cache.rs"),
+        "struct ShredCacheState { entries: HashMap<String, (bool, Instant)> }\n",
+        &fc_pallets,
+    );
+
+    let pass = proxy_bad
+        .iter()
+        .any(|f| f.rule_code == "SIM-MODULE-PROXY-MUTATING-RBAC-AND-RFC9110-CONN-R174-FC-001")
+        && dp_bad
+            .iter()
+            .any(|f| f.rule_code == "PILOT-DP-SAFE-GET-COOLDOWN-AND-CANON-WITHDRAWAL-R174-FC-002")
+        && dr_bad
+            .iter()
+            .any(|f| f.rule_code == "DATA-REQUEST-HASHED-SHARE-VERIFY-AND-EXPIRY-R174-FC-003")
+        && perf_bad.iter().any(|f| {
+            f.rule_code == "PERF-SCHEMA-MEMO-SHRED-CACHE-DNS-CANON-AND-P2P-POLL-R174-FC-004"
+        });
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-265",
+        "AIS v17.4-FC Module Proxy RBAC, Safe-GET DP Cooldown, Verified DR Share & Perf/Leak Watchman",
+        "Asserts Round-174-FC negative probes trip all 4 Round-174-FC boundary rules",
+        pass,
+        "AIS v17.4-FC watchmen verified",
+        "One or more AIS v17.4-FC watchmen failed",
+    )
+}
+
+pub fn check_dtc_266() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let dp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r175_fc/pilot_calib_engine.rs"),
+        "fn compute_dp_docas_means_and_priors() { let x = avg_stress.abs(); }\n",
+        &fc_pallets,
+    );
+    let cred_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r175_fc/settings_db.rs"),
+        "async fn delete(&self, id: &String) { let sql = \"DELETE FROM api_keys WHERE id = ?\"; }\n",
+        &fc_pallets,
+    );
+    let sim_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r175_fc/simulator_proxy.rs"),
+        "fn authorize_module_proxy_request() { let _ = is_safe_read; }\n",
+        &fc_pallets,
+    );
+    let perf_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r175_fc/AndroidManifest.xml"),
+        "<manifest><application/></manifest>\n",
+        &fc_pallets,
+    );
+
+    let pass = dp_bad
+        .iter()
+        .any(|f| f.rule_code == "PILOT-UNBIASED-DP-PRIORS-AND-SHRUNK-Z-R175-FC-001")
+        && cred_bad
+            .iter()
+            .any(|f| f.rule_code == "PROVIDER-CRED-OWNER-BOLA-AND-DID-HASH-R175-FC-002")
+        && sim_bad
+            .iter()
+            .any(|f| f.rule_code == "SIM-MODULE-TELEMETRY-EVAL-AND-DEPLOY-R175-FC-003")
+        && perf_bad
+            .iter()
+            .any(|f| f.rule_code == "ANDROID-HEALTH-HISTORY-AND-PERF-BOUNDS-R175-FC-004");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-266",
+        "AIS v17.5-FC Unbiased Pilot DP, Credential BOLA+DID/HASH, Sim Eval & Perf/Android Watchman",
+        "Asserts Round-175-FC negative probes trip all 4 Round-175-FC boundary rules",
+        pass,
+        "AIS v17.5-FC watchmen verified",
+        "One or more AIS v17.5-FC watchmen failed",
+    )
+}

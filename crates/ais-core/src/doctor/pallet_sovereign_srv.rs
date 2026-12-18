@@ -4874,3 +4874,795 @@ pub(super) fn check_dtc_srv_098() -> DiagnosticTroubleCode {
         "One or more Wave-59 watchmen failed",
     )
 }
+
+pub(super) fn check_dtc_srv_099() -> DiagnosticTroubleCode {
+    let srv_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let ag_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let srv_probes = [
+        (
+            "infra/systemd/aiops.slice",
+            "[Slice]\nMemoryHigh=10G\nMemoryMax=10G\n",
+            "SRV-AIOPS-12G-LLAMA-7G-AND-CONTROLPLANE-NOSWAP-001",
+        ),
+        (
+            "infra/systemd/sovereign-llama.service",
+            "[Service]\nMemoryMax=5120M\n",
+            "SRV-AIOPS-12G-LLAMA-7G-AND-CONTROLPLANE-NOSWAP-001",
+        ),
+        (
+            "crates/shigaki-srv/src/cgroups.rs",
+            "pub fn enforce_vault_no_swap() { let _ = 1; }\n",
+            "SRV-AIOPS-12G-LLAMA-7G-AND-CONTROLPLANE-NOSWAP-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/host_ops.rs",
+            "pub fn run_nic_affinity() -> bool { run_cmd_bounded(\"ethtool\", &[\"-A\", \"eno1\", \"rx\", \"off\"], 10); true }\n",
+            "SRV-NIC-PAUSE-AUTONEG-OFF-AND-PODLOG-PRUNE-001",
+        ),
+        (
+            "crates/shigaki-srv/src/disk_healer.rs",
+            "fn run_disk_healer_tick(state: &mut DiskHealerState) { let _ = state; }\n",
+            "SRV-NIC-PAUSE-AUTONEG-OFF-AND-PODLOG-PRUNE-001",
+        ),
+        (
+            "infra/k8s/03-databases.yaml",
+            "shared_preload_libraries = 'pg_stat_statements'\n",
+            "SRV-NIC-PAUSE-AUTONEG-OFF-AND-PODLOG-PRUNE-001",
+        ),
+        (
+            "infra/k8s/04-libsql.yaml",
+            "            limits:\n              cpu: \"4.0\"\n",
+            "SRV-NIC-PAUSE-AUTONEG-OFF-AND-PODLOG-PRUNE-001",
+        ),
+    ];
+    let srv_ok = srv_probes.iter().all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &srv_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let ag_ok = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-service/src/scheduler.rs"),
+        "async fn run_staggered_entity_agent_sweeps() { let crm_awake = if true { false } else { true }; if !crm_awake { let _ = AgentRoleSlug::CrmHygiene; } }\n",
+        &ag_p,
+    )
+    .iter()
+    .any(|f| f.rule_code == "AGT-SABLIER-COLD-STEWARD-HYSTERESIS-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-099",
+        "[sovereign-srv] Wave-60 12G/7G Reclaim Elimination, Control-Plane No-Swap, NIC PAUSE Autoneg-Off, Pod-Log Prune & Sablier Hysteresis Watchman",
+        "Asserts W60 aiops 12G / llama 7168M, k3s/docker/containerd swap.max=0, eno1 autoneg off, disk_healer dangling pod log prune & cold StewardOps Sablier gate",
+        srv_ok && ag_ok,
+        "All Wave-60 watchmen verified",
+        "One or more Wave-60 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_100() -> DiagnosticTroubleCode {
+    let srv_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let ag_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let srv_probes = [
+        (
+            "infra/systemd/sovereign-autocode.timer",
+            "[Timer]\nOnBootSec=45s\nOnUnitInactiveSec=30s\n",
+            "AGT-AUTOCODE-ZERO-EDIT-ESCALATE-AND-QUARANTINE-001",
+        ),
+        (
+            "infra/k8s/00-namespace.yaml",
+            "limits.cpu: \"64\"\nlimits.cpu: \"16\"\nlimits.memory: 12Gi\n",
+            "SRV-K8S-FIVE-NS-QUOTA-SURGE-HEADROOM-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/host_ops.rs",
+            "fn tune_block_and_disk_apm() { let _ = 1; }\n",
+            "SRV-STOCK-SPECS-SYSFS-PARENT-QUEUE-AND-NO-VULKAN-PROC-001",
+        ),
+        (
+            "crates/shigaki-srv/src/verify/hardware.rs",
+            "fn check_dm_queue_alignment() { let _ = \"llama-server-vu\"; }\n",
+            "SRV-STOCK-SPECS-SYSFS-PARENT-QUEUE-AND-NO-VULKAN-PROC-001",
+        ),
+    ];
+    let srv_ok = srv_probes.iter().all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &srv_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let ag_ok = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-loop/src/autocode.rs"),
+        "async fn run_autocode_cycle() { let _ = \"zero_edit_attempt\"; return Err(\"abort\".into()); }\n",
+        &ag_p,
+    )
+    .iter()
+    .any(|f| f.rule_code == "AGT-AUTOCODE-ZERO-EDIT-ESCALATE-AND-QUARANTINE-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-100",
+        "[sovereign-srv] Wave-61 Autocode Zero-Edit Escalation, 10m Timer Cadence, 5-NS Quota Surge & Parent Sysfs Read-Ahead Watchman",
+        "Asserts W61 StallVerdict::Escalate + zero_edit_terminal, 10m autocode timer, zaplit 24 CPU / 16Gi surge quota & DR/PRO SSD whole-disk read_ahead_kb=256 parity",
+        srv_ok && ag_ok,
+        "All Wave-61 watchmen verified",
+        "One or more Wave-61 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_101() -> DiagnosticTroubleCode {
+    let srv_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let ag_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let srv_probes = [
+        (
+            "infra/k8s/04-satellites.yaml",
+            "          resources:\n            limits:\n              cpu: \"3.0\"\n",
+            "SRV-SAT-CPU-5-ENTITY-AUTOVAC-AND-PENDING-GRACE-001",
+        ),
+        (
+            "infra/k8s/03-entity-databases.yaml",
+            "args:\n  - \"-c\"\n  - \"shared_buffers=64MB\"\n",
+            "SRV-SAT-CPU-5-ENTITY-AUTOVAC-AND-PENDING-GRACE-001",
+        ),
+        (
+            "crates/shigaki-srv/src/verify/workloads.rs",
+            "fn count_ns_pods_phase(ns: &str) { if starting == 0 { return Ok((running, pending)); } }\n",
+            "SRV-SAT-CPU-5-ENTITY-AUTOVAC-AND-PENDING-GRACE-001",
+        ),
+        (
+            "crates/shigaki-srv/src/disk_healer.rs",
+            "fn run_disk_healer_tick(state: &mut DiskHealerState) { let _ = state; }\n",
+            "SRV-SAT-CPU-5-ENTITY-AUTOVAC-AND-PENDING-GRACE-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ai_gsd.rs",
+            "const S: &str = \"Shigaki-Srv Dual-Kepler GK104\";\n",
+            "CLEAN-SEP-NO-DUAL-KEPLER-PREAMBLE-OR-LEDGER-001",
+        ),
+    ];
+    let srv_ok = srv_probes.iter().all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &srv_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let ag_probes = [
+        (
+            "crates/agent-core/src/inference.rs",
+            "pub const CANONICAL_KV_SYSTEM_PREAMBLE: &str = \"Shigaki-Srv Dual-Kepler GK104\";\n",
+            "CLEAN-SEP-NO-DUAL-KEPLER-PREAMBLE-OR-LEDGER-001",
+        ),
+        (
+            "crates/agent-service/src/sweeps_ext.rs",
+            "const T: &str = \"Dual-Kepler GPU Rental Ledger\";\n",
+            "CLEAN-SEP-NO-DUAL-KEPLER-PREAMBLE-OR-LEDGER-001",
+        ),
+        (
+            "crates/agent-loop/src/autocode.rs",
+            "async fn run_autocode_cycle() { let mut stall = StallDetector::new(tier, true, 4); }\n",
+            "AGT-AUTOCODE-8TURN-WATERFALL-AND-COLD-TASKS-ONLY-WAKE-001",
+        ),
+        (
+            "crates/agent-service/src/scheduler.rs",
+            "fn should_wake_crm_for_entity(cell: &EntityCell) -> bool { !cell.store.list_pending_crm_activities(1).is_empty() }\n",
+            "AGT-AUTOCODE-8TURN-WATERFALL-AND-COLD-TASKS-ONLY-WAKE-001",
+        ),
+    ];
+    let ag_ok = ag_probes.iter().all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &ag_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-101",
+        "[sovereign-srv] Wave-62 Cal/Sign 5-CPU, Entity Autovacuum, Sablier Pending Grace, Ampere KV Preamble & 8-Turn Waterfall Watchman",
+        "Asserts W62 freshcredit-cal/sign 5.0 CPUs, entity-postgres 0.05 autovacuum, pending==0 grace, idle autocode deps prune, unified RTX 3060 Ampere prefix, 8-turn StallDetector & tasks-only cold Sablier wake",
+        srv_ok && ag_ok,
+        "All Wave-62 watchmen verified",
+        "One or more Wave-62 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_102() -> DiagnosticTroubleCode {
+    let srv_p = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let ag_p = std::collections::BTreeSet::from([crate::pallets::PalletKind::Agents]);
+    let srv_ok = [
+        (
+            "infra/tuning/models.ini",
+            "[qwen36-35b-a3b]\nmodel = /srv/x.gguf\nc = 32768\n",
+            "SRV-MODELS-MMAP-AND-AUTOCODE-LOCAL-FIRST-001",
+        ),
+        (
+            "infra/systemd/sovereign-autocode.service",
+            "[Service]\nExecStart=/usr/local/bin/agent-loop autocode --mode hybrid\n",
+            "SRV-MODELS-MMAP-AND-AUTOCODE-LOCAL-FIRST-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &srv_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let ag_ok = [
+        (
+            "crates/agent-loop/src/gemini.rs",
+            "async fn chat_tools_with_json(&self) { let max_tokens = n_ctx.saturating_sub(1).clamp(256, 2048); }\n",
+            "AGT-RTX3060-OUTPUT-AND-IDLE-GATE-001",
+        ),
+        (
+            "crates/agent-harness/src/lib.rs",
+            "pub const fn select_initial_waterfall_tier(complexity: u8, local_online: bool, macbook_online: bool, external_only: bool) -> ModelEscalationTier { if local_online && complexity <= 4 { return ModelEscalationTier::LocalGpu; } ModelEscalationTier::MacBookPeer }\n",
+            "AGT-RTX3060-OUTPUT-AND-IDLE-GATE-001",
+        ),
+        (
+            "crates/agent-loop/src/autocode.rs",
+            "async fn run_autocode_cycle() { let _ = 1; }\n",
+            "AGT-RTX3060-OUTPUT-AND-IDLE-GATE-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &ag_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-102",
+        "[sovereign-srv] Wave-63 RTX 3060 8192-Tok/mmap, Dual-Quiescence Inactivity + Mac Idle Gate & Ampere Evaluator Watchman",
+        "Asserts W63 >=14B load-mode=mmap, --mode local-first, 8192-token llama output ceiling, Mac HID idle attestation, codebase inactivity gate, strict AIS backlog, and Ampere evaluator cutover",
+        srv_ok && ag_ok,
+        "All Wave-63 watchmen verified",
+        "One or more Wave-63 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_103() -> DiagnosticTroubleCode {
+    let srv_p = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let ag_p = std::collections::BTreeSet::from([crate::pallets::PalletKind::Agents]);
+    let srv_ok = [
+        (
+            "infra/tuning/models.ini",
+            "[qwen36-35b-a3b]\nload-mode = mmap\nsleep-idle-seconds = 90\n",
+            "SRV-BURST-NO-SLEEP-RELOAD-CRASH-AND-PRO-SSD-TARGET-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/agent_deploy.rs",
+            "fn build_and_stage_agent_binary(repo_dir: &Path) { let _ = repo_dir; }\n",
+            "SRV-BURST-NO-SLEEP-RELOAD-CRASH-AND-PRO-SSD-TARGET-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &srv_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let ag_ok = [
+        (
+            "crates/agent-loop/src/sandbox.rs",
+            "pub const FORBIDDEN_EDIT_PREFIXES: &[&str] = &[\".env\"];\n",
+            "AGT-AUTOCODE-SELF-MOD-AND-EVALUATOR-JAIL-001",
+        ),
+        (
+            "crates/agent-loop/src/sensors.rs",
+            "pub fn evaluate_codebase_inactivity(repo_dir: &Path) { let _ = \".git/index\"; }\n",
+            "AGT-NO-GIT-INDEX-SELF-POISON-AND-PTY-QUIESCENCE-001",
+        ),
+        (
+            "crates/agent-loop/src/autocode.rs",
+            "async fn run_autocode_cycle() { if attempt == 2 { return Err(\"x\".into()); } }\n",
+            "AGT-WATERFALL-5ATTEMPT-UNLOAD-YIELD-AND-WIP-ROTATION-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &ag_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-103",
+        "[sovereign-srv] Wave-64 Sleep-Reload Crash Fix, Pro-SSD Target, Zero-Index-Poison, Self-Mod Jail & 5-Attempt Waterfall Watchman",
+        "Asserts W64 sleep-idle-seconds=-1 + /models/unload, pro_ssd CARGO_TARGET_DIR, --no-optional-locks inactivity, self-modification jail, and 5-attempt waterfall without premature attempt==2 abort",
+        srv_ok && ag_ok,
+        "All Wave-64 watchmen verified",
+        "One or more Wave-64 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_104() -> DiagnosticTroubleCode {
+    let srv_p = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let ag_p = std::collections::BTreeSet::from([crate::pallets::PalletKind::Agents]);
+    let srv_ok = [
+        (
+            "infra/tuning/models.ini",
+            "[qwen3-coder-30b-a3b]\nload-mode = mmap\nc = 16384\n",
+            "SRV-MOE-CPUMOE-FLASH-ATTN-AND-SAFE-DOCKER-PRUNE-001",
+        ),
+        (
+            "crates/shigaki-srv/src/disk_healer.rs",
+            "fn prune_stale_autocode_deps_if_idle() -> usize { let _ = (\"docker\", \"volume\", \"prune\"); 0 }\n",
+            "SRV-MOE-CPUMOE-FLASH-ATTN-AND-SAFE-DOCKER-PRUNE-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &srv_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let ag_ok = [
+        (
+            "crates/agent-loop/src/sandbox.rs",
+            "pub const FORBIDDEN_EDIT_PREFIXES: &[&str] = &[\"crates/agent-loop/src/autocode.rs\", \"docs/formal_methods/\"];\n",
+            "AGT-WHOLE-CRATE-LOOP-HARNESS-JAIL-AND-BRANCH-GC-001",
+        ),
+        (
+            "crates/agent-roles/src/support.rs",
+            "async fn enrich_eod_audit_with_ai_and_crm() { env.evidence_hash = sha256_hex(env.summary.as_bytes()); }\n",
+            "AGT-EOD-EMAIL-STABLE-HASH-AND-CACHED-TRIAGE-001",
+        ),
+        (
+            "crates/agent-loop/src/autocode.rs",
+            "fn run_targeted_cargo_tests() { let _ = x.take(1000); }\n",
+            "AGT-SINGLE-PASS-TEST-TAIL-AND-GH-WIP-STAMP-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &ag_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-104",
+        "[sovereign-srv] Wave-65 MoE cpu-moe Flash-Attn, Safe Docker Prune, Whole-Crate Jail, EOD Stable Hash & Single-Pass Test Tail Watchman",
+        "Asserts W65 MoE cpu-moe+ngl=99, safe Docker builder/image prune without volume prune, whole-crate agent-loop/harness jail + branch -D GC, deterministic EodEmailZeroMiss hash + cache, and --no-run test tail",
+        srv_ok && ag_ok,
+        "All Wave-65 watchmen verified",
+        "One or more Wave-65 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_105() -> DiagnosticTroubleCode {
+    let srv_p = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let ag_p = std::collections::BTreeSet::from([crate::pallets::PalletKind::Agents]);
+    let srv_ok = [
+        (
+            "crates/shigaki-srv/src/ops/beta_deploy.rs",
+            "fn build_and_import_beta_images(repo_dir: &Path) { let _ = repo_dir; }\n",
+            "SRV-PROM-UPS-750W-BETA-PRO-SSD-AND-SAFE-IMAGE-GC-001",
+        ),
+        (
+            "crates/shigaki-srv/src/disk_healer.rs",
+            "pub fn prune_unused_tagged_docker_images_if_idle(repo_dir: &Path) { let _ = repo_dir; }\n",
+            "SRV-PROM-UPS-750W-BETA-PRO-SSD-AND-SAFE-IMAGE-GC-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &srv_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let ag_ok = [
+        (
+            "crates/agent-harness/src/ampere_autoresearch.rs",
+            "pub const LOCKED_AMPERE_EVALUATOR_SHA256: &str = \"pending_pin_until_ratified\";\n",
+            "AGT-AMPERE-PIN-1000W-AND-NO-RETIRED-SPEC-001",
+        ),
+        (
+            "crates/agent-loop/src/autocode.rs",
+            "async fn run_local_tool_loop_inner() { let _ = exec_tool(); }\n",
+            "AGT-FAST-CARGO-LLD-MEMO-AND-LIB-PARTITION-001",
+        ),
+        (
+            "crates/agent-loop/src/main.rs",
+            "fn cmd_mac_idle_serve(args: &[String]) { let _ = args; }\n",
+            "AGT-MAC-IDLE-SERVE-BEARER-CT-AUTH-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &ag_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-105",
+        "[sovereign-srv] Wave-66 Sablier-Safe Image GC, Uniform lld+Diff-Memo Cargo, Ampere 1000W Pin & mac-idle-serve Bearer Auth Watchman",
+        "Asserts W66 pro_ssd+lld beta deploy, fail-closed manifest-pinned Docker image GC, pinned Ampere 1000W/800W spec, uniform lld + diff-hash memoized run_fast_check, and constant-time Bearer auth on mac-idle-serve",
+        srv_ok && ag_ok,
+        "All Wave-66 watchmen verified",
+        "One or more Wave-66 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_106() -> DiagnosticTroubleCode {
+    let srv_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let ag_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let srv_ok = [
+        (
+            "crates/shigaki-srv/src/disk_healer.rs",
+            "fn prune_legacy() { if std::path::Path::new(\"/run/lock/shigaki-beta-deploy.lock\").exists() {} }\n",
+            "SRV-NO-LOCKFILE-EXISTS-LIVENESS-001",
+        ),
+        (
+            "crates/shigaki-srv/src/disk_healer.rs",
+            "fn prune_unused_tagged_docker_images_unlocked() { let _ = docker; }\n",
+            "SRV-SABLIER-DIGEST-AND-TAG-SAFE-GC-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/host_ops.rs",
+            "pub fn run_self_deploy(args: &[String]) -> bool { let _ = args; true }\n",
+            "SRV-ALL-DEPLOYS-PRO-SSD-CARGO-TARGET-001",
+        ),
+        (
+            "infra/tuning/models.ini",
+            "[qwen3-coder-30b-a3b]\ncpu-moe = true\nspec-type = ngram-mod\n",
+            "SRV-MOE-NO-SPEC-BATCH-POLL0-AND-SLICE-MEM-FIT-001",
+        ),
+        (
+            "infra/systemd/sovereign-systemone.service",
+            "[Service]\nExecStart=/srv/ai/bin/llama-server-cuda -np 4\n",
+            "SRV-MOE-NO-SPEC-BATCH-POLL0-AND-SLICE-MEM-FIT-001",
+        ),
+        (
+            "crates/shigaki-srv/src/flipper.rs",
+            "fn verify_pam_gate() -> bool { false }\n",
+            "SRV-PAM-SSHD-ANCESTOR-AND-UID0-PARITY-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &srv_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let ag_ok = [
+        (
+            "crates/agent-loop/src/gemini.rs",
+            "impl LocalOpenAiClient { pub async fn resolve_burst_model(&self) -> String { String::new() } }\n",
+            "SRV-MOE-NO-SPEC-BATCH-POLL0-AND-SLICE-MEM-FIT-001",
+        ),
+        (
+            "crates/agent-roles/src/support.rs",
+            "pub async fn run_entity_eod_email_audit() { let _ = 1; }\n",
+            "AGT-SYSTEMONE-CACHE-CLEAN-RESET-AND-WATERFALL-BUDGET-001",
+        ),
+        (
+            "crates/agent-loop/src/autocode.rs",
+            "async fn run_autocode_cycle() { if v_after.compile_errors > 0 && ran_local { reset_worktree_clean(); } }\n",
+            "AGT-SYSTEMONE-CACHE-CLEAN-RESET-AND-WATERFALL-BUDGET-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &ag_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-106",
+        "[sovereign-srv] Wave-67 Flock-Only Liveness, Full Pro-SSD Deploys, CPU-MoE/SystemOne Cache, Digest GC & PAM UID-0 Watchman",
+        "Asserts W67 flock-only deploy locks, all cargo deploys on /mnt/pro_ssd, no ngram-mod on CPU-MoE + --poll 0 + 48G RAM gate, digest-safe image GC, PAM sshd-ancestor/uid0 parity, SystemOne cache, clean local reset, post-V0 deadline & backlog depth >= 40",
+        srv_ok && ag_ok,
+        "All Wave-67 watchmen verified",
+        "One or more Wave-67 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_107() -> DiagnosticTroubleCode {
+    let srv_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let ag_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let srv_ok = [
+        (
+            "infra/systemd/sovereign-ai-steward.timer",
+            "[Timer]\nOnCalendar=*-*-* 02:08:00 UTC\n",
+            "SRV-BURST-UNIVERSAL-UNLOAD-AND-POST-DR-STEWARD-001",
+        ),
+        (
+            "infra/systemd/sovereign-autocode.service",
+            "[Service]\nTimeoutStartSec=2700\n",
+            "SRV-BURST-UNIVERSAL-UNLOAD-AND-POST-DR-STEWARD-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/steward.rs",
+            "fn query_gpu_ai_on_with_priority() { http_sync_request(); }\n",
+            "SRV-BURST-UNIVERSAL-UNLOAD-AND-POST-DR-STEWARD-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ai_gsd.rs",
+            "pub fn run_ask() { let _ = BURST_LLAMA_URL; }\n",
+            "SRV-BURST-UNIVERSAL-UNLOAD-AND-POST-DR-STEWARD-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &srv_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let ag_ok = [
+        (
+            "crates/agent-loop/src/gemini.rs",
+            "impl LocalOpenAiClient { pub async fn chat_multimodal_vision(&self) -> Result<String, String> { Ok(String::new()) } }\n",
+            "SRV-BURST-UNIVERSAL-UNLOAD-AND-POST-DR-STEWARD-001",
+        ),
+        (
+            "crates/agent-core/src/inference.rs",
+            "impl HeavyInferenceLease { pub async fn chat_json_schema_for(&self) { let _ = 1; } }\n",
+            "SRV-BURST-UNIVERSAL-UNLOAD-AND-POST-DR-STEWARD-001",
+        ),
+        (
+            "crates/agent-roles/src/research.rs",
+            "pub async fn run_entity_research_sweep() { let ev = sha256_hex(summary.as_bytes()); }\n",
+            "AGT-DETERMINISTIC-RESEARCH-DIGEST-AND-ZERO-EDIT-ESCALATE-001",
+        ),
+        (
+            "crates/agent-loop/src/autocode.rs",
+            "async fn run_autocode_cycle() { if stall.current_tier() == ModelEscalationTier::LocalGpu && !local_burst_escalated { local_burst_escalated = true; } }\n",
+            "AGT-DETERMINISTIC-RESEARCH-DIGEST-AND-ZERO-EDIT-ESCALATE-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &ag_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-107",
+        "[sovereign-srv] Wave-68 Universal Burst Unload, Post-DR Steward, Deterministic Research Digest & Zero-Edit Direct Escalation Watchman",
+        "Asserts W68 universal /models/unload across steward/ai_gsd/vision/HeavyInferenceLease, post-DR 02:25 steward timer, TimeoutStartSec>=3600, stable research digest & zero-edit direct escalation",
+        srv_ok && ag_ok,
+        "All Wave-68 watchmen verified",
+        "One or more Wave-68 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_108() -> DiagnosticTroubleCode {
+    let srv_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let ag_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let fc_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+    let srv_ok = [
+        (
+            "infra/systemd/sovereign-autocode.service",
+            "[Service]\nSlice=burstllm.slice\nExecStart=/usr/local/bin/agent-loop autocode --portfolio /home/shigaki89/shigaki-srv,/home/shigaki89/freshcredit\n",
+            "SRV-AUTOCODE-FRESHCREDIT-SLICE-AND-MAC-GATE-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &srv_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let ag_ok = [
+        (
+            "crates/agent-loop/src/autocode.rs",
+            "fn query_max_fn_ccn_for_files() { let _ = val[\"files\"]; }\n",
+            "SRV-AUTOCODE-FRESHCREDIT-SLICE-AND-MAC-GATE-001",
+        ),
+        (
+            "crates/agent-loop/src/gemini.rs",
+            "impl C { pub async fn probe_macbook_gate_status(&self) { let _ = self.macbook_url; } }\n",
+            "SRV-AUTOCODE-FRESHCREDIT-SLICE-AND-MAC-GATE-001",
+        ),
+        (
+            "crates/agent-roles/src/crm_hygiene.rs",
+            "pub async fn run_lead_cursor_and_outbound_sweep() { let _ = 1; }\n",
+            "AGT-CRM-SINGLE-LEAD-FREE-FIRST-APOLLO-GATE-001",
+        ),
+        (
+            "crates/agent-roles/src/roi_calculator.rs",
+            "pub fn build_advisor_roi_sales_email_draft() { let _ = \"Drafted for review by\"; }\n",
+            "AGT-ROI-CALCULATOR-NUMERIC-URL-PARITY-001",
+        ),
+        (
+            "crates/agent-roles/src/secretary_tunnel.rs",
+            "pub async fn dispatch_daily_priority_reminders() { let _ = 1; }\n",
+            "AGT-SECRETARY-DAILY-CAP-AND-PLAIN-PROSE-001",
+        ),
+        (
+            "crates/agent-media/src/lib.rs",
+            "pub async fn synthesize_and_composite_asset_for_preset() { let _ = 1; }\n",
+            "AGT-MEDIA-PRE-REVIEW-ENTROPY-GATE-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &ag_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let fc_ok = !crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("apps/product/website/freshcredit-com/app/[locale]/cost/cost-calculator.tsx"),
+        "export function CostCalculator() { return null; }\n",
+        &fc_p,
+    )
+    .is_empty();
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-108",
+        "[sovereign-srv] Wave-69 FreshCredit-Only Autocode Slice, 3-State Mac Gate, 1-by-1 Free-First CRM, Numeric Cost URL, Daily Report Cap & Media Entropy Watchman",
+        "Asserts W69 autocode.slice + freshcredit-only portfolio, files_above_ccn_goal parser, 3-state Mac coding gate, 1-by-1 pre-Apollo CRM + newsletter bot quarantine, numeric /cost?...&report=1 parity, 1/day plain-prose reminders, and PNG entropy validation",
+        srv_ok && ag_ok && fc_ok,
+        "All Wave-69 watchmen verified",
+        "One or more Wave-69 watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_109() -> DiagnosticTroubleCode {
+    let srv_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let ag_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let fc_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+    let srv_ok = [
+        (
+            "infra/systemd/sovereign-autocode.service",
+            "[Service]\nSlice=autocode.slice\nExecStart=/usr/local/bin/agent-loop autocode --portfolio /home/shigaki89/freshcredit,/home/shigaki89/research\n",
+            "AUTOCODE-TIER-P0-DOMINANCE-001",
+        ),
+        (
+            "crates/shigaki-srv/src/gpu_governor.rs",
+            "async fn route_governor_request() { let _ = \"/v1/gpu/rent\"; }\n",
+            "GPU-SWAP-EPOCH-EXCLUSIVE-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/cold_vault.rs",
+            "pub fn run_model_cold_vault() -> bool { true }\n",
+            "SRV-COLD-VAULT-SMART-QUOTA-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &srv_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let ag_ok = [
+        (
+            "crates/agent-loop/src/main.rs",
+            "fn main() { let _ = \"--portfolio\"; }\n",
+            "AUTOCODE-TIER-P0-DOMINANCE-001",
+        ),
+        (
+            "crates/agent-core/src/cell_store.rs",
+            "pub fn enqueue_entity_task() {}\n",
+            "QUEUE-ZERO-DROP-DURABLE-INGRESS-001",
+        ),
+        (
+            "crates/agent-core/src/crypto.rs",
+            "impl ReplayGuard { pub fn prune_expired(&self) -> usize { 0 } }\n",
+            "SQLITE-REPLAY-WAL-CHECKPOINT-001",
+        ),
+        (
+            "crates/agent-mcp/src/research_gov.rs",
+            "pub async fn fetch_alpr() { let u = \"https://flocksafety.com/api\"; }\n",
+            "PRIVACY-NO-PERSONAL-SURVEILLANCE-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &ag_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let fc_ok = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("Cargo.toml"),
+        "[workspace]\nmembers = [\"apps/product/engine\", \"crates/sim-core\"]\n",
+        &fc_p,
+    )
+    .iter()
+    .any(|f| f.rule_code == "REPO-SEPARATION-NO-SIM-CORE-IN-FC-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-109",
+        "[sovereign-srv] Wave-70 Priority Portfolio, Exclusive GPU Model-Swap, Zero-Drop DLQ, Replay WAL Checkpoint, Privacy OSINT & Repo Separation Watchman",
+        "Asserts AUTOCODE-TIER-P0-DOMINANCE-001, GPU-SWAP-EPOCH-EXCLUSIVE-001, QUEUE-ZERO-DROP-DURABLE-INGRESS-001, SQLITE-REPLAY-WAL-CHECKPOINT-001, PRIVACY-NO-PERSONAL-SURVEILLANCE-001, SRV-COLD-VAULT-SMART-QUOTA-001 & REPO-SEPARATION-NO-SIM-CORE-IN-FC-001",
+        srv_ok && ag_ok && fc_ok,
+        "All Wave-70 static boundary watchmen verified",
+        "One or more Wave-70 static boundary watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_110() -> DiagnosticTroubleCode {
+    let mut detail = String::from("Live host cgroup/WAL telemetry nominal");
+    let mut ok = true;
+    let agent_state = Path::new("/srv/samsung_raid0/k8s-volumes/sovereign-agent-data/state");
+    if agent_state.is_dir() {
+        if let Ok(rd) = std::fs::read_dir(agent_state) {
+            for ent in rd.flatten() {
+                let sub = ent.path();
+                if !sub.is_dir() {
+                    continue;
+                }
+                for db_name in ["cell.db", "journal.db", "replay.db"] {
+                    let db_p = sub.join(db_name);
+                    let wal_p = sub.join(format!("{db_name}-wal"));
+                    if let (Ok(dm), Ok(wm)) = (std::fs::metadata(&db_p), std::fs::metadata(&wal_p))
+                    {
+                        if dm.len() > 0
+                            && wm.len() > dm.len().saturating_mul(4).max(16 * 1024 * 1024)
+                        {
+                            ok = false;
+                            detail = format!(
+                                "WAL bloat >4x detected: {} ({}B) vs {} ({}B)",
+                                wal_p.display(),
+                                wm.len(),
+                                db_p.display(),
+                                dm.len()
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let oom_events_p = Path::new("/sys/fs/cgroup/aiops.slice/memory.events");
+    if let Ok(ev) = std::fs::read_to_string(oom_events_p) {
+        let oom_kills: u64 = ev
+            .lines()
+            .find_map(|l| {
+                l.strip_prefix("oom_kill ")
+                    .and_then(|v| v.trim().parse().ok())
+            })
+            .unwrap_or(0);
+        if oom_kills > 0 {
+            ok = false;
+            detail = format!("aiops.slice recorded oom_kill={oom_kills}");
+        }
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-110",
+        "[sovereign-srv] Live SQLite WAL Bloat & aiops.slice OOM Watchman",
+        "Probes live agent SQLite -wal ratios and /sys/fs/cgroup/aiops.slice/memory.events oom_kill counters on shigaki-srv",
+        ok,
+        &detail,
+        &detail,
+    )
+}

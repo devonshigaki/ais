@@ -40,7 +40,10 @@ pub(super) fn check_round136_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fi
         && (ctx.norm.ends_with("scripts/sync-foundations.sh")
             || ctx.norm.contains("r136/sync-foundations.sh"))
     {
-        if ctx.raw.contains("crates/sim-core") && !ctx.raw.contains("testnet-agent-bridge") {
+        if ctx.raw.contains("crates/sim-core")
+            && !ctx.raw.contains("testnet-agent-bridge")
+            && !ctx.raw.contains("cleanly extracted standalone repository")
+        {
             findings.push(make_finding(
                 "CLEAN-SEP-LANG-GRAPH-AND-MODULAR-MIGRATION-LOCK-001",
                 Severity::High,

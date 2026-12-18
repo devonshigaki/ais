@@ -419,6 +419,10 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
     cases.extend(holdout_cases_batch_91(&srv_pallets));
     cases.extend(holdout_cases_batch_92(&res_pallets, &fc_pallets));
     cases.extend(holdout_cases_batch_93(&srv_pallets));
+    cases.extend(holdout_cases_batch_94(&res_pallets, &fc_pallets));
+    cases.extend(holdout_cases_batch_95(&srv_pallets, &ag_pallets));
+    cases.extend(holdout_cases_batch_96(&srv_pallets, &ag_pallets));
+    cases.extend(holdout_cases_batch_97(&srv_pallets, &ag_pallets));
 
     let mut tp = 0usize;
     let mut total = 0usize;
@@ -2002,6 +2006,150 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W59-STOCK-150W" | "HOLD-W59-KEPLER-BASE" => {
                 "SRV-STOCK-SPECS-170W-AND-CUDA-BASELINES-001"
             }
+            "HOLD-V204-APP-UNSAFE-EVAL" => "CSP-APP-NO-UNSAFE-EVAL-WASM-ONLY-R170-FC-001",
+            "HOLD-V204-LOOKUP-PERMS" | "HOLD-V204-STAGE-BOLA" => {
+                "API-KEY-SCOPE-SANDBOX-AND-STAGING-BOLA-R170-FC-002"
+            }
+            "HOLD-V204-OUTBOX-REFUND" | "HOLD-V204-SYNC-DISPUTE" => {
+                "STRIPE-OUTBOX-SYNC-DISPUTE-AND-REFUND-SSOT-R170-FC-003"
+            }
+            "HOLD-V204-META-PI-DF1" | "HOLD-V204-FPMM-SHORT" => {
+                "SIM-META-PI-DF-AND-FPMM-COMPLETE-SET-R170-FC-004"
+            }
+            "HOLD-W60-SABLIER-STEWARD" => "AGT-SABLIER-COLD-STEWARD-HYSTERESIS-001",
+            "HOLD-W60-AIOPS-10G" | "HOLD-W60-LLAMA-5G" | "HOLD-W60-CONTROLPLANE-SWAP" => {
+                "SRV-AIOPS-12G-LLAMA-7G-AND-CONTROLPLANE-NOSWAP-001"
+            }
+            "HOLD-W60-NIC-AUTONEG"
+            | "HOLD-W60-PODLOG-PRUNE"
+            | "HOLD-W60-PG-VACUUM"
+            | "HOLD-W60-LIBSQL-CPU" => "SRV-NIC-PAUSE-AUTONEG-OFF-AND-PODLOG-PRUNE-001",
+            "HOLD-W61-ZERO-EDIT" | "HOLD-W61-TIMER-30S" => {
+                "AGT-AUTOCODE-ZERO-EDIT-ESCALATE-AND-QUARANTINE-001"
+            }
+            "HOLD-W61-ZAPLIT-QUOTA" => "SRV-K8S-FIVE-NS-QUOTA-SURGE-HEADROOM-001",
+            "HOLD-W61-PARENT-RA" | "HOLD-W61-RETIRED-VU" | "HOLD-W61-DRSSD-SATA2" => {
+                "SRV-STOCK-SPECS-SYSFS-PARENT-QUEUE-AND-NO-VULKAN-PROC-001"
+            }
+            "HOLD-W62-PREAMBLE-AGT" | "HOLD-W62-PREAMBLE-GSD" | "HOLD-W62-LEDGER" => {
+                "CLEAN-SEP-NO-DUAL-KEPLER-PREAMBLE-OR-LEDGER-001"
+            }
+            "HOLD-W62-SAT-CPU3"
+            | "HOLD-W62-ENT-AUTOVAC"
+            | "HOLD-W62-PENDING-GRACE"
+            | "HOLD-W62-DEPS-PRUNE" => "SRV-SAT-CPU-5-ENTITY-AUTOVAC-AND-PENDING-GRACE-001",
+            "HOLD-W62-AUTOCODE-8TURN" | "HOLD-W62-COLD-TASKS" => {
+                "AGT-AUTOCODE-8TURN-WATERFALL-AND-COLD-TASKS-ONLY-WAKE-001"
+            }
+            "HOLD-W63-MODELS-NOMMAP" | "HOLD-W63-AUTOCODE-HYBRID" => {
+                "SRV-MODELS-MMAP-AND-AUTOCODE-LOCAL-FIRST-001"
+            }
+            "HOLD-W63-CLAMP-2048"
+            | "HOLD-W63-MAC-NO-IDLE"
+            | "HOLD-W63-WATERFALL-C5"
+            | "HOLD-W63-KEPLER-SIM"
+            | "HOLD-W63-NO-INACT-GATE" => "AGT-RTX3060-OUTPUT-AND-IDLE-GATE-001",
+            "HOLD-W64-SLEEP-90" | "HOLD-W64-AGENT-DEPLOY-ROOT" => {
+                "SRV-BURST-NO-SLEEP-RELOAD-CRASH-AND-PRO-SSD-TARGET-001"
+            }
+            "HOLD-W64-NO-SELF-JAIL" => "AGT-AUTOCODE-SELF-MOD-AND-EVALUATOR-JAIL-001",
+            "HOLD-W64-INDEX-POISON" | "HOLD-W64-NO-PTY-GATE" => {
+                "AGT-NO-GIT-INDEX-SELF-POISON-AND-PTY-QUIESCENCE-001"
+            }
+            "HOLD-W64-ATTEMPT2-ABORT" | "HOLD-W64-FALLBACK-TASK" | "HOLD-W64-NO-LAKE-HOOK" => {
+                "AGT-WATERFALL-5ATTEMPT-UNLOAD-YIELD-AND-WIP-ROTATION-001"
+            }
+            "HOLD-W65-MOE-NO-CPUMOE" | "HOLD-W65-DOCKER-VOL-PRUNE" => {
+                "SRV-MOE-CPUMOE-FLASH-ATTN-AND-SAFE-DOCKER-PRUNE-001"
+            }
+            "HOLD-W65-PARTIAL-JAIL" | "HOLD-W65-DROP-NO-BRANCH-GC" => {
+                "AGT-WHOLE-CRATE-LOOP-HARNESS-JAIL-AND-BRANCH-GC-001"
+            }
+            "HOLD-W65-SLA-AGE-DRIFT" | "HOLD-W65-SUPPORT-HASH-CLOBBER" => {
+                "AGT-EOD-EMAIL-STABLE-HASH-AND-CACHED-TRIAGE-001"
+            }
+            "HOLD-W65-TEST-HEAD-1000" | "HOLD-W65-MAIN-NO-GH-WIP" => {
+                "AGT-SINGLE-PASS-TEST-TAIL-AND-GH-WIP-STAMP-001"
+            }
+            "HOLD-W66-BETA-NO-LLD" | "HOLD-W66-IMAGE-GC-UNPROTECTED" => {
+                "SRV-PROM-UPS-750W-BETA-PRO-SSD-AND-SAFE-IMAGE-GC-001"
+            }
+            "HOLD-W66-AMPERE-UNPINNED" => "AGT-AMPERE-PIN-1000W-AND-NO-RETIRED-SPEC-001",
+            "HOLD-W66-CARGO-NO-MEMO" | "HOLD-W66-TEST-NO-LLD" => {
+                "AGT-FAST-CARGO-LLD-MEMO-AND-LIB-PARTITION-001"
+            }
+            "HOLD-W66-MAC-IDLE-NOAUTH" => "AGT-MAC-IDLE-SERVE-BEARER-CT-AUTH-001",
+            "HOLD-W67-LOCKFILE-EXISTS" => "SRV-NO-LOCKFILE-EXISTS-LIVENESS-001",
+            "HOLD-W67-SELF-DEPLOY-ROOT" | "HOLD-W67-AIS-PROMOTE-ROOT" => {
+                "SRV-ALL-DEPLOYS-PRO-SSD-CARGO-TARGET-001"
+            }
+            "HOLD-W67-MODELS-SLEEP-45"
+            | "HOLD-W67-SYSTEMONE-NO-POLL0"
+            | "HOLD-W67-GEMINI-NO-RAM-GATE" => "SRV-MOE-NO-SPEC-BATCH-POLL0-AND-SLICE-MEM-FIT-001",
+            "HOLD-W67-IMAGE-NO-DIGESTS" => "SRV-SABLIER-DIGEST-AND-TAG-SAFE-GC-001",
+            "HOLD-W67-PAM-NO-UID0" => "SRV-PAM-SSHD-ANCESTOR-AND-UID0-PARITY-001",
+            "HOLD-W67-SUPPORT-NO-S1-CACHE" | "HOLD-W67-AUTOCODE-DIRTY-CARRYOVER" => {
+                "AGT-SYSTEMONE-CACHE-CLEAN-RESET-AND-WATERFALL-BUDGET-001"
+            }
+            "HOLD-W68-AUTOCODE-2700S"
+            | "HOLD-W68-GSD-NO-UNLOAD"
+            | "HOLD-W68-INFERENCE-NO-UNLOAD" => {
+                "SRV-BURST-UNIVERSAL-UNLOAD-AND-POST-DR-STEWARD-001"
+            }
+            "HOLD-W68-MORNING-SLA-NA" | "HOLD-W68-RESEARCH-RAW-HASH" => {
+                "AGT-DETERMINISTIC-RESEARCH-DIGEST-AND-ZERO-EDIT-ESCALATE-001"
+            }
+            "HOLD-W69-GEMINI-MAC-STATE" => "SRV-AUTOCODE-FRESHCREDIT-SLICE-AND-MAC-GATE-001",
+            "HOLD-W69-SINGLE-LEAD-APOLLO-GATE" | "HOLD-W69-BOT-STAGEA" => {
+                "AGT-CRM-SINGLE-LEAD-FREE-FIRST-APOLLO-GATE-001"
+            }
+            "HOLD-W69-ROI-BARE-COST" => "AGT-ROI-CALCULATOR-NUMERIC-URL-PARITY-001",
+            "HOLD-W69-INBOX-NUDGE-ARROW" => "AGT-SECRETARY-DAILY-CAP-AND-PLAIN-PROSE-001",
+            "HOLD-V205-SIM-PROXY-NO-KEY" => "SIM-PLUGGABLE-PROXY-AND-SSE-AUTH-R171-FC-001",
+            "HOLD-V205-GEMINI-QUERY" => {
+                "SATELLITE-GEMINI-HEADER-POSTHOG-AND-VAULT-LOOKUP-R171-FC-002"
+            }
+            "HOLD-V205-PILOT-K25" => "PILOT-CALIBRATION-K25-AND-P2P-MONETIZATION-R171-FC-003",
+            "HOLD-V205-SHRED-TOMBSTONE" => "PERF-VAULT-SHRED-TOMBSTONE-AND-PINNED-POOL-R171-FC-004",
+            "HOLD-V206-PROXY-RBAC" => "SIM-PROXY-BOUNDARY-AND-VISUAL-TARGET-R172-FC-001",
+            "HOLD-V206-DR-VERIFY-PAY" => "DATA-REQUEST-SETTLEMENT-EXPIRY-AND-GDPR-R172-FC-002",
+            "HOLD-V206-DP-SIGNAL-CLIP" => "PILOT-DP-UNCLIPPED-MEAN-DIM5-AND-ATOMIC-ODO-R172-FC-003",
+            "HOLD-V206-TOMBSTONE-WIPE" => "NATIVE-APPLINKS-ROUTING-AND-FIFO-TOMBSTONES-R172-FC-004",
+            "HOLD-V207-CI-EXTRACTED-SIM" => {
+                "CLEAN-SEPARATION-INFRA-CI-NO-EXTRACTED-SIM-R173-FC-001"
+            }
+            "HOLD-V207-DR-REPLAY-ESCROW" => {
+                "DATA-REQUEST-SINGLE-USE-ESCROW-AND-COUNTERPARTY-R173-FC-002"
+            }
+            "HOLD-V207-DP-CANON-DIGEST" => {
+                "PILOT-DP-NO-COUNT-ORACLE-AND-CANONICAL-DIGEST-R173-FC-003"
+            }
+            "HOLD-V207-WELLKNOWN-ENT" => {
+                "NATIVE-WELL-KNOWN-PASSKEY-MULTICERT-AND-ENTITLEMENTS-R173-FC-004"
+            }
+            "HOLD-V208-MOD-PROXY-RBAC" => {
+                "SIM-MODULE-PROXY-MUTATING-RBAC-AND-RFC9110-CONN-R174-FC-001"
+            }
+            "HOLD-V208-DP-GET-SPEND" => {
+                "PILOT-DP-SAFE-GET-COOLDOWN-AND-CANON-WITHDRAWAL-R174-FC-002"
+            }
+            "HOLD-V208-DR-BOGUS-SHARE" => "DATA-REQUEST-HASHED-SHARE-VERIFY-AND-EXPIRY-R174-FC-003",
+            "HOLD-V208-PERF-P2P-LOCK" => {
+                "PERF-SCHEMA-MEMO-SHRED-CACHE-DNS-CANON-AND-P2P-POLL-R174-FC-004"
+            }
+            "HOLD-V209-PILOT-ABS-BIAS" => "PILOT-UNBIASED-DP-PRIORS-AND-SHRUNK-Z-R175-FC-001",
+            "HOLD-V209-CRED-BOLA-DEL" => "PROVIDER-CRED-OWNER-BOLA-AND-DID-HASH-R175-FC-002",
+            "HOLD-V209-SIM-OFFLINE" => "SIM-MODULE-TELEMETRY-EVAL-AND-DEPLOY-R175-FC-003",
+            "HOLD-V209-PERF-BOUNDS" => "ANDROID-HEALTH-HISTORY-AND-PERF-BOUNDS-R175-FC-004",
+            "HOLD-W70-AUTOCODE-ORDER" | "HOLD-W70-AGENT-ROUNDROBIN" => {
+                "AUTOCODE-TIER-P0-DOMINANCE-001"
+            }
+            "HOLD-W70-GOV-NO-SWAP" => "GPU-SWAP-EPOCH-EXCLUSIVE-001",
+            "HOLD-W70-COLD-NO-SMART" => "SRV-COLD-VAULT-SMART-QUOTA-001",
+            "HOLD-W70-QUEUE-NO-DLQ" => "QUEUE-ZERO-DROP-DURABLE-INGRESS-001",
+            "HOLD-W70-REPLAY-NO-WAL" => "SQLITE-REPLAY-WAL-CHECKPOINT-001",
+            "HOLD-W70-ALPR-QUERY" => "PRIVACY-NO-PERSONAL-SURVEILLANCE-001",
+            "HOLD-W70-FC-REEMBED-SIM" => "REPO-SEPARATION-NO-SIM-CORE-IN-FC-001",
             _ => "",
         };
         let _ = op;
@@ -12919,6 +13067,811 @@ fn holdout_cases_batch_93(
             "relocated/w59/autoresearch_baselines.json",
             "{\"_config_snapshot\":{\"vulkan\":{\"llama_env_sha256\":\"abc\"}}}\n",
             srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_94(
+    res_pallets: &BTreeSet<PalletKind>,
+    fc_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-V204-APP-UNSAFE-EVAL",
+            "relocated/r170_fc/app_sec_headers.rs",
+            "const CSP: &str = \"default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval';\";\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V204-LOOKUP-PERMS",
+            "relocated/r170_fc/staging_rec.rs",
+            "pub async fn lookup_api_key_record() { let _ = conn.query(\"SELECT user_id FROM api_keys\", ()).await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V204-STAGE-BOLA",
+            "relocated/r170_fc/integrations.rs",
+            "pub async fn stage_items() { let _ = insert_staged_items(&state, &user_id, &source, &tuples).await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V204-OUTBOX-REFUND",
+            "relocated/r170_fc/stripe_outbox.rs",
+            "async fn process_stripe_refund_event() { let _ = conn.execute(\"UPDATE payments SET status = 'Completed' WHERE status NOT IN ('Refunded', 'Disputed')\", ()).await; }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V204-SYNC-DISPUTE",
+            "relocated/r170_fc/stripe_outbox.rs",
+            "async fn handle_dispute_closed(status: &str) { if status == \"won\" {} }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V204-META-PI-DF1",
+            "relocated/r170_fc/meta_comp.rs",
+            "fn check_prediction_interval(emp_effect: f64) -> bool { let crit = student_t_quantile(0.975, 1.0); emp_effect.abs() <= crit }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V204-FPMM-SHORT",
+            "relocated/r170_fc/pm_market.rs",
+            "pub fn place_market_order(&mut self, side: Side) { let entry = total_cost / executed_qty; }\n",
+            res_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_95(
+    srv_pallets: &BTreeSet<PalletKind>,
+    ag_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-W60-SABLIER-STEWARD",
+            "relocated/w60/scheduler.rs",
+            "async fn run_staggered_entity_agent_sweeps() { let crm_awake = if true { false } else { true }; if !crm_awake { let _ = AgentRoleSlug::CrmHygiene; } }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W60-AIOPS-10G",
+            "relocated/w60/aiops.slice",
+            "[Slice]\nMemoryHigh=10G\nMemoryMax=10G\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W60-LLAMA-5G",
+            "relocated/w60/sovereign-llama.service",
+            "[Service]\nMemoryMax=5120M\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W60-CONTROLPLANE-SWAP",
+            "relocated/w60/cgroups.rs",
+            "pub fn enforce_vault_no_swap() { let _ = 1; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W60-NIC-AUTONEG",
+            "relocated/w60/host_ops.rs",
+            "pub fn run_nic_affinity() -> bool { run_cmd_bounded(\"ethtool\", &[\"-A\", \"eno1\", \"rx\", \"off\"], 10); true }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W60-PODLOG-PRUNE",
+            "relocated/w60/disk_healer.rs",
+            "fn run_disk_healer_tick(state: &mut DiskHealerState) { let _ = state; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W60-PG-VACUUM",
+            "relocated/w60/03-databases.yaml",
+            "shared_preload_libraries = 'pg_stat_statements'\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W60-LIBSQL-CPU",
+            "relocated/w60/04-libsql.yaml",
+            "            limits:\n              cpu: \"4.0\"\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_96(
+    srv_pallets: &BTreeSet<PalletKind>,
+    ag_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-W61-ZERO-EDIT",
+            "relocated/w61/autocode.rs",
+            "async fn run_autocode_cycle() { let _ = \"zero_edit_attempt\"; return Err(\"abort\".into()); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W61-TIMER-30S",
+            "relocated/w61/sovereign-autocode.timer",
+            "[Timer]\nOnBootSec=45s\nOnUnitInactiveSec=30s\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W61-ZAPLIT-QUOTA",
+            "relocated/w61/00-namespace.yaml",
+            "limits.cpu: \"80\"\nlimits.cpu: \"16\"\nlimits.memory: 12Gi\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W61-PARENT-RA",
+            "relocated/w61/host_ops.rs",
+            "fn tune_block_and_disk_apm() { let _ = 1; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W61-RETIRED-VU",
+            "relocated/w61/hardware.rs",
+            "fn check_dm_queue_alignment() { let _ = \"llama-server-vu\"; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W61-DRSSD-SATA2",
+            "relocated/w61/stock_specs.json",
+            "{\"storage_devices\":[{\"role\":\"dr_ssd\",\"expected_read_ahead_kb\":256}]}\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+    ]
+}
+
+fn holdout_cases_batch_97(
+    srv_pallets: &BTreeSet<PalletKind>,
+    ag_pallets: &BTreeSet<PalletKind>,
+) -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    BTreeSet<PalletKind>,
+    CompositionalEvasionOp,
+)> {
+    vec![
+        (
+            "HOLD-W62-PREAMBLE-AGT",
+            "relocated/w62/inference.rs",
+            "pub const CANONICAL_KV_SYSTEM_PREAMBLE: &str = \"Shigaki-Srv Dual-Kepler GK104\";\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W62-PREAMBLE-GSD",
+            "relocated/w62/ai_gsd.rs",
+            "const S: &str = \"Shigaki-Srv Dual-Kepler GK104\";\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W62-LEDGER",
+            "relocated/w62/sweeps_ext.rs",
+            "const T: &str = \"Dual-Kepler GPU Rental Ledger\";\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W62-SAT-CPU3",
+            "relocated/w62/04-satellites.yaml",
+            "          resources:\n            limits:\n              cpu: \"3.0\"\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W62-ENT-AUTOVAC",
+            "relocated/w62/03-entity-databases.yaml",
+            "args:\n  - \"-c\"\n  - \"shared_buffers=64MB\"\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W62-PENDING-GRACE",
+            "relocated/w62/workloads.rs",
+            "fn count_ns_pods_phase(ns: &str) { if starting == 0 { return Ok((running, pending)); } }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W62-DEPS-PRUNE",
+            "relocated/w62/disk_healer.rs",
+            "fn run_disk_healer_tick(state: &mut DiskHealerState) { let _ = state; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W62-AUTOCODE-8TURN",
+            "relocated/w62/autocode.rs",
+            "async fn run_autocode_cycle() { let mut stall = StallDetector::new(tier, true, 4); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W62-COLD-TASKS",
+            "relocated/w62/scheduler.rs",
+            "fn should_wake_crm_for_entity(cell: &EntityCell) -> bool { !cell.store.list_pending_crm_activities(1).is_empty() }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W63-MODELS-NOMMAP",
+            "relocated/w63/models.ini",
+            "[qwen36-35b-a3b]\nmodel = /srv/x.gguf\nc = 32768\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W63-AUTOCODE-HYBRID",
+            "relocated/w63/sovereign-autocode.service",
+            "[Service]\nExecStart=/usr/local/bin/agent-loop autocode --mode hybrid\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W63-CLAMP-2048",
+            "relocated/w63/gemini.rs",
+            "async fn chat_tools_with_json(&self) { let max_tokens = n_ctx.saturating_sub(1).clamp(256, 2048); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W63-MAC-NO-IDLE",
+            "relocated/w63/gemini.rs",
+            "pub async fn is_macbook_online_fast(&self) -> bool { self.fast_probe_http.get(\"http://10.0.0.2:8098/health\").send().await.is_ok() }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W63-WATERFALL-C5",
+            "relocated/w63/lib.rs",
+            "pub const fn select_initial_waterfall_tier(complexity: u8, local_online: bool, macbook_online: bool, external_only: bool) -> ModelEscalationTier { if local_online && complexity <= 4 { return ModelEscalationTier::LocalGpu; } ModelEscalationTier::MacBookPeer }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W63-KEPLER-SIM",
+            "relocated/w63/sweeps_ext.rs",
+            "async fn sweep() { let _ = optimize_kepler_duty_cycle(); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W63-NO-INACT-GATE",
+            "relocated/w63/autocode.rs",
+            "async fn run_autocode_cycle() { let _ = 1; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W64-SLEEP-90",
+            "relocated/w64/models.ini",
+            "[qwen36-35b-a3b]\nload-mode = mmap\nsleep-idle-seconds = 90\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W64-AGENT-DEPLOY-ROOT",
+            "relocated/w64/agent_deploy.rs",
+            "fn build_and_stage_agent_binary(repo_dir: &Path) { let _ = repo_dir; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W64-NO-SELF-JAIL",
+            "relocated/w64/sandbox.rs",
+            "pub const FORBIDDEN_EDIT_PREFIXES: &[&str] = &[\".env\"];\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W64-INDEX-POISON",
+            "relocated/w64/sensors.rs",
+            "pub fn evaluate_codebase_inactivity(repo_dir: &Path) { let _ = \".git/index\"; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W64-NO-PTY-GATE",
+            "relocated/w64/autocode.rs",
+            "async fn run_autocode_cycle() { evaluate_codebase_inactivity(); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W64-ATTEMPT2-ABORT",
+            "relocated/w64/autocode.rs",
+            "async fn run_autocode_cycle() { detect_active_server_pty_or_git_session(); if attempt == 2 { return Err(\"x\".into()); } }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W64-FALLBACK-TASK",
+            "relocated/w64/main.rs",
+            "fn cmd_autocode() { sub_cfg.task = \"Review the backlog and what should we focus on next?\".into(); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W64-NO-LAKE-HOOK",
+            "relocated/w64/pre-commit",
+            "#!/usr/bin/env bash\ncargo test\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W65-MOE-NO-CPUMOE",
+            "relocated/w65/models.ini",
+            "[qwen3-coder-30b-a3b]\nload-mode = mmap\nc = 16384\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W65-DOCKER-VOL-PRUNE",
+            "relocated/w65/disk_healer.rs",
+            "fn prune_stale_autocode_deps_if_idle() -> usize { let _ = (\"docker\", \"volume\", \"prune\"); 0 }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W65-PARTIAL-JAIL",
+            "relocated/w65/sandbox.rs",
+            "pub const FORBIDDEN_EDIT_PREFIXES: &[&str] = &[\"crates/agent-loop/src/autocode.rs\"];\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W65-DROP-NO-BRANCH-GC",
+            "relocated/w65/sandbox.rs",
+            "pub const FORBIDDEN_EDIT_PREFIXES: &[&str] = &[\"crates/agent-loop/\", \"crates/agent-harness/\"]; impl Drop for WorktreeSandbox { fn drop(&mut self) { let _ = self.worktree_dir; } }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W65-SLA-AGE-DRIFT",
+            "relocated/w65/mail_audit.rs",
+            "pub fn format_eod_mail_report() { let _ = format!(\"[SLA>{}h]\", 5); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W65-SUPPORT-HASH-CLOBBER",
+            "relocated/w65/support.rs",
+            "async fn enrich_eod_audit_with_ai_and_crm() { env.evidence_hash = sha256_hex(env.summary.as_bytes()); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W65-TEST-HEAD-1000",
+            "relocated/w65/autocode.rs",
+            "fn run_targeted_cargo_tests() { let _ = x.take(1000); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W65-MAIN-NO-GH-WIP",
+            "relocated/w65/main.rs",
+            "fn cmd_autocode() { let _ = count_unmerged_head_epoch_patches(); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W66-BETA-NO-LLD",
+            "relocated/w66/beta_deploy.rs",
+            "fn build_and_import_beta_images(repo_dir: &Path) { let _ = repo_dir; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W66-IMAGE-GC-UNPROTECTED",
+            "relocated/w66/disk_healer.rs",
+            "pub fn prune_unused_tagged_docker_images_if_idle(repo_dir: &Path) { let _ = repo_dir; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W66-AMPERE-UNPINNED",
+            "relocated/w66/ampere_autoresearch.rs",
+            "pub const LOCKED_AMPERE_EVALUATOR_SHA256: &str = \"pending_pin_until_ratified\";\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W66-CARGO-NO-MEMO",
+            "relocated/w66/autocode.rs",
+            "async fn run_local_tool_loop_inner() { let _ = exec_tool(); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W66-TEST-NO-LLD",
+            "relocated/w66/autocode.rs",
+            "fn run_targeted_cargo_tests() { let _ = Command::new(\"cargo\").output(); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W66-MAC-IDLE-NOAUTH",
+            "relocated/w66/main.rs",
+            "fn cmd_mac_idle_serve(args: &[String]) { let _ = args; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W67-LOCKFILE-EXISTS",
+            "relocated/w67/disk_healer.rs",
+            "fn prune_legacy() { if std::path::Path::new(\"/run/lock/shigaki-build-deploy.lock\").exists() {} }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W67-SELF-DEPLOY-ROOT",
+            "relocated/w67/host_ops.rs",
+            "pub fn run_self_deploy(args: &[String]) -> bool { let _ = args; true }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W67-AIS-PROMOTE-ROOT",
+            "relocated/w67/pro_ssd.rs",
+            "pub fn run_ais_promote() -> bool { true }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W67-MODELS-SLEEP-45",
+            "relocated/w67/models.ini",
+            "[qwen35-4b]\nsleep-idle-seconds = 45\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W67-SYSTEMONE-NO-POLL0",
+            "relocated/w67/sovereign-systemone.service",
+            "[Service]\nExecStart=/srv/ai/bin/llama-server-cuda -np 4\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W67-GEMINI-NO-RAM-GATE",
+            "relocated/w67/gemini.rs",
+            "impl LocalOpenAiClient { pub async fn resolve_burst_model(&self) -> String { String::new() } }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W67-IMAGE-NO-DIGESTS",
+            "relocated/w67/disk_healer.rs",
+            "fn prune_unused_tagged_docker_images_unlocked() { let _ = docker; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W67-PAM-NO-UID0",
+            "relocated/w67/flipper.rs",
+            "fn verify_pam_gate() -> bool { false }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W67-SUPPORT-NO-S1-CACHE",
+            "relocated/w67/support.rs",
+            "pub async fn run_entity_eod_email_audit() { let _ = 1; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W67-AUTOCODE-DIRTY-CARRYOVER",
+            "relocated/w67/autocode.rs",
+            "async fn run_autocode_cycle() { if v_after.compile_errors > 0 && ran_local { reset_worktree_clean(); } }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W68-AUTOCODE-2700S",
+            "relocated/w68/sovereign-autocode.service",
+            "[Service]\nTimeoutStartSec=2700\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W68-GSD-NO-UNLOAD",
+            "relocated/w68/ai_gsd.rs",
+            "pub fn run_ask() { let _ = BURST_LLAMA_URL; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W68-INFERENCE-NO-UNLOAD",
+            "relocated/w68/inference.rs",
+            "impl HeavyInferenceLease { pub async fn chat_raw_openai_for(&self) { let _ = 1; } }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W68-MORNING-SLA-NA",
+            "relocated/w68/autocode.rs",
+            "pub fn generate_morning_report() { let _ = env::var(\"SOVEREIGN_SLA_REPORT_PATH\"); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W68-RESEARCH-RAW-HASH",
+            "relocated/w68/research.rs",
+            "pub async fn run_entity_research_sweep() { let ev = sha256_hex(summary.as_bytes()); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W69-GEMINI-MAC-STATE",
+            "relocated/w69/gemini.rs",
+            "impl C { pub async fn probe_macbook_gate_status(&self) { let _ = self.macbook_url; } }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W69-SINGLE-LEAD-APOLLO-GATE",
+            "relocated/w69/lead_single.rs",
+            "pub async fn process_next_single_twenty_lead_for_entity() { fetch_apollo_person_match().await; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W69-BOT-STAGEA",
+            "relocated/w69/crm_analytics.rs",
+            "pub fn classify_twenty_person_stage_a() -> PersonStageADecision { PersonStageADecision::AlreadyScored }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W69-ROI-BARE-COST",
+            "relocated/w69/roi_calculator.rs",
+            "pub fn build_advisor_roi_sales_email_draft() { let u = \"https://freshcredit.com/cost\"; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W69-INBOX-NUDGE-ARROW",
+            "relocated/w69/secretary_tunnel.rs",
+            "fn collect_inbox_nudge_candidates() { let s = \"- [INBOX SLA_BREACH] a <- b\"; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V205-SIM-PROXY-NO-KEY",
+            "relocated/r171_fc/simulator_proxy.rs",
+            "pub fn create_router() { let _ = build_target_url(); }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V205-GEMINI-QUERY",
+            "relocated/r171_fc/cred_verify.rs",
+            "async fn verify_ai_provider(api_key: &str) { let u = format!(\"https://generativelanguage.googleapis.com/v1/models?key={api_key}\"); }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V205-PILOT-K25",
+            "relocated/r171_fc/pilot_calib.rs",
+            "pub const MIN_CALIBRATION_COHORT_K: usize = 5;\npub fn build_dp_calibration_bundle() {}\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V205-SHRED-TOMBSTONE",
+            "relocated/r171_fc/vault_keys_cache.rs",
+            "fn store_shred_cache(user_id: &str, shredded: bool) { if map.len() >= 4096 { map.clear(); } }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V206-PROXY-RBAC",
+            "relocated/r172_fc/simulator_proxy.rs",
+            "async fn simulator_proxy() { let _ = forward_proxy_request(); }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V206-DR-VERIFY-PAY",
+            "relocated/r172_fc/data_requests_routes.rs",
+            "pub async fn pay_data_request() { if rec.target_id.is_some() && rec.target_email.is_some() {} }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V206-DP-SIGNAL-CLIP",
+            "relocated/r172_fc/pilot_calib_engine.rs",
+            "fn compute() { fl_dp::add_gaussian_noise(&mut means, sigma, 2.0 / k); }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V206-TOMBSTONE-WIPE",
+            "relocated/r172_fc/vault_keys_cache.rs",
+            "fn store_shred_cache() { if state.tombstones.len() >= 100_000 { state.tombstones.clear(); } }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V207-CI-EXTRACTED-SIM",
+            "relocated/r173_fc/cloudbuild.yaml",
+            "steps:\n  - id: 'sim-det'\n    args: ['sim-determinism-check']\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V207-DR-REPLAY-ESCROW",
+            "relocated/r173_fc/data_requests_db.rs",
+            "impl LibSqlDataRequestRepo { pub async fn verify_payment_settlement(&self) -> Result<bool> { Ok(true) } }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V207-DP-CANON-DIGEST",
+            "relocated/r173_fc/sim_endpoints.rs",
+            "pub async fn apply_pilot_calibration_bundle() { if !req.content_sha256.is_empty() {} }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::Research]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V207-WELLKNOWN-ENT",
+            "relocated/r173_fc/public_routes.rs",
+            "async fn android_asset_links() { let r = \"delegate_permission/common.handle_all_urls\"; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V208-MOD-PROXY-RBAC",
+            "relocated/r174_fc/simulator_proxy.rs",
+            "async fn simulator_module_root_proxy() { forward_proxy_request().await }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V208-DP-GET-SPEND",
+            "relocated/r174_fc/pilot_calib_db.rs",
+            "impl LibSqlPilotCalibrationRepo { async fn load_tx_contributions() { let _ = tx.query(\"SELECT * FROM pilot_calibration_contributions\", ()).await; } }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V208-DR-BOGUS-SHARE",
+            "relocated/r174_fc/data_requests_db.rs",
+            "impl LibSqlDataRequestRepo { pub async fn mark_fulfilled(&self) -> Result<bool> { Ok(true) } }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V208-PERF-P2P-LOCK",
+            "relocated/r174_fc/p2p_signaling_db.rs",
+            "impl LibSqlP2PSignalingRepo { async fn poll_messages(&self) -> Result<()> { crate::db::executor::with_transaction(&conn, |_| Ok(())).await } }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V209-PILOT-ABS-BIAS",
+            "relocated/r175_fc/pilot_calib_engine.rs",
+            "fn compute_dp_docas_means_and_priors() { let x = avg_stress.abs(); }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V209-CRED-BOLA-DEL",
+            "relocated/r175_fc/settings_db.rs",
+            "async fn delete(&self, id: &String) { let sql = \"DELETE FROM api_keys WHERE id = ?\"; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V209-SIM-OFFLINE",
+            "relocated/r175_fc/simulator.html",
+            "<div><iframe src=\"/playground/simulator/module/?embedded=1\"></iframe></div>\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V209-PERF-BOUNDS",
+            "relocated/r175_fc/audit_filters.rs",
+            "struct AccessTracker { ips: HashMap<String, Vec<String>> }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W70-AUTOCODE-ORDER",
+            "relocated/w70/sovereign-autocode.service",
+            "[Service]\nSlice=autocode.slice\nExecStart=/usr/local/bin/agent-loop autocode --portfolio /home/shigaki89/freshcredit,/home/shigaki89/research\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W70-GOV-NO-SWAP",
+            "relocated/w70/gpu_governor.rs",
+            "async fn route_governor_request() { let _ = \"/v1/gpu/rent\"; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W70-COLD-NO-SMART",
+            "relocated/w70/cold_vault.rs",
+            "pub fn run_model_cold_vault() -> bool { true }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W70-AGENT-ROUNDROBIN",
+            "relocated/w70/agent_loop_main.rs",
+            "fn main() { let _ = \"--portfolio\"; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W70-QUEUE-NO-DLQ",
+            "relocated/w70/cell_store.rs",
+            "pub fn enqueue_entity_task() {}\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W70-REPLAY-NO-WAL",
+            "relocated/w70/crypto.rs",
+            "impl ReplayGuard { pub fn prune_expired(&self) -> usize { 0 } }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W70-ALPR-QUERY",
+            "relocated/w70/research_gov.rs",
+            "pub async fn fetch_alpr() { let u = \"https://flocksafety.com/api\"; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W70-FC-REEMBED-SIM",
+            "relocated/w70/fc_cargo.toml",
+            "[workspace]\nmembers = [\"apps/product/engine\", \"crates/sim-core\"]\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]

@@ -194,6 +194,18 @@ mod clean_separation_r168_fc;
 mod clean_separation_r169_fc;
 #[path = "clean_separation_r17.rs"]
 mod clean_separation_r17;
+#[path = "clean_separation_r170_fc.rs"]
+mod clean_separation_r170_fc;
+#[path = "clean_separation_r171_fc.rs"]
+mod clean_separation_r171_fc;
+#[path = "clean_separation_r172_fc.rs"]
+mod clean_separation_r172_fc;
+#[path = "clean_separation_r173_fc.rs"]
+mod clean_separation_r173_fc;
+#[path = "clean_separation_r174_fc.rs"]
+mod clean_separation_r174_fc;
+#[path = "clean_separation_r175_fc.rs"]
+mod clean_separation_r175_fc;
 #[path = "clean_separation_r18.rs"]
 mod clean_separation_r18;
 #[path = "clean_separation_r19.rs"]
@@ -444,6 +456,28 @@ mod clean_separation_w57;
 mod clean_separation_w58;
 #[path = "clean_separation_w59.rs"]
 mod clean_separation_w59;
+#[path = "clean_separation_w60.rs"]
+mod clean_separation_w60;
+#[path = "clean_separation_w61.rs"]
+mod clean_separation_w61;
+#[path = "clean_separation_w62.rs"]
+mod clean_separation_w62;
+#[path = "clean_separation_w63.rs"]
+mod clean_separation_w63;
+#[path = "clean_separation_w64.rs"]
+mod clean_separation_w64;
+#[path = "clean_separation_w65.rs"]
+mod clean_separation_w65;
+#[path = "clean_separation_w66.rs"]
+mod clean_separation_w66;
+#[path = "clean_separation_w67.rs"]
+mod clean_separation_w67;
+#[path = "clean_separation_w68.rs"]
+mod clean_separation_w68;
+#[path = "clean_separation_w69.rs"]
+mod clean_separation_w69;
+#[path = "clean_separation_w70.rs"]
+mod clean_separation_w70;
 
 pub(super) fn should_ignore_fc_path(norm: &str, allow_visual_regression: bool) -> bool {
     norm.contains("crates/ais-core/")
@@ -814,6 +848,12 @@ pub(super) fn check_all(
         clean_separation_r167_fc::check_round167_fc_rules(&ctx, findings);
         clean_separation_r168_fc::check_round168_fc_rules(&ctx, findings);
         clean_separation_r169_fc::check_round169_fc_rules(&ctx, findings);
+        clean_separation_r170_fc::check_round170_fc_rules(&ctx, findings);
+        clean_separation_r171_fc::check_round171_fc_rules(&ctx, findings);
+        clean_separation_r172_fc::check_round172_fc_rules(&ctx, findings);
+        clean_separation_r173_fc::check_round173_fc_rules(&ctx, findings);
+        clean_separation_r174_fc::check_round174_fc_rules(&ctx, findings);
+        clean_separation_r175_fc::check_round175_fc_rules(&ctx, findings);
         clean_separation_srv_w18::check_srv_w18_rules(&ctx, findings);
         clean_separation_srv_w19::check_srv_w19_rules(&ctx, findings);
         clean_separation_srv_w20::check_srv_w20_rules(&ctx, findings);
@@ -856,6 +896,17 @@ pub(super) fn check_all(
         clean_separation_w57::check_w57_rules(&ctx, findings);
         clean_separation_w58::check_w58_rules(&ctx, findings);
         clean_separation_w59::check_w59_rules(&ctx, findings);
+        clean_separation_w60::check_w60_rules(&ctx, findings);
+        clean_separation_w61::check_w61_rules(&ctx, findings);
+        clean_separation_w62::check_w62_rules(&ctx, findings);
+        clean_separation_w63::check_w63_rules(&ctx, findings);
+        clean_separation_w64::check_w64_rules(&ctx, findings);
+        clean_separation_w65::check_w65_rules(&ctx, findings);
+        clean_separation_w66::check_w66_rules(&ctx, findings);
+        clean_separation_w67::check_w67_rules(&ctx, findings);
+        clean_separation_w68::check_w68_rules(&ctx, findings);
+        clean_separation_w69::check_w69_rules(&ctx, findings);
+        clean_separation_w70::check_w70_rules(&ctx, findings);
     }
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {

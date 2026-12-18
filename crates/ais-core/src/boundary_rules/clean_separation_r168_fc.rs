@@ -61,7 +61,7 @@ fn check_protocol_dispute_and_csp_r168_fc(
     {
         let missing_warning_closed = extract_all_rust_fn_spans(prod, None, "handle_dispute_closed")
             .into_iter()
-            .any(|b| !b.contains("warning_closed"));
+            .any(|b| !b.contains("warning_closed") && !b.contains("stripe_dispute_closed_action"));
         if missing_warning_closed {
             emit(
                 ctx,

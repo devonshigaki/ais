@@ -789,7 +789,7 @@ fn check_toolchain_parity_and_split_brain(
                 }
             }
         }
-        if pallets.contains(&PalletKind::FreshCredit) {
+        if pallets.contains(&PalletKind::FreshCredit) && root.join("crates/sim-core/src").is_dir() {
             if let Some(parent) = root.parent() {
                 let sim_repo = parent.join("research/simulator");
                 if sim_repo.join("crates/sim-core/src").is_dir() {

@@ -57,6 +57,9 @@ fn check_foundation_cargo_branding(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fi
 }
 
 fn check_sync_foundations_sim_manifest_parity(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
+    if ctx.raw.contains("cleanly extracted standalone repository") {
+        return;
+    }
     if ctx.raw.contains("verify_ais_source_parity()")
         && (!ctx.raw.contains("sim-core/Cargo.toml")
             || !ctx.raw.contains("testnet-agent-bridge/Cargo.toml"))

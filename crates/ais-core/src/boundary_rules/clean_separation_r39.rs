@@ -325,7 +325,27 @@ fn check_sbom_lockfile_parity(
             }
             let mut sib_actual = std::collections::HashSet::new();
             for sib_lock in existing_locks {
-                let Ok(sib_txt) = std::fs::read_to_string(&sib_lock) else {
+                let committed_txt = sib_lock.parent().and_then(|sib_root| {
+                    sib_lock
+                        .strip_prefix(sib_root)
+                        .ok()
+                        .and_then(|rel_in_sib| {
+                            crate::structure::clean_git_cmd()
+                                .args([
+                                    "-C",
+                                    &sib_root.to_string_lossy(),
+                                    "show",
+                                    &format!("HEAD:./{}", rel_in_sib.to_string_lossy()),
+                                ])
+                                .output()
+                                .ok()
+                        })
+                        .filter(|o| o.status.success())
+                        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+                });
+                let Some(sib_txt) =
+                    committed_txt.or_else(|| std::fs::read_to_string(&sib_lock).ok())
+                else {
                     continue;
                 };
                 for blk in sib_txt.split("[[package]]").skip(1) {

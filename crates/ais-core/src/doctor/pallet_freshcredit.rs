@@ -331,8 +331,7 @@ pub(super) fn check_dtc_fc_011(root: &Path) -> DiagnosticTroubleCode {
         "product/engine/src/usecases/data_plane/olap_leaf.rs",
     ]
     .concat();
-    let sim_path = ws.join(&sim_rel);
-    if !sim_path.is_file() {
+    if !ws.join(&outbox_rel).is_file() {
         return DiagnosticTroubleCode::from_pass(
             "DTC-FC-011",
             "[freshcredit] Simulator Local Vendor CSP, Outbox Failed Reclaim & DP Split Watchman",
@@ -342,13 +341,24 @@ pub(super) fn check_dtc_fc_011(root: &Path) -> DiagnosticTroubleCode {
             "Round-10 FreshCredit invariant missing",
         );
     }
+    let sim_path = resolve_fc_or_sim_path(&ws, &sim_rel);
+    let Some(sim_path) = sim_path.filter(|p| p.is_file()) else {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-011",
+            "[freshcredit] Simulator Local Vendor CSP, Outbox Failed Reclaim & DP Split Watchman",
+            "Verifies local vendored Three.js/D3 scripts, strict CSP, webhook outbox failed-row reclaim, and DP split conservation",
+            true,
+            "Round-10 FreshCredit watchman skipped (simulator repo not present)",
+            "Round-10 FreshCredit invariant missing",
+        );
+    };
     let sim_html_ok = std::fs::read_to_string(&sim_path).is_ok_and(|s| {
-        s.contains("/static/js/vendor/three.min.js")
-            && s.contains("/static/js/vendor/d3.v7.min.js")
+        s.contains("static/js/vendor/three.min.js")
+            && s.contains("static/js/vendor/d3.v7.min.js")
             && !s.contains("cdnjs.cloudflare.com")
             && !s.contains("CLICS³")
     });
-    let sim_csp_ok = std::fs::read_to_string(ws.join(&sim_main_rel)).is_ok_and(|s| {
+    let sim_csp_ok = read_fc_or_sim_string(&ws, &sim_main_rel).is_none_or(|s| {
         !s.contains("https://cdn.jsdelivr.net") && s.contains("status().is_success()")
     });
     let outbox_ok = std::fs::read_to_string(ws.join(&outbox_rel))
@@ -1151,8 +1161,46 @@ pub(super) fn check_dtc_fc_024(root: &Path) -> DiagnosticTroubleCode {
     )
 }
 
+fn is_external_sim_rel(rel: &str) -> bool {
+    rel.starts_with("crates/sim-")
+        || rel.starts_with("crates/testnet-agent-bridge")
+        || rel.starts_with("apps/product/simulator")
+        || rel.starts_with("spec/lean/FreshCredit/Simulator/")
+}
+
+fn resolve_fc_or_sim_path(ws: &Path, rel: &str) -> Option<std::path::PathBuf> {
+    let direct = ws.join(rel);
+    if direct.is_file() {
+        return Some(direct);
+    }
+    if is_external_sim_rel(rel) {
+        let sim_root = ws.parent()?.join("research/simulator");
+        if !sim_root.is_dir() {
+            return None;
+        }
+        let mapped = rel
+            .strip_prefix("apps/product/simulator/")
+            .map(|rest| format!("apps/simulator/{rest}"))
+            .unwrap_or_else(|| rel.to_string());
+        let p = sim_root.join(mapped);
+        return p.is_file().then_some(p);
+    }
+    Some(direct)
+}
+
+fn read_fc_or_sim_string(ws: &Path, rel: &str) -> Option<String> {
+    let p = resolve_fc_or_sim_path(ws, rel)?;
+    std::fs::read_to_string(p).ok()
+}
+
 fn r97_files_have_tokens(ws: &Path, checks: &[(&str, &[&str])]) -> bool {
     checks.iter().all(|(rel, needles)| {
+        if is_external_sim_rel(rel) {
+            let Some(s) = read_fc_or_sim_string(ws, rel) else {
+                return true;
+            };
+            return needles.iter().all(|n| s.contains(n));
+        }
         std::fs::read_to_string(ws.join(rel)).is_ok_and(|s| needles.iter().all(|n| s.contains(n)))
     })
 }
@@ -1630,44 +1678,51 @@ pub(super) fn check_dtc_fc_031(root: &Path) -> DiagnosticTroubleCode {
         "ais-cli",
         &mut drifted,
     );
-    for (local_rel, up_rel, lbl) in [
-        (
-            "crates/sim-core/src",
-            "research/simulator/crates/sim-core/src",
-            "sim-core",
-        ),
-        (
-            "crates/sim-artifacts/src",
-            "research/simulator/crates/sim-artifacts/src",
-            "sim-artifacts",
-        ),
-        (
-            "crates/sim-report/src",
-            "research/simulator/crates/sim-report/src",
-            "sim-report",
-        ),
-        (
-            "crates/sim-runner/src",
-            "research/simulator/crates/sim-runner/src",
-            "sim-runner",
-        ),
-        (
-            "crates/sim-service/src",
-            "research/simulator/crates/sim-service/src",
-            "sim-service",
-        ),
-        (
-            "crates/testnet-agent-bridge/src",
-            "research/simulator/crates/testnet-agent-bridge/src",
-            "testnet-agent-bridge",
-        ),
-        (
-            sim_app_rel.as_str(),
-            "research/simulator/apps/simulator/src",
-            "simulator-app",
-        ),
-    ] {
-        collect_rs_bijection_drift(&ws.join(local_rel), &parent.join(up_rel), lbl, &mut drifted);
+    if ws.join("crates/sim-core/src").is_dir() {
+        for (local_rel, up_rel, lbl) in [
+            (
+                "crates/sim-core/src",
+                "research/simulator/crates/sim-core/src",
+                "sim-core",
+            ),
+            (
+                "crates/sim-artifacts/src",
+                "research/simulator/crates/sim-artifacts/src",
+                "sim-artifacts",
+            ),
+            (
+                "crates/sim-report/src",
+                "research/simulator/crates/sim-report/src",
+                "sim-report",
+            ),
+            (
+                "crates/sim-runner/src",
+                "research/simulator/crates/sim-runner/src",
+                "sim-runner",
+            ),
+            (
+                "crates/sim-service/src",
+                "research/simulator/crates/sim-service/src",
+                "sim-service",
+            ),
+            (
+                "crates/testnet-agent-bridge/src",
+                "research/simulator/crates/testnet-agent-bridge/src",
+                "testnet-agent-bridge",
+            ),
+            (
+                sim_app_rel.as_str(),
+                "research/simulator/apps/simulator/src",
+                "simulator-app",
+            ),
+        ] {
+            collect_rs_bijection_drift(
+                &ws.join(local_rel),
+                &parent.join(up_rel),
+                lbl,
+                &mut drifted,
+            );
+        }
     }
     let _ = "AIS-VENDORED-CRATES-SOURCE-BIJECTION-001";
     DiagnosticTroubleCode::from_pass(
@@ -1947,7 +2002,7 @@ pub(super) fn check_dtc_fc_036(root: &Path) -> DiagnosticTroubleCode {
         ],
     );
     let sim_toml_clean =
-        std::fs::read_to_string(ws.join(&sim_toml_rel)).is_ok_and(|s| !s.contains("FreshCredit"));
+        read_fc_or_sim_string(&ws, &sim_toml_rel).is_none_or(|s| !s.contains("FreshCredit"));
     DiagnosticTroubleCode::from_pass(
         "DTC-FC-036",
         "[freshcredit] Round-114 GDPR Profile Alias Closure, MCP Shred/Atomic DP, Fixed-Digest Secret Compare & Causal G-Comp Variance Watchman",
@@ -2241,7 +2296,7 @@ pub(super) fn check_dtc_fc_040(root: &Path) -> DiagnosticTroubleCode {
         ],
     );
     let sync_ok = std::fs::read_to_string(ws.join("scripts/sync-foundations.sh")).is_ok_and(|s| {
-        !s.contains("SKIP (active local edits in simulator)") && s.contains("crates/sim-service")
+        !s.contains("SKIP (active local edits in simulator)") && s.contains("research/simulator")
     });
     DiagnosticTroubleCode::from_pass(
         "DTC-FC-040",
@@ -2323,8 +2378,8 @@ pub(super) fn check_dtc_fc_041(root: &Path) -> DiagnosticTroubleCode {
     );
     let no_hardcoded_sandbox = std::fs::read_to_string(ws.join(&oauth_rel))
         .is_ok_and(|s| !s.contains("demo-api.ramp.com") && !s.contains("api-m.sandbox.paypal.com"));
-    let no_r2_clamp = std::fs::read_to_string(ws.join(metrics_rel))
-        .is_ok_and(|s| !s.contains("(1.0 - (ss_res / ss_tot)).clamp(-1.0, 1.0)"));
+    let no_r2_clamp = read_fc_or_sim_string(&ws, metrics_rel)
+        .is_none_or(|s| !s.contains("(1.0 - (ss_res / ss_tot)).clamp(-1.0, 1.0)"));
 
     DiagnosticTroubleCode::from_pass(
         "DTC-FC-041",
@@ -3612,8 +3667,7 @@ pub(super) fn check_dtc_fc_059(root: &Path) -> DiagnosticTroubleCode {
 
     let clean_refund_and_sim = std::fs::read_to_string(ws.join(sc_h))
         .is_ok_and(|s| !s.contains("auth_user_id\n        .parse()"))
-        && std::fs::read_to_string(ws.join(pde_eeg))
-            .is_ok_and(|s| !s.contains("#[allow(dead_code)]"));
+        && read_fc_or_sim_string(&ws, pde_eeg).is_none_or(|s| !s.contains("#[allow(dead_code)]"));
 
     let tokens_ok = clean_refund_and_sim
         && r97_files_have_tokens(
@@ -3815,8 +3869,8 @@ pub(super) fn check_dtc_fc_062(root: &Path) -> DiagnosticTroubleCode {
     let lean_f = "spec/lean/FreshCredit/Financial/SettlementAndFees.lean";
     let lean_m = "spec/lean/FreshCredit/Simulator/MasterStability.lean";
 
-    let clean_pom = std::fs::read_to_string(ws.join(pom_val))
-        .is_ok_and(|s| !s.contains(".clamp(0.93, 1.0)") && !s.contains("return 0.91;"));
+    let clean_pom = read_fc_or_sim_string(&ws, pom_val)
+        .is_none_or(|s| !s.contains(".clamp(0.93, 1.0)") && !s.contains("return 0.91;"));
     let clean_pauth = std::fs::read_to_string(ws.join(&pauth))
         .is_ok_and(|s| !s.contains("'freshcredit-protected-auth-secret'"));
 
@@ -3897,7 +3951,7 @@ pub(super) fn check_dtc_fc_063(root: &Path) -> DiagnosticTroubleCode {
     let lean_f = "spec/lean/FreshCredit/Financial/SettlementAndFees.lean";
     let lean_m = "spec/lean/FreshCredit/Simulator/MasterStability.lean";
 
-    let clean_legacy = std::fs::read_to_string(ws.join(exp_bio)).is_ok_and(|s| {
+    let clean_legacy = read_fc_or_sim_string(&ws, exp_bio).is_none_or(|s| {
         !s.contains("baseline + 0.20f32")
             && !s.contains("let ss_treatment = n * (mean_post - mean_pre).powi(2);")
     }) && std::fs::read_to_string(ws.join(&act_rs))
@@ -3978,7 +4032,7 @@ pub(super) fn check_dtc_fc_064(root: &Path) -> DiagnosticTroubleCode {
     let lean_f = "spec/lean/FreshCredit/Financial/SettlementAndFees.lean";
     let lean_m = "spec/lean/FreshCredit/Simulator/MasterStability.lean";
 
-    let clean_legacy = std::fs::read_to_string(ws.join(eff_rs)).is_ok_and(|s| {
+    let clean_legacy = read_fc_or_sim_string(&ws, eff_rs).is_none_or(|s| {
         !s.contains("group1_std.unwrap_or(1.0)") && !s.contains("group2_std.unwrap_or(1.0)")
     }) && std::fs::read_to_string(ws.join(&crm_gb))
         .is_ok_and(|s| !s.contains("details: errText"));
@@ -4078,8 +4132,8 @@ pub(super) fn check_dtc_fc_065(root: &Path) -> DiagnosticTroubleCode {
 
     let clean_legacy = std::fs::read_to_string(ws.join(&csrf_ts)).is_ok_and(|s| {
         !s.contains("searchParams.get('csrf_token')") && !s.contains("'/api/n8n-webhook'")
-    }) && std::fs::read_to_string(ws.join(pow_samp))
-        .is_ok_and(|s| !s.contains("* config.num_groups") && !s.contains(".unwrap_or(100)"));
+    }) && read_fc_or_sim_string(&ws, pow_samp)
+        .is_none_or(|s| !s.contains("* config.num_groups") && !s.contains(".unwrap_or(100)"));
 
     let tokens_ok = clean_legacy
         && r97_files_have_tokens(
@@ -4164,8 +4218,8 @@ pub(super) fn check_dtc_fc_066(root: &Path) -> DiagnosticTroubleCode {
 
     let clean_legacy = std::fs::read_to_string(ws.join(&sec_ts))
         .is_ok_and(|s| !s.contains("!domain.includes('localhost')"))
-        && std::fs::read_to_string(ws.join(cv_fold))
-            .is_ok_and(|s| !s.contains("n as f64 * fraction * 0.8"));
+        && read_fc_or_sim_string(&ws, cv_fold)
+            .is_none_or(|s| !s.contains("n as f64 * fraction * 0.8"));
 
     let tokens_ok = clean_legacy
         && r97_files_have_tokens(
@@ -4330,10 +4384,10 @@ pub(super) fn check_dtc_fc_068(root: &Path) -> DiagnosticTroubleCode {
         .is_ok_and(|s| !s.contains("['ZADD', fullKey"))
         && std::fs::read_to_string(ws.join(&cal_wh))
             .is_ok_and(|s| !s.contains("metadata/${roomName}.json"))
-        && std::fs::read_to_string(ws.join(cv_metrics))
-            .is_ok_and(|s| !s.contains("(1.0 - (ss_res / ss_tot)).min(1.0)"))
-        && std::fs::read_to_string(ws.join(sim_stats))
-            .is_ok_and(|s| !s.contains("detect_outliers(&clean_values)"));
+        && read_fc_or_sim_string(&ws, cv_metrics)
+            .is_none_or(|s| !s.contains("(1.0 - (ss_res / ss_tot)).min(1.0)"))
+        && read_fc_or_sim_string(&ws, sim_stats)
+            .is_none_or(|s| !s.contains("detect_outliers(&clean_values)"));
 
     let tokens_ok = clean_legacy
         && r97_files_have_tokens(
@@ -4411,9 +4465,8 @@ pub(super) fn check_dtc_fc_069(root: &Path) -> DiagnosticTroubleCode {
     let clean_legacy = std::fs::read_to_string(ws.join(&transcribe_py))
         .is_ok_and(|s| !s.contains("?key={GEMINI_API_KEY}"))
         && std::fs::read_to_string(ws.join(&contact_ts)).is_ok_and(|s| !s.contains("crmId:"))
-        && std::fs::read_to_string(ws.join(exp_mod))
-            .is_ok_and(|s| !s.contains("\"./test_output\""))
-        && std::fs::read_to_string(ws.join(sens_local)).is_ok_and(|s| !s.contains(").min(100.0)"));
+        && read_fc_or_sim_string(&ws, exp_mod).is_none_or(|s| !s.contains("\"./test_output\""))
+        && read_fc_or_sim_string(&ws, sens_local).is_none_or(|s| !s.contains(").min(100.0)"));
 
     let tokens_ok = clean_legacy
         && r97_files_have_tokens(
@@ -4479,10 +4532,9 @@ pub(super) fn check_dtc_fc_070(root: &Path) -> DiagnosticTroubleCode {
         .is_ok_and(|s| !s.contains("MEDIA_RECEIPT_HMAC_SECRET\").map(|s| s.into_bytes())"))
         && std::fs::read_to_string(ws.join(&crm_srv))
             .is_ok_and(|s| !s.contains("const u = new URL("))
-        && std::fs::read_to_string(ws.join(meta_az))
-            .is_ok_and(|s| !s.contains("let var_scale = se_scale * se_scale;"))
-        && std::fs::read_to_string(ws.join(sobol_rs))
-            .is_ok_and(|s| !s.contains("s1_lower.max(0.0)"));
+        && read_fc_or_sim_string(&ws, meta_az)
+            .is_none_or(|s| !s.contains("let var_scale = se_scale * se_scale;"))
+        && read_fc_or_sim_string(&ws, sobol_rs).is_none_or(|s| !s.contains("s1_lower.max(0.0)"));
 
     let tokens_ok = clean_legacy
         && r97_files_have_tokens(
@@ -4548,12 +4600,12 @@ pub(super) fn check_dtc_fc_071(root: &Path) -> DiagnosticTroubleCode {
 
     let clean_legacy = std::fs::read_to_string(ws.join(&vote_int))
         .is_ok_and(|s| !s.contains("verify_vote_webhook_auth_with(&headers,"))
-        && std::fs::read_to_string(ws.join(cv_metrics))
-            .is_ok_and(|s| !s.contains("Self::mse(predictions).sqrt()"))
-        && std::fs::read_to_string(ws.join(sim_meta))
-            .is_ok_and(|s| !s.contains("(4.0 / eff_n) + (d * d) / (2.0 * eff_n)"))
-        && std::fs::read_to_string(ws.join(funnel_rs))
-            .is_ok_and(|s| !s.contains("if sr.standard_error <= 0.0"));
+        && read_fc_or_sim_string(&ws, cv_metrics)
+            .is_none_or(|s| !s.contains("Self::mse(predictions).sqrt()"))
+        && read_fc_or_sim_string(&ws, sim_meta)
+            .is_none_or(|s| !s.contains("(4.0 / eff_n) + (d * d) / (2.0 * eff_n)"))
+        && read_fc_or_sim_string(&ws, funnel_rs)
+            .is_none_or(|s| !s.contains("if sr.standard_error <= 0.0"));
 
     let tokens_ok = clean_legacy
         && r97_files_have_tokens(
@@ -4625,8 +4677,8 @@ pub(super) fn check_dtc_fc_072(root: &Path) -> DiagnosticTroubleCode {
         })
         && std::fs::read_to_string(ws.join(pilot_js))
             .is_ok_and(|s| !s.contains("if (bundle.sha256_manifest) {"))
-        && std::fs::read_to_string(ws.join(runner_st))
-            .is_ok_and(|s| !s.contains("let max_sq: f32 = clean"));
+        && read_fc_or_sim_string(&ws, runner_st)
+            .is_none_or(|s| !s.contains("let max_sq: f32 = clean"));
 
     let tokens_ok = clean_legacy
         && r97_files_have_tokens(
@@ -4714,17 +4766,18 @@ pub(super) fn check_dtc_fc_073(root: &Path) -> DiagnosticTroubleCode {
             && !s.contains("https://esm.run")
     }) && std::fs::read_to_string(ws.join(qr_js))
         .is_ok_and(|s| !s.contains("cdn.jsdelivr.net/npm/qrcode"))
-        && std::fs::read_to_string(ws.join(econ_rs))
-            .is_ok_and(|s| !s.contains("(rss / n).max(1e-12)"))
-        && std::fs::read_to_string(ws.join(bias_rs))
-            .is_ok_and(|s| !s.contains("let mse = ss_resid /"));
+        && read_fc_or_sim_string(&ws, econ_rs).is_none_or(|s| !s.contains("(rss / n).max(1e-12)"))
+        && read_fc_or_sim_string(&ws, bias_rs).is_none_or(|s| !s.contains("let mse = ss_resid /"));
+
+    let pay_impls_ok = std::fs::read_to_string(ws.join(pay_impls))
+        .is_ok_and(|s| s.contains("warning_closed") || s.contains("stripe_dispute_closed_action"));
 
     let tokens_ok = clean_legacy
+        && pay_impls_ok
         && r97_files_have_tokens(
             &ws,
             &[
                 (sw_lib, &["b == b'_'", "ns.len() <= 64"]),
-                (pay_impls, &["warning_closed"]),
                 (prov_pay, &["lost_after_partial_refund", "chars().take(8)"]),
                 (sec_hdr, &["sanitize_env_csp_origin"]),
                 (htmx_cfg, &["allowEval = false"]),
@@ -4833,5 +4886,552 @@ pub(super) fn check_dtc_fc_074(root: &Path) -> DiagnosticTroubleCode {
         tokens_ok,
         "Round-169-FC FreshCredit deep-hardening watchmen verified",
         "One or more Round-169-FC FreshCredit invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_075(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let ep_wh = "crates/engine-ports/src/webhook.rs";
+    if !ws.join(ep_wh).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-075",
+            "[freshcredit] Round-170-FC W3C CSP3 No-Eval, API-Key Scope/BOLA, Sync/Outbox Dispute/Refund SSOT & Meta-PI/FPMM Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "Round-170-FC FreshCredit watchman skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+
+    let app_sec = "apps/product/app/src/middleware/security_headers.rs";
+    let staging_rec = "apps/product/app/src/services/staging_records.rs";
+    let integrations = "apps/product/app/src/routes/integrations.rs";
+    let pay_impls = "apps/product/engine/src/usecases/payment_webhook_handler/impls.rs";
+    let sched_wh = "apps/product/scheduler/src/jobs/webhook_processor_providers.rs";
+    let prov_pay = "apps/product/adapters/src/db/provider_dashboard/payments.rs";
+    let meta_cmp = "crates/sim-service/src/validation/meta/comparison.rs";
+    let pm_amm = "crates/sim-core/src/neural/prediction_market/amm.rs";
+    let pm_mkt = "crates/sim-core/src/neural/prediction_market/market.rs";
+    let lean_f = "spec/lean/FreshCredit/Financial/SettlementAndFees.lean";
+    let lean_m = "spec/lean/FreshCredit/Simulator/MasterStability.lean";
+
+    let clean_legacy = std::fs::read_to_string(ws.join(app_sec))
+        .is_ok_and(|s| !s.contains(" 'wasm-unsafe-eval' 'unsafe-eval'"))
+        && std::fs::read_to_string(ws.join(sched_wh)).is_ok_and(|s| {
+            !crate::boundary_rules::extract_rust_fn_spans(&s, None, "process_stripe_refund_event")
+                .into_iter()
+                .any(|b| b.contains("status NOT IN ('Refunded', 'Disputed')"))
+        })
+        && read_fc_or_sim_string(&ws, meta_cmp)
+            .is_none_or(|s| !s.contains("student_t_quantile(0.5 + confidence_level / 2.0, 1.0)"));
+
+    let tokens_ok = clean_legacy
+        && r97_files_have_tokens(
+            &ws,
+            &[
+                (
+                    ep_wh,
+                    &[
+                        "stripe_dispute_closed_action",
+                        "stripe_charge_refund_admitted",
+                    ],
+                ),
+                (staging_rec, &["can_provider_stage_for_user"]),
+                (
+                    integrations,
+                    &["write:integrations", "can_provider_stage_for_user"],
+                ),
+                (
+                    pay_impls,
+                    &[
+                        "stripe_dispute_closed_action",
+                        "stripe_charge_refund_admitted",
+                    ],
+                ),
+                (
+                    sched_wh,
+                    &[
+                        "stripe_dispute_closed_action",
+                        "stripe_charge_refund_admitted",
+                    ],
+                ),
+                (prov_pay, &["prevented"]),
+                (meta_cmp, &["sim_meta.k >= 3"]),
+                (pm_amm, &["let minted = amount * (1.0 - self.fee);"]),
+                (pm_mkt, &["Side::Sell => (1.0 - avg_side_cost)"]),
+                (
+                    lean_f,
+                    &["stripe_dispute_10state_refund_guard_and_apikey_csp_sound"],
+                ),
+                (
+                    lean_m,
+                    &["random_effects_pi_df_gate_and_fpmm_complete_set_price_sound"],
+                ),
+            ],
+        );
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-075",
+        "[freshcredit] Round-170-FC W3C CSP3 No-Eval, API-Key Scope/BOLA, Sync/Outbox Dispute/Refund SSOT & Meta-PI/FPMM Watchman",
+        "Verifies W3C CSP3 wasm-only execution, API-key scope/sandbox/BOLA gating, unified 10-status Stripe dispute/non-promoting refund SSOT, k>=3 meta prediction intervals, and FPMM complete-set pricing",
+        tokens_ok,
+        "Round-170-FC FreshCredit deep-hardening watchmen verified",
+        "One or more Round-170-FC FreshCredit invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_076(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let app_cargo = "apps/product/app/Cargo.toml";
+    if !ws.join(app_cargo).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-076",
+            "[freshcredit] Clean Simulator Extraction & Zero In-Tree Simulator Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "DTC-FC-076 skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let clean = !ws.join("crates/sim-core").exists()
+        && !ws.join("crates/sim-service").exists()
+        && !ws.join("crates/sim-runner").exists()
+        && !ws.join("crates/sim-report").exists()
+        && !ws.join("crates/sim-artifacts").exists()
+        && !ws.join("crates/testnet-agent-bridge").exists()
+        && !ws.join("apps/product/simulator").exists()
+        && !ws
+            .join("apps/product/app/templates/playground/simulator-native.html")
+            .exists()
+        && !ws.join("spec/lean/FreshCredit/Simulator").exists()
+        && r97_files_have_tokens(
+            &ws,
+            &[(
+                "apps/product/app/templates/playground/simulator.html",
+                &["/playground/simulator/module/?embedded=1"],
+            )],
+        );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-076",
+        "[freshcredit] Clean Simulator Extraction & Zero In-Tree Simulator Watchman",
+        "Verifies simulator crates, app, forked UI template, and Lean Simulator directory are extracted out of freshcredit",
+        clean,
+        "Simulator cleanly extracted to external research/simulator module",
+        "In-tree simulator artifacts detected inside freshcredit",
+    )
+}
+
+pub(super) fn check_dtc_fc_077(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let sim_proxy = "apps/product/app/src/routes/simulator_proxy.rs";
+    if !ws.join(sim_proxy).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-077",
+            "[freshcredit] Pluggable Simulator Module Reverse-Proxy, SSE & API-Key Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "DTC-FC-077 skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let tokens_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                sim_proxy,
+                &[
+                    "SIM_SERVICE_API_KEY",
+                    "sse_streaming_client",
+                    "x-accel-buffering",
+                    "/playground/simulator/module",
+                ],
+            ),
+            (
+                "apps/product/simulator/static/js/viewer.js",
+                &["simCsrfHeaders"],
+            ),
+            (
+                "apps/product/simulator/src/handlers.rs",
+                &["x-simulator-base-path"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-077",
+        "[freshcredit] Pluggable Simulator Module Reverse-Proxy, SSE & API-Key Watchman",
+        "Verifies simulator_proxy x-api-key, >30s SSE streaming client, X-Accel-Buffering: no, and same-origin mount prefix",
+        tokens_ok,
+        "Pluggable simulator reverse-proxy & SSE invariants verified",
+        "One or more pluggable simulator proxy/SSE invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_078(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let settings_impls = "apps/product/adapters/src/db/settings/rest/impls.rs";
+    if !ws.join(settings_impls).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-078",
+            "[freshcredit] Provider Hub Vault Lookup, Satellite Wire Parity, BYOK Gemini & Outbox Anchoring Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "DTC-FC-078 skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let ver_rs = "apps/product/app/src/routes/provider/credential_services/verification.rs";
+    let sat_rs =
+        "apps/product/app/src/routes/provider/credential_services/verification_satellites.rs";
+    let cat_rs = "apps/product/app/src/routes/connect/credential_catalog.rs";
+    let cap_mod = "crates/engine-ports/src/service_capabilities/mod.rs";
+    let drafts_rs = "apps/product/app/src/routes/agent/chat/drafts.rs";
+    let prov_vault = "apps/product/app/src/routes/provider/provider_data/vault.rs";
+    let clean_gemini_hdr = std::fs::read_to_string(ws.join(ver_rs))
+        .is_ok_and(|s| !s.contains("generativelanguage.googleapis.com/v1/models?key="));
+    let tokens_ok = clean_gemini_hdr
+        && r97_files_have_tokens(
+            &ws,
+            &[
+                (settings_impls, &["entra_id"]),
+                (cat_rs, &["\"posthog\""]),
+                (ver_rs, &["x-goog-api-key"]),
+                (sat_rs, &["phc_", "https://api.twenty.com", "eventTypeId="]),
+                (cap_mod, &["ServiceCapabilityKind::Ai", "x-goog-api-key"]),
+                (drafts_rs, &["resolve_user_gemini_service"]),
+                (prov_vault, &["BLOCKCHAIN_ANCHOR_TOPIC"]),
+            ],
+        );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-078",
+        "[freshcredit] Provider Hub Vault Lookup, Satellite Wire Parity, BYOK Gemini & Outbox Anchoring Watchman",
+        "Verifies entra_id vault lookup, PostHog catalog+phc_ verify, Gemini header auth+BYOK, Twenty Cloud/Cal eventTypeId, and outbox finalize anchoring",
+        tokens_ok,
+        "Provider Hub & Satellite Dogfooding invariants verified",
+        "One or more Provider Hub / Satellite invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_079(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let dr_dom = "crates/engine-ports/src/domain/data_request.rs";
+    if !ws.join(dr_dom).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-079",
+            "[freshcredit] P2P Data Requests, Recursive Pilot->Sim DP Calibration, Perf Cache & Launch App-Links Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "DTC-FC-079 skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let calib_rs = "apps/product/engine/src/usecases/data_plane/pilot_calibration.rs";
+    let ssrf_rs = "crates/adapters/http-client/src/ssrf_pinned.rs";
+    let shred_rs = "crates/shared-wiring/src/vault_keys_cache.rs";
+    let sync_rs = "apps/product/app/src/routes/turso_sync.rs";
+    let pub_rs = "apps/product/app/src/routes/router/public.rs";
+    let lean_p = "spec/lean/FreshCredit/Privacy/DifferentialPrivacy.lean";
+    let lean_f = "spec/lean/FreshCredit/Financial/SettlementAndFees.lean";
+    let tokens_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                dr_dom,
+                &["validate_pricing_and_fee", "fulfillment_admitted"],
+            ),
+            (
+                calib_rs,
+                &[
+                    "MIN_CALIBRATION_COHORT_K: usize = 25",
+                    "l2_clip",
+                    "add_gaussian_noise",
+                ],
+            ),
+            (ssrf_rs, &["pinned_client_cache"]),
+            (shred_rs, &["tombstones"]),
+            (sync_rs, &["validate_pilot_sequestration_with_args"]),
+            (
+                pub_rs,
+                &["apple_app_site_association", "android_asset_links"],
+            ),
+            (
+                lean_p,
+                &["pilot_calibration_cohort_k25_and_dp_budget_sound"],
+            ),
+            (
+                lean_f,
+                &["data_request_pricing_and_fulfill_state_conserved"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-079",
+        "[freshcredit] P2P Data Requests, Recursive Pilot->Sim DP Calibration, Perf Cache & Launch App-Links Watchman",
+        "Verifies universal data_requests, recursive DP k>=25 calibration, pinned HTTP pooling, shred tombstone retention, well-known App Links, and Lean Oracles #271-#272",
+        tokens_ok,
+        "P2P Data Requests, Pilot DP Calibration, Perf Hardening & App-Links invariants verified",
+        "One or more Round-171-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_080(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let calib_rs = "apps/product/engine/src/usecases/data_plane/pilot_calibration.rs";
+    if !ws.join(calib_rs).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-080",
+            "[freshcredit] DP Signal/Odometer, Verified P2P Pay, GDPR Closure & Native Deep-Link Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "DTC-FC-080 skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let tokens_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                calib_rs,
+                &["add_gaussian_noise_bounded", "CALIBRATION_SENSITIVITY_FLOOR"],
+            ),
+            (
+                "apps/product/app/src/routes/playground/pilot_calibration.rs",
+                &["step_calibration_atomic", "is_admin"],
+            ),
+            (
+                "apps/product/app/src/routes/data_requests/mod.rs",
+                &["verify_payment_settlement", "no-store"],
+            ),
+            (
+                "crates/shared-wiring/src/gdpr_erasure.rs",
+                &["data_requests", "pilot_calibration_contributions"],
+            ),
+            (
+                "crates/shared-wiring/src/vault_keys_cache.rs",
+                &["tombstone_order"],
+            ),
+            (
+                "apps/product/native/android/app/src/main/java/com/freshcredit/connect/app/MainActivity.kt",
+                &["onNewIntent", "isFirstPartyAppOrigin"],
+            ),
+            (
+                "apps/product/native/ios/FreshCreditConnect/App/FreshCreditConnectApp.swift",
+                &["onOpenURL", "pendingDeepLink"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-080",
+        "[freshcredit] DP Signal/Odometer, Verified P2P Pay, GDPR Closure & Native Deep-Link Watchman",
+        "Verifies unclipped DP cohort mean + atomic odometer, verified P2P settlement + GDPR erasure, FIFO tombstones, and native iOS/Android App Links",
+        tokens_ok,
+        "Round-172-FC DP/P2P/GDPR/Native-AppLinks invariants verified",
+        "One or more Round-172-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_081(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let dr_dom = "crates/engine-ports/src/domain/data_request.rs";
+    if !ws.join(dr_dom).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-081",
+            "[freshcredit] Extracted CI Separation, Single-Use DR Escrow, DP Anti-Oracle & Passkey Well-Known Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "DTC-FC-081 skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let tokens_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                dr_dom,
+                &["can_pay_as", "can_fulfill_as", "cents_to_min_usdc_units"],
+            ),
+            (
+                "apps/product/adapters/src/db/data_requests.rs",
+                &[
+                    "idx_data_requests_payment_ref_unique",
+                    "is_payment_ref_consumed",
+                ],
+            ),
+            (
+                "apps/product/engine/src/usecases/data_plane/pilot_calibration.rs",
+                &["compute_calibration_bundle_sha256", "fc-dp-calib-v1:"],
+            ),
+            (
+                "apps/product/app/src/routes/playground/pilot_calibration.rs",
+                &["push_calibration_to_simulator"],
+            ),
+            (
+                "apps/product/app/src/routes/router/public.rs",
+                &[
+                    "common.get_login_creds",
+                    "is_valid_sha256_cert_fingerprint",
+                    "com.freshcredit.connect.macos",
+                ],
+            ),
+            (
+                "apps/product/native/ios/FreshCreditConnect/FreshCreditConnectDebug.entitlements",
+                &["com.apple.developer.associated-domains"],
+            ),
+            (
+                "apps/product/native/macos/FreshCreditConnect/FreshCreditConnect/FreshCreditConnect.entitlements",
+                &["com.apple.developer.associated-domains"],
+            ),
+        ],
+    );
+    let no_dead_docker = !ws.join("infra/docker/Dockerfile.simulator").exists()
+        && !ws.join("infra/docker/Dockerfile.sim-service").exists()
+        && !ws
+            .join("infra/gcp/cloudbuild/cloudbuild-simulator.yaml")
+            .exists();
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-081",
+        "[freshcredit] Extracted CI Separation, Single-Use DR Escrow, DP Anti-Oracle & Passkey Well-Known Watchman",
+        "Verifies extracted simulator Docker/CI removal, single-use data_request escrow, DP anti-oracle canonical digest, and native passkey/entitlements parity",
+        tokens_ok && no_dead_docker,
+        "Round-173-FC separation, settlement, DP & native invariants verified",
+        "One or more Round-173-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_082(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let proxy_rs = "apps/product/app/src/routes/simulator_proxy.rs";
+    if !ws.join(proxy_rs).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-082",
+            "[freshcredit] Two-Hop Module Proxy RBAC, Safe-GET DP Cooldown, Verified DR Share & Perf/Leak Watchman",
+            "Skipped outside freshcredit workspace",
+            true,
+            "DTC-FC-082 skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let tokens_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                proxy_rs,
+                &[
+                    "authorize_module_proxy_request",
+                    "extract_connection_header_tokens",
+                ],
+            ),
+            (
+                "apps/product/app/src/routes/playground/pilot_calibration.rs",
+                &[
+                    "DEFAULT_CALIBRATION_EPOCH_COOLDOWN_SECS",
+                    "withdraw_calibration_sample",
+                    "mint_calibration_bundle",
+                ],
+            ),
+            (
+                "apps/product/adapters/src/db/pilot_calibration.rs",
+                &["pilot_study_enrollment", "delete_contribution"],
+            ),
+            (
+                "apps/product/adapters/src/db/data_requests.rs",
+                &[
+                    "verify_fulfillment_share_ownership",
+                    "reclaim_expired_paid",
+                    "is_schema_initialized",
+                ],
+            ),
+            (
+                "apps/product/app/src/routes/data_requests/mod.rs",
+                &[
+                    "verify_fulfillment_share_ownership",
+                    "expire_paid_data_request",
+                ],
+            ),
+            (
+                "crates/shared-wiring/src/vault_keys_cache.rs",
+                &["entry_order"],
+            ),
+            (
+                "crates/adapters/http-client/src/ssrf_pinned.rs",
+                &["DNS_PIN_CACHE", "sort_unstable"],
+            ),
+            (
+                "apps/product/adapters/src/db/p2p_signaling/mod.rs",
+                &["MAX_SIGNALING_MESSAGES_PER_SESSION", "probe_rows"],
+            ),
+            (
+                "apps/product/native/macos/FreshCreditConnect/FreshCreditConnect/FreshCreditConnectApp.swift",
+                &["onOpenURL", "NSUserActivityTypeBrowsingWeb", "pendingDeepLink"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-082",
+        "[freshcredit] Two-Hop Module Proxy RBAC, Safe-GET DP Cooldown, Verified DR Share & Perf/Leak Watchman",
+        "Verifies module proxy mutating RBAC + RFC 9110 Connection strip, safe GET DP cooldown + IRB withdrawal, hashed share verification, and pool/cache/poll perf fixes",
+        tokens_ok,
+        "Round-174-FC deep hardening & perf/leak invariants verified",
+        "One or more Round-174-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_083(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let calib_rs = "apps/product/engine/src/usecases/data_plane/pilot_calibration.rs";
+    if !ws.join(calib_rs).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-083",
+            "[freshcredit] Unbiased Pilot DP Loop, Owner-Scoped Credential BOLA + DID/HASH, Sim Eval & Perf/Android Launch",
+            "Skipped outside freshcredit workspace",
+            true,
+            "DTC-FC-083 skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let tokens_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (calib_rs, &["derive_shrunk_docas_z_vector", "PRIOR_TAU"]),
+            (
+                "apps/product/app/static/js/pilot-lab-page.js",
+                &["/api/v1/pilot/calibration-contribute"],
+            ),
+            (
+                "apps/product/app/src/routes/provider/actions/credentials.rs",
+                &["record_provider_credential_did_and_hash", "delete_api_key"],
+            ),
+            (
+                "crates/engine-ports/src/service_capabilities/wire_comms.rs",
+                &["us.i.posthog.com", "eu.i.posthog.com"],
+            ),
+            (
+                "apps/product/app/src/routes/simulator_proxy.rs",
+                &["api/validate", "is_stateless_eval"],
+            ),
+            (
+                "apps/product/app/templates/playground/simulator.html",
+                &["sim-offline-banner", "probeModuleHealth"],
+            ),
+            (
+                "apps/product/native/android/app/src/main/AndroidManifest.xml",
+                &[
+                    "READ_HEALTH_DATA_HISTORY",
+                    "ACTION_SHOW_PERMISSIONS_RATIONALE",
+                    "/embed/connect",
+                ],
+            ),
+            (
+                "apps/product/app/src/middleware/audit_logger/filters.rs",
+                &["MAX_TRACKED_USERS"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-083",
+        "[freshcredit] Unbiased Pilot DP Loop, Owner-Scoped Credential BOLA + DID/HASH, Sim Eval & Perf/Android Launch",
+        "Verifies signed DP calibration priors, Pilot Lab IRB contribute/withdraw, owner-scoped api_keys delete + DID/HASH binding, PostHog phc_ ingest normalization, stateless sim eval, Android Health Connect manifests, and bounded audit/SSO maps",
+        tokens_ok,
+        "Round-175-FC launch & deep-hardening invariants verified",
+        "One or more Round-175-FC invariants missing",
     )
 }

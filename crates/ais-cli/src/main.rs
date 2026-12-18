@@ -2355,6 +2355,23 @@ fn run_converge_signals_inner(root: &Path, json_mode: bool, quiet: bool) -> Exit
     }
     let ais_dir = root.join(".ais");
     let _ = std::fs::create_dir_all(&ais_dir);
+    let cand_path = ais_dir.join("rule_candidates.jsonl");
+    if let Ok(cand_raw) = std::fs::read_to_string(&cand_path) {
+        for line in cand_raw.lines().take(5) {
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(line.trim()) {
+                if let Some(hint) = v["rule_hint"].as_str().filter(|s| !s.trim().is_empty()) {
+                    emitted.push(serde_json::json!({
+                        "rule_code": "AIS-RULE-CANDIDATE-001",
+                        "severity": "MEDIUM",
+                        "file": v["target_file"].as_str().unwrap_or("ais.yaml"),
+                        "line": 1,
+                        "message": format!("Runtime/visual rule candidate: {hint}"),
+                        "hint": "Promote to crates/ais-core/src/boundary_rules with 0 workspace FPs + EVADE/HOLD probes"
+                    }));
+                }
+            }
+        }
+    }
     let telemetry_path = ais_dir.join("telemetry.jsonl");
     let prefixes = [
         "LEAN-KERNEL-",
@@ -2362,6 +2379,7 @@ fn run_converge_signals_inner(root: &Path, json_mode: bool, quiet: bool) -> Exit
         "RATCHET-REGRESSION-",
         "HOST-TELEMETRY-",
         "OPP-",
+        "AIS-RULE-CANDIDATE-",
     ];
     let mut preserved = Vec::<String>::new();
     if let Ok(existing) = std::fs::read_to_string(&telemetry_path) {
