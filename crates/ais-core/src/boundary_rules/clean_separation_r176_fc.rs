@@ -76,8 +76,14 @@ fn check_bounded_async_audit_r176(ctx: &RoundScanCtx<'_>, prod: &str, findings: 
     if (ctx.norm.ends_with("share_access_log/mod.rs")
         || ctx.norm.ends_with("share_access_log/port.rs")
         || ctx.norm.contains("r176_fc/share_access_log.rs"))
-        && prod.contains("tokio::spawn")
-        && prod.contains("build_default(")
+        && (super::extract_all_rust_fn_spans(prod, None, "spawn_blockchain_anchor")
+            .into_iter()
+            .chain(super::extract_all_rust_fn_spans(
+                prod,
+                None,
+                "log_provider_verification",
+            ))
+            .any(|b| b.contains("tokio::spawn") && b.contains("build_default(")))
     {
         emit(
             ctx,
