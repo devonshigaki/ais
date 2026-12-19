@@ -219,16 +219,30 @@ fn calculate_priority(contextual_risk_score: f32) -> ActionPriority {
 }
 
 pub fn evaluate_risk(finding: &Finding) -> RiskAssessment {
+    evaluate_risk_with_ontology(finding, None)
+}
+
+pub fn evaluate_risk_with_ontology(
+    finding: &Finding,
+    onto_meta: Option<&crate::ontology::RiceAssetMetadata>,
+) -> RiskAssessment {
     let path_str = finding.file.to_string_lossy();
-    let (reach, criticality, base_score) = calculate_factors(
+    let (mut reach, criticality, base_score) = calculate_factors(
         &path_str,
         &finding.rule_code,
         &finding.message,
         finding.severity,
     );
+    let mut onto_mult = 1.0f32;
+    if let Some(meta) = onto_meta {
+        onto_mult = meta.tier_multiplier();
+        if meta.deprecated && !finding.rule_code.contains("SEC") {
+            reach = reach.min(0.40);
+        }
+    }
 
     let contextual_risk_score =
-        (base_score * reach * criticality * finding.confidence.0).clamp(0.0, 100.0);
+        (base_score * reach * criticality * onto_mult * finding.confidence.0).clamp(0.0, 100.0);
     let priority = calculate_priority(contextual_risk_score);
 
     let effort_hours = match finding.severity {
@@ -238,9 +252,12 @@ pub fn evaluate_risk(finding: &Finding) -> RiskAssessment {
         _ => 1.0,
     };
 
-    let impact = criticality;
+    let impact = criticality * onto_mult;
+    let normalized_base = (base_score / 68.0).clamp(0.15, 1.8);
     let rice_score = if effort_hours > 0.0 {
-        ((reach * impact * finding.confidence.0 * 100.0) / effort_hours * 10.0).round() / 10.0
+        ((reach * impact * finding.confidence.0 * normalized_base * 100.0) / effort_hours * 10.0)
+            .round()
+            / 10.0
     } else {
         100.0
     };
@@ -280,6 +297,33 @@ pub fn evaluate_risk(finding: &Finding) -> RiskAssessment {
             batch_category,
         },
     }
+}
+
+pub fn dedup_and_rank_assessments(mut assessments: Vec<RiskAssessment>) -> Vec<RiskAssessment> {
+    let mut best: std::collections::BTreeMap<(String, String, usize), RiskAssessment> =
+        std::collections::BTreeMap::new();
+    for a in assessments.drain(..) {
+        let key = (
+            a.finding.rule_code.clone(),
+            a.finding.file.to_string_lossy().into_owned(),
+            a.finding.line,
+        );
+        best.entry(key)
+            .and_modify(|cur| {
+                if a.rice.rice_score > cur.rice.rice_score {
+                    *cur = a.clone();
+                }
+            })
+            .or_insert(a);
+    }
+    let mut out: Vec<RiskAssessment> = best.into_values().collect();
+    out.sort_by(|a, b| {
+        a.priority
+            .cmp(&b.priority)
+            .then_with(|| b.rice.rice_score.total_cmp(&a.rice.rice_score))
+            .then_with(|| a.finding.rule_code.cmp(&b.finding.rule_code))
+    });
+    out
 }
 
 pub fn rank_findings_by_risk(findings: &mut [Finding]) {

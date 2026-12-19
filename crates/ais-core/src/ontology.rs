@@ -1,0 +1,880 @@
+//! Native Rust Wire-Compatible Unity Ontology Engine (`unitycatalog/unitycatalog@ontology`)
+//!
+//! Pure-Rust (zero rusqlite/JVM) implementation matching the Unity Catalog Ontology
+//! OpenAPI 3.0 & MCP JSON-RPC 2.0 contract (`OntologyTools.java` + `KeywordRanker.java`):
+//! - Flat Domains (`eng-ais`, `eng-product`, `eng-services`, `telemetry-ops`, `research-distilled`)
+//! - Modeled Knowledge (Gold `PageRecord`: `DRAFT` | `PUBLISHED`, `DEFAULT` | `CLASS` | `PROPERTY` | `RELATIONSHIP`)
+//! - Learned Knowledge (Bronze `SnippetRecord` synced via atomic `SyncRun` with `fail_safe_share = 0.50`)
+//! - Governed MCP tools (`ontology_search`, `ontology_get_asset_info`, `ontology_list_domains`,
+//!   `ontology_create_page` [always DRAFT], `ontology_submit_feedback`)
+
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+pub const FAIL_SAFE_DROP_SHARE: f64 = 0.50;
+pub const MAX_ONTOLOGY_SEARCH_RESULTS: usize = 3;
+pub const MAX_ONTOLOGY_SUMMARY_CHARS: usize = 460;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum PageState {
+    Draft,
+    Published,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum PageType {
+    Default,
+    Class,
+    Property,
+    Relationship,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AssetLink {
+    pub asset_type: String, // "table" | "url" | "page"
+    pub asset_id: String,
+    #[serde(default = "default_link_category")]
+    pub category: String, // "RELATED_ASSETS" | "SOURCE" | "DATA_MAPPING"
+}
+
+fn default_link_category() -> String {
+    "RELATED_ASSETS".to_string()
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct RiceAssetMetadata {
+    #[serde(default = "default_domain_tier")]
+    pub domain_tier: String,
+    #[serde(default)]
+    pub deprecated: bool,
+    #[serde(default)]
+    pub blast_radius_id: String,
+    #[serde(default)]
+    pub owner: String,
+}
+
+fn default_domain_tier() -> String {
+    "tier_2_internal".to_string()
+}
+
+impl RiceAssetMetadata {
+    #[must_use]
+    pub fn tier_multiplier(&self) -> f32 {
+        match self.domain_tier.trim() {
+            "tier_0_critical" => 1.25,
+            "tier_1_product" => 1.10,
+            "tier_3_experimental" => 0.85,
+            _ => 1.00,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DomainRecord {
+    pub id: String,
+    pub tag_key: String,
+    #[serde(default)]
+    pub subtitle: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub pallet_kind: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PageRecord {
+    pub name: String,
+    pub domain: String,
+    pub title: String,
+    #[serde(default)]
+    pub description: String,
+    pub content: String,
+    pub state: PageState,
+    #[serde(default = "default_page_type")]
+    pub page_type: PageType,
+    #[serde(default)]
+    pub synonyms: Vec<String>,
+    #[serde(default)]
+    pub linked_assets: Vec<AssetLink>,
+    #[serde(default)]
+    pub rice_meta: RiceAssetMetadata,
+    #[serde(default = "default_epistemic_page")]
+    pub epistemic_tier: String,
+    #[serde(default)]
+    pub updated_at_unix: u64,
+}
+
+fn default_page_type() -> PageType {
+    PageType::Default
+}
+fn default_epistemic_page() -> String {
+    "GOVERNED_PAGE".to_string()
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SnippetRecord {
+    pub id: String,
+    pub source_id: String,
+    pub domain: String,
+    pub title: String,
+    pub body_markdown: String,
+    #[serde(default)]
+    pub synonyms: Vec<String>,
+    #[serde(default)]
+    pub linked_assets: Vec<AssetLink>,
+    #[serde(default = "default_epistemic_snippet")]
+    pub epistemic_tier: String,
+    #[serde(default)]
+    pub ttl_seconds: u64,
+    #[serde(default)]
+    pub created_at_unix: u64,
+}
+
+fn default_epistemic_snippet() -> String {
+    "LEARNED_SNIPPET".to_string()
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FeedbackEntry {
+    pub id: String,
+    pub kind: String,
+    pub rating: String,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FeedbackRecord {
+    #[serde(default)]
+    pub user_question: String,
+    #[serde(default)]
+    pub search_query: String,
+    #[serde(default)]
+    pub feedback: Vec<FeedbackEntry>,
+    pub created_at_unix: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OntologySearchHit {
+    pub id: String,
+    pub kind: String,
+    pub domain: String,
+    pub state: String,
+    pub epistemic_tier: String,
+    pub title: String,
+    pub summary: String,
+    pub score: f64,
+    pub linked_assets: Vec<AssetLink>,
+}
+
+fn unix_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+fn slugify(raw: &str) -> String {
+    let mut out = String::new();
+    let mut prev_dash = false;
+    for ch in raw.trim().to_ascii_lowercase().chars() {
+        if ch.is_ascii_alphanumeric() {
+            out.push(ch);
+            prev_dash = false;
+        } else if !prev_dash && !out.is_empty() {
+            out.push('-');
+            prev_dash = true;
+        }
+    }
+    let trimmed = out.trim_matches('-');
+    if trimmed.is_empty() {
+        format!("item-{}", unix_now())
+    } else {
+        trimmed.chars().take(72).collect()
+    }
+}
+
+pub fn ontology_dir(root: &Path) -> PathBuf {
+    root.join(".ais").join("ontology")
+}
+
+fn load_jsonl<T: for<'de> Deserialize<'de>>(path: &Path) -> Vec<T> {
+    let Ok(raw) = fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    raw.lines()
+        .filter(|l| !l.trim().is_empty())
+        .filter_map(|l| serde_json::from_str::<T>(l.trim()).ok())
+        .collect()
+}
+
+fn write_jsonl_atomic<T: Serialize>(path: &Path, rows: &[T]) -> Result<(), String> {
+    if let Some(p) = path.parent() {
+        fs::create_dir_all(p).map_err(|e| format!("mkdir ontology: {e}"))?;
+    }
+    let mut buf = String::new();
+    for r in rows {
+        let line = serde_json::to_string(r).map_err(|e| format!("serialize ontology: {e}"))?;
+        buf.push_str(&line);
+        buf.push('\n');
+    }
+    let tmp = path.with_extension(format!("tmp.{}", std::process::id()));
+    fs::write(&tmp, buf.as_bytes()).map_err(|e| format!("write tmp ontology: {e}"))?;
+    fs::rename(&tmp, path).map_err(|e| format!("rename ontology: {e}"))
+}
+
+pub fn ensure_default_ontology_seeded(root: &Path) {
+    let dir = ontology_dir(root);
+    let domains_path = dir.join("domains.json");
+    if !domains_path.is_file() {
+        let domains = vec![
+            DomainRecord {
+                id: "eng-ais".into(),
+                tag_key: "eng-ais".into(),
+                subtitle: "AIS Core Verifiers, RICE & Lean 4".into(),
+                description: "Deterministic verification gates, P10 CST rules, Lean 4 proofs, and RICE contracts.".into(),
+                pallet_kind: "core".into(),
+            },
+            DomainRecord {
+                id: "eng-product".into(),
+                tag_key: "eng-product".into(),
+                subtitle: "Commercial Product Apps".into(),
+                description: "FreshCredit, Zaplit, Tisming, FreshProtocol, and Research invariants.".into(),
+                pallet_kind: "product".into(),
+            },
+            DomainRecord {
+                id: "eng-services".into(),
+                tag_key: "eng-services".into(),
+                subtitle: "Infrastructure & Agent Services".into(),
+                description: "shigaki-srv K3s/systemd/GPU governor and agent runtime invariants.".into(),
+                pallet_kind: "services".into(),
+            },
+            DomainRecord {
+                id: "telemetry-ops".into(),
+                tag_key: "telemetry-ops".into(),
+                subtitle: "PostHog & Grail/Prometheus Signals".into(),
+                description: "Distilled funnel anomalies, eBPF pressure, and OTel gateway spans.".into(),
+                pallet_kind: "telemetry".into(),
+            },
+            DomainRecord {
+                id: "research-distilled".into(),
+                tag_key: "research-distilled".into(),
+                subtitle: "Verified Research Catalog".into(),
+                description: "SHA-256 manifest-attested simulation findings for content grounding.".into(),
+                pallet_kind: "research".into(),
+            },
+        ];
+        if fs::create_dir_all(&dir).is_ok() {
+            if let Ok(txt) = serde_json::to_string_pretty(&domains) {
+                let _ = fs::write(&domains_path, txt);
+            }
+        }
+    }
+    let pages_path = dir.join("pages.jsonl");
+    if !pages_path.is_file() {
+        let now = unix_now();
+        let seed_pages = vec![
+            PageRecord {
+                name: "pages/ai-gateway-span-invariants".into(),
+                domain: "eng-services".into(),
+                title: "ai_gateway.rs Non-1-Hop AST Span Invariants".into(),
+                description: "Required inline symbols inside ai_chat_completions for AIS r89/r90/w67".into(),
+                content: "Keep Body::from_stream, \"no-transform\", run_streaming_ai_chat, split_browsing_context_and_compact_catalog, append_ephemeral_context_to_last_user, and is_burst_preempt_or_queue_err inside fn ai_chat_completions.".into(),
+                state: PageState::Published,
+                page_type: PageType::Class,
+                synonyms: vec!["ai_chat_completions".into(), "ai_gateway.rs".into(), "AI-GATEWAY-LIVE-SSE-TOKEN-STREAM-001".into()],
+                linked_assets: vec![AssetLink { asset_type: "url".into(), asset_id: "file://crates/agent-service/src/ai_gateway.rs".into(), category: "DATA_MAPPING".into() }],
+                rice_meta: RiceAssetMetadata { domain_tier: "tier_0_critical".into(), deprecated: false, blast_radius_id: "crate:agent-service".into(), owner: "pallet:agents".into() },
+                epistemic_tier: "GOVERNED_PAGE".into(),
+                updated_at_unix: now,
+            },
+            PageRecord {
+                name: "pages/local-llm-router-ctx".into(),
+                domain: "eng-services".into(),
+                title: "llama-server Router /props Zero n_ctx Guard".into(),
+                description: "Router mode /props returns n_ctx=0; fall back to /v1/models meta.n_ctx".into(),
+                content: "In llama-server router mode (:8090/:8094), GET /props returns default_generation_settings.n_ctx=0. Filter n_ctx > 0 before dividing by slots so max_tokens is not clamped to 256.".into(),
+                state: PageState::Published,
+                page_type: PageType::Property,
+                synonyms: vec!["probe_ctx_limit".into(), "gemini.rs".into(), "qwen35-9b".into()],
+                linked_assets: vec![AssetLink { asset_type: "url".into(), asset_id: "file://crates/agent-loop/src/gemini.rs".into(), category: "DATA_MAPPING".into() }],
+                rice_meta: RiceAssetMetadata { domain_tier: "tier_0_critical".into(), deprecated: false, blast_radius_id: "crate:agent-loop".into(), owner: "pallet:agents".into() },
+                epistemic_tier: "GOVERNED_PAGE".into(),
+                updated_at_unix: now,
+            },
+        ];
+        let _ = write_jsonl_atomic(&pages_path, &seed_pages);
+    }
+}
+
+#[must_use]
+pub fn list_domains(root: &Path) -> Vec<DomainRecord> {
+    ensure_default_ontology_seeded(root);
+    let raw = fs::read_to_string(ontology_dir(root).join("domains.json")).unwrap_or_default();
+    serde_json::from_str(&raw).unwrap_or_default()
+}
+
+#[must_use]
+pub fn list_pages(root: &Path) -> Vec<PageRecord> {
+    ensure_default_ontology_seeded(root);
+    load_jsonl(&ontology_dir(root).join("pages.jsonl"))
+}
+
+#[must_use]
+pub fn list_snippets(root: &Path) -> Vec<SnippetRecord> {
+    let now = unix_now();
+    load_jsonl::<SnippetRecord>(&ontology_dir(root).join("snippets.jsonl"))
+        .into_iter()
+        .filter(|s| s.ttl_seconds == 0 || s.created_at_unix.saturating_add(s.ttl_seconds) >= now)
+        .collect()
+}
+
+pub fn create_draft_page(
+    root: &Path,
+    domain: &str,
+    title: &str,
+    description: &str,
+    content: &str,
+    synonyms: Vec<String>,
+    linked_assets: Vec<AssetLink>,
+) -> Result<PageRecord, String> {
+    ensure_default_ontology_seeded(root);
+    let clean_dom = slugify(domain);
+    let mut pages = list_pages(root);
+    let base_id = slugify(title);
+    let name = format!("pages/{base_id}");
+    if let Some(existing) = pages
+        .iter()
+        .find(|p| p.name == name && p.domain == clean_dom)
+    {
+        return Ok(existing.clone());
+    }
+    let page = PageRecord {
+        name,
+        domain: clean_dom,
+        title: title.trim().chars().take(200).collect(),
+        description: description.trim().chars().take(1024).collect(),
+        content: content.trim().chars().take(4096).collect(),
+        state: PageState::Draft,
+        page_type: PageType::Default,
+        synonyms: synonyms.into_iter().take(20).collect(),
+        linked_assets: linked_assets.into_iter().take(20).collect(),
+        rice_meta: RiceAssetMetadata::default(),
+        epistemic_tier: "GOVERNED_PAGE".into(),
+        updated_at_unix: unix_now(),
+    };
+    pages.push(page.clone());
+    write_jsonl_atomic(&ontology_dir(root).join("pages.jsonl"), &pages)?;
+    Ok(page)
+}
+
+pub fn promote_page_published(root: &Path, page_name: &str) -> Result<PageRecord, String> {
+    let mut pages = list_pages(root);
+    let target = if page_name.starts_with("pages/") {
+        page_name.to_string()
+    } else {
+        format!("pages/{page_name}")
+    };
+    let Some(p) = pages.iter_mut().find(|p| p.name == target) else {
+        return Err(format!("ontology page not found: {target}"));
+    };
+    p.state = PageState::Published;
+    p.updated_at_unix = unix_now();
+    let cloned = p.clone();
+    write_jsonl_atomic(&ontology_dir(root).join("pages.jsonl"), &pages)?;
+    Ok(cloned)
+}
+
+pub fn sync_snippets_atomic(
+    root: &Path,
+    source_id: &str,
+    incoming: Vec<SnippetRecord>,
+    force: bool,
+) -> Result<(usize, usize, usize), String> {
+    ensure_default_ontology_seeded(root);
+    let mut all = load_jsonl::<SnippetRecord>(&ontology_dir(root).join("snippets.jsonl"));
+    let prev_for_src: Vec<SnippetRecord> = all
+        .iter()
+        .filter(|s| s.source_id == source_id)
+        .cloned()
+        .collect();
+    let prev_count = prev_for_src.len();
+    let new_ids: HashSet<String> = incoming.iter().map(|s| s.id.clone()).collect();
+    let dropped = prev_for_src
+        .iter()
+        .filter(|s| !new_ids.contains(&s.id))
+        .count();
+    if !force && prev_count >= 4 && (dropped as f64) / (prev_count as f64) > FAIL_SAFE_DROP_SHARE {
+        return Err(format!(
+            "FAIL_SAFE_SHARE: sync would drop {dropped}/{prev_count} snippets (>50%) for {source_id}"
+        ));
+    }
+    let prev_map: HashMap<String, String> = prev_for_src
+        .into_iter()
+        .map(|s| (s.id, s.body_markdown))
+        .collect();
+    let (mut created, mut replaced, mut unchanged) = (0usize, 0usize, 0usize);
+    for s in &incoming {
+        match prev_map.get(&s.id) {
+            None => created += 1,
+            Some(old) if old == &s.body_markdown => unchanged += 1,
+            Some(_) => replaced += 1,
+        }
+    }
+    all.retain(|s| s.source_id != source_id);
+    all.extend(incoming);
+    write_jsonl_atomic(&ontology_dir(root).join("snippets.jsonl"), &all)?;
+    Ok((created, replaced, unchanged))
+}
+
+fn tokenize_terms(s: &str) -> Vec<String> {
+    let mut seen = BTreeSet::new();
+    for tok in s
+        .to_ascii_lowercase()
+        .split(|c: char| !c.is_ascii_alphanumeric() && c != '_' && c != '-')
+        .filter(|t| t.len() >= 2)
+    {
+        seen.insert(tok.to_string());
+    }
+    seen.into_iter().collect()
+}
+
+#[must_use]
+pub fn search_ontology(
+    root: &Path,
+    query: &str,
+    max_results: usize,
+    domain_filter: Option<&str>,
+) -> Vec<OntologySearchHit> {
+    let q_low = query.trim().to_ascii_lowercase();
+    let terms = tokenize_terms(query);
+    if terms.is_empty() && q_low.is_empty() {
+        return Vec::new();
+    }
+    let cap = max_results.clamp(1, MAX_ONTOLOGY_SEARCH_RESULTS);
+    let mut hits: Vec<OntologySearchHit> = Vec::new();
+    for p in list_pages(root) {
+        if domain_filter.is_some_and(|df| p.domain != df) {
+            continue;
+        }
+        let title_low = format!("{} {}", p.title, p.synonyms.join(" ")).to_ascii_lowercase();
+        let desc_low = format!(
+            "{} {}",
+            p.description,
+            p.linked_assets
+                .iter()
+                .map(|a| a.asset_id.as_str())
+                .collect::<Vec<_>>()
+                .join(" ")
+        )
+        .to_ascii_lowercase();
+        let body_low = p.content.to_ascii_lowercase();
+        let exact_asset =
+            p.linked_assets.iter().any(|a| {
+                !a.asset_id.is_empty() && q_low.contains(&a.asset_id.to_ascii_lowercase())
+            }) || title_low == q_low;
+        let (mut t_cnt, mut d_cnt, mut b_cnt) = (0usize, 0usize, 0usize);
+        for t in &terms {
+            if title_low.contains(t) {
+                t_cnt += 1;
+            } else if desc_low.contains(t) {
+                d_cnt += 1;
+            } else if body_low.contains(t) {
+                b_cnt += 1;
+            }
+        }
+        if t_cnt + d_cnt + b_cnt == 0 && !exact_asset {
+            continue;
+        }
+        let base = 1000.0 * f64::from(u8::from(exact_asset))
+            + 100.0 * (t_cnt as f64)
+            + 10.0 * (d_cnt as f64)
+            + (b_cnt as f64);
+        let mult = if p.state == PageState::Published {
+            1.25
+        } else {
+            0.75
+        };
+        let mut summary: String = p.content.chars().take(MAX_ONTOLOGY_SUMMARY_CHARS).collect();
+        if p.content.chars().count() > MAX_ONTOLOGY_SUMMARY_CHARS {
+            summary.push_str("...");
+        }
+        hits.push(OntologySearchHit {
+            id: p.name,
+            kind: "page".into(),
+            domain: p.domain,
+            state: format!("{:?}", p.state).to_ascii_uppercase(),
+            epistemic_tier: p.epistemic_tier,
+            title: p.title,
+            summary,
+            score: base * mult,
+            linked_assets: p.linked_assets,
+        });
+    }
+    for s in list_snippets(root) {
+        if domain_filter.is_some_and(|df| s.domain != df) {
+            continue;
+        }
+        let title_low = format!("{} {}", s.title, s.synonyms.join(" ")).to_ascii_lowercase();
+        let body_low = s.body_markdown.to_ascii_lowercase();
+        let exact_asset = s
+            .linked_assets
+            .iter()
+            .any(|a| !a.asset_id.is_empty() && q_low.contains(&a.asset_id.to_ascii_lowercase()));
+        let (mut t_cnt, mut b_cnt) = (0usize, 0usize);
+        for t in &terms {
+            if title_low.contains(t) {
+                t_cnt += 1;
+            } else if body_low.contains(t) {
+                b_cnt += 1;
+            }
+        }
+        if t_cnt + b_cnt == 0 && !exact_asset {
+            continue;
+        }
+        let score =
+            1000.0 * f64::from(u8::from(exact_asset)) + 100.0 * (t_cnt as f64) + (b_cnt as f64);
+        let mut summary: String = s
+            .body_markdown
+            .chars()
+            .take(MAX_ONTOLOGY_SUMMARY_CHARS)
+            .collect();
+        if s.body_markdown.chars().count() > MAX_ONTOLOGY_SUMMARY_CHARS {
+            summary.push_str("...");
+        }
+        hits.push(OntologySearchHit {
+            id: s.id,
+            kind: "snippet".into(),
+            domain: s.domain,
+            state: "SYNCED".into(),
+            epistemic_tier: s.epistemic_tier,
+            title: s.title,
+            summary,
+            score,
+            linked_assets: s.linked_assets,
+        });
+    }
+    hits.sort_by(|a, b| {
+        b.score
+            .partial_cmp(&a.score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| a.id.cmp(&b.id))
+    });
+    hits.truncate(cap);
+    hits
+}
+
+pub fn get_asset_info(root: &Path, asset_type: &str, asset_id: &str) -> Value {
+    let target = asset_id.trim();
+    if asset_type == "knowledge_page" {
+        let norm = if target.starts_with("pages/") {
+            target.to_string()
+        } else {
+            format!("pages/{target}")
+        };
+        if let Some(p) = list_pages(root)
+            .into_iter()
+            .find(|p| p.name == norm || p.title.eq_ignore_ascii_case(target))
+        {
+            return json!({ "found": true, "asset_type": "knowledge_page", "page": p });
+        }
+        return json!({ "found": false, "asset_type": asset_type, "asset_id": target });
+    }
+    let linked_pages: Vec<PageRecord> = list_pages(root)
+        .into_iter()
+        .filter(|p| {
+            p.linked_assets
+                .iter()
+                .any(|a| a.asset_id == target || a.asset_id.ends_with(target))
+        })
+        .take(5)
+        .collect();
+    json!({
+        "found": !linked_pages.is_empty(),
+        "asset_type": asset_type,
+        "asset_id": target,
+        "linked_pages": linked_pages,
+    })
+}
+
+pub fn submit_feedback(root: &Path, rec: &FeedbackRecord) -> Result<(), String> {
+    ensure_default_ontology_seeded(root);
+    let path = ontology_dir(root).join("feedback.jsonl");
+    let line = serde_json::to_string(rec).map_err(|e| format!("serialize feedback: {e}"))?;
+    let mut f = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .map_err(|e| format!("open feedback.jsonl: {e}"))?;
+    writeln!(f, "{line}").map_err(|e| format!("write feedback.jsonl: {e}"))
+}
+
+#[must_use]
+pub fn load_published_rice_metadata_index(root: &Path) -> BTreeMap<String, RiceAssetMetadata> {
+    let mut map = BTreeMap::new();
+    for p in list_pages(root) {
+        if p.state != PageState::Published {
+            continue;
+        }
+        for a in &p.linked_assets {
+            let key = a
+                .asset_id
+                .trim_start_matches("file://")
+                .trim_start_matches("./")
+                .to_string();
+            if !key.is_empty() {
+                map.insert(key, p.rice_meta.clone());
+            }
+        }
+    }
+    map
+}
+
+#[must_use]
+pub fn export_turtle(root: &Path) -> String {
+    let mut out = String::from(
+        "@prefix uc: <https://unitycatalog.io/ontology#> .\n\
+         @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n\n",
+    );
+    for d in list_domains(root) {
+        let safe_id = d.id.replace('"', "'");
+        let safe_sub = d.subtitle.replace('"', "'");
+        out.push_str(&format!(
+            "<uc:domain/{safe_id}> a uc:Domain ; rdfs:label \"{safe_id}\" ; uc:subtitle \"{safe_sub}\" .\n"
+        ));
+    }
+    out.push('\n');
+    for p in list_pages(root)
+        .into_iter()
+        .filter(|p| p.state == PageState::Published)
+    {
+        let safe_title = p.title.replace('"', "'");
+        let safe_desc = p.description.replace('"', "'");
+        out.push_str(&format!(
+            "<uc:{}> a uc:Page ; uc:domain <uc:domain/{}> ; rdfs:label \"{safe_title}\" ; rdfs:comment \"{safe_desc}\" .\n",
+            p.name, p.domain
+        ));
+    }
+    out
+}
+
+#[must_use]
+pub fn handle_ontology_mcp_jsonrpc(root: &Path, req: &Value) -> Value {
+    let id = req.get("id").cloned().unwrap_or(Value::Null);
+    let method = req.get("method").and_then(Value::as_str).unwrap_or("");
+    match method {
+        "initialize" => json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "result": {
+                "protocolVersion": "2025-06-18",
+                "capabilities": { "tools": { "listChanged": false } },
+                "serverInfo": { "name": "ais-unity-ontology", "version": "1.0.0" }
+            }
+        }),
+        "tools/list" => json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "result": {
+                "tools": [
+                    {
+                        "name": "ontology_search",
+                        "description": "Search governed Ontology Pages & Snippets (<=3 results).",
+                        "inputSchema": {
+                            "type": "object",
+                            "properties": {
+                                "search_query": { "type": "string" },
+                                "max_results": { "type": "integer", "minimum": 1, "maximum": 3, "default": 3 }
+                            },
+                            "required": ["search_query"],
+                            "additionalProperties": false
+                        }
+                    },
+                    {
+                        "name": "ontology_get_asset_info",
+                        "description": "Inspect a governed Ontology Page or asset by ID.",
+                        "inputSchema": {
+                            "type": "object",
+                            "properties": {
+                                "asset_type": { "type": "string", "enum": ["catalog", "schema", "table", "knowledge_page"] },
+                                "asset_id": { "type": "string" }
+                            },
+                            "required": ["asset_type", "asset_id"],
+                            "additionalProperties": false
+                        }
+                    },
+                    {
+                        "name": "ontology_list_domains",
+                        "description": "List governed Unity Ontology domains.",
+                        "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+                    },
+                    {
+                        "name": "ontology_create_page",
+                        "description": "Create a DRAFT Ontology Page for curator review.",
+                        "inputSchema": {
+                            "type": "object",
+                            "properties": {
+                                "title": { "type": "string" },
+                                "content": { "type": "string" },
+                                "domain": { "type": "string" },
+                                "description": { "type": "string" },
+                                "synonyms": { "type": "array", "items": { "type": "string" } },
+                                "linked_assets": { "type": "array" }
+                            },
+                            "required": ["title", "content", "domain"],
+                            "additionalProperties": false
+                        }
+                    },
+                    {
+                        "name": "ontology_submit_feedback",
+                        "description": "Record positive/negative usefulness feedback on citations.",
+                        "inputSchema": {
+                            "type": "object",
+                            "properties": {
+                                "user_question": { "type": "string" },
+                                "search_query": { "type": "string" },
+                                "feedback": { "type": "array" }
+                            },
+                            "required": ["feedback"],
+                            "additionalProperties": false
+                        }
+                    }
+                ]
+            }
+        }),
+        "tools/call" => dispatch_ontology_tool_call(root, &id, req),
+        other => json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "error": { "code": -32601, "message": format!("Unsupported method: {other}") }
+        }),
+    }
+}
+
+fn dispatch_ontology_tool_call(root: &Path, id: &Value, req: &Value) -> Value {
+    let name = req["params"]["name"].as_str().unwrap_or("");
+    let args = &req["params"]["arguments"];
+    let out = match name {
+        "ontology_search" => {
+            let q = args["search_query"].as_str().unwrap_or("");
+            let mr = args["max_results"].as_u64().unwrap_or(3) as usize;
+            let hits = search_ontology(root, q, mr, None);
+            json!({ "results": hits, "count": hits.len() })
+        }
+        "ontology_get_asset_info" => get_asset_info(
+            root,
+            args["asset_type"].as_str().unwrap_or("knowledge_page"),
+            args["asset_id"].as_str().unwrap_or(""),
+        ),
+        "ontology_list_domains" => json!({ "domains": list_domains(root) }),
+        "ontology_create_page" => {
+            let syns: Vec<String> = args["synonyms"]
+                .as_array()
+                .map(|a| {
+                    a.iter()
+                        .filter_map(Value::as_str)
+                        .map(str::to_string)
+                        .collect()
+                })
+                .unwrap_or_default();
+            let links: Vec<AssetLink> =
+                serde_json::from_value(args["linked_assets"].clone()).unwrap_or_default();
+            match create_draft_page(
+                root,
+                args["domain"].as_str().unwrap_or("eng-ais"),
+                args["title"].as_str().unwrap_or(""),
+                args["description"].as_str().unwrap_or(""),
+                args["content"].as_str().unwrap_or(""),
+                syns,
+                links,
+            ) {
+                Ok(p) => json!({ "created": true, "page": p }),
+                Err(e) => {
+                    return json!({ "jsonrpc": "2.0", "id": id, "result": { "isError": true, "content": [{ "type": "text", "text": e }] } })
+                }
+            }
+        }
+        "ontology_submit_feedback" => {
+            let fb: Vec<FeedbackEntry> =
+                serde_json::from_value(args["feedback"].clone()).unwrap_or_default();
+            let _ = submit_feedback(
+                root,
+                &FeedbackRecord {
+                    user_question: args["user_question"].as_str().unwrap_or("").to_string(),
+                    search_query: args["search_query"].as_str().unwrap_or("").to_string(),
+                    feedback: fb,
+                    created_at_unix: unix_now(),
+                },
+            );
+            json!({ "recorded": true })
+        }
+        other => {
+            return json!({ "jsonrpc": "2.0", "id": id, "error": { "code": -32601, "message": format!("Unknown ontology tool: {other}") } })
+        }
+    };
+    json!({
+        "jsonrpc": "2.0",
+        "id": id,
+        "result": { "content": [{ "type": "text", "text": serde_json::to_string(&out).unwrap_or_default() }], "isError": false }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ontology_draft_never_inflates_rice_and_failsafe_blocks_mass_drop() {
+        let dir = std::env::temp_dir().join(format!("ais_onto_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let draft = create_draft_page(
+            &dir,
+            "eng-product",
+            "Draft Policy",
+            "unreviewed",
+            "draft body",
+            vec![],
+            vec![AssetLink {
+                asset_type: "url".into(),
+                asset_id: "file://apps/product/x.rs".into(),
+                category: "DATA_MAPPING".into(),
+            }],
+        )
+        .unwrap();
+        assert_eq!(draft.state, PageState::Draft);
+        assert!(!load_published_rice_metadata_index(&dir).contains_key("apps/product/x.rs"));
+        let promoted = promote_page_published(&dir, &draft.name).unwrap();
+        assert_eq!(promoted.state, PageState::Published);
+        assert!(load_published_rice_metadata_index(&dir).contains_key("apps/product/x.rs"));
+        let snips: Vec<SnippetRecord> = (0..4)
+            .map(|i| SnippetRecord {
+                id: format!("s-{i}"),
+                source_id: "sources/posthog".into(),
+                domain: "telemetry-ops".into(),
+                title: format!("Signal {i}"),
+                body_markdown: format!("Body {i}"),
+                synonyms: vec![],
+                linked_assets: vec![],
+                epistemic_tier: "LEARNED_SNIPPET".into(),
+                ttl_seconds: 86400,
+                created_at_unix: unix_now(),
+            })
+            .collect();
+        assert_eq!(
+            sync_snippets_atomic(&dir, "sources/posthog", snips.clone(), false)
+                .unwrap()
+                .0,
+            4
+        );
+        assert!(sync_snippets_atomic(&dir, "sources/posthog", snips[..1].to_vec(), false).is_err());
+        let hits = search_ontology(&dir, "ai_chat_completions", 3, None);
+        assert!(!hits.is_empty());
+        assert_eq!(hits[0].epistemic_tier, "GOVERNED_PAGE");
+        let _ = fs::remove_dir_all(&dir);
+    }
+}

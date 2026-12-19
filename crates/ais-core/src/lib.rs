@@ -50,6 +50,8 @@ pub use entity_isolation::*;
 
 pub mod cache;
 pub mod disk_healer;
+pub mod ontology;
+pub use ontology::*;
 pub mod pallets;
 pub mod scope;
 pub use disk_healer::*;

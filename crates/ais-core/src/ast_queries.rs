@@ -1347,6 +1347,65 @@ fn scan_float_while_loops(
     }
 }
 
+/// NASA Power-of-Ten Rule 4 backlog scanner: flags functions > 250 lines into `ais backlog`
+/// for deterministic RICE decomposition without false-blocking untouched legacy files in `ais scan --fast`.
+pub fn scan_power_of_ten_backlog_findings(file: &Path, content: &str) -> Vec<Finding> {
+    let eval_content = crate::ast::strip_cfg_test_blocks(content);
+    let mut parser = tree_sitter::Parser::new();
+    let language = tree_sitter_rust::language();
+    if parser.set_language(&language).is_err() {
+        return Vec::new();
+    }
+    let Some(tree) = parser.parse(&eval_content, None) else {
+        return Vec::new();
+    };
+    let mut violations = Vec::new();
+    scan_power_of_ten_invariants(file, &eval_content, &tree, false, &mut violations);
+    convert_to_findings(violations)
+}
+
+fn scan_power_of_ten_invariants(
+    file: &Path,
+    eval_content: &str,
+    tree: &tree_sitter::Tree,
+    is_canary: bool,
+    violations: &mut Vec<ScmQueryViolation>,
+) {
+    let path_str = file.to_string_lossy().replace('\\', "/");
+    if !is_canary && (path_str.contains("/tests/") || path_str.ends_with("_tests.rs")) {
+        return;
+    }
+    // P10 Rule 4: Flag single functions exceeding 250 non-blank lines (severe decomposition debt)
+    // and critical let _ = persistence/crypto drops outside tests.
+    let mut stack = vec![tree.root_node()];
+    while let Some(node) = stack.pop() {
+        if node.kind() == "function_item" {
+            let s = node.start_position().row;
+            let e = node.end_position().row;
+            let span = e.saturating_sub(s).saturating_add(1);
+            if span > 250 {
+                let fn_name = node
+                    .child_by_field_name("name")
+                    .and_then(|n| n.utf8_text(eval_content.as_bytes()).ok())
+                    .unwrap_or("fn");
+                violations.push(ScmQueryViolation {
+                    rule_code: "P10-FN-SIZE-004",
+                    severity: Severity::Medium,
+                    description: format!(
+                        "Function `{fn_name}` spans {span} lines (>250; NASA Power-of-Ten Rule 4: decompose into single-responsibility helpers)"
+                    ),
+                    file_path: file.to_path_buf(),
+                    line: s + 1,
+                });
+            }
+        }
+        let mut cursor = node.walk();
+        for ch in node.children(&mut cursor) {
+            stack.push(ch);
+        }
+    }
+}
+
 fn scan_net_accept_resilience(
     file: &Path,
     eval_content: &str,

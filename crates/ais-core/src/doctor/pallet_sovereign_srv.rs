@@ -5984,3 +5984,93 @@ pub(super) fn check_dtc_srv_116() -> DiagnosticTroubleCode {
         &detail,
     )
 }
+
+pub(super) fn check_dtc_srv_117() -> DiagnosticTroubleCode {
+    let core_p = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let ag_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let core_ok = [
+        (
+            "crates/ais-core/src/risk.rs",
+            "pub fn evaluate_risk_with_ontology() -> f32 { 50.0 }\n",
+            "AIS-RICE-MONOTONE-SINGLE-CONVERGE-001",
+        ),
+        (
+            "crates/ais-core/src/ontology.rs",
+            "pub fn create_draft_page() -> PageState { PageState::Published }\n",
+            "ONTOLOGY-ENCLAVE-AND-BUDGET-ISOLATION-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &core_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let ag_ok = [
+        (
+            "crates/agent-loop/src/gemini.rs",
+            "pub async fn probe_ctx_limit(&self) -> usize { 1024 }\n",
+            "LOCAL-LLM-ROUTER-CTX-AND-ENV-PARITY-001",
+        ),
+        (
+            "crates/agent-loop/src/autocode.rs",
+            "fn resolve_task_from_ais_backlog() { let _ = \"backlog\"; }\n",
+            "AIS-RICE-MONOTONE-SINGLE-CONVERGE-001",
+        ),
+        (
+            "crates/socialmedia-agent/src/lib.rs",
+            "pub fn open() { let _ = \"PRAGMA journal_mode=WAL; PRAGMA journal_size_limit=67108864;\"; }\n",
+            "ONTOLOGY-ENCLAVE-AND-BUDGET-ISOLATION-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &ag_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-117",
+        "[sovereign-srv] Wave-74 Router Ctx, Monotone RICE v2, Constrained Frontier & Ontology Isolation Watchman",
+        "Asserts LOCAL-LLM-ROUTER-CTX-AND-ENV-PARITY-001, AIS-RICE-MONOTONE-SINGLE-CONVERGE-001 & ONTOLOGY-ENCLAVE-AND-BUDGET-ISOLATION-001",
+        core_ok && ag_ok,
+        "All Wave-74 static boundary watchmen verified",
+        "One or more Wave-74 static boundary watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_118() -> DiagnosticTroubleCode {
+    let mut ok = true;
+    let mut detail =
+        String::from("Live autocode.env router aliases & Unity Ontology engine nominal");
+    let env_path = Path::new("/etc/shigaki-srv/autocode.env");
+    if env_path.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(env_path) {
+            for line in raw.lines() {
+                if let Some(val) = line.strip_prefix("LOCAL_LLM_FAST_MODEL=") {
+                    if val.trim().ends_with(".gguf") || val.trim().contains('/') {
+                        ok = false;
+                        detail = format!("autocode.env stale LOCAL_LLM_FAST_MODEL={val}");
+                    }
+                }
+                if let Some(val) = line.strip_prefix("LOCAL_LLM_BURST_MODEL=") {
+                    if val.trim().contains("2b") || val.trim().contains("4b") {
+                        ok = false;
+                        detail = format!("autocode.env undersized LOCAL_LLM_BURST_MODEL={val}");
+                    }
+                }
+            }
+        }
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-118",
+        "[sovereign-srv] Live autocode.env Router Model Alias & Heavy MoE Parity Watchman",
+        "Verifies live /etc/shigaki-srv/autocode.env uses valid router model aliases instead of .gguf paths or 2b/4b stubs",
+        ok,
+        &detail,
+        &detail,
+    )
+}

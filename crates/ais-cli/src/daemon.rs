@@ -657,6 +657,33 @@ async fn loopback_guard_middleware(request: Request<Body>, next: Next) -> Respon
     next.run(request).await
 }
 
+async fn ontology_mcp_http_handler(
+    State(state): State<DaemonState>,
+    Json(req): Json<Value>,
+) -> impl IntoResponse {
+    let root = state.root.clone();
+    let resp = tokio::task::spawn_blocking(move || {
+        ais_core::ontology::handle_ontology_mcp_jsonrpc(&root, &req)
+    })
+    .await
+    .unwrap_or_else(|_| json!({ "jsonrpc": "2.0", "id": null, "error": { "code": -32603, "message": "internal" } }));
+    Json(resp)
+}
+
+async fn ontology_domains_http_handler(State(state): State<DaemonState>) -> impl IntoResponse {
+    let domains = ais_core::ontology::list_domains(&state.root);
+    Json(json!({ "domains": domains }))
+}
+
+async fn ontology_export_http_handler(State(state): State<DaemonState>) -> impl IntoResponse {
+    let ttl = ais_core::ontology::export_turtle(&state.root);
+    (
+        StatusCode::OK,
+        [(header::CONTENT_TYPE, "text/turtle; charset=utf-8")],
+        ttl,
+    )
+}
+
 pub fn build_daemon_router(state: DaemonState) -> Router {
     let cors = CorsLayer::new()
         .allow_origin(AllowOrigin::predicate(|origin: &HeaderValue, _| {
@@ -679,6 +706,18 @@ pub fn build_daemon_router(state: DaemonState) -> Router {
         .route("/api/agents/pulse", post(agent_pulse_handler))
         .route("/events/pulse", get(pulse_sse_handler))
         .route("/mcp", get(mcp_get_handler).post(mcp_http_handler))
+        .route(
+            "/api/2.1/unity-catalog/mcp/ontology",
+            post(ontology_mcp_http_handler),
+        )
+        .route(
+            "/api/2.1/unity-catalog/domains",
+            get(ontology_domains_http_handler),
+        )
+        .route(
+            "/api/2.1/unity-catalog/knowledge/export",
+            get(ontology_export_http_handler),
+        )
         .layer(axum::extract::DefaultBodyLimit::max(MAX_DAEMON_BODY_BYTES))
         .layer(RequestBodyLimitLayer::new(MAX_DAEMON_BODY_BYTES))
         .layer(cors)

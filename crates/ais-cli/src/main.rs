@@ -202,6 +202,53 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Query, stage, promote, or export wire-compatible Unity Ontology domains/pages/snippets
+    Ontology {
+        #[command(subcommand)]
+        action: OntologyCmd,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+enum OntologyCmd {
+    Domains {
+        #[arg(long)]
+        json: bool,
+    },
+    Search {
+        #[arg(long)]
+        query: String,
+        #[arg(long, default_value_t = 3)]
+        limit: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    Asset {
+        #[arg(long, default_value = "knowledge_page")]
+        asset_type: String,
+        #[arg(long)]
+        asset_id: String,
+        #[arg(long)]
+        json: bool,
+    },
+    CreateDraft {
+        #[arg(long, default_value = "eng-ais")]
+        domain: String,
+        #[arg(long)]
+        title: String,
+        #[arg(long)]
+        content: String,
+        #[arg(long, default_value = "")]
+        asset: String,
+    },
+    Promote {
+        #[arg(long)]
+        page: String,
+    },
+    Export {
+        #[arg(long, default_value = "turtle")]
+        format: String,
+    },
 }
 
 fn install_broken_pipe_panic_hook() {
@@ -287,6 +334,7 @@ fn main() -> ExitCode {
         }
         Commands::TrickleVerify { siblings, json } => run_trickle_verify(&root, &siblings, json),
         Commands::ConvergeSignals { json } => run_converge_signals(&root, json),
+        Commands::Ontology { action } => run_ontology_cmd(&root, action),
     }
 }
 
@@ -516,6 +564,9 @@ fn collect_workspace_findings(root: &Path) -> Vec<Finding> {
             if let Ok(content) = std::fs::read_to_string(&abs_path) {
                 let qv = ais_core::ast_queries::scan_rust_declarative_queries(&abs_path, &content);
                 findings.extend(ais_core::ast_queries::convert_to_findings(qv));
+                findings.extend(ais_core::ast_queries::scan_power_of_ten_backlog_findings(
+                    &abs_path, &content,
+                ));
             }
         }
     }
@@ -1544,11 +1595,37 @@ fn build_backlog_assessments(root: &Path, limit: usize) -> Vec<ais_core::RiskAss
             1,
         ));
     }
-    findings.extend(collect_ratchet_regression_findings(root));
     let telemetry_jsonl = root.join(".ais/telemetry.jsonl");
     if telemetry_jsonl.is_file() {
         let rep = ingest_telemetry_file(&telemetry_jsonl);
         findings.extend(rep.findings);
+    } else {
+        findings.extend(collect_ratchet_regression_findings(root));
+        let opps = ais_core::opportunities::scan_all_workspace_opportunities(root);
+        for opp in opps.top_opportunities.iter().take(5) {
+            let sev = if opp.roi.priority_tier.contains("P1")
+                || opp.roi.priority_tier.contains("Immediate")
+            {
+                ais_core::Severity::High
+            } else if opp.roi.priority_tier.contains("P2") || opp.roi.priority_tier.contains("High")
+            {
+                ais_core::Severity::Medium
+            } else {
+                ais_core::Severity::Low
+            };
+            let mut f = Finding::new(
+                &opp.signal_code,
+                sev,
+                format!(
+                    "{} (ROCE={:.1}, gain={}): {}",
+                    opp.title, opp.roi.roce_score, opp.potential_gain, opp.deterministic_recipe
+                ),
+                opp.file.clone(),
+                opp.line.max(1),
+            );
+            f.hint = Some(opp.deterministic_recipe.clone());
+            findings.push(f);
+        }
     }
     let discovery = ais_core::execute_codebase_discovery(root);
     for lim in discovery.limitations.iter().take(3) {
@@ -1570,39 +1647,136 @@ fn build_backlog_assessments(root: &Path, limit: usize) -> Vec<ais_core::RiskAss
         ));
         findings.push(f);
     }
-    let opps = ais_core::opportunities::scan_all_workspace_opportunities(root);
-    for opp in opps.top_opportunities.iter().take(5) {
-        let sev = if opp.roi.priority_tier.contains("P1")
-            || opp.roi.priority_tier.contains("Immediate")
-        {
-            ais_core::Severity::High
-        } else if opp.roi.priority_tier.contains("P2") || opp.roi.priority_tier.contains("High") {
-            ais_core::Severity::Medium
-        } else {
-            ais_core::Severity::Low
-        };
-        let mut f = Finding::new(
-            &opp.signal_code,
-            sev,
-            format!(
-                "{} (ROCE={:.1}, gain={}): {}",
-                opp.title, opp.roi.roce_score, opp.potential_gain, opp.deterministic_recipe
-            ),
-            opp.file.clone(),
-            opp.line.max(1),
-        );
-        f.hint = Some(opp.deterministic_recipe.clone());
-        findings.push(f);
-    }
 
-    let mut assessments: Vec<_> = findings.iter().map(ais_core::evaluate_risk).collect();
-    assessments.sort_by(|a, b| {
-        a.priority
-            .cmp(&b.priority)
-            .then_with(|| b.rice.rice_score.total_cmp(&a.rice.rice_score))
-    });
+    let onto_meta = ais_core::ontology::load_published_rice_metadata_index(root);
+    let raw_assessments: Vec<_> = findings
+        .iter()
+        .map(|f| {
+            let rel_key = f
+                .file
+                .strip_prefix(root)
+                .unwrap_or(&f.file)
+                .to_string_lossy()
+                .replace('\\', "/");
+            let meta = onto_meta.get(&rel_key).or_else(|| {
+                onto_meta
+                    .iter()
+                    .find(|(k, _)| rel_key.ends_with(k.as_str()))
+                    .map(|(_, v)| v)
+            });
+            ais_core::evaluate_risk_with_ontology(f, meta)
+        })
+        .collect();
+    let mut assessments = ais_core::dedup_and_rank_assessments(raw_assessments);
     assessments.truncate(limit.max(1));
     assessments
+}
+
+fn run_ontology_cmd(root: &Path, action: OntologyCmd) -> ExitCode {
+    match action {
+        OntologyCmd::Domains { json } => {
+            let domains = ais_core::ontology::list_domains(root);
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({ "domains": domains }))
+                        .unwrap_or_else(|_| "{}".into())
+                );
+            } else {
+                for d in domains {
+                    println!("{} ({}) — {}", d.id, d.pallet_kind, d.subtitle);
+                }
+            }
+            ExitCode::SUCCESS
+        }
+        OntologyCmd::Search { query, limit, json } => {
+            let hits = ais_core::ontology::search_ontology(root, &query, limit, None);
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(
+                        &serde_json::json!({ "results": hits, "count": hits.len() })
+                    )
+                    .unwrap_or_else(|_| "{}".into())
+                );
+            } else {
+                for h in hits {
+                    println!(
+                        "[{}|{}] {} ({:.1}): {}",
+                        h.kind, h.state, h.title, h.score, h.summary
+                    );
+                }
+            }
+            ExitCode::SUCCESS
+        }
+        OntologyCmd::Asset {
+            asset_type,
+            asset_id,
+            json,
+        } => {
+            let val = ais_core::ontology::get_asset_info(root, &asset_type, &asset_id);
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&val).unwrap_or_else(|_| "{}".into())
+                );
+            } else {
+                println!("{val}");
+            }
+            ExitCode::SUCCESS
+        }
+        OntologyCmd::CreateDraft {
+            domain,
+            title,
+            content,
+            asset,
+        } => {
+            let links = if asset.trim().is_empty() {
+                Vec::new()
+            } else {
+                vec![ais_core::ontology::AssetLink {
+                    asset_type: "url".into(),
+                    asset_id: format!("file://{}", asset.trim()),
+                    category: "SOURCE".into(),
+                }]
+            };
+            match ais_core::ontology::create_draft_page(
+                root,
+                &domain,
+                &title,
+                "",
+                &content,
+                Vec::new(),
+                links,
+            ) {
+                Ok(p) => {
+                    println!("Created DRAFT ontology page: {}", p.name);
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("Error: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        OntologyCmd::Promote { page } => {
+            match ais_core::ontology::promote_page_published(root, &page) {
+                Ok(p) => {
+                    println!("Promoted ontology page to PUBLISHED: {}", p.name);
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("Error: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        OntologyCmd::Export { format } => {
+            let _ = format;
+            println!("{}", ais_core::ontology::export_turtle(root));
+            ExitCode::SUCCESS
+        }
+    }
 }
 
 fn run_backlog(root: &Path, json: bool, limit: usize) -> ExitCode {
@@ -2372,15 +2546,49 @@ fn run_converge_signals_inner(root: &Path, json_mode: bool, quiet: bool) -> Exit
             }
         }
     }
+    if root
+        .join("crates/shigaki-srv/src/hw_telemetry.rs")
+        .is_file()
+    {
+        if let Ok(ebpf_raw) =
+            std::fs::read_to_string("/var/lib/prometheus/node-exporter/shigaki_ebpf.prom")
+        {
+            for line in ebpf_raw.lines() {
+                let t = line.trim();
+                if t.starts_with("shigaki_ebpf_swap_out_alerts_total ")
+                    || t.starts_with("shigaki_systemd_slice_oom_kill_total{")
+                {
+                    if let Some(val_s) = t.split_whitespace().last() {
+                        if val_s.parse::<u64>().unwrap_or(0) > 0 {
+                            emitted.push(serde_json::json!({
+                                "rule_code": "GRAIL-CGROUP-PRESSURE-001",
+                                "severity": "HIGH",
+                                "file": "crates/shigaki-srv/src/ebpf_trace.rs",
+                                "line": 1,
+                                "message": format!("Grail/Prometheus eBPF pressure event active: {t}"),
+                                "hint": "Inspect cgroup memory limits and VmSwap residency"
+                            }));
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
     let telemetry_path = ais_dir.join("telemetry.jsonl");
     let prefixes = [
         "LEAN-KERNEL-",
         "DTC-",
         "RATCHET-REGRESSION-",
         "HOST-TELEMETRY-",
+        "GRAIL-CGROUP-PRESSURE-",
         "OPP-",
         "AIS-RULE-CANDIDATE-",
     ];
+    let now_u = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let cut_7d = now_u.saturating_sub(7 * 86_400);
     let mut preserved = Vec::<String>::new();
     if let Ok(existing) = std::fs::read_to_string(&telemetry_path) {
         let mut seen = std::collections::HashSet::new();
@@ -2389,17 +2597,26 @@ fn run_converge_signals_inner(root: &Path, json_mode: bool, quiet: bool) -> Exit
             if t.is_empty() {
                 continue;
             }
-            let conv = serde_json::from_str::<serde_json::Value>(t)
-                .ok()
+            let parsed = serde_json::from_str::<serde_json::Value>(t).ok();
+            let expired = parsed
+                .as_ref()
+                .and_then(|v| v["ts_unix"].as_u64())
+                .is_some_and(|ts| ts < cut_7d);
+            let conv = parsed
+                .as_ref()
                 .and_then(|v| {
                     v["rule_code"]
                         .as_str()
                         .map(|c| prefixes.iter().any(|p| c.starts_with(p)))
                 })
                 .unwrap_or(false);
-            if !conv && seen.insert(t.to_string()) {
+            if !conv && !expired && seen.insert(t.to_string()) {
                 preserved.push(t.to_string());
             }
+        }
+        if preserved.len() > 256 {
+            let drain_n = preserved.len() - 256;
+            preserved.drain(..drain_n);
         }
     }
     let mut seen_new = std::collections::HashSet::new();

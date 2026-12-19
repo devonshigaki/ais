@@ -25,7 +25,24 @@ pub enum PalletKind {
     Agents,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PalletDomain {
+    Core,
+    Product,
+    Services,
+}
+
 impl PalletKind {
+    #[must_use]
+    pub fn domain(self) -> PalletDomain {
+        match self {
+            Self::Core => PalletDomain::Core,
+            Self::FreshCredit | Self::Research => PalletDomain::Product,
+            Self::SovereignSrv | Self::Agents => PalletDomain::Services,
+        }
+    }
+
     pub fn from_token(raw: &str) -> Option<Self> {
         match raw.trim().to_ascii_lowercase().as_str() {
             "core" => Some(Self::Core),
