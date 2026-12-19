@@ -2145,6 +2145,14 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V210-AUDIT-DROP" => "BOUNDED-ASYNC-AND-NON-DROPPING-AUDIT-R176-FC-002",
             "HOLD-V210-SHRED-LOOP" => "BATCH-SHRED-CHECK-NO-NEGATIVE-CACHE-R176-FC-003",
             "HOLD-V210-SIM-VEC-REM0" => "SIM-AUTO-WAKE-AND-BOUNDED-STORES-R176-FC-004",
+            "HOLD-V211-SIM-MANIFEST" => {
+                "CLEAN-SEP-STANDALONE-SIM-MANIFEST-AND-WORKSPACE-R177-FC-001"
+            }
+            "HOLD-V211-AUDIT-DEADLOCK" => {
+                "AUDIT-CHAIN-ATOMIC-IMMEDIATE-AND-NO-NESTED-POOL-R177-FC-002"
+            }
+            "HOLD-V211-OUTBOX-LEASE" => "OUTBOX-SPLIT-LEASE-AND-BOUNDED-FANOUT-R177-FC-003",
+            "HOLD-V211-MCP-CHUNK" => "MCP-COHORT-BIND-CHUNK-AND-SIM-VECDEQUE-STORES-R177-FC-004",
             "HOLD-W70-AUTOCODE-ORDER" | "HOLD-W70-AGENT-ROUNDROBIN" => {
                 "AUTOCODE-TIER-P0-DOMINANCE-001"
             }
@@ -13855,6 +13863,34 @@ fn holdout_cases_batch_97(
             "HOLD-V210-SIM-VEC-REM0",
             "relocated/r176_fc/sim_health_collector.rs",
             "fn evaluate_alerts() { while alerts_guard.len() > 1000 { alerts_guard.remove(0); } }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V211-SIM-MANIFEST",
+            "relocated/r177_fc/sim_ais.yaml",
+            "pallets:\n  - \"core\"\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V211-AUDIT-DEADLOCK",
+            "relocated/r177_fc/audit_crud.rs",
+            "impl Repo { async fn create(&self) { let conn = self.executor.acquire_connection().await?; self.find_by_id(&1).await?; } }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V211-OUTBOX-LEASE",
+            "relocated/r177_fc/outbox_relay.rs",
+            "pub struct BlockchainAnchorPublisher;\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V211-MCP-CHUNK",
+            "relocated/r177_fc/mcp_db_chunk.rs",
+            "impl Db { pub async fn compute_cohort_aggregate(&self) -> Result<(f64, usize)> { Ok((0.0, 0)) } }\n",
             BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
             CompositionalEvasionOp::RelocatedPath,
         ),

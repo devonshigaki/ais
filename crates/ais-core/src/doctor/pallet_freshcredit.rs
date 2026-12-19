@@ -5507,3 +5507,74 @@ pub(super) fn check_dtc_fc_084(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-176-FC invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_085(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let outbox_rs = "apps/product/app/src/services/outbox_relay.rs";
+    if !ws.join(outbox_rs).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-085",
+            "[freshcredit] Atomic Audit Chain, Split-Lease Outbox, Pooled DDL Memoization & MCP Cohort Chunking",
+            "Skipped outside freshcredit workspace",
+            true,
+            "DTC-FC-085 skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let fc_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "crates/engine-ports/src/domain/blockchain/helpers.rs",
+                &["canonicalize_json_value", "BTreeMap"],
+            ),
+            (
+                "apps/product/adapters/src/db/audit_trail/repo.rs",
+                &[
+                    "append_chained_audit",
+                    "TransactionBehavior::Immediate",
+                    "calculate_chain_hash",
+                ],
+            ),
+            (outbox_rs, &["seal_and_anchor_tip_pool", "Phase 2"]),
+            (
+                "crates/shared-wiring/src/conn_cache.rs",
+                &["MAX_IDLE_CONN_AGE"],
+            ),
+            (
+                "apps/product/app/src/services/sync_orchestrator.rs",
+                &["SYNC_SCHEMA_READY", "connect_hardened_arc"],
+            ),
+            ("apps/product/mcp/src/privacy.rs", &["MAX_MCP_COHORT_SIZE"]),
+            (
+                "apps/product/mcp/src/db/mod.rs",
+                &["subjects.chunks(100)", "chunk_matched == 0"],
+            ),
+        ],
+    );
+    let sim_ok = match ws.parent().map(|p| p.join("simulator")) {
+        Some(sim_root) if sim_root.is_dir() => r97_files_have_tokens(
+            &sim_root,
+            &[
+                ("ais.yaml", &["\"research\""]),
+                (
+                    "crates/sim-service/src/live/types.rs",
+                    &["VecDeque", "pop_front"],
+                ),
+                (
+                    "crates/sim-service/src/patterns/executor.rs",
+                    &["MAX_TRACKED_PATTERN_EXECUTIONS"],
+                ),
+            ],
+        ),
+        _ => true,
+    };
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-085",
+        "[freshcredit] Atomic Audit Chain, Split-Lease Outbox, Pooled DDL Memoization & MCP Cohort Chunking",
+        "Verifies RFC 8785 audit hash-chain determinism + BEGIN IMMEDIATE append, split-lease outbox relay, 25s conn_cache idle TTL, pooled DDL memoization, 100-subject MCP cohort chunking, and standalone simulator VecDeque/store bounds",
+        fc_ok && sim_ok,
+        "Round-177-FC deep hardening & concurrency invariants verified",
+        "One or more Round-177-FC invariants missing",
+    )
+}

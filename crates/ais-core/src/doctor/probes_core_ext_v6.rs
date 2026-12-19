@@ -7229,3 +7229,53 @@ pub fn check_dtc_267() -> DiagnosticTroubleCode {
         "One or more AIS v17.6-FC watchmen failed",
     )
 }
+
+pub fn check_dtc_268() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let sim_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r177_fc/sim_ais.yaml"),
+        "pallets:\n  - \"core\"\n",
+        &fc_pallets,
+    );
+    let audit_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r177_fc/audit_crud.rs"),
+        "impl Repo { async fn create(&self) { let conn = self.executor.acquire_connection().await?; self.find_by_id(&1).await?; } }\n",
+        &fc_pallets,
+    );
+    let outbox_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r177_fc/outbox_relay.rs"),
+        "pub struct BlockchainAnchorPublisher;\n",
+        &fc_pallets,
+    );
+    let mcp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r177_fc/mcp_db_chunk.rs"),
+        "impl Db { pub async fn compute_cohort_aggregate(&self) -> Result<(f64, usize)> { Ok((0.0, 0)) } }\n",
+        &fc_pallets,
+    );
+
+    let pass = sim_bad
+        .iter()
+        .any(|f| f.rule_code == "CLEAN-SEP-STANDALONE-SIM-MANIFEST-AND-WORKSPACE-R177-FC-001")
+        && audit_bad
+            .iter()
+            .any(|f| f.rule_code == "AUDIT-CHAIN-ATOMIC-IMMEDIATE-AND-NO-NESTED-POOL-R177-FC-002")
+        && outbox_bad
+            .iter()
+            .any(|f| f.rule_code == "OUTBOX-SPLIT-LEASE-AND-BOUNDED-FANOUT-R177-FC-003")
+        && mcp_bad
+            .iter()
+            .any(|f| f.rule_code == "MCP-COHORT-BIND-CHUNK-AND-SIM-VECDEQUE-STORES-R177-FC-004");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-268",
+        "AIS v17.7-FC Standalone Sim Manifest, Atomic Audit Chain, Split-Lease Outbox & MCP Chunking Watchman",
+        "Asserts Round-177-FC negative probes trip all 4 Round-177-FC boundary rules",
+        pass,
+        "AIS v17.7-FC watchmen verified",
+        "One or more AIS v17.7-FC watchmen failed",
+    )
+}
