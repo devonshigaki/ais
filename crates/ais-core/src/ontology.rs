@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 pub const FAIL_SAFE_DROP_SHARE: f64 = 0.50;
 pub const MAX_ONTOLOGY_SEARCH_RESULTS: usize = 3;
 pub const MAX_ONTOLOGY_SUMMARY_CHARS: usize = 460;
+pub const MIN_ONTOLOGY_HIT_SCORE: f64 = 50.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -313,6 +314,62 @@ pub fn ensure_default_ontology_seeded(root: &Path) {
                 epistemic_tier: "GOVERNED_PAGE".into(),
                 updated_at_unix: now,
             },
+            PageRecord {
+                name: "pages/sqlite-wal-4mib".into(),
+                domain: "eng-ais".into(),
+                title: "SQLite WAL 4 MiB Journal Size Limit".into(),
+                description: "PRAGMA journal_mode=WAL must pair with PRAGMA journal_size_limit=4194304".into(),
+                content: "Every SQLite store using PRAGMA journal_mode=WAL; must set PRAGMA journal_size_limit=4194304; (never 67108864) and busy_timeout(5000ms).".into(),
+                state: PageState::Published,
+                page_type: PageType::Property,
+                synonyms: vec!["journal_mode=WAL".into(), "journal_size_limit".into(), "SQLITE-WAL-JOURNAL-SIZE-LIMIT-001".into()],
+                linked_assets: vec![AssetLink { asset_type: "url".into(), asset_id: "file://crates/socialmedia-agent/src/lib.rs".into(), category: "DATA_MAPPING".into() }],
+                rice_meta: RiceAssetMetadata { domain_tier: "tier_0_critical".into(), deprecated: false, blast_radius_id: "crate:socialmedia-agent".into(), owner: "pallet:agents".into() },
+                epistemic_tier: "GOVERNED_PAGE".into(),
+                updated_at_unix: now,
+            },
+            PageRecord {
+                name: "pages/sqlite-tenant-upsert".into(),
+                domain: "eng-services".into(),
+                title: "Multi-Tenant SQLite Upsert Entity Guard".into(),
+                description: "ON CONFLICT DO UPDATE SET on entity-scoped tables must check entity ownership".into(),
+                content: "All ON CONFLICT(...) DO UPDATE SET writes on entity-scoped cell.db tables (including ontology_pages) must append WHERE <table_name>.entity = excluded.entity and check rows_affected > 0.".into(),
+                state: PageState::Published,
+                page_type: PageType::Property,
+                synonyms: vec!["ontology_pages".into(), "SQL-UPSERT-TENANT-AUTO".into(), "SQL-SILENT-NOOP-AUTO".into()],
+                linked_assets: vec![AssetLink { asset_type: "url".into(), asset_id: "file://crates/agent-core/src/cell_store.rs".into(), category: "DATA_MAPPING".into() }],
+                rice_meta: RiceAssetMetadata { domain_tier: "tier_0_critical".into(), deprecated: false, blast_radius_id: "crate:agent-core".into(), owner: "pallet:agents".into() },
+                epistemic_tier: "GOVERNED_PAGE".into(),
+                updated_at_unix: now,
+            },
+            PageRecord {
+                name: "pages/autocode-converge-rice".into(),
+                domain: "eng-ais".into(),
+                title: "Autocode Converged Backlog & Constrained Frontier Gate".into(),
+                description: "autocode.rs must pass --converge to ais backlog and gate frontier escalations".into(),
+                content: "resolve_task_from_ais_backlog must invoke ais backlog --converge --json --limit 50 --root; Frontier escalation uses frontier_constrained_tools first before unlocking read_file/search_code.".into(),
+                state: PageState::Published,
+                page_type: PageType::Property,
+                synonyms: vec!["resolve_task_from_ais_backlog".into(), "--converge".into(), "frontier_constrained_tools".into()],
+                linked_assets: vec![AssetLink { asset_type: "url".into(), asset_id: "file://crates/agent-loop/src/autocode.rs".into(), category: "DATA_MAPPING".into() }],
+                rice_meta: RiceAssetMetadata { domain_tier: "tier_1_product".into(), deprecated: false, blast_radius_id: "crate:agent-loop".into(), owner: "pallet:agents".into() },
+                epistemic_tier: "GOVERNED_PAGE".into(),
+                updated_at_unix: now,
+            },
+            PageRecord {
+                name: "pages/twenty-crm-partial-indexes".into(),
+                domain: "eng-product".into(),
+                title: "Twenty CRM Partial Indexes, Dashboard Hash Stability & Redis AOF".into(),
+                description: "Keep semantic_dashboard_snapshot_sha256 invariant to CPU/RSS counters and Redis AOF non-blocking".into(),
+                content: "Twenty CRM custom objects (_blogDraft, _socialPost, person) use cursor pagination where deletedAt IS NULL. semantic_dashboard_snapshot_sha256 strips '- Updated:' and '- Resources (' lines, upsert_web_vitals_in_crm runs only on fresh fetches, and satellite-redis sets --appendfsync no.".into(),
+                state: PageState::Published,
+                page_type: PageType::Relationship,
+                synonyms: vec!["semantic_dashboard_snapshot_sha256".into(), "blogDraft".into(), "timelineActivity".into(), "satellite-redis".into()],
+                linked_assets: vec![AssetLink { asset_type: "url".into(), asset_id: "file://crates/agent-service/src/scheduler.rs".into(), category: "DATA_MAPPING".into() }],
+                rice_meta: RiceAssetMetadata { domain_tier: "tier_1_product".into(), deprecated: false, blast_radius_id: "crate:agent-service".into(), owner: "pallet:agents".into() },
+                epistemic_tier: "GOVERNED_PAGE".into(),
+                updated_at_unix: now,
+            },
         ];
         for p in &seed_pages {
             if let Ok(line) = serde_json::to_string(p) {
@@ -442,6 +499,14 @@ pub fn sync_snippets_atomic(
     Ok((created, replaced, unchanged))
 }
 
+fn whole_token_set(s: &str) -> HashSet<String> {
+    s.to_ascii_lowercase()
+        .split(|c: char| !c.is_ascii_alphanumeric() && c != '_' && c != '-')
+        .filter(|t| t.len() >= 2)
+        .map(str::to_string)
+        .collect()
+}
+
 fn tokenize_terms(s: &str) -> Vec<String> {
     let mut seen = BTreeSet::new();
     for tok in s
@@ -472,29 +537,21 @@ pub fn search_ontology(
         if domain_filter.is_some_and(|df| p.domain != df) {
             continue;
         }
-        let title_low = format!("{} {}", p.title, p.synonyms.join(" ")).to_ascii_lowercase();
-        let desc_low = format!(
-            "{} {}",
-            p.description,
-            p.linked_assets
-                .iter()
-                .map(|a| a.asset_id.as_str())
-                .collect::<Vec<_>>()
-                .join(" ")
-        )
-        .to_ascii_lowercase();
-        let body_low = p.content.to_ascii_lowercase();
+        let title_str = format!("{} {}", p.title, p.synonyms.join(" ")).to_ascii_lowercase();
+        let title_toks = whole_token_set(&title_str);
+        let desc_toks = whole_token_set(&p.description);
+        let body_toks = whole_token_set(&p.content);
         let exact_asset =
             p.linked_assets.iter().any(|a| {
                 !a.asset_id.is_empty() && q_low.contains(&a.asset_id.to_ascii_lowercase())
-            }) || title_low == q_low;
+            }) || title_str == q_low;
         let (mut t_cnt, mut d_cnt, mut b_cnt) = (0usize, 0usize, 0usize);
         for t in &terms {
-            if title_low.contains(t) {
+            if title_toks.contains(t) || title_str.contains(t) && t.len() >= 6 {
                 t_cnt += 1;
-            } else if desc_low.contains(t) {
+            } else if desc_toks.contains(t) {
                 d_cnt += 1;
-            } else if body_low.contains(t) {
+            } else if body_toks.contains(t) {
                 b_cnt += 1;
             }
         }
@@ -510,6 +567,10 @@ pub fn search_ontology(
         } else {
             0.75
         };
+        let final_score = base * mult;
+        if final_score < MIN_ONTOLOGY_HIT_SCORE {
+            continue;
+        }
         let mut summary: String = p.content.chars().take(MAX_ONTOLOGY_SUMMARY_CHARS).collect();
         if p.content.chars().count() > MAX_ONTOLOGY_SUMMARY_CHARS {
             summary.push_str("...");
@@ -522,7 +583,7 @@ pub fn search_ontology(
             epistemic_tier: p.epistemic_tier,
             title: p.title,
             summary,
-            score: base * mult,
+            score: final_score,
             linked_assets: p.linked_assets,
         });
     }
@@ -530,17 +591,18 @@ pub fn search_ontology(
         if domain_filter.is_some_and(|df| s.domain != df) {
             continue;
         }
-        let title_low = format!("{} {}", s.title, s.synonyms.join(" ")).to_ascii_lowercase();
-        let body_low = s.body_markdown.to_ascii_lowercase();
+        let title_str = format!("{} {}", s.title, s.synonyms.join(" ")).to_ascii_lowercase();
+        let title_toks = whole_token_set(&title_str);
+        let body_toks = whole_token_set(&s.body_markdown);
         let exact_asset = s
             .linked_assets
             .iter()
             .any(|a| !a.asset_id.is_empty() && q_low.contains(&a.asset_id.to_ascii_lowercase()));
         let (mut t_cnt, mut b_cnt) = (0usize, 0usize);
         for t in &terms {
-            if title_low.contains(t) {
+            if title_toks.contains(t) {
                 t_cnt += 1;
-            } else if body_low.contains(t) {
+            } else if body_toks.contains(t) {
                 b_cnt += 1;
             }
         }
@@ -549,6 +611,9 @@ pub fn search_ontology(
         }
         let score =
             1000.0 * f64::from(u8::from(exact_asset)) + 100.0 * (t_cnt as f64) + (b_cnt as f64);
+        if score < MIN_ONTOLOGY_HIT_SCORE {
+            continue;
+        }
         let mut summary: String = s
             .body_markdown
             .chars()

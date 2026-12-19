@@ -31,6 +31,8 @@ pub use rust_health::*;
 
 pub mod allure;
 pub use allure::*;
+pub mod attribution;
+pub use attribution::*;
 pub mod autoresearch_holdout;
 pub use autoresearch_holdout::*;
 pub mod autoresearch_scanner;

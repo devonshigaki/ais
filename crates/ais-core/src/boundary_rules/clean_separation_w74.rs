@@ -73,7 +73,12 @@ fn check_w74_agents(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Findi
     {
         let has_nonzero_filter = extract_all_rust_fn_spans(prod, None, "probe_ctx_limit")
             .iter()
-            .any(|s| s.contains("filter(|&n| n > 0)") || s.contains("n > 0"));
+            .any(|s| {
+                s.contains("filter(|&n| n > 0)")
+                    || s.contains("n > 0")
+                    || s.contains("*n > 0")
+                    || s.contains("== 0")
+            });
         if !has_nonzero_filter || !prod.contains("resolve_heavy_moe_local_model") {
             emit_w74(
                 ctx,

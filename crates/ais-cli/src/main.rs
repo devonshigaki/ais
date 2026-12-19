@@ -207,6 +207,18 @@ enum Commands {
         #[command(subcommand)]
         action: OntologyCmd,
     },
+    /// Run AIS self-monitoring diagnostics (Merkle, DTCs, scan latency, Ontology & counterfactual lift)
+    SelfMonitor {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Compute AIS counterfactual attribution metrics (With AIS vs. Raw) from .ais/eval_ledger.jsonl
+    Attribution {
+        #[arg(long)]
+        ledger: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -335,6 +347,10 @@ fn main() -> ExitCode {
         Commands::TrickleVerify { siblings, json } => run_trickle_verify(&root, &siblings, json),
         Commands::ConvergeSignals { json } => run_converge_signals(&root, json),
         Commands::Ontology { action } => run_ontology_cmd(&root, action),
+        Commands::SelfMonitor { json } => run_self_monitor(&root, json),
+        Commands::Attribution { ledger, json } => {
+            run_attribution_cmd(&root, ledger.as_deref(), json)
+        }
     }
 }
 
@@ -1777,6 +1793,98 @@ fn run_ontology_cmd(root: &Path, action: OntologyCmd) -> ExitCode {
             ExitCode::SUCCESS
         }
     }
+}
+
+fn run_self_monitor(root: &Path, json_mode: bool) -> ExitCode {
+    let t0 = std::time::Instant::now();
+    let doc = ais_core::doctor::run_ais_doctor_diagnostics(root);
+    let failed_dtcs = doc.dtcs.iter().filter(|d| d.tripped).count();
+    let scan_fast_ms = t0.elapsed().as_millis() as u64;
+    let domains = ais_core::ontology::list_domains(root).len();
+    let pages = ais_core::ontology::list_pages(root).len();
+    let tel_lines = std::fs::read_to_string(root.join(".ais/telemetry.jsonl"))
+        .map(|s| s.lines().filter(|l| !l.trim().is_empty()).count())
+        .unwrap_or(0);
+    let entries = ais_core::attribution::load_eval_ledger_entries(root);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let attr = ais_core::attribution::compute_ais_attribution_report(root, &entries, now);
+    let lift_reg = entries.len() >= 10 && attr.pass_rate_with_ais < attr.pass_rate_raw;
+    let rep = ais_core::attribution::AisSelfMonitorReport {
+        healthy: failed_dtcs == 0 && !lift_reg,
+        engine_merkle_hex: ais_core::AIS_SOURCE_MERKLE_HEX.to_string(),
+        failed_dtcs,
+        scan_fast_ms,
+        ontology_domains: domains,
+        ontology_pages: pages,
+        telemetry_lines: tel_lines,
+        lift_regression_detected: lift_reg,
+        notes: vec![
+            format!("merkle={}", ais_core::AIS_SOURCE_MERKLE_HEX),
+            format!("ontology_published_pages={}", attr.ontology_pages_published),
+        ],
+    };
+    if json_mode {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&rep).unwrap_or_else(|_| "{}".into())
+        );
+    } else {
+        println!(
+            "AIS Self-Monitor: healthy={} failed_dtcs={} check_ms={} domains={} pages={} telemetry_lines={} lift_reg={}",
+            rep.healthy,
+            rep.failed_dtcs,
+            rep.scan_fast_ms,
+            rep.ontology_domains,
+            rep.ontology_pages,
+            rep.telemetry_lines,
+            rep.lift_regression_detected
+        );
+    }
+    if rep.healthy {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
+fn run_attribution_cmd(root: &Path, ledger: Option<&Path>, json_mode: bool) -> ExitCode {
+    let entries = if let Some(p) = ledger {
+        std::fs::read_to_string(p)
+            .unwrap_or_default()
+            .lines()
+            .filter(|l| !l.trim().is_empty())
+            .filter_map(|l| {
+                serde_json::from_str::<ais_core::attribution::AisEvalLedgerEntry>(l.trim()).ok()
+            })
+            .collect()
+    } else {
+        ais_core::attribution::load_eval_ledger_entries(root)
+    };
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let rep = ais_core::attribution::compute_ais_attribution_report(root, &entries, now);
+    if json_mode {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&rep).unwrap_or_else(|_| "{}".into())
+        );
+    } else {
+        println!(
+            "AIS Attribution (n={}): pass_raw={:.1}% -> pass_with_ais={:.1}% (lift={:+.1}%) | silent_escape={:.1}%->{:.1}% | tok/pass={:.0}->{:.0}",
+            rep.sample_size_tasks,
+            rep.pass_rate_raw * 100.0,
+            rep.pass_rate_with_ais * 100.0,
+            rep.relative_lift_pct,
+            rep.silent_escape_rate_raw * 100.0,
+            rep.silent_escape_rate_with_ais * 100.0,
+            rep.tokens_per_pass_raw,
+            rep.tokens_per_pass_with_ais
+        );
+    }
+    ExitCode::SUCCESS
 }
 
 fn run_backlog(root: &Path, json: bool, limit: usize) -> ExitCode {
