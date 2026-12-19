@@ -229,8 +229,13 @@ fn write_jsonl_atomic<T: Serialize>(path: &Path, rows: &[T]) -> Result<(), Strin
 
 pub fn ensure_default_ontology_seeded(root: &Path) {
     let dir = ontology_dir(root);
+    let _ = fs::create_dir_all(&dir);
     let domains_path = dir.join("domains.json");
-    if !domains_path.is_file() {
+    if let Ok(mut f) = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&domains_path)
+    {
         let domains = vec![
             DomainRecord {
                 id: "eng-ais".into(),
@@ -268,14 +273,16 @@ pub fn ensure_default_ontology_seeded(root: &Path) {
                 pallet_kind: "research".into(),
             },
         ];
-        if fs::create_dir_all(&dir).is_ok() {
-            if let Ok(txt) = serde_json::to_string_pretty(&domains) {
-                let _ = fs::write(&domains_path, txt);
-            }
+        if let Ok(txt) = serde_json::to_string_pretty(&domains) {
+            let _ = std::io::Write::write_all(&mut f, txt.as_bytes());
         }
     }
     let pages_path = dir.join("pages.jsonl");
-    if !pages_path.is_file() {
+    if let Ok(mut pf) = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&pages_path)
+    {
         let now = unix_now();
         let seed_pages = vec![
             PageRecord {
@@ -307,7 +314,11 @@ pub fn ensure_default_ontology_seeded(root: &Path) {
                 updated_at_unix: now,
             },
         ];
-        let _ = write_jsonl_atomic(&pages_path, &seed_pages);
+        for p in &seed_pages {
+            if let Ok(line) = serde_json::to_string(p) {
+                let _ = writeln!(pf, "{line}");
+            }
+        }
     }
 }
 

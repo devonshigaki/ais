@@ -6057,7 +6057,8 @@ pub(super) fn check_dtc_srv_118() -> DiagnosticTroubleCode {
                     }
                 }
                 if let Some(val) = line.strip_prefix("LOCAL_LLM_BURST_MODEL=") {
-                    if val.trim().contains("2b") || val.trim().contains("4b") {
+                    let v = val.trim().to_ascii_lowercase();
+                    if v.contains("-2b") || v.contains("-4b") {
                         ok = false;
                         detail = format!("autocode.env undersized LOCAL_LLM_BURST_MODEL={val}");
                     }
