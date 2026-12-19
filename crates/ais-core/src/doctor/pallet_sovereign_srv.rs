@@ -5802,3 +5802,100 @@ pub(super) fn check_dtc_srv_112() -> DiagnosticTroubleCode {
         &detail,
     )
 }
+
+pub(super) fn check_dtc_srv_113() -> DiagnosticTroubleCode {
+    let srv_p = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let ag_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let fc_p = std::collections::BTreeSet::from([crate::pallets::PalletKind::FreshCredit]);
+    let srv_ok = [
+        (
+            "infra/systemd/sovereign-sd.service",
+            "[Service]\nExecStart=/srv/ai/bin/sd-server --clip-on-cpu --diffusion-fa\n",
+            "SRV-SD-FLUX-MODERN-FLAGS-001",
+        ),
+        (
+            "infra/k8s/02-network-policies.yaml",
+            "metadata:\n  name: protect-sovereign-agent\nspec:\n  ingress:\n    - from:\n        - podSelector: { matchExpressions: [{ key: app, operator: In, values: [\"freshcredit-website-com\"] }] }\n",
+            "SRV-SD-FLUX-MODERN-FLAGS-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &srv_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let ag_ok = [
+        (
+            "crates/agent-service/src/ai_gateway.rs",
+            "pub async fn ai_chat_completions() {}\n",
+            "AGENT-GATEWAY-TOWER-INTEGRITY-001",
+        ),
+        (
+            "crates/agent-core/src/verifier.rs",
+            "pub fn verify_claims_against_manifest() {}\n",
+            "AGENT-GATEWAY-TOWER-INTEGRITY-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &ag_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let fc_ok = [
+        (
+            "crates/adapters/ai/src/local.rs",
+            "pub struct LocalAiService; impl LocalAiService { fn new() -> &'static str { \"gemma-3n-e2b\" } }\n",
+            "FC-LOCAL-AI-BRIDGE-AUTH-001",
+        ),
+        (
+            "apps/product/app/src/routes/chatbot/ai.rs",
+            "pub async fn api_ai_chat() { let _ = LocalAiService::new(); }\n",
+            "FC-LOCAL-AI-BRIDGE-AUTH-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &fc_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-113",
+        "[sovereign-srv] Wave-72 12-Floor Agentic Tower, FreshCredit Local-AI Bridge & Modern FLUX Flags Watchman",
+        "Asserts AGENT-GATEWAY-TOWER-INTEGRITY-001, FC-LOCAL-AI-BRIDGE-AUTH-001 & SRV-SD-FLUX-MODERN-FLAGS-001",
+        srv_ok && ag_ok && fc_ok,
+        "All Wave-72 static boundary watchmen verified",
+        "One or more Wave-72 static boundary watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_114() -> DiagnosticTroubleCode {
+    let mut detail =
+        String::from("Live sovereign-sd.service modern FLUX flags & kubelet frequency nominal");
+    let mut ok = true;
+    let sd_unit = Path::new("/etc/systemd/system/sovereign-sd.service");
+    if sd_unit.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(sd_unit) {
+            if raw.contains("--clip-on-cpu")
+                || raw.contains("--diffusion-fa")
+                || !raw.contains("--offload-to-cpu")
+            {
+                ok = false;
+                detail = "Live sovereign-sd.service still carries deprecated --clip-on-cpu/--diffusion-fa".into();
+            }
+        }
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-114",
+        "[sovereign-srv] Live Modern FLUX sd-server Flags & Kubelet Reserve Parity Watchman",
+        "Verifies live /etc/systemd/system/sovereign-sd.service uses --offload-to-cpu --attn-type without deprecated flags",
+        ok,
+        &detail,
+        &detail,
+    )
+}

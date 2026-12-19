@@ -1147,6 +1147,7 @@ const DATA_INTEGRITY_PREFIXES: &[&str] = &[
 ];
 
 const PERFORMANCE_PREFIXES: &[&str] = &[
+    "SRV-SD-FLUX-MODERN-FLAGS-",
     "AUTO-STAT",
     "AUTO-SUPERIORITY",
     "AUTO-WARMUP",
@@ -1196,6 +1197,7 @@ const PERFORMANCE_PREFIXES: &[&str] = &[
 ];
 
 const SECURITY_EXTRA_PREFIXES: &[&str] = &[
+    "FC-LOCAL-AI-BRIDGE-AUTH-",
     "SSRF-",
     "WEBHOOK-",
     "AI-CLAIM-",
