@@ -2153,6 +2153,10 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             }
             "HOLD-V211-OUTBOX-LEASE" => "OUTBOX-SPLIT-LEASE-AND-BOUNDED-FANOUT-R177-FC-003",
             "HOLD-V211-MCP-CHUNK" => "MCP-COHORT-BIND-CHUNK-AND-SIM-VECDEQUE-STORES-R177-FC-004",
+            "HOLD-V212-ZK-UNWRAP" => "ZK-DID-CUSTODY-NO-SERVER-UNWRAP-R178-FC-001",
+            "HOLD-V212-CRUD-ANCHOR" => "CRUD-DELETE-AND-SYNC-BLOCKCHAIN-ANCHOR-R178-FC-002",
+            "HOLD-V212-PROVIDER-API" => "PROVIDER-API-MODELS-WORKFLOWS-BOLA-R178-FC-003",
+            "HOLD-V212-ARCHIVE-BP" => "BOUNDED-ARCHIVE-INDEXER-AND-POOLED-VAULT-CONN-R178-FC-004",
             "HOLD-W70-AUTOCODE-ORDER" | "HOLD-W70-AGENT-ROUNDROBIN" => {
                 "AUTOCODE-TIER-P0-DOMINANCE-001"
             }
@@ -2175,6 +2179,13 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             }
             "HOLD-W72-FC-LOCAL-NO-AUTH" | "HOLD-W72-FC-ROUTE-LEAK" => "FC-LOCAL-AI-BRIDGE-AUTH-001",
             "HOLD-W72-SD-OLD-FLAGS" | "HOLD-W72-NETPOL-NO-WEB" => "SRV-SD-FLUX-MODERN-FLAGS-001",
+            "HOLD-W73-WAL-NO-LIMIT" => "SQLITE-WAL-JOURNAL-SIZE-LIMIT-001",
+            "HOLD-W73-SQLD-NO-HOST" => "SQLD-PODIP-HOST-HEADER-001",
+            "HOLD-W73-SSE-NO-MASK" => "AGENT-SSE-AND-TOOL-PII-MASK-001",
+            "HOLD-W73-MAC-GLOBAL-STARVE" | "HOLD-W73-MAC-NO-SURFACE-FN" => {
+                "AUTOCODE-PER-REPO-DIRTY-ISOLATION-001"
+            }
+            "HOLD-W73-BILLING-NO-GATE" => "AGENT-BILLING-CHARTER-KEY-GATE-001",
             _ => "",
         };
         let _ = op;
@@ -13900,6 +13911,34 @@ fn holdout_cases_batch_97(
             CompositionalEvasionOp::RelocatedPath,
         ),
         (
+            "HOLD-V212-ZK-UNWRAP",
+            "relocated/r178_fc/vault_keys.rs",
+            "pub async fn resolve_user_dek_bytes() { let _ = 1; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V212-CRUD-ANCHOR",
+            "relocated/r178_fc/turso_sync.rs",
+            "async fn proxy_query() { let _ = 1; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V212-PROVIDER-API",
+            "relocated/r178_fc/provider_group.rs",
+            "pub fn create_routes() { Router::new().route(\"/provider-offers\", get(list)); }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V212-ARCHIVE-BP",
+            "relocated/r178_fc/archives.rs",
+            "pub async fn upload_archive_chunk() {}\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
             "HOLD-W70-AUTOCODE-ORDER",
             "relocated/w70/sovereign-autocode.service",
             "[Service]\nSlice=autocode.slice\nExecStart=/usr/local/bin/agent-loop autocode --portfolio /home/shigaki89/freshcredit,/home/shigaki89/research\n",
@@ -14044,6 +14083,48 @@ fn holdout_cases_batch_97(
             "relocated/w72/02-network-policies.yaml",
             "metadata:\n  name: protect-sovereign-agent\nspec:\n  ingress:\n    - from:\n        - podSelector: { matchExpressions: [{ key: app, operator: In, values: [\"freshcredit-website-com\"] }] }\n",
             srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W73-WAL-NO-LIMIT",
+            "relocated/w73/sqlite_wal.rs",
+            "fn open() { let _ = \"PRAGMA journal_mode=WAL;\"; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W73-SQLD-NO-HOST",
+            "relocated/w73/gcs_vault.rs",
+            "fn post_sqld_pipeline(url: &str) { let _ = url; }\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W73-SSE-NO-MASK",
+            "relocated/w73/ai_gateway.rs",
+            "async fn dispatch_internal_bridge_tools() { let _ = 1; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W73-MAC-GLOBAL-STARVE",
+            "relocated/w73/loop_main.rs",
+            "fn collect_mac_idle_snapshot() -> &'static str { \"{}\" }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W73-MAC-NO-SURFACE-FN",
+            "relocated/w73/sensors.rs",
+            "pub fn classify_macbook_gate_bytes() {}\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W73-BILLING-NO-GATE",
+            "relocated/w73/billing.rs",
+            "pub async fn run_entity_billing_sweep() { let _ = \"billing.stripe_summary\"; }\n",
+            ag_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]
