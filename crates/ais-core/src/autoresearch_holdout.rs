@@ -2182,6 +2182,13 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
                 "AUTOCODE-PER-REPO-DIRTY-ISOLATION-001"
             }
             "HOLD-W73-BILLING-NO-GATE" => "AGENT-BILLING-CHARTER-KEY-GATE-001",
+            "HOLD-W74-ROUTER-ZERO-CTX" => "LOCAL-LLM-ROUTER-CTX-AND-ENV-PARITY-001",
+            "HOLD-W74-RICE-TIE-IGNORE-BASE" | "HOLD-W74-AUTOCODE-NO-CONVERGE" => {
+                "AIS-RICE-MONOTONE-SINGLE-CONVERGE-001"
+            }
+            "HOLD-W74-ONTO-AUTO-PUBLISH" | "HOLD-W74-SOCIAL-WAL-64M" => {
+                "ONTOLOGY-ENCLAVE-AND-BUDGET-ISOLATION-001"
+            }
             _ => "",
         };
         let _ = op;
@@ -14092,6 +14099,41 @@ fn holdout_cases_batch_97(
             "HOLD-W73-BILLING-NO-GATE",
             "relocated/w73/billing.rs",
             "pub async fn run_entity_billing_sweep() { let _ = \"billing.stripe_summary\"; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W74-ROUTER-ZERO-CTX",
+            "relocated/w74/gemini.rs",
+            "pub async fn probe_ctx_limit(&self) -> usize { 1024 }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W74-RICE-TIE-IGNORE-BASE",
+            "relocated/w74/risk.rs",
+            "pub fn evaluate_risk_with_ontology() -> f32 { 50.0 }\n",
+            BTreeSet::from([PalletKind::Core]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W74-AUTOCODE-NO-CONVERGE",
+            "relocated/w74/autocode.rs",
+            "fn resolve_task_from_ais_backlog() { let _ = \"backlog\"; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W74-ONTO-AUTO-PUBLISH",
+            "relocated/w74/ontology.rs",
+            "pub fn create_draft_page() -> PageState { PageState::Published }\n",
+            BTreeSet::from([PalletKind::Core]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W74-SOCIAL-WAL-64M",
+            "relocated/w74/socialmedia.rs",
+            "pub fn open() { let _ = \"PRAGMA journal_mode=WAL; PRAGMA journal_size_limit=67108864;\"; }\n",
             ag_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
