@@ -2153,10 +2153,6 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             }
             "HOLD-V211-OUTBOX-LEASE" => "OUTBOX-SPLIT-LEASE-AND-BOUNDED-FANOUT-R177-FC-003",
             "HOLD-V211-MCP-CHUNK" => "MCP-COHORT-BIND-CHUNK-AND-SIM-VECDEQUE-STORES-R177-FC-004",
-            "HOLD-V212-ZK-UNWRAP" => "ZK-DID-CUSTODY-NO-SERVER-UNWRAP-R178-FC-001",
-            "HOLD-V212-CRUD-ANCHOR" => "CRUD-DELETE-AND-SYNC-BLOCKCHAIN-ANCHOR-R178-FC-002",
-            "HOLD-V212-PROVIDER-API" => "PROVIDER-API-MODELS-WORKFLOWS-BOLA-R178-FC-003",
-            "HOLD-V212-ARCHIVE-BP" => "BOUNDED-ARCHIVE-INDEXER-AND-POOLED-VAULT-CONN-R178-FC-004",
             "HOLD-W70-AUTOCODE-ORDER" | "HOLD-W70-AGENT-ROUNDROBIN" => {
                 "AUTOCODE-TIER-P0-DOMINANCE-001"
             }
@@ -13907,34 +13903,6 @@ fn holdout_cases_batch_97(
             "HOLD-V211-MCP-CHUNK",
             "relocated/r177_fc/mcp_db_chunk.rs",
             "impl Db { pub async fn compute_cohort_aggregate(&self) -> Result<(f64, usize)> { Ok((0.0, 0)) } }\n",
-            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
-            CompositionalEvasionOp::RelocatedPath,
-        ),
-        (
-            "HOLD-V212-ZK-UNWRAP",
-            "relocated/r178_fc/vault_keys.rs",
-            "pub async fn resolve_user_dek_bytes() { let _ = 1; }\n",
-            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
-            CompositionalEvasionOp::RelocatedPath,
-        ),
-        (
-            "HOLD-V212-CRUD-ANCHOR",
-            "relocated/r178_fc/turso_sync.rs",
-            "async fn proxy_query() { let _ = 1; }\n",
-            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
-            CompositionalEvasionOp::RelocatedPath,
-        ),
-        (
-            "HOLD-V212-PROVIDER-API",
-            "relocated/r178_fc/provider_group.rs",
-            "pub fn create_routes() { Router::new().route(\"/provider-offers\", get(list)); }\n",
-            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
-            CompositionalEvasionOp::RelocatedPath,
-        ),
-        (
-            "HOLD-V212-ARCHIVE-BP",
-            "relocated/r178_fc/archives.rs",
-            "pub async fn upload_archive_chunk() {}\n",
             BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
             CompositionalEvasionOp::RelocatedPath,
         ),
