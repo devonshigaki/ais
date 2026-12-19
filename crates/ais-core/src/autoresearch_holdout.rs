@@ -2189,6 +2189,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W74-ONTO-AUTO-PUBLISH" | "HOLD-W74-SOCIAL-WAL-64M" => {
                 "ONTOLOGY-ENCLAVE-AND-BUDGET-ISOLATION-001"
             }
+            "HOLD-W75-REDIS-FSYNC" | "HOLD-W75-DASH-SHA" => {
+                "TWENTY-DASHBOARD-HASH-STABILITY-AND-REDIS-AOF-001"
+            }
+            "HOLD-W75-FINOPS-MIX" => "FINOPS-THREE-LEDGER-STRICT-SEPARATION-001",
+            "HOLD-W75-INF-SWITCH" => "INFERENCE-MODE-REVERSIBLE-SWITCH-AND-EGRESS-SANITIZE-001",
+            "HOLD-W75-OSC-GUARD" => "FRONTIER-CIRCUIT-BREAKER-AND-OSC-GUARD-001",
             _ => "",
         };
         let _ = op;
@@ -14134,6 +14140,41 @@ fn holdout_cases_batch_97(
             "HOLD-W74-SOCIAL-WAL-64M",
             "relocated/w74/socialmedia.rs",
             "pub fn open() { let _ = \"PRAGMA journal_mode=WAL; PRAGMA journal_size_limit=67108864;\"; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W75-REDIS-FSYNC",
+            "relocated/w75/03-databases.yaml",
+            "args: ['exec redis-server --appendonly yes --save \"\" --maxmemory 2gb']\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W75-FINOPS-MIX",
+            "relocated/w75/srv_finops.rs",
+            "pub struct ServerFinOpsReport { pub list_cost_usd: f64 }\n",
+            BTreeSet::from([PalletKind::Core]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W75-INF-SWITCH",
+            "relocated/w75/inference.rs",
+            "pub enum SovereignInferenceMode { Cascading, FrontierDirect }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W75-OSC-GUARD",
+            "relocated/w75/harness.rs",
+            "pub struct StallDetector { turns: u32 }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W75-DASH-SHA",
+            "relocated/w75/scheduler.rs",
+            "fn semantic_dashboard_snapshot_sha256() -> String { String::new() }\n",
             ag_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
