@@ -2170,6 +2170,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W71-ROI-UNGROUNDED" => "LEAD-ROI-PROMPT-GROUNDED-UNITS-001",
             "HOLD-W71-ISP-STAGE0-GAP" => "LEAD-STAGE0-ISP-NOREPLY-FIREWALL-001",
             "HOLD-W71-CATALOG-DERIVE-TITLE" => "RESEARCH-CATALOG-NO-RUST-ATTR-TITLE-001",
+            "HOLD-W72-GATEWAY-NO-TOWER" | "HOLD-W72-VERIFIER-NO-LUHN" => {
+                "AGENT-GATEWAY-TOWER-INTEGRITY-001"
+            }
+            "HOLD-W72-FC-LOCAL-NO-AUTH" | "HOLD-W72-FC-ROUTE-LEAK" => "FC-LOCAL-AI-BRIDGE-AUTH-001",
+            "HOLD-W72-SD-OLD-FLAGS" | "HOLD-W72-NETPOL-NO-WEB" => "SRV-SD-FLUX-MODERN-FLAGS-001",
             _ => "",
         };
         let _ = op;
@@ -13997,6 +14002,48 @@ fn holdout_cases_batch_97(
             "relocated/w71/catalog.json",
             "{\"simulations\":[{\"title\":\"[derive(Debug, Clone)]\"}]}\n",
             ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W72-GATEWAY-NO-TOWER",
+            "relocated/w72/ai_gateway.rs",
+            "pub async fn ai_chat_completions() {}\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W72-VERIFIER-NO-LUHN",
+            "relocated/w72/verifier.rs",
+            "pub fn verify_claims_against_manifest() {}\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W72-FC-LOCAL-NO-AUTH",
+            "relocated/w72/local.rs",
+            "pub struct LocalAiService; impl LocalAiService { fn new() -> &'static str { \"gemma-3n-e2b\" } }\n",
+            BTreeSet::from([PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W72-FC-ROUTE-LEAK",
+            "relocated/w72/chatbot_ai.rs",
+            "pub async fn api_ai_chat() { let _ = LocalAiService::new(); }\n",
+            BTreeSet::from([PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W72-SD-OLD-FLAGS",
+            "relocated/w72/sovereign-sd.service",
+            "[Service]\nExecStart=/srv/ai/bin/sd-server --clip-on-cpu --diffusion-fa\n",
+            srv_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W72-NETPOL-NO-WEB",
+            "relocated/w72/02-network-policies.yaml",
+            "metadata:\n  name: protect-sovereign-agent\nspec:\n  ingress:\n    - from:\n        - podSelector: { matchExpressions: [{ key: app, operator: In, values: [\"freshcredit-website-com\"] }] }\n",
+            srv_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]
