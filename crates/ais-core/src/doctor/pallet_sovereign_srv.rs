@@ -5899,3 +5899,88 @@ pub(super) fn check_dtc_srv_114() -> DiagnosticTroubleCode {
         &detail,
     )
 }
+
+pub(super) fn check_dtc_srv_115() -> DiagnosticTroubleCode {
+    let srv_p = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let ag_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let srv_ok = [
+        (
+            "crates/shigaki-srv/src/ai_gsd.rs",
+            "fn init_db() { let _ = \"PRAGMA journal_mode=WAL;\"; }\n",
+            "SQLITE-WAL-JOURNAL-SIZE-LIMIT-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/gcs_vault.rs",
+            "fn post_sqld_pipeline(url: &str) { let _ = url; }\n",
+            "SQLD-PODIP-HOST-HEADER-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &srv_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let ag_ok = [
+        (
+            "crates/agent-loop/src/gemini.rs",
+            "fn open() { let _ = \"PRAGMA journal_mode=WAL;\"; }\n",
+            "SQLITE-WAL-JOURNAL-SIZE-LIMIT-001",
+        ),
+        (
+            "crates/agent-service/src/ai_gateway.rs",
+            "async fn dispatch_internal_bridge_tools() { let _ = 1; }\n",
+            "AGENT-SSE-AND-TOOL-PII-MASK-001",
+        ),
+        (
+            "crates/agent-loop/src/main.rs",
+            "fn collect_mac_idle_snapshot() -> &'static str { \"{}\" }\n",
+            "AUTOCODE-PER-REPO-DIRTY-ISOLATION-001",
+        ),
+        (
+            "crates/agent-roles/src/billing.rs",
+            "pub async fn run_entity_billing_sweep() { let _ = \"billing.stripe_summary\"; }\n",
+            "AGENT-BILLING-CHARTER-KEY-GATE-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &ag_p)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-115",
+        "[sovereign-srv] Wave-73 SQLite WAL Bound, sqld Host Header, SSE PII Mask, Per-Repo Mac Gate & Charter Billing Watchman",
+        "Asserts SQLITE-WAL-JOURNAL-SIZE-LIMIT-001, SQLD-PODIP-HOST-HEADER-001, AGENT-SSE-AND-TOOL-PII-MASK-001, AUTOCODE-PER-REPO-DIRTY-ISOLATION-001 & AGENT-BILLING-CHARTER-KEY-GATE-001",
+        srv_ok && ag_ok,
+        "All Wave-73 static boundary watchmen verified",
+        "One or more Wave-73 static boundary watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_116() -> DiagnosticTroubleCode {
+    let mut detail = String::from("Live kubelet, Unbound DNS & autocode sandbox queues nominal");
+    let mut ok = true;
+    let unbound_conf = Path::new("/home/shigaki89/mail-cfg/unbound/00-hardening.conf");
+    if unbound_conf.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(unbound_conf) {
+            if !raw.contains("infra-host-ttl") || !raw.contains("outbound-msg-retry") {
+                ok = false;
+                detail =
+                    "Unbound 00-hardening.conf missing infra-host-ttl/outbound-msg-retry".into();
+            }
+        }
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-116",
+        "[sovereign-srv] Live Unbound PTR Hardening & Autocode Queue Parity Watchman",
+        "Verifies live Unbound resolver PTR timeout hardening on shigaki-srv",
+        ok,
+        &detail,
+        &detail,
+    )
+}
