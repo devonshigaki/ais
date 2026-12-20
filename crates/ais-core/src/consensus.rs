@@ -32,7 +32,23 @@ pub struct RepoConsensusReport {
 fn is_source_ext(p: &Path) -> bool {
     matches!(
         p.extension().and_then(|e| e.to_str()),
-        Some("rs" | "ts" | "tsx" | "js" | "mjs" | "py" | "sql" | "go")
+        Some(
+            "rs" | "ts"
+                | "tsx"
+                | "js"
+                | "mjs"
+                | "py"
+                | "sql"
+                | "go"
+                | "c"
+                | "h"
+                | "cc"
+                | "cpp"
+                | "cxx"
+                | "hpp"
+                | "hh"
+                | "hxx"
+        )
     )
 }
 

@@ -1,5 +1,5 @@
 target/
-.ais/cache/
+.ais/
 .freshcredit/cache/
 research/books/
 *.pdf

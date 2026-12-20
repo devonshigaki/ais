@@ -250,6 +250,11 @@ pub fn active_pallets(root: &Path) -> BTreeSet<PalletKind> {
     set
 }
 
+#[must_use]
+pub fn is_sovereign_managed_root(root: &Path) -> bool {
+    root == Path::new(".") || root.join("ais.yaml").is_file()
+}
+
 pub fn all_pallets() -> BTreeSet<PalletKind> {
     [
         PalletKind::Core,

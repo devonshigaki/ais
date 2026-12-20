@@ -6517,3 +6517,148 @@ pub(super) fn check_dtc_srv_126() -> DiagnosticTroubleCode {
         &detail,
     )
 }
+
+pub(super) fn check_dtc_srv_127() -> DiagnosticTroubleCode {
+    let ag = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let srv = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let core_p = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let mut ok = [
+        (
+            "relocated/w79/research_gov.rs",
+            "pub async fn fetch_nws_weather_alerts() { let _ = \"https://api.weather.gov/alerts/active?area=CA\"; }\n",
+            &ag,
+            "NWS-ALERTS-ACTIVE-FILTERED-LDJSON-001",
+        ),
+        (
+            "relocated/w79/secretary_crm.rs",
+            "pub async fn cleanup_crm_tasks_and_reports_with_protected() -> usize { 0 }\n",
+            &ag,
+            "CRM-CLEANUP-DELETE-FIRST-429-AWARE-001",
+        ),
+        (
+            "relocated/w79/crm_hygiene.rs",
+            "pub async fn reconcile_crm_self_cleanup() -> usize { 0 }\n",
+            &ag,
+            "CRM-CLEANUP-DELETE-FIRST-429-AWARE-001",
+        ),
+        (
+            "relocated/w79/structure.rs",
+            "pub fn check_unauthorized_scripts() -> usize { 0 }\n",
+            &core_p,
+            "AIS-EXTERNAL-OSS-ZERO-HOUSE-POLICY-BLEED-001",
+        ),
+        (
+            "relocated/w79/disk_healer.rs",
+            "fn poll_hdd_smart() { let _ = ARCHIVE_HDD_BY_ID; }\n",
+            &srv,
+            "ARCHIVE-SSD-FAILOVER-OFFLINE-SPINDLE-001",
+        ),
+        (
+            "relocated/w79/sample.c",
+            "void f(char *s) { char buf[16]; strcpy(buf, s); }\n",
+            &core_p,
+            "C-UNSAFE-MEM-OR-CMD-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, pal, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, pal)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let mut detail =
+        String::from("Wave-79 NWS bounded alerts, 429-aware CRM cleanup, external OSS gate & C hazard rules verified");
+    let dir = std::env::temp_dir().join(format!("ais_dtc127_ext_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    if std::fs::create_dir_all(dir.join("src")).is_ok() {
+        let _ = std::fs::write(dir.join("AUTHORS"), "Maintainers\n");
+        let _ = std::fs::write(dir.join("src/helper.py"), "print('ok')\n");
+        let mut s_findings = Vec::new();
+        let _ = crate::structure::check_root_hygiene(&dir, &mut s_findings);
+        let _ = crate::structure::check_unauthorized_scripts(&dir, &mut s_findings);
+        if s_findings
+            .iter()
+            .any(|f| f.rule_code == "ROOT-001" || f.rule_code == "RUST-FIRST-001")
+        {
+            ok = false;
+            detail =
+                "External OSS root without ais.yaml leaked Sovereign house policy rules".into();
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-127",
+        "[sovereign-srv] Wave-79 Bounded NWS, 429 CRM Compaction, External OSS Isolation & C/C++ Hazard Watchman",
+        "Verifies Wave-79 boundary rules and confirms zero Sovereign house-policy bleed on external OSS workspaces",
+        ok,
+        &detail,
+        &detail,
+    )
+}
+
+pub(super) fn check_dtc_srv_128() -> DiagnosticTroubleCode {
+    let mut ok = true;
+    let mut detail = String::from("/archive storage health & LUKS2 SSD failover parity verified");
+    if let Ok(mountinfo) = std::fs::read_to_string("/proc/self/mountinfo") {
+        let mut archive_kname: Option<String> = None;
+        for line in mountinfo.lines() {
+            let mut parts = line.split_whitespace();
+            let (Some(_), Some(_), Some(maj_min), Some(_), Some(mp)) = (
+                parts.next(),
+                parts.next(),
+                parts.next(),
+                parts.next(),
+                parts.next(),
+            ) else {
+                continue;
+            };
+            if mp == "/archive" {
+                if let Ok(canon) = std::fs::canonicalize(format!("/sys/dev/block/{maj_min}")) {
+                    let mut cur = canon.as_path();
+                    if cur.join("partition").exists() {
+                        if let Some(parent) = cur.parent() {
+                            cur = parent;
+                        }
+                    }
+                    archive_kname = cur.file_name().and_then(|n| n.to_str()).map(str::to_string);
+                }
+                break;
+            }
+        }
+        if let Some(k) = archive_kname {
+            let rot = std::fs::read_to_string(format!("/sys/block/{k}/queue/rotational"))
+                .unwrap_or_default();
+            if rot.trim() == "1"
+                && Path::new("/dev/disk/by-id/ata-ST3000DM001-9YN166_W1F0BTA2").exists()
+            {
+                if let Ok(raw) =
+                    std::fs::read_to_string("/var/lib/prometheus/node-exporter/shigaki_smart.prom")
+                {
+                    if raw.contains(
+                        "shigaki_smart_bad_sectors_delta{device=\"ata-ST3000DM001-9YN166_W1F0BTA2\"} ",
+                    ) && !raw.contains(
+                        "shigaki_smart_bad_sectors_delta{device=\"ata-ST3000DM001-9YN166_W1F0BTA2\"} 0\n",
+                    ) {
+                        ok = false;
+                        detail =
+                            "/archive is still mounted on degrading rotational ST3000DM001".into();
+                    }
+                }
+            }
+        }
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-128",
+        "[sovereign-srv] Live /archive SSD Failover & Zero Degraded-Spindle Watchman",
+        "Verifies /archive is not running on a degrading rotational spindle with bad-sector delta",
+        ok,
+        &detail,
+        &detail,
+    )
+}

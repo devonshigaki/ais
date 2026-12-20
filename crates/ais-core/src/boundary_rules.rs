@@ -113,6 +113,7 @@ pub fn scan_file_boundaries(
     check_hpke_pinning_file(file, &rel_str, content, &mut findings);
     check_raw_http_file(file, &rel_str, content, &mut findings);
     check_rust_unsafe_and_fd_hygiene(file, &rel_str, content, &mut findings);
+    check_c_cpp_safety_hazards(file, &rel_str, content, &mut findings);
     autoresearch_rules::check_autoresearch_file(file, &rel_str, content, &mut findings);
     check_promoter_and_edge_security(file, &rel_str, content, &mut findings);
     check_agent_hook_security(file, &rel_str, content, &mut findings);
@@ -1111,15 +1112,22 @@ fn check_nested_cargo_workspace_boundaries(root: &Path, findings: &mut Vec<Findi
             }
         });
         if !covered {
-            findings.push(make_finding(
-                "RES-CARGO-001",
-                Severity::High,
-                format!(
-                    "Nested Cargo package `{parent_str}` is neither in root `[workspace].members` nor `[workspace].exclude`"
-                ),
-                root.join(&m.path),
-                1,
-            ));
+            let is_oss_example_or_bench = !crate::pallets::is_sovereign_managed_root(root)
+                && (parent_str == "examples"
+                    || parent_str.starts_with("examples/")
+                    || parent_str == "benches"
+                    || parent_str.starts_with("benches/"));
+            if !is_oss_example_or_bench {
+                findings.push(make_finding(
+                    "RES-CARGO-001",
+                    Severity::High,
+                    format!(
+                        "Nested Cargo package `{parent_str}` is neither in root `[workspace].members` nor `[workspace].exclude`"
+                    ),
+                    root.join(&m.path),
+                    1,
+                ));
+            }
         }
     }
 }
@@ -1597,6 +1605,47 @@ fn check_rust_unsafe_and_fd_hygiene(
             file.to_path_buf(),
             1,
         ));
+    }
+}
+
+fn check_c_cpp_safety_hazards(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    let lower = rel_str.to_ascii_lowercase();
+    if is_test_or_vendor(rel_str)
+        || lower.contains("/examples/")
+        || lower.contains("/benches/")
+        || !(lower.ends_with(".c")
+            || lower.ends_with(".h")
+            || lower.ends_with(".cc")
+            || lower.ends_with(".cpp")
+            || lower.ends_with(".cxx")
+            || lower.ends_with(".hpp")
+            || lower.ends_with(".hh")
+            || lower.ends_with(".hxx"))
+    {
+        return;
+    }
+    let clean = crate::ast::strip_js_ts_comments_quote_aware(content);
+    for (idx, line) in clean.lines().enumerate() {
+        for pat in ["gets(", "strcpy(", "sprintf(", "vsprintf("] {
+            if let Some(pos) = line.find(pat) {
+                let prev = pos.checked_sub(1).and_then(|p| line.as_bytes().get(p));
+                if prev.is_none_or(|&b| !b.is_ascii_alphanumeric() && b != b'_') {
+                    findings.push(make_finding(
+                        "C-UNSAFE-MEM-OR-CMD-001",
+                        Severity::High,
+                        format!("Unsafe unbounded C/C++ buffer API `{}` (CWE-120); use bounded snprintf/fgets/memcpy", pat.trim_end_matches('(')),
+                        file.to_path_buf(),
+                        idx + 1,
+                    ));
+                    return;
+                }
+            }
+        }
     }
 }
 

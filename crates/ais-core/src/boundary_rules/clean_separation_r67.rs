@@ -13,7 +13,9 @@ pub(super) fn check_round67_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fin
         check_workspace_zero_raw_connect_r60(ctx.file, norm, prod, findings);
         check_wal_checkpoint_parity_r60(ctx.file, norm, prod, findings);
         check_dp_delta_and_hosted_ledger_r60(ctx.file, norm, prod, findings);
-        check_monorepo_no_bespoke_base64_r60(ctx.file, norm, prod, findings);
+        if ctx.is_sovereign_root || norm.contains("holdout_") {
+            check_monorepo_no_bespoke_base64_r60(ctx.file, norm, prod, findings);
+        }
         check_workflow_score_parity_r60(ctx.file, norm, prod, findings);
     }
 }

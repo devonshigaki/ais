@@ -80,6 +80,9 @@ pub(crate) fn is_uncompiled_orphan_rs(root: &Path, file: &Path, rel_str: &str) -
         if let Some(p_name) = parent.file_name().and_then(|s| s.to_str()) {
             candidates.push(grand.join(format!("{p_name}.rs")));
         }
+        candidates.push(grand.join("lib.rs"));
+        candidates.push(grand.join("main.rs"));
+        candidates.push(grand.join("mod.rs"));
     }
     let mod_pat = format!("mod {stem}");
     let raw_mod_pat = format!("mod r#{stem}");

@@ -228,6 +228,8 @@ mod clean_separation_r183_fc;
 mod clean_separation_r184_fc;
 #[path = "clean_separation_r185_fc.rs"]
 mod clean_separation_r185_fc;
+#[path = "clean_separation_r186_fc.rs"]
+mod clean_separation_r186_fc;
 #[path = "clean_separation_r19.rs"]
 mod clean_separation_r19;
 #[path = "clean_separation_r20.rs"]
@@ -514,6 +516,8 @@ mod clean_separation_w76;
 mod clean_separation_w77;
 #[path = "clean_separation_w78.rs"]
 mod clean_separation_w78;
+#[path = "clean_separation_w79.rs"]
+mod clean_separation_w79;
 
 pub(super) fn should_ignore_fc_path(norm: &str, allow_visual_regression: bool) -> bool {
     norm.contains("crates/ais-core/")
@@ -580,6 +584,7 @@ pub(super) struct RoundScanCtx<'a> {
     pub rust_prod: Option<String>,
     pub js_prod: Option<String>,
     pub pallets: &'a BTreeSet<PalletKind>,
+    pub is_sovereign_root: bool,
 }
 
 impl<'a> RoundScanCtx<'a> {
@@ -593,6 +598,7 @@ impl<'a> RoundScanCtx<'a> {
         if should_skip_round_rule_path(&norm) {
             return None;
         }
+        let is_sovereign_root = norm.starts_with("relocated/");
         let rust_prod = norm
             .ends_with(".rs")
             .then(|| strip_rust_tests_and_comments(raw));
@@ -608,7 +614,14 @@ impl<'a> RoundScanCtx<'a> {
             rust_prod,
             js_prod,
             pallets,
+            is_sovereign_root,
         })
+    }
+
+    pub(super) fn with_root(mut self, root: &Path) -> Self {
+        self.is_sovereign_root =
+            crate::pallets::is_sovereign_managed_root(root) || self.norm.starts_with("relocated/");
+        self
     }
 }
 
@@ -742,7 +755,8 @@ pub(super) fn check_all(
     clean_separation_r62::check_round62_rules(file, rel_str, content, pallets, findings);
     clean_separation_r63::check_round63_rules(root, file, rel_str, content, pallets, findings);
     clean_separation_r64::check_round64_rules(file, rel_str, content, pallets, findings);
-    if let Some(ctx) = RoundScanCtx::new(file, rel_str, content, pallets) {
+    if let Some(ctx) = RoundScanCtx::new(file, rel_str, content, pallets).map(|c| c.with_root(root))
+    {
         clean_separation_r65::check_round65_rules(&ctx, findings);
         clean_separation_r66::check_round66_rules(&ctx, findings);
         clean_separation_r67::check_round67_rules(&ctx, findings);
@@ -900,6 +914,7 @@ pub(super) fn check_all(
         clean_separation_r183_fc::check_round183_fc_rules(&ctx, findings);
         clean_separation_r184_fc::check_round184_fc_rules(&ctx, findings);
         clean_separation_r185_fc::check_round185_fc_rules(&ctx, findings);
+        clean_separation_r186_fc::check_round186_fc_rules(&ctx, findings);
         clean_separation_srv_w18::check_srv_w18_rules(&ctx, findings);
         clean_separation_srv_w19::check_srv_w19_rules(&ctx, findings);
         clean_separation_srv_w20::check_srv_w20_rules(&ctx, findings);
@@ -961,6 +976,7 @@ pub(super) fn check_all(
         clean_separation_w76::check_w76_rules(&ctx, findings);
         clean_separation_w77::check_w77_rules(&ctx, findings);
         clean_separation_w78::check_w78_rules(&ctx, findings);
+        clean_separation_w79::check_w79_rules(&ctx, findings);
     }
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {

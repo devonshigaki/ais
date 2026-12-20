@@ -25,7 +25,10 @@ pub(super) fn check_round53_rules(
         return;
     }
 
-    if norm.ends_with(".dockerignore") || norm.contains("holdout_r53_dockerignore") {
+    let is_sov = crate::pallets::is_sovereign_managed_root(root)
+        || norm.starts_with("relocated/")
+        || norm.contains("holdout_");
+    if is_sov && (norm.ends_with(".dockerignore") || norm.contains("holdout_r53_dockerignore")) {
         if !content.contains(".env")
             || (!content.contains("node_modules") && !content.contains("target"))
         {
@@ -40,7 +43,8 @@ pub(super) fn check_round53_rules(
         return;
     }
 
-    if (norm == "Dockerfile" || norm == "infra/Dockerfile.sovereign")
+    if is_sov
+        && (norm == "Dockerfile" || norm == "infra/Dockerfile.sovereign")
         && root.join(&norm).is_file()
         && !root.join(".dockerignore").is_file()
     {

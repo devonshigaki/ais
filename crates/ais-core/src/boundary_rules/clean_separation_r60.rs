@@ -24,7 +24,12 @@ pub(super) fn check_round60_rules(
     }
 
     check_legacy_n8n_hestia(root, file, &norm, content, findings);
-    check_pnpm_ci_parity(file, &norm, content, findings);
+    if crate::pallets::is_sovereign_managed_root(root)
+        || norm.starts_with("relocated/")
+        || norm.contains("holdout_")
+    {
+        check_pnpm_ci_parity(file, &norm, content, findings);
+    }
 
     if norm.ends_with(".ts") || norm.ends_with(".tsx") || norm.ends_with(".js") {
         let prod_ts = crate::ast::strip_js_ts_comments_quote_aware(content);

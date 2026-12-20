@@ -340,6 +340,47 @@ pub fn check_root_hygiene(root: &Path, findings: &mut Vec<Finding>) -> usize {
             .map(str::to_string),
         );
     }
+    if !crate::pallets::is_sovereign_managed_root(root) {
+        allowed_files.extend(
+            [
+                "AUTHORS",
+                "AUTHORS.md",
+                "CMakeLists.txt",
+                "CMakePresets.txt",
+                "SECURITY.md",
+                "CODE_OF_CONDUCT.md",
+                "COPYING",
+                "NOTICE",
+                "VERSION",
+                "flake.nix",
+                "flake.lock",
+                ".editorconfig",
+                ".clang-format",
+                ".clang-tidy",
+                ".git-blame-ignore-revs",
+                "build.zig",
+                "meson.build",
+                "pyproject.toml",
+                "setup.py",
+                "setup.cfg",
+                "go.mod",
+                "go.sum",
+                "package.json",
+                "package-lock.json",
+                "pnpm-lock.yaml",
+            ]
+            .into_iter()
+            .map(str::to_string),
+        );
+        allowed_dirs.extend(
+            [
+                "bindings", "examples", "benches", "include", "cmake", "ci", "man", "bench",
+                "fuzz", "samples", "tools", "ggml", "common",
+            ]
+            .into_iter()
+            .map(str::to_string),
+        );
+    }
     if root.join("package.json").is_file() {
         allowed_files.extend(
             [
@@ -596,6 +637,9 @@ pub fn check_ais_isolation(root: &Path, findings: &mut Vec<Finding>) -> usize {
 }
 /// Audit unauthorized Python scripts and virtual environments outside strict allowlists (RUST-FIRST-001)
 pub fn check_unauthorized_scripts(root: &Path, findings: &mut Vec<Finding>) -> usize {
+    if !crate::pallets::is_sovereign_managed_root(root) {
+        return 0;
+    }
     let mut violations = 0;
     let ais_yaml = fs::read_to_string(root.join("ais.yaml")).unwrap_or_default();
     let allows_python = ais_yaml.contains("\"python\"")
