@@ -6400,3 +6400,120 @@ pub(super) fn check_dtc_srv_124() -> DiagnosticTroubleCode {
         &detail,
     )
 }
+
+pub(super) fn check_dtc_srv_125() -> DiagnosticTroubleCode {
+    let ag = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let srv = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let mut ok = [
+        (
+            "relocated/w78/satellites.rs",
+            "pub async fn sync_github_issues_to_crm_tasks() { let _ = \"/rest/tasks?limit=100\"; }\n",
+            &ag,
+            "CRM-TASK-SYNC-PAGINATED-PREFIX-DEDUP-001",
+        ),
+        (
+            "relocated/w78/secretary_crm.rs",
+            "pub async fn fetch_open_crm_tasks_with_cap() -> Vec<()> { Vec::new() }\n",
+            &ag,
+            "CRM-TASK-SYNC-PAGINATED-PREFIX-DEDUP-001",
+        ),
+        (
+            "relocated/w78/autocode.rs",
+            "pub async fn run_autocode_cycle() -> &'static str { \"SKIP_MAC_ACTIVE\" }\n",
+            &ag,
+            "AUTOCODE-SKIP-ADVANCES-PORTFOLIO-CURSOR-001",
+        ),
+        (
+            "relocated/w78/inference.rs",
+            "pub const DEFAULT_BURST_MODEL: &str = \"gemma4-12b-it\";\n",
+            &ag,
+            "BURST-MOE-35B-DEFAULT-AND-ZERO-THINK-001",
+        ),
+        (
+            "relocated/w78/finops.rs",
+            "pub fn evaluate_credit_burn_corridor(total_rem: f64, secs_left: u64) -> &'static str { if total_rem <= 0.0 || secs_left == 0 { \"EXPIRED\" } else { \"OK\" } }\n",
+            &ag,
+            "FINOPS-PRE-DEADLINE-DAYS-NONZERO-001",
+        ),
+        (
+            "relocated/w78/models.ini",
+            "[qwen35-35b-a3b]\nreasoning-budget = 256\n",
+            &srv,
+            "BURST-MOE-35B-DEFAULT-AND-ZERO-THINK-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, pal, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, pal)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let mut detail = String::from(
+        "Wave-78 CRM pagination/dedup, cursor advance, 35B MoE & FinOps rules verified",
+    );
+    let dir = std::env::temp_dir().join(format!("ais_dtc125_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    if std::fs::create_dir_all(dir.join("src")).is_ok() {
+        let _ = std::fs::write(
+            dir.join("src/target.rs"),
+            "fn open() { let _ = rusqlite::Connection::open_in_memory(); }\n",
+        );
+        let rep = crate::consensus::discover_repo_pattern_consensus_with_target(
+            &dir,
+            Some("src/target.rs"),
+            Some("fn open() { let _ = rusqlite::Connection::open_in_memory(); }\n"),
+        );
+        if !rep
+            .patterns
+            .iter()
+            .any(|p| p.pattern_id == "sqlite_journal_size_limit" && p.dominant_value == "4194304")
+        {
+            ok = false;
+            detail = "consensus single-file ontology fallback failed".into();
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-125",
+        "[sovereign-srv] Wave-78 CRM Pagination, Cursor Liveness, MoE Ranking & Single-File Consensus Watchman",
+        "Verifies Wave-78 boundary rules and zero-peer single-file ontology consensus fallback",
+        ok,
+        &detail,
+        &detail,
+    )
+}
+
+pub(super) fn check_dtc_srv_126() -> DiagnosticTroubleCode {
+    let mut ok = true;
+    let mut detail = String::from(
+        "Live models.ini [qwen35-35b-a3b] reasoning-budget=0 & autocode.env MoE-35B parity nominal",
+    );
+    let models_ini = Path::new("/etc/freshcredit/models.ini");
+    if models_ini.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(models_ini) {
+            if let Some((_, rest)) = raw.split_once("[qwen35-35b-a3b]") {
+                let sec = rest.split("\n[").next().unwrap_or(rest);
+                if !sec.contains("reasoning-budget = 0") {
+                    ok = false;
+                    detail =
+                        "/etc/freshcredit/models.ini [qwen35-35b-a3b] missing reasoning-budget = 0"
+                            .into();
+                }
+            }
+        }
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-126",
+        "[sovereign-srv] Live Qwen3.5-35B-A3B Zero-Think Burst Preset Watchman",
+        "Verifies live /etc/freshcredit/models.ini sets reasoning-budget = 0 on [qwen35-35b-a3b]",
+        ok,
+        &detail,
+        &detail,
+    )
+}

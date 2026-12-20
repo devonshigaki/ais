@@ -93,6 +93,15 @@ pub fn discover_repo_pattern_consensus(
     root: &Path,
     exclude_rel_target: Option<&str>,
 ) -> RepoConsensusReport {
+    discover_repo_pattern_consensus_with_target(root, exclude_rel_target, None)
+}
+
+#[must_use]
+pub fn discover_repo_pattern_consensus_with_target(
+    root: &Path,
+    exclude_rel_target: Option<&str>,
+    target_content: Option<&str>,
+) -> RepoConsensusReport {
     let excl = exclude_rel_target
         .unwrap_or("")
         .trim()
@@ -205,10 +214,72 @@ pub fn discover_repo_pattern_consensus(
         patterns.push(p);
     }
 
+    if let Some(tc) = target_content {
+        apply_single_file_ontology_fallbacks(&mut patterns, tc);
+    }
+
     RepoConsensusReport {
         files_scanned,
         excluded_target_file: excl.to_string(),
         patterns,
+    }
+}
+
+fn apply_single_file_ontology_fallbacks(
+    patterns: &mut Vec<ConsensusPattern>,
+    target_content: &str,
+) {
+    let touches_sqlite = target_content.contains("rusqlite")
+        || target_content.contains("sqlite")
+        || target_content.contains("journal_mode");
+    if touches_sqlite
+        && !patterns
+            .iter()
+            .any(|p| p.pattern_id == "sqlite_journal_size_limit")
+    {
+        patterns.push(ConsensusPattern {
+            pattern_id: "sqlite_journal_size_limit".to_string(),
+            family: "sqlite_wal".to_string(),
+            dominant_value: "4194304".to_string(),
+            occurrences: 0,
+            total_observations: 0,
+            files_matched: 0,
+            consensus_ratio: 0.0,
+            exemplar_files: vec!["ais-ontology://sqlite-wal-policy".to_string()],
+            exemplar_snippet: "PRAGMA journal_size_limit=4194304; (governed ontology fallback: 0 peer files in repo)".to_string(),
+        });
+    }
+    if touches_sqlite
+        && !patterns
+            .iter()
+            .any(|p| p.pattern_id == "sqlite_busy_timeout_ms")
+    {
+        patterns.push(ConsensusPattern {
+            pattern_id: "sqlite_busy_timeout_ms".to_string(),
+            family: "sqlite_wal".to_string(),
+            dominant_value: "5000".to_string(),
+            occurrences: 0,
+            total_observations: 0,
+            files_matched: 0,
+            consensus_ratio: 0.0,
+            exemplar_files: vec!["ais-ontology://sqlite-wal-policy".to_string()],
+            exemplar_snippet: "busy_timeout(Duration::from_millis(5000)) (governed ontology fallback: 0 peer files in repo)".to_string(),
+        });
+    }
+    let touches_http =
+        target_content.contains("reqwest::Client") || target_content.contains("Client::builder");
+    if touches_http && !patterns.iter().any(|p| p.pattern_id == "http_timeout_secs") {
+        patterns.push(ConsensusPattern {
+            pattern_id: "http_timeout_secs".to_string(),
+            family: "http_ssrf".to_string(),
+            dominant_value: "15".to_string(),
+            occurrences: 0,
+            total_observations: 0,
+            files_matched: 0,
+            consensus_ratio: 0.0,
+            exemplar_files: vec!["ais-ontology://http-ssrf-policy".to_string()],
+            exemplar_snippet: ".timeout(Duration::from_secs(15)) (governed ontology fallback: 0 peer files in repo)".to_string(),
+        });
     }
 }
 
@@ -243,6 +314,31 @@ mod tests {
         assert_eq!(wal.dominant_value, "8388608");
         assert_eq!(wal.files_matched, 5);
         assert_eq!(wal.consensus_ratio, 1.0);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn single_file_concern_falls_back_to_governed_ontology_defaults() {
+        let dir = std::env::temp_dir().join(format!("ais_consensus_single_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("src")).unwrap();
+        let src =
+            "use rusqlite::Connection;\npub fn init() { let _ = Connection::open_in_memory(); }\n";
+        fs::write(dir.join("src/only_sqlite.rs"), src).unwrap();
+
+        let rep = discover_repo_pattern_consensus_with_target(
+            &dir,
+            Some("src/only_sqlite.rs"),
+            Some(src),
+        );
+        let wal = rep
+            .patterns
+            .iter()
+            .find(|p| p.pattern_id == "sqlite_journal_size_limit")
+            .expect("fallback wal consensus");
+        assert_eq!(wal.dominant_value, "4194304");
+        assert_eq!(wal.files_matched, 0);
+        assert!(wal.exemplar_files[0].starts_with("ais-ontology://"));
         let _ = fs::remove_dir_all(&dir);
     }
 }

@@ -767,7 +767,11 @@ pub fn build_context_pack(
         "ais scan --fast".to_string()
     };
 
-    let consensus = crate::consensus::discover_repo_pattern_consensus(root, Some(&rel));
+    let consensus = crate::consensus::discover_repo_pattern_consensus_with_target(
+        root,
+        Some(&rel),
+        Some(&content),
+    );
 
     Ok(json!({
         "path": rel,

@@ -512,6 +512,8 @@ mod clean_separation_w75;
 mod clean_separation_w76;
 #[path = "clean_separation_w77.rs"]
 mod clean_separation_w77;
+#[path = "clean_separation_w78.rs"]
+mod clean_separation_w78;
 
 pub(super) fn should_ignore_fc_path(norm: &str, allow_visual_regression: bool) -> bool {
     norm.contains("crates/ais-core/")
@@ -958,6 +960,7 @@ pub(super) fn check_all(
         clean_separation_w75::check_w75_rules(&ctx, findings);
         clean_separation_w76::check_w76_rules(&ctx, findings);
         clean_separation_w77::check_w77_rules(&ctx, findings);
+        clean_separation_w78::check_w78_rules(&ctx, findings);
     }
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {

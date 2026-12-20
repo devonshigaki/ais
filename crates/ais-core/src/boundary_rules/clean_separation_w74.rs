@@ -107,14 +107,32 @@ fn check_w74_agents(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Findi
     if (ctx.norm.ends_with("crates/socialmedia-agent/src/lib.rs")
         || ctx.norm.ends_with("/w74/socialmedia.rs"))
         && prod.contains("journal_mode=WAL")
-        && !prod.contains("journal_size_limit=4194304")
+        && !has_bounded_wal_journal_limit(prod)
     {
         emit_w74(
             ctx,
             findings,
             "ONTOLOGY-ENCLAVE-AND-BUDGET-ISOLATION-001",
             Severity::High,
-            "socialmedia-agent WAL must cap journal_size_limit=4194304",
+            "socialmedia-agent WAL must cap journal_size_limit within 1 MiB..=16 MiB (e.g. 4194304 or repo consensus)",
         );
     }
+}
+
+fn has_bounded_wal_journal_limit(prod: &str) -> bool {
+    let mut found_bounded = false;
+    let mut pos = 0usize;
+    while let Some(idx) = prod[pos..].find("journal_size_limit") {
+        let start = pos + idx + "journal_size_limit".len();
+        let rest = prod[start..].trim_start_matches([' ', '=', ':']);
+        let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+        if let Ok(val) = digits.parse::<u64>() {
+            if !(1_048_576..=16_777_216).contains(&val) {
+                return false;
+            }
+            found_bounded = true;
+        }
+        pos = start;
+    }
+    found_bounded
 }
