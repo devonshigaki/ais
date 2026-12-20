@@ -2226,6 +2226,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V219-EPHEMERAL-GC" => "EPHEMERAL-GC-CHUNKS-SIGNALING-SHARES-R185-FC-004",
             "HOLD-V219-POOLED-ARC" => "POOLED-HARDENED-ARC-AND-REPORT-CCN-R185-FC-005",
             "HOLD-V219-SWIFT-SPAN" => "AIS-SWIFT-KOTLIN-BRACE-SPAN-R185-FC-006",
+            "HOLD-V220-PLAID-ZK" => "ASYNC-PLAID-OAUTH-DID-ZK-GATE-R186-FC-001",
+            "HOLD-V220-REVERY-ZK" => "REVERY-AND-SCHEDULER-DID-ZK-BLINDNESS-R186-FC-002",
+            "HOLD-V220-BROWSER-SKIP" => "BROWSER-ATTESTATION-SKIP-AND-GC-INDEXES-R186-FC-003",
+            "HOLD-V220-BOUNDED-FANOUT" => "BOUNDED-FANOUT-AND-POOLED-SCHEDULER-R186-FC-004",
+            "HOLD-V220-BLE-API33" => "MOBILE-BLE-API33-AND-BRIDGE-CCN-R186-FC-005",
             "HOLD-W70-AUTOCODE-ORDER" | "HOLD-W70-AGENT-ROUNDROBIN" => {
                 "AUTOCODE-TIER-P0-DOMINANCE-001"
             }
@@ -2284,6 +2289,13 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
                 "BURST-MOE-35B-DEFAULT-AND-ZERO-THINK-001"
             }
             "HOLD-W78-FINOPS-EXPIRED" => "FINOPS-PRE-DEADLINE-DAYS-NONZERO-001",
+            "HOLD-W79-NWS-UNBOUNDED" => "NWS-ALERTS-ACTIVE-FILTERED-LDJSON-001",
+            "HOLD-W79-CRM-NO-429-GATE" | "HOLD-W79-CRM-HYGIENE-LATCH" => {
+                "CRM-CLEANUP-DELETE-FIRST-429-AWARE-001"
+            }
+            "HOLD-W79-OSS-HOUSE-BLEED" => "AIS-EXTERNAL-OSS-ZERO-HOUSE-POLICY-BLEED-001",
+            "HOLD-W79-ARCHIVE-FAILOVER" => "ARCHIVE-SSD-FAILOVER-OFFLINE-SPINDLE-001",
+            "HOLD-W79-C-UNSAFE-STRCPY" => "C-UNSAFE-MEM-OR-CMD-001",
             _ => "",
         };
         let _ = op;
@@ -14296,6 +14308,41 @@ fn holdout_cases_batch_97(
             CompositionalEvasionOp::RelocatedPath,
         ),
         (
+            "HOLD-V220-PLAID-ZK",
+            "relocated/r186_fc/plaid_sync.rs",
+            "pub async fn run_user_plaid_sync(state: &AppState, user_id: &str) { let _ = state.user_db_service.get_user_cloud_client(user_id).await; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V220-REVERY-ZK",
+            "relocated/r186_fc/revery_scores_refresh.rs",
+            "async fn perform_consumer_score_refresh(conn: &Connection) { let _ = upsert_scores(conn).await; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V220-BROWSER-SKIP",
+            "relocated/r186_fc/browser_skip.js",
+            "const tablesWithoutUserId = ['kilt_dids', 'gtt_model_metadata'];\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V220-BOUNDED-FANOUT",
+            "relocated/r186_fc/bounded_fanout.rs",
+            "async fn purge(updates: Vec<i64>) { let _ = futures::future::join_all(updates.into_iter().map(|_| async {})).await; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V220-BLE-API33",
+            "relocated/r186_fc/BleGattManager.kt",
+            "class BleGattManager { fun read() { val cb = object : BluetoothGattCallback() { override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, s: Int) {} } } }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
             "HOLD-W70-AUTOCODE-ORDER",
             "relocated/w70/sovereign-autocode.service",
             "[Service]\nSlice=autocode.slice\nExecStart=/usr/local/bin/agent-loop autocode --portfolio /home/shigaki89/freshcredit,/home/shigaki89/research\n",
@@ -14657,6 +14704,48 @@ fn holdout_cases_batch_97(
             "relocated/w78/finops.rs",
             "pub fn evaluate_credit_burn_corridor(total_rem: f64, secs_left: u64) -> &'static str { if total_rem <= 0.0 || secs_left == 0 { \"EXPIRED\" } else { \"OK\" } }\n",
             ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W79-NWS-UNBOUNDED",
+            "relocated/w79/research_gov.rs",
+            "pub async fn fetch_nws_weather_alerts() { let _ = \"https://api.weather.gov/alerts/active?area=CA\"; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W79-CRM-NO-429-GATE",
+            "relocated/w79/secretary_crm.rs",
+            "pub async fn cleanup_crm_tasks_and_reports_with_protected() -> usize { 0 }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W79-CRM-HYGIENE-LATCH",
+            "relocated/w79/crm_hygiene.rs",
+            "pub async fn reconcile_crm_self_cleanup() -> usize { 0 }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W79-OSS-HOUSE-BLEED",
+            "relocated/w79/structure.rs",
+            "pub fn check_unauthorized_scripts() -> usize { 0 }\n",
+            BTreeSet::from([PalletKind::Core]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W79-ARCHIVE-FAILOVER",
+            "relocated/w79/disk_healer.rs",
+            "fn poll_hdd_smart() { let _ = ARCHIVE_HDD_BY_ID; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W79-C-UNSAFE-STRCPY",
+            "relocated/w79/sample.c",
+            "void f(char *s) { char buf[16]; strcpy(buf, s); }\n",
+            BTreeSet::from([PalletKind::Core]),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]
