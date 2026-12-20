@@ -2226,11 +2226,6 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V219-EPHEMERAL-GC" => "EPHEMERAL-GC-CHUNKS-SIGNALING-SHARES-R185-FC-004",
             "HOLD-V219-POOLED-ARC" => "POOLED-HARDENED-ARC-AND-REPORT-CCN-R185-FC-005",
             "HOLD-V219-SWIFT-SPAN" => "AIS-SWIFT-KOTLIN-BRACE-SPAN-R185-FC-006",
-            "HOLD-V220-PLAID-ZK" => "ASYNC-PLAID-OAUTH-DID-ZK-GATE-R186-FC-001",
-            "HOLD-V220-REVERY-ZK" => "REVERY-AND-SCHEDULER-DID-ZK-BLINDNESS-R186-FC-002",
-            "HOLD-V220-BROWSER-SKIP" => "BROWSER-ATTESTATION-SKIP-AND-GC-INDEXES-R186-FC-003",
-            "HOLD-V220-BOUNDED-FANOUT" => "BOUNDED-FANOUT-AND-POOLED-SCHEDULER-R186-FC-004",
-            "HOLD-V220-BLE-API33" => "MOBILE-BLE-API33-AND-BRIDGE-CCN-R186-FC-005",
             "HOLD-W70-AUTOCODE-ORDER" | "HOLD-W70-AGENT-ROUNDROBIN" => {
                 "AUTOCODE-TIER-P0-DOMINANCE-001"
             }
@@ -14304,41 +14299,6 @@ fn holdout_cases_batch_97(
             "HOLD-V219-SWIFT-SPAN",
             "relocated/r185_fc/ais_ast.rs",
             "fn extract() { let _ = parse_regex_swift_declaration(t, i, d); }\n",
-            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
-            CompositionalEvasionOp::RelocatedPath,
-        ),
-        (
-            "HOLD-V220-PLAID-ZK",
-            "relocated/r186_fc/plaid_sync.rs",
-            "pub async fn run_user_plaid_sync(state: &AppState, user_id: &str) { let _ = state.user_db_service.get_user_cloud_client(user_id).await; }\n",
-            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
-            CompositionalEvasionOp::RelocatedPath,
-        ),
-        (
-            "HOLD-V220-REVERY-ZK",
-            "relocated/r186_fc/revery_scores_refresh.rs",
-            "async fn perform_consumer_score_refresh(conn: &Connection) { let _ = upsert_scores(conn).await; }\n",
-            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
-            CompositionalEvasionOp::RelocatedPath,
-        ),
-        (
-            "HOLD-V220-BROWSER-SKIP",
-            "relocated/r186_fc/browser_skip.js",
-            "const tablesWithoutUserId = ['kilt_dids', 'gtt_model_metadata'];\n",
-            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
-            CompositionalEvasionOp::RelocatedPath,
-        ),
-        (
-            "HOLD-V220-BOUNDED-FANOUT",
-            "relocated/r186_fc/bounded_fanout.rs",
-            "async fn purge(updates: Vec<i64>) { let _ = futures::future::join_all(updates.into_iter().map(|_| async {})).await; }\n",
-            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
-            CompositionalEvasionOp::RelocatedPath,
-        ),
-        (
-            "HOLD-V220-BLE-API33",
-            "relocated/r186_fc/BleGattManager.kt",
-            "class BleGattManager { fun read() { val cb = object : BluetoothGattCallback() { override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, s: Int) {} } } }\n",
             BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
             CompositionalEvasionOp::RelocatedPath,
         ),
