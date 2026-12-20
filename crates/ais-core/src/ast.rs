@@ -1062,6 +1062,131 @@ fn parse_regex_kotlin_declaration(
     })
 }
 
+fn count_structural_braces_in_line(line: &str, in_block_comment: &mut bool) -> (usize, usize) {
+    let bytes = line.as_bytes();
+    let mut i = 0usize;
+    let mut opens = 0usize;
+    let mut closes = 0usize;
+    let mut in_string = false;
+    let mut escaped = false;
+    while i < bytes.len() {
+        if *in_block_comment {
+            if bytes[i] == b'*' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
+                *in_block_comment = false;
+                i += 2;
+                continue;
+            }
+            i += 1;
+            continue;
+        }
+        if in_string {
+            if escaped {
+                escaped = false;
+            } else if bytes[i] == b'\\' {
+                escaped = true;
+            } else if bytes[i] == b'"' {
+                in_string = false;
+            }
+            i += 1;
+            continue;
+        }
+        if bytes[i] == b'/' && i + 1 < bytes.len() {
+            if bytes[i + 1] == b'/' {
+                break;
+            }
+            if bytes[i + 1] == b'*' {
+                *in_block_comment = true;
+                i += 2;
+                continue;
+            }
+        }
+        match bytes[i] {
+            b'"' => in_string = true,
+            b'{' => opens += 1,
+            b'}' => closes += 1,
+            _ => {}
+        }
+        i += 1;
+    }
+    (opens, closes)
+}
+
+fn extract_brace_scoped_declarations(
+    content: &str,
+    lang: SupportedLanguage,
+) -> Vec<AstNodeSummary> {
+    let mut declarations = Vec::new();
+    let mut nesting_depth = 0usize;
+    let mut in_block_comment = false;
+    // Stack of `(decl_idx, depth_before_opening_brace)` for open braced declarations.
+    let mut active: Vec<(usize, usize)> = Vec::new();
+    // Multiline signature whose `{` appears on a following line.
+    let mut pending: Option<(usize, usize)> = None;
+
+    for (idx, line) in content.lines().enumerate() {
+        let trimmed = line.trim();
+        let (opens, closes) = count_structural_braces_in_line(line, &mut in_block_comment);
+        if trimmed.is_empty() || trimmed.starts_with("//") || trimmed.starts_with('#') {
+            nesting_depth = (nesting_depth + opens).saturating_sub(closes);
+            continue;
+        }
+
+        let decl = match lang {
+            SupportedLanguage::Rust => parse_regex_rust_declaration(trimmed, idx, nesting_depth),
+            SupportedLanguage::TypeScript | SupportedLanguage::JavaScript => {
+                parse_regex_ts_declaration(trimmed, idx, nesting_depth)
+            }
+            SupportedLanguage::Python => parse_regex_py_declaration(trimmed, idx, nesting_depth),
+            SupportedLanguage::Swift => parse_regex_swift_declaration(trimmed, idx, nesting_depth),
+            SupportedLanguage::Kotlin => {
+                parse_regex_kotlin_declaration(trimmed, idx, nesting_depth)
+            }
+            _ => None,
+        };
+
+        if let Some(d) = decl {
+            let is_import = matches!(d.kind, NodeKind::Import);
+            let decl_depth = nesting_depth;
+            let pos = declarations.len();
+            declarations.push(d);
+            if !is_import {
+                pending = Some((pos, decl_depth));
+            }
+        }
+
+        let next_depth = (nesting_depth + opens).saturating_sub(closes);
+        if opens > 0 {
+            if let Some((pos, decl_depth)) = pending.take() {
+                if next_depth > decl_depth {
+                    active.push((pos, decl_depth));
+                } else if let Some(d) = declarations.get_mut(pos) {
+                    d.end_line = (idx + 1).max(d.start_line);
+                }
+            }
+        }
+        while let Some(&(pos, decl_depth)) = active.last() {
+            if next_depth <= decl_depth {
+                active.pop();
+                if let Some(d) = declarations.get_mut(pos) {
+                    d.end_line = (idx + 1).max(d.start_line);
+                }
+            } else {
+                break;
+            }
+        }
+        nesting_depth = next_depth;
+    }
+
+    let last_line = content.lines().count().max(1);
+    for (pos, _) in active {
+        if let Some(d) = declarations.get_mut(pos) {
+            d.end_line = last_line.max(d.start_line);
+        }
+    }
+
+    declarations
+}
+
 pub fn extract_named_declarations(content: &str, lang: SupportedLanguage) -> Vec<AstNodeSummary> {
     match lang {
         SupportedLanguage::Rust => {
@@ -1080,39 +1205,7 @@ pub fn extract_named_declarations(content: &str, lang: SupportedLanguage) -> Vec
         _ => {}
     }
 
-    let mut declarations = Vec::new();
-    let mut nesting_depth = 0;
-
-    for (idx, line) in content.lines().enumerate() {
-        let trimmed = line.trim();
-        if trimmed.starts_with("//") || trimmed.starts_with('#') {
-            continue;
-        }
-
-        let opens = trimmed.chars().filter(|&c| c == '{').count();
-        let closes = trimmed.chars().filter(|&c| c == '}').count();
-
-        let decl = match lang {
-            SupportedLanguage::Rust => parse_regex_rust_declaration(trimmed, idx, nesting_depth),
-            SupportedLanguage::TypeScript | SupportedLanguage::JavaScript => {
-                parse_regex_ts_declaration(trimmed, idx, nesting_depth)
-            }
-            SupportedLanguage::Python => parse_regex_py_declaration(trimmed, idx, nesting_depth),
-            SupportedLanguage::Swift => parse_regex_swift_declaration(trimmed, idx, nesting_depth),
-            SupportedLanguage::Kotlin => {
-                parse_regex_kotlin_declaration(trimmed, idx, nesting_depth)
-            }
-            _ => None,
-        };
-
-        if let Some(d) = decl {
-            declarations.push(d);
-        }
-
-        nesting_depth = (nesting_depth + opens).saturating_sub(closes);
-    }
-
-    declarations
+    extract_brace_scoped_declarations(content, lang)
 }
 
 #[derive(Debug, Clone)]
@@ -1582,5 +1675,57 @@ pub fn prod_after() -> i32 { 42 }
         let kn = extract_named_declarations(kt, SupportedLanguage::Kotlin);
         assert!(kn.iter().any(|d| d.name.as_deref() == Some("Bridge")));
         assert!(kn.iter().any(|d| d.name.as_deref() == Some("ping")));
+    }
+
+    #[test]
+    fn test_swift_and_kotlin_brace_balanced_end_line_spans() {
+        let swift = "\
+import Foundation
+final class BridgeHandler {
+    func presentSafari(
+        url: URL,
+        flags: [String]
+    ) {
+        if url.scheme == \"https\" {
+            let _brace = \"}}\" // } ignored
+        }
+    }
+
+    func smallHelper() -> Int {
+        1
+    }
+}
+";
+        let sw = extract_named_declarations(swift, SupportedLanguage::Swift);
+        let present = sw
+            .iter()
+            .find(|d| d.name.as_deref() == Some("presentSafari"))
+            .expect("presentSafari");
+        assert_eq!(present.start_line, 3);
+        assert_eq!(present.end_line, 10);
+        let small = sw
+            .iter()
+            .find(|d| d.name.as_deref() == Some("smallHelper"))
+            .expect("smallHelper");
+        assert_eq!(small.start_line, 12);
+        assert_eq!(small.end_line, 14);
+
+        let kt = "\
+class HealthRepo {
+    suspend fun collect(flag: Boolean): Int {
+        if (flag) {
+            return 1
+        }
+        return 0
+    }
+}
+";
+        let kn = extract_named_declarations(kt, SupportedLanguage::Kotlin);
+        let collect = kn
+            .iter()
+            .find(|d| d.name.as_deref() == Some("collect"))
+            .expect("collect");
+        assert_eq!(collect.start_line, 2);
+        assert_eq!(collect.end_line, 7);
     }
 }

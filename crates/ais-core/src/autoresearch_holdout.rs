@@ -2153,6 +2153,79 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             }
             "HOLD-V211-OUTBOX-LEASE" => "OUTBOX-SPLIT-LEASE-AND-BOUNDED-FANOUT-R177-FC-003",
             "HOLD-V211-MCP-CHUNK" => "MCP-COHORT-BIND-CHUNK-AND-SIM-VECDEQUE-STORES-R177-FC-004",
+            "HOLD-V212-ZK-UNWRAP" => "ZK-DID-CUSTODY-NO-SERVER-UNWRAP-R178-FC-001",
+            "HOLD-V212-CRUD-ANCHOR" => "CRUD-DELETE-AND-SYNC-BLOCKCHAIN-ANCHOR-R178-FC-002",
+            "HOLD-V212-PROVIDER-API" => "PROVIDER-API-MODELS-WORKFLOWS-BOLA-R178-FC-003",
+            "HOLD-V212-ARCHIVE-BP" => "BOUNDED-ARCHIVE-INDEXER-AND-POOLED-VAULT-CONN-R178-FC-004",
+            "HOLD-V213-SYNC-BATCH" => {
+                "BROWSER-SYNC-BATCH-VIA-PROXY-NO-DIRECT-HRANA-WRITE-R179-FC-001"
+            }
+            "HOLD-V213-IDB-ZK" => "ZK-DID-CUSTODY-INDEXEDDB-FALLBACK-PARITY-R179-FC-002",
+            "HOLD-V213-PRE-SEM" => "ARCHIVE-PRE-SEMAPHORE-STREAMING-BACKPRESSURE-R179-FC-003",
+            "HOLD-V213-WAL-CAP" => "POOLED-IDEMPOTENCY-AND-NONBLOCKING-WAL-CAP-R179-FC-004",
+            "HOLD-V213-CACHE-HASH" => {
+                "OPENAPI-THREE-TARGET-PARITY-AND-SCANNER-CACHE-HASH-R179-FC-005"
+            }
+            "HOLD-V213-SHUTDOWN" => {
+                "GRACEFUL-SHUTDOWN-SEALER-JOIN-AND-SNAPSHOT-COALESCE-R179-FC-006"
+            }
+            "HOLD-V214-FINALIZE-ZK" => "ZK-ENVELOPE-TABLE-AND-FINALIZE-GATE-R180-FC-001",
+            "HOLD-V214-KEY-STATUS" => "KEY-STATUS-DID-ZK-BYOK-INDEPENDENT-R180-FC-002",
+            "HOLD-V214-UI-LINEAL" => "UI-DID-SEAL-AND-COALESCED-LINEAL-ARCHIVE-R180-FC-003",
+            "HOLD-V214-HEALTHKIT-CAP" => {
+                "APPLE-FINANCEKIT-BOUNDED-HEALTHKIT-CHUNKED-OCR-R180-FC-004"
+            }
+            "HOLD-V214-ARC-CACHE" => "ARC-CACHE-BOUND-AND-KILT-NONCE-INDEX-R180-FC-005",
+            "HOLD-V215-WORKSPACE-ISO" => "WORKSPACE-DEFAULT-MEMBERS-PRODUCT-ISOLATION-R181-FC-001",
+            "HOLD-V215-DATAPLANE-ZK" => "WEB-ROUTES-SERVICE-LAYER-SQL-ENCAPSULATION-R181-FC-002",
+            "HOLD-V215-PLAID-DID-ZK" => {
+                "DID-ZK-OAUTH-STAGING-SEAL-AND-PLAID-TOKEN-ESCROW-R181-FC-003"
+            }
+            "HOLD-V215-O1-WATERMARK" => "PER-USER-ANTI-ROLLBACK-O1-WATERMARK-R181-FC-004",
+            "HOLD-V215-CONN-CACHE-CAP" => {
+                "INCREMENTAL-PUSH-CURSOR-AND-BOUNDED-CONN-ARCHIVE-R181-FC-005"
+            }
+            "HOLD-V216-LINEAL-REDACT" => {
+                "GLOBAL-LINEAL-BACKUP-LISTENER-AND-ZK-LABEL-REDACT-R182-FC-001"
+            }
+            "HOLD-V216-FOUR-STEP" => {
+                "GET-STARTED-FOUR-STEP-SOVEREIGN-FLOW-NO-PURGED-STAGED-GATE-R182-FC-002"
+            }
+            "HOLD-V216-AGENT-SOURCE" => {
+                "AGENT-ACTIONS-FAB-WIRING-AND-CONNECT-CARD-SOURCE-VAR-R182-FC-003"
+            }
+            "HOLD-V216-ANDROID-SOON" => {
+                "ANDROID-COMING-SOON-AND-OCR-DIGITAL-FILE-CONNECTORS-R182-FC-004"
+            }
+            "HOLD-V216-AGENT-INDEX" => {
+                "BOUNDED-BACKUP-WORKER-WINDOW-AND-AGENT-CONFIRMATION-INDEX-R182-FC-005"
+            }
+            "HOLD-V217-HEALTH-ZK" => "APPLE-HEALTH-DID-ZK-NO-PLAINTEXT-CLOUD-MIRROR-R183-FC-001",
+            "HOLD-V217-DID-KEYFILE" => {
+                "DID-KEY-NO-PLAINTEXT-EXPORT-AND-RECOVERY-BRIDGE-R183-FC-002"
+            }
+            "HOLD-V217-CAS-RING" => {
+                "DURABLE-DIRTY-LINEAL-BACKUP-BATCH-RESTORE-AND-CAS-RETENTION-R183-FC-003"
+            }
+            "HOLD-V217-CRUD-ANCHOR" => {
+                "FULL-CRUD-BLOCKCHAIN-ANCHOR-AND-ZK-TOMBSTONE-CASCADE-R183-FC-004"
+            }
+            "HOLD-V217-WF-PARITY" => {
+                "ZK-REPORT-MULTI-SOURCE-AND-WORKFLOW-VECTOR-PARITY-R183-FC-005"
+            }
+            "HOLD-V218-PULL-SEQ" => "SYMMETRIC-ZK-PULL-AND-PILOT-SCHEMA-PARITY-R184-FC-001",
+            "HOLD-V218-BESPOKE-ZK" => "BESPOKE-FINALIZER-DID-ZK-BLINDNESS-R184-FC-002",
+            "HOLD-V218-REPORT-TILES" => {
+                "DID-ZK-REPORT-TILE-CLASSIFICATION-AND-VECTOR-PRINT-R184-FC-003"
+            }
+            "HOLD-V218-CAS-STRIPE" => "STRIPED-CAS-CHUNK-MANIFEST-AND-ABANDONED-GC-R184-FC-004",
+            "HOLD-V218-TOKEN-CACHE" => "BOUNDED-OUTBOX-COMPACTION-AND-CACHED-TOKEN-R184-FC-005",
+            "HOLD-V219-KEYSET-PULL" => "ZK-KEYSET-PULL-BOUNDED-PROXY-R185-FC-001",
+            "HOLD-V219-IDB-LWW" => "IDB-BATCH-LWW-TOMBSTONE-COMPACT-R185-FC-002",
+            "HOLD-V219-SCHEMA-DDL" => "PILOT-SCHEMA-DDL-CLOSURE-R185-FC-003",
+            "HOLD-V219-EPHEMERAL-GC" => "EPHEMERAL-GC-CHUNKS-SIGNALING-SHARES-R185-FC-004",
+            "HOLD-V219-POOLED-ARC" => "POOLED-HARDENED-ARC-AND-REPORT-CCN-R185-FC-005",
+            "HOLD-V219-SWIFT-SPAN" => "AIS-SWIFT-KOTLIN-BRACE-SPAN-R185-FC-006",
             "HOLD-W70-AUTOCODE-ORDER" | "HOLD-W70-AGENT-ROUNDROBIN" => {
                 "AUTOCODE-TIER-P0-DOMINANCE-001"
             }
@@ -13924,6 +13997,293 @@ fn holdout_cases_batch_97(
             "HOLD-V211-MCP-CHUNK",
             "relocated/r177_fc/mcp_db_chunk.rs",
             "impl Db { pub async fn compute_cohort_aggregate(&self) -> Result<(f64, usize)> { Ok((0.0, 0)) } }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V212-ZK-UNWRAP",
+            "relocated/r178_fc/vault_keys.rs",
+            "pub async fn resolve_user_dek_bytes() { let _ = 1; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V212-CRUD-ANCHOR",
+            "relocated/r178_fc/turso_sync.rs",
+            "async fn proxy_query() { let _ = 1; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V212-PROVIDER-API",
+            "relocated/r178_fc/provider_group.rs",
+            "pub fn create_routes() { Router::new().route(\"/provider-offers\", get(list)); }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V212-ARCHIVE-BP",
+            "relocated/r178_fc/archives.rs",
+            "pub async fn upload_archive_chunk() {}\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V213-SYNC-BATCH",
+            "relocated/r179_fc/turso_sync.rs",
+            "pub fn create_router() -> Router { Router::new().route(\"/query\", post(proxy_query)) }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V213-IDB-ZK",
+            "relocated/r179_fc/indexeddb.js",
+            "async function pushTableRows() { const x = resolveDirectHranaTarget(); }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V213-PRE-SEM",
+            "relocated/r179_fc/archives.rs",
+            "pub async fn upload_archive_chunk(body: Bytes) {}\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V213-WAL-CAP",
+            "relocated/r179_fc/shared_lib.rs",
+            "pub async fn connect_hardened() { conn.execute(\"PRAGMA wal_autocheckpoint = 0;\", ()).await; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V213-CACHE-HASH",
+            "relocated/r179_fc/compliance_mod.rs",
+            "static COMPLIANCE_DIR_HASH: LazyLock<u64> = LazyLock::new(|| 0);\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V213-SHUTDOWN",
+            "relocated/r179_fc/app_main.rs",
+            "fn spawn_background_workers() { let _integrity_sealer = spawn_integrity_sealer(); }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V214-FINALIZE-ZK",
+            "relocated/r180_fc/finalize.rs",
+            "async fn ingest_domain_payload_on_finalize() { normalize_and_ingest_domain_payload(); }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V214-KEY-STATUS",
+            "relocated/r180_fc/encryption_key.rs",
+            "pub async fn get_vault_key_status() { if !byok_enabled() { return; } }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V214-UI-LINEAL",
+            "relocated/r180_fc/vault_backup.js",
+            "async function uploadLinealArchiveToServer() {}\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V214-HEALTHKIT-CAP",
+            "relocated/r180_fc/HealthManager.swift",
+            "func fetchSnapshot() { group.addTask { } }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V214-ARC-CACHE",
+            "relocated/r180_fc/arc_adapter.rs",
+            "fn write_receipt() { self.receipt_cache.lock().await.insert(k, v); }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V215-WORKSPACE-ISO",
+            "relocated/r181_fc/Cargo.toml",
+            "[workspace]\nmembers = [\"apps/product/app\"]\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V215-DATAPLANE-ZK",
+            "relocated/r181_fc/data_plane.rs",
+            "async fn resolve_preloaded_tenant_entry() { if byok { return None; } None }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V215-PLAID-DID-ZK",
+            "relocated/r181_fc/wiring_services.rs",
+            "struct AppPlaidKeyResolver; fn x() { match e { VaultKeyError::ClientDidCustodyOnly(_) => Err(e) } }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V215-O1-WATERMARK",
+            "relocated/r181_fc/vault_backup.rs",
+            "async fn query_live_integrity_tip() { conn.query(\"SELECT MAX(seq) FROM integrity_ops\", ()); }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V215-CONN-CACHE-CAP",
+            "relocated/r181_fc/conn_cache.rs",
+            "pub fn checkin() { let mut v = Vec::new(); }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V216-LINEAL-REDACT",
+            "relocated/r182_fc/finalize.rs",
+            "async fn record_approved_metadata() { let label = source.label(approved_item); }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V216-FOUR-STEP",
+            "relocated/r182_fc/consumer_onboarding.rs",
+            "const GET_STARTED_STEP_SPECS: [&str; 6] = [\"profile\", \"a\", \"b\", \"c\", \"d\", \"e\"];\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V216-AGENT-SOURCE",
+            "relocated/r182_fc/agent_widget.js",
+            "if (action.action === 'native_app_required') { const e = catalogEntryFor(id); }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V216-ANDROID-SOON",
+            "relocated/r182_fc/catalog_mobile.rs",
+            "struct A { id: &'static str, description: &'static str } const X: A = A { id: \"google_health_connect\", description: \"Live today\" };\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V216-AGENT-INDEX",
+            "relocated/r182_fc/confirmation_manager.rs",
+            "const SQL: &str = \"CREATE TABLE IF NOT EXISTS agent_confirmations (token TEXT)\";\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V217-HEALTH-ZK",
+            "relocated/r183_fc/user_vault.rs",
+            "pub async fn write_normalized_health() { upsert_profile(); }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V217-DID-KEYFILE",
+            "relocated/r183_fc/vault_backup.js",
+            "var PLAINTEXT_EXCLUDED_VAULT_TABLES = new Set(['auth']);\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V217-CAS-RING",
+            "relocated/r183_fc/archives.rs",
+            "async fn finalize_archive_inner() { write_manifest().await; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V217-CRUD-ANCHOR",
+            "relocated/r183_fc/turso_sync.rs",
+            "async fn record_sync_crud_integrity_op() { let _ = 1; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V217-WF-PARITY",
+            "relocated/r183_fc/workflow_types.rs",
+            "fn score(report: &R) { if !report.accounts.is_empty() {} }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V218-PULL-SEQ",
+            "relocated/r184_fc/libsql_browser.js",
+            "async function pullFromCloudZkEnvelope() { getTableUserIdColumn(tbl); }\nasync function pushToCloudZkEnvelope() {}\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V218-BESPOKE-ZK",
+            "relocated/r184_fc/bespoke_finalize.rs",
+            "pub(crate) async fn record_approved_financial_data() { let _ = 1; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V218-REPORT-TILES",
+            "relocated/r184_fc/report_sources.rs",
+            "pub(crate) fn count_approved_records_by_tile() { let _ = financial_tile_from_label(\"x\"); }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V218-CAS-STRIPE",
+            "relocated/r184_fc/archives.rs",
+            "pub async fn upload_archive_chunk() { let _ = 1; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V218-TOKEN-CACHE",
+            "relocated/r184_fc/database_token.rs",
+            "async fn try_provision_turso_user_db() { let _ = TursoPlatformClient::new(); }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V219-KEYSET-PULL",
+            "relocated/r185_fc/vault_zk_codec.js",
+            "export function buildZkEnvelopePullQuery(u) { return { sql: 'SELECT * FROM zk_vault_records WHERE user_id = ? AND updated_at > ?' }; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V219-IDB-LWW",
+            "relocated/r185_fc/libsql_idb.js",
+            "async function pullFromCloudZkEnvelope() { await putRecord(tbl, plainRow); }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V219-SCHEMA-DDL",
+            "relocated/r185_fc/pilot_schema.js",
+            "function getTableCreateStatement(t) { return { accounts: `CREATE TABLE IF NOT EXISTS accounts` }[t]; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V219-EPHEMERAL-GC",
+            "relocated/r185_fc/p2p_signaling.rs",
+            "async fn cleanup_expired(&self) { conn.execute(\"UPDATE p2p_signaling_sessions SET status = 'expired'\", ()).await; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V219-POOLED-ARC",
+            "relocated/r185_fc/pooled_arc.rs",
+            "async fn write(&self) { let conn = shared_wiring::connect_hardened(&self.db).await; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V219-SWIFT-SPAN",
+            "relocated/r185_fc/ais_ast.rs",
+            "fn extract() { let _ = parse_regex_swift_declaration(t, i, d); }\n",
             BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
             CompositionalEvasionOp::RelocatedPath,
         ),

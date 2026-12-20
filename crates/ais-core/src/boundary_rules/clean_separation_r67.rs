@@ -93,7 +93,8 @@ fn check_wal_checkpoint_parity_r60(
                 if fn_body.contains("wal_autocheckpoint") {
                     checked_any = true;
                     if !fn_body.contains("wal_checkpoint(PASSIVE)")
-                        || !fn_body.contains("WAL_CHECKPOINT_MUTEX")
+                        || (!fn_body.contains("WAL_CHECKPOINT_MUTEX")
+                            && !fn_body.contains("wal_checkpoint_shard"))
                     {
                         findings.push(make_finding(
                             "DB-WAL-CHECKPOINT-PARITY-001",

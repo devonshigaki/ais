@@ -651,6 +651,7 @@ fn collect_workspace_findings(root: &Path) -> Vec<Finding> {
             .ok()
             .map(|raw| {
                 let lang = ais_core::ast::SupportedLanguage::from_path(&abs);
+                let lines: Vec<&str> = raw.lines().collect();
                 let mut fns: Vec<(String, usize, usize, usize)> =
                     ais_core::ast::extract_named_declarations(&raw, lang)
                         .into_iter()
@@ -662,9 +663,8 @@ fn collect_workspace_findings(root: &Path) -> Vec<Finding> {
                         })
                         .filter_map(|d| {
                             let name = d.name?;
-                            let lines: Vec<&str> = raw.lines().collect();
                             let s = d.start_line.saturating_sub(1);
-                            let e = d.end_line.min(lines.len());
+                            let e = d.end_line.max(d.start_line).min(lines.len());
                             let snippet = lines.get(s..e)?.join("\n");
                             let ccn = ais_core::metrics::compute_ccn(&snippet);
                             Some((name, d.start_line, d.end_line, ccn))
@@ -711,6 +711,7 @@ fn collect_workspace_findings(root: &Path) -> Vec<Finding> {
             .ok()
             .map(|raw| {
                 let lang = ais_core::ast::SupportedLanguage::from_path(&abs);
+                let lines: Vec<&str> = raw.lines().collect();
                 let mut fns: Vec<(String, usize, usize, usize)> =
                     ais_core::ast::extract_named_declarations(&raw, lang)
                         .into_iter()
@@ -722,9 +723,8 @@ fn collect_workspace_findings(root: &Path) -> Vec<Finding> {
                         })
                         .filter_map(|d| {
                             let name = d.name?;
-                            let lines: Vec<&str> = raw.lines().collect();
                             let s = d.start_line.saturating_sub(1);
-                            let e = d.end_line.min(lines.len());
+                            let e = d.end_line.max(d.start_line).min(lines.len());
                             let snippet = lines.get(s..e)?.join("\n");
                             let ccn = ais_core::metrics::compute_ccn(&snippet);
                             Some((name, d.start_line, d.end_line, ccn))

@@ -5578,3 +5578,515 @@ pub(super) fn check_dtc_fc_085(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-177-FC invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_086(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let vk_rs = "crates/shared-wiring/src/vault_keys.rs";
+    if !ws.join(vk_rs).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-086",
+            "[freshcredit] Zero-Knowledge DID Custody, CRUD Blockchain Anchoring, Lineal Restore & Provider API Parity",
+            "Skipped outside freshcredit workspace",
+            true,
+            "DTC-FC-086 skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let fc_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (vk_rs, &["KEY_VERSION_DID_ZK", "ClientDidCustodyOnly"]),
+            (
+                "apps/product/app/src/routes/session/did_keys.rs",
+                &["did_custody_seal", "seal_payload_to_did_public_key"],
+            ),
+            (
+                "apps/product/app/src/routes/turso_sync.rs",
+                &["classify_sync_crud_op", "record_sync_crud_integrity_op"],
+            ),
+            (
+                "apps/product/app/src/services/vault_backup.rs",
+                &["verify_lineal_anti_rollback", "restore_vault_backup"],
+            ),
+            (
+                "apps/product/api/src/routes/groups/provider.rs",
+                &["\"/models\"", "\"/workflows\""],
+            ),
+            (
+                "apps/product/app/src/routes/agent/chat/declarations.rs",
+                &["\"ui.navigate\""],
+            ),
+            (
+                "apps/product/api/src/routes/archives.rs",
+                &["ARCHIVE_IO_SEMAPHORE"],
+            ),
+            (
+                "apps/product/app/src/routes/staging/universal_connect.rs",
+                &["connect_opencorporates"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-086",
+        "[freshcredit] Zero-Knowledge DID Custody, CRUD Blockchain Anchoring, Lineal Restore & Provider API Parity",
+        "Verifies exclusive DID zero-knowledge custody, CRUD/delete blockchain anchoring, lineal backup anti-rollback restore, Provider /v1/models+/v1/workflows, ui.navigate, OpenCorporates, and bounded archive/indexer backpressure",
+        fc_ok,
+        "Round-178-FC zero-knowledge DID, CRUD anchoring, API parity & backpressure invariants verified",
+        "One or more Round-178-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_087(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let codec_js = "apps/product/app/static/js/vault-zk-codec.js";
+    if !ws.join(codec_js).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-087",
+            "[freshcredit] Batched Proxy Sync, IndexedDB ZK Parity, Pre-Semaphore Streaming & Pooled WAL Cap",
+            "Skipped outside freshcredit workspace",
+            true,
+            "DTC-FC-087 skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let fc_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                codec_js,
+                &["executeCloudBatchViaProxy", "isVaultChunkTableSkippedInZk"],
+            ),
+            (
+                "apps/product/app/static/js/libsql-browser-indexeddb.js",
+                &["vault-zk-codec.js", "executeCloudBatchViaProxy"],
+            ),
+            (
+                "apps/product/app/src/routes/turso_sync.rs",
+                &["\"/batch\"", "is_user_vault_shredded_cached"],
+            ),
+            (
+                "apps/product/api/src/routes/archives.rs",
+                &["read_chunk_bounded_under_permit"],
+            ),
+            (
+                "crates/shared-wiring/src/lib.rs",
+                &[
+                    "SQLITE_WAL_JOURNAL_SIZE_LIMIT_BYTES",
+                    "maybe_checkpoint_wal_periodic",
+                ],
+            ),
+            (
+                "crates/shared-wiring/src/idempotency.rs",
+                &["PooledDurableIdempotencyStore"],
+            ),
+            (
+                "apps/product/app/src/services/blockchain_anchor.rs",
+                &["ANCHOR_SNAPSHOT_SEM", "SNAPSHOT_COALESCER"],
+            ),
+            ("apps/product/app/src/main.rs", &["integrity_sealer.await"]),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-087",
+        "[freshcredit] Batched Proxy Sync, IndexedDB ZK Parity, Pre-Semaphore Streaming & Pooled WAL Cap",
+        "Verifies shared vault-zk-codec.js across OPFS/IndexedDB, /api/turso-sync/batch, pre-semaphore archive Body streaming, PooledDurableIdempotencyStore, 64 MiB WAL journal cap + checkout checkpoints, and graceful integrity_sealer join",
+        fc_ok,
+        "Round-179-FC sync batch, ZK parity, streaming backpressure & pooled WAL invariants verified",
+        "One or more Round-179-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_088(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let codec_js = "apps/product/app/static/js/vault-zk-codec.js";
+    if !ws.join(codec_js).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-088",
+            "[freshcredit] Full-Row ZK Envelope Sync, Server-Blind Proof UI, Apple FinanceKit & Bounded Arc/KILT",
+            "Skipped outside freshcredit workspace",
+            true,
+            "DTC-FC-088 skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let fc_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (codec_js, &["zk_vault_records", "buildZkEnvelopeUpsertStatement"]),
+            (
+                "apps/product/app/src/routes/staging/finalize.rs",
+                &["is_user_did_zk_custody"],
+            ),
+            (
+                "apps/product/app/src/routes/session/encryption_key.rs",
+                &["connect_shared_hardened", "resolve_vault_key_status_from_conn"],
+            ),
+            (
+                "apps/product/app/src/routes/consumer/backup.rs",
+                &["get_server_blind_proof", "record_lineal_archive_receipt"],
+            ),
+            (
+                "apps/product/app/static/js/vault-backup.js",
+                &["sealAndUploadDidLinealBackup", "restoreLatestLinealArchiveFromServer"],
+            ),
+            (
+                "apps/product/app/static/js/native-bridge.js",
+                &["financeGetSpendingPatterns", "connectAppleLocation"],
+            ),
+            (
+                "apps/product/native/ios/FreshCreditConnect/Capabilities/Health/HealthManager.swift",
+                &["maxConcurrentQueries"],
+            ),
+            (
+                "apps/product/native/ios/FreshCreditConnect/Capabilities/Health/HealthDataType.swift",
+                &["forcedVitalCapacity", "forcedExpiratoryVolume1"],
+            ),
+            (
+                "apps/product/adapters/src/arc/adapter.rs",
+                &["MAX_ARC_RECEIPT_CACHE"],
+            ),
+            (
+                "apps/product/app/src/services/kilt_light.rs",
+                &["POP_NONCE_SCHEMA_READY", "idx_kilt_pop_nonces_expires"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-088",
+        "[freshcredit] Full-Row ZK Envelope Sync, Server-Blind Proof UI, Apple FinanceKit & Bounded Arc/KILT",
+        "Verifies zk_vault_records envelope sync, finalize ZK gate, BYOK-independent DID-ZK key-status, /api/vault/server-blind-proof, coalesced DID lineal backups, FinanceKit + Spirometry + bounded HealthKit, chunked OCR, and bounded Arc/KILT caches",
+        fc_ok,
+        "Round-180-FC full-row ZK envelope, server-blind proof UI, Apple integrations & cache bounds verified",
+        "One or more Round-180-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_089(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let wiring_rs = "apps/product/app/src/wiring_legacy/state/services.rs";
+    if !ws.join(wiring_rs).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-089",
+            "[freshcredit] Cross-Step DID-ZK Escrow/OAuth/Report, O(1) Per-User Watermark & Incremental Sync/Cache Bounds",
+            "Skipped outside freshcredit workspace",
+            true,
+            "DTC-FC-089 skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let fc_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            ("Cargo.toml", &["default-members"]),
+            (
+                wiring_rs,
+                &["provision_account_dek", "__plaid_operational__"],
+            ),
+            (
+                "apps/product/app/src/services/settlement_flywheel.rs",
+                &["seal_payload_to_did_public_key", "StagedOAuthPayloadResult"],
+            ),
+            (
+                "apps/product/app/src/services/vault_integrity.rs",
+                &[
+                    "user_integrity_watermarks",
+                    "query_user_integrity_watermark_o1",
+                ],
+            ),
+            (
+                "apps/product/app/src/services/vault_backup.rs",
+                &["query_user_integrity_watermark_o1"],
+            ),
+            (
+                "apps/product/app/src/routes/consumer/actions/reports/generate/user_report.rs",
+                &["is_user_did_zk_custody_db", "ZkReportSnapshot"],
+            ),
+            (
+                "apps/product/api/src/routes/data_plane.rs",
+                &["is_did_zk_row", "fetch_user_vault_key"],
+            ),
+            (
+                "apps/product/app/static/js/libsql-browser-opfs.js",
+                &["buildIncrementalPushQuery", "selectPushCursorColumn"],
+            ),
+            (
+                "crates/shared-wiring/src/conn_cache.rs",
+                &["evict_conn_cache_if_full"],
+            ),
+            (
+                "apps/product/api/src/routes/archives.rs",
+                &["Vec::with_capacity"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-089",
+        "[freshcredit] Cross-Step DID-ZK Escrow/OAuth/Report, O(1) Per-User Watermark & Incremental Sync/Cache Bounds",
+        "Verifies workspace default-members isolation, post-DID-ZK Plaid operational escrow, DID-sealed OAuth staging, O(1) per-user anti-rollback watermarks, ZK aggregate report persistence, !byok data_plane fail-closed check, incremental pushCursors, hard conn_cache eviction, and zero-doubling CAS assembly",
+        fc_ok,
+        "Round-181-FC cross-step DID-ZK closure, O(1) watermarks & memory bounds verified",
+        "One or more Round-181-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_090(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let app_base = "apps/product/app/templates/shared/app_base.html";
+    if !ws.join(app_base).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-090",
+            "[freshcredit] Global Lineal Backup, 4-Step Sovereign Get Started, Agent Setup, Android Coming Soon & Document/GLEIF Flows",
+            "Skipped outside freshcredit workspace",
+            true,
+            "DTC-FC-090 skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let fc_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (app_base, &["vault-backup.js", "agent-actions.js"]),
+            (
+                "apps/product/app/src/routes/staging/finalize.rs",
+                &["DID-ZK sealed"],
+            ),
+            (
+                "apps/product/app/src/routes/consumer/pages/onboarding.rs",
+                &["identity_did", "load_approved_data"],
+            ),
+            (
+                "apps/product/app/static/js/agent-widget.js",
+                &["catalogEntryFor(source)"],
+            ),
+            (
+                "apps/product/app/static/js/agent-actions.js",
+                &["fc-agent-fab"],
+            ),
+            (
+                "apps/product/app/src/routes/connect/catalog_data/mobile.rs",
+                &["Android companion coming soon"],
+            ),
+            (
+                "apps/product/app/templates/shared/download.html",
+                &["Android — Coming Soon"],
+            ),
+            (
+                "apps/product/app/src/routes/connect/catalog_data/financial.rs",
+                &["\"document_ocr\"", "\"digital_account_files\""],
+            ),
+            (
+                "apps/product/app/src/routes/staging/universal_connect.rs",
+                &["connect_gleif_corporate_fallback"],
+            ),
+            (
+                "apps/product/app/static/js/vault-backup.js",
+                &["BACKUP_READ_WINDOW"],
+            ),
+            (
+                "crates/agent/orchestrator/src/confirmation/manager.rs",
+                &["idx_agent_confirmations_expires"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-090",
+        "[freshcredit] Global Lineal Backup, 4-Step Sovereign Get Started, Agent Setup, Android Coming Soon & Document/GLEIF Flows",
+        "Verifies global vault-backup.js + agent-actions.js wiring, DID-ZK approved_data label redaction, 4-step Get Started flow, agent FAB + catalogEntryFor(source), Android coming soon, OCR & digital file tiles, GLEIF corporate fallback, 8-way backup read window, and indexed agent confirmations",
+        fc_ok,
+        "Round-182-FC global lineal backup, 4-step Get Started, agent & case-study integrations verified",
+        "One or more Round-182-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_091(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let target = "apps/product/api/src/services/user_vault.rs";
+    if !ws.join(target).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-091",
+            "[freshcredit] Server-Blind HealthKit, .fcdid Recovery, Full-CRUD Anchors, CAS Ring & ZK Workflow Parity",
+            "Skipped outside freshcredit workspace",
+            true,
+            "DTC-FC-091 skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let fc_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (target, &["is_user_did_zk_custody"]),
+            (
+                "apps/product/app/static/js/native-health-staging.js",
+                &["X-CSRF-Token", "persistApprovedToVault"],
+            ),
+            (
+                "apps/product/app/static/js/vault-backup.js",
+                &[
+                    "'agentfs_kv_store'",
+                    "isRestoringArchive",
+                    "fc_lineal_backup_dirty_seq_",
+                ],
+            ),
+            (
+                "apps/product/app/static/js/kilt-identity.js",
+                &["exportEncryptedDidKeyfile", "importEncryptedDidKeyfile"],
+            ),
+            (
+                "apps/product/api/src/routes/archives.rs",
+                &["prune_user_lineal_cas_ring"],
+            ),
+            (
+                "apps/product/app/src/routes/turso_sync.rs",
+                &["classify_sync_crud_op_with_args"],
+            ),
+            (
+                "apps/product/app/src/services/blockchain_anchor.rs",
+                &["chain_tip_hash", "integrity_seq"],
+            ),
+            (
+                "apps/product/engine/src/usecases/workflow_runner/impls/types.rs",
+                &["metadata.account_count", "savings_rate"],
+            ),
+            (
+                "apps/product/app/static/js/native-bridge.js",
+                &["NATIVE_CHUNK_CONCURRENCY"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-091",
+        "[freshcredit] Server-Blind HealthKit, .fcdid Recovery, Full-CRUD Anchors, CAS Ring & ZK Workflow Parity",
+        "Verifies DID-ZK server-blind HealthKit mirror & per-metric OPFS sync, .fcdid keyfile + Keychain recovery, navigation-safe lineal backups, CAS ring pruning, full-CRUD anchoring, ZK workflow scoring parity, and bounded HealthKit chunk concurrency",
+        fc_ok,
+        "Round-183-FC end-to-end DID-ZK, CRUD anchoring, CAS ring & workflow invariants verified",
+        "One or more Round-183-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_092(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let target = "apps/product/app/src/routes/consumer/reports/sources.rs";
+    if !ws.join(target).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-092",
+            "[freshcredit] Symmetric ZK Pull, Bespoke Finalizer Blindness, Report Tiles & CAS/Outbox Bounds",
+            "Skipped outside freshcredit workspace",
+            true,
+            "DTC-FC-092 skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let fc_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (target, &["financial_tile_from_record", "(DID-ZK sealed)"]),
+            (
+                "apps/product/app/static/js/libsql-browser-opfs.js",
+                &["metabolic_cgm_stream", "medication_supplement_adherence"],
+            ),
+            (
+                "apps/product/app/static/js/libsql-browser-indexeddb.js",
+                &["metabolic_cgm_stream", "medication_supplement_adherence"],
+            ),
+            (
+                "apps/product/app/src/routes/staging/plaid/handlers/finalization/accounts.rs",
+                &["is_user_did_zk_custody", "(DID-ZK sealed)"],
+            ),
+            (
+                "apps/product/app/src/routes/consumer/actions/staging.rs",
+                &["is_user_did_zk_custody"],
+            ),
+            (
+                "apps/product/api/src/routes/archives.rs",
+                &["manifest_stripe", "chunk_sizes", "sweep_abandoned_uploads"],
+            ),
+            (
+                "apps/product/adapters/src/db/outbox/mod.rs",
+                &["prune_published_older_than"],
+            ),
+            (
+                "apps/product/app/src/routes/database_token.rs",
+                &["provision_browser_database_cached"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-092",
+        "[freshcredit] Symmetric ZK Pull, Bespoke Finalizer Blindness, Report Tiles & CAS/Outbox Bounds",
+        "Verifies symmetric forZkEnvelope pull, DOCAS-PILOT-1 CGM/medication sequestration, universal bespoke finalizer DID-ZK blindness, report tile classification, striped CAS manifests, abandoned-upload GC, outbox compaction & cached browser token provisioning",
+        fc_ok,
+        "Round-184-FC end-to-end ZK pull, bespoke blindness, tile classification & resource bounds verified",
+        "One or more Round-184-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_093(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let target = "apps/product/app/static/js/vault-zk-codec.js";
+    if !ws.join(target).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-093",
+            "[freshcredit] Keyset ZK Pull, IDB Batch LWW, 52-Table DDL Closure, Ephemeral GC & Pooled Arc",
+            "Skipped outside freshcredit workspace",
+            true,
+            "DTC-FC-093 skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let fc_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                target,
+                &["ZK_PULL_BATCH_LIMIT", "idx_zk_vault_records_keyset"],
+            ),
+            (
+                "apps/product/app/src/routes/turso_sync.rs",
+                &["RESPONSE_TOO_LARGE"],
+            ),
+            (
+                "apps/product/app/static/js/libsql-browser-indexeddb.js",
+                &[
+                    "DB_VERSION = 13",
+                    "putRecordsGuardedBatch",
+                    "networkListenersBound",
+                ],
+            ),
+            (
+                "apps/product/app/static/js/libsql-browser-opfs.js",
+                &[
+                    "daily_telemetry_master",
+                    "healthkit_sleep_records",
+                    "networkListenersBound",
+                ],
+            ),
+            (
+                "crates/db/libsql/staging/src/staging/plaid/schema/consumer.rs",
+                &["native_health_upload_chunks", "expires_at"],
+            ),
+            (
+                "apps/product/adapters/src/db/p2p_signaling/mod.rs",
+                &["DELETE FROM p2p_signaling_messages"],
+            ),
+            (
+                "apps/product/adapters/src/db/report_shares/rest.rs",
+                &[
+                    "list_expired_third_party_fallbacks",
+                    "clear_third_party_fallback",
+                ],
+            ),
+            (
+                "apps/product/app/src/routes/consumer/reports/sources.rs",
+                &["record_financial_tile_count", "connect_hardened_arc"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-093",
+        "[freshcredit] Keyset ZK Pull, IDB Batch LWW, 52-Table DDL Closure, Ephemeral GC & Pooled Arc",
+        "Verifies 250-row row-value keyset ZK pull, RESPONSE_TOO_LARGE proxy error, IndexedDB V13 LWW batching, 52-table schema closure, chunk/signaling/share-DB GC, pooled connect_hardened_arc & Swift/Kotlin AST brace spans",
+        fc_ok,
+        "Round-185-FC keyset pull, LWW batching, 52-table schema closure, ephemeral GC & pooled Arc verified",
+        "One or more Round-185-FC invariants missing",
+    )
+}

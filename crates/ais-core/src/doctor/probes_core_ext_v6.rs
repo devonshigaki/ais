@@ -7279,3 +7279,481 @@ pub fn check_dtc_268() -> DiagnosticTroubleCode {
         "One or more AIS v17.7-FC watchmen failed",
     )
 }
+
+pub fn check_dtc_269() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let zk_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r178_fc/vault_keys.rs"),
+        "pub async fn resolve_user_dek_bytes() -> Result<[u8; 32], VaultKeyError> { Err(VaultKeyError::ByokDisabled) }\n",
+        &fc_pallets,
+    );
+    let sync_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r178_fc/turso_sync.rs"),
+        "async fn proxy_query() { let _ = 1; }\n",
+        &fc_pallets,
+    );
+    let api_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r178_fc/provider_group.rs"),
+        "pub fn create_routes() { Router::new().route(\"/provider-offers\", get(list)); }\n",
+        &fc_pallets,
+    );
+    let arch_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r178_fc/archives.rs"),
+        "pub async fn upload_archive_chunk() {}\n",
+        &fc_pallets,
+    );
+
+    let pass = zk_bad
+        .iter()
+        .any(|f| f.rule_code == "ZK-DID-CUSTODY-NO-SERVER-UNWRAP-R178-FC-001")
+        && sync_bad
+            .iter()
+            .any(|f| f.rule_code == "CRUD-DELETE-AND-SYNC-BLOCKCHAIN-ANCHOR-R178-FC-002")
+        && api_bad
+            .iter()
+            .any(|f| f.rule_code == "PROVIDER-API-MODELS-WORKFLOWS-BOLA-R178-FC-003")
+        && arch_bad
+            .iter()
+            .any(|f| f.rule_code == "BOUNDED-ARCHIVE-INDEXER-AND-POOLED-VAULT-CONN-R178-FC-004");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-269",
+        "AIS v17.8-FC Zero-Knowledge DID Custody, CRUD Anchoring, Provider API & Backpressure Watchman",
+        "Asserts Round-178-FC negative probes trip all 4 Round-178-FC boundary rules",
+        pass,
+        "AIS v17.8-FC watchmen verified",
+        "One or more AIS v17.8-FC watchmen failed",
+    )
+}
+
+pub fn check_dtc_270() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let batch_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r179_fc/turso_sync.rs"),
+        "pub fn create_router() -> Router { Router::new().route(\"/query\", post(proxy_query)) }\n",
+        &fc_pallets,
+    );
+    let idb_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r179_fc/indexeddb.js"),
+        "async function pushTableRows() { const x = resolveDirectHranaTarget(); }\n",
+        &fc_pallets,
+    );
+    let arch_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r179_fc/archives.rs"),
+        "pub async fn upload_archive_chunk(body: Bytes) {}\n",
+        &fc_pallets,
+    );
+    let wal_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r179_fc/shared_lib.rs"),
+        "pub async fn connect_hardened() { conn.execute(\"PRAGMA wal_autocheckpoint = 0;\", ()).await; }\n",
+        &fc_pallets,
+    );
+    let cache_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r179_fc/compliance_mod.rs"),
+        "static COMPLIANCE_DIR_HASH: LazyLock<u64> = LazyLock::new(|| 0);\n",
+        &fc_pallets,
+    );
+    let shut_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r179_fc/app_main.rs"),
+        "fn spawn_background_workers() { let _integrity_sealer = spawn_integrity_sealer(); }\n",
+        &fc_pallets,
+    );
+
+    let pass = batch_bad
+        .iter()
+        .any(|f| f.rule_code == "BROWSER-SYNC-BATCH-VIA-PROXY-NO-DIRECT-HRANA-WRITE-R179-FC-001")
+        && idb_bad
+            .iter()
+            .any(|f| f.rule_code == "ZK-DID-CUSTODY-INDEXEDDB-FALLBACK-PARITY-R179-FC-002")
+        && arch_bad
+            .iter()
+            .any(|f| f.rule_code == "ARCHIVE-PRE-SEMAPHORE-STREAMING-BACKPRESSURE-R179-FC-003")
+        && wal_bad
+            .iter()
+            .any(|f| f.rule_code == "POOLED-IDEMPOTENCY-AND-NONBLOCKING-WAL-CAP-R179-FC-004")
+        && cache_bad.iter().any(|f| {
+            f.rule_code == "OPENAPI-THREE-TARGET-PARITY-AND-SCANNER-CACHE-HASH-R179-FC-005"
+        })
+        && shut_bad.iter().any(|f| {
+            f.rule_code == "GRACEFUL-SHUTDOWN-SEALER-JOIN-AND-SNAPSHOT-COALESCE-R179-FC-006"
+        });
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-270",
+        "AIS v17.9-FC Batched Sync, IDB ZK Parity, Streaming Backpressure & Pooled WAL Watchman",
+        "Asserts Round-179-FC negative probes trip all 6 Round-179-FC boundary rules",
+        pass,
+        "AIS v17.9-FC watchmen verified",
+        "One or more AIS v17.9-FC watchmen failed",
+    )
+}
+
+pub fn check_dtc_271() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let fin_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r180_fc/finalize.rs"),
+        "async fn ingest_domain_payload_on_finalize() { normalize_and_ingest_domain_payload(); }\n",
+        &fc_pallets,
+    );
+    let key_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r180_fc/encryption_key.rs"),
+        "pub async fn get_vault_key_status() { if !byok_enabled() { return; } }\n",
+        &fc_pallets,
+    );
+    let bak_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r180_fc/vault_backup.js"),
+        "async function uploadLinealArchiveToServer() {}\n",
+        &fc_pallets,
+    );
+    let hk_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r180_fc/HealthManager.swift"),
+        "func fetchSnapshot() { group.addTask { } }\n",
+        &fc_pallets,
+    );
+    let arc_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r180_fc/arc_adapter.rs"),
+        "fn write_receipt() { self.receipt_cache.lock().await.insert(k, v); }\n",
+        &fc_pallets,
+    );
+
+    let pass = fin_bad
+        .iter()
+        .any(|f| f.rule_code == "ZK-ENVELOPE-TABLE-AND-FINALIZE-GATE-R180-FC-001")
+        && key_bad
+            .iter()
+            .any(|f| f.rule_code == "KEY-STATUS-DID-ZK-BYOK-INDEPENDENT-R180-FC-002")
+        && bak_bad
+            .iter()
+            .any(|f| f.rule_code == "UI-DID-SEAL-AND-COALESCED-LINEAL-ARCHIVE-R180-FC-003")
+        && hk_bad
+            .iter()
+            .any(|f| f.rule_code == "APPLE-FINANCEKIT-BOUNDED-HEALTHKIT-CHUNKED-OCR-R180-FC-004")
+        && arc_bad
+            .iter()
+            .any(|f| f.rule_code == "ARC-CACHE-BOUND-AND-KILT-NONCE-INDEX-R180-FC-005");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-271",
+        "AIS v18.0-FC ZK Envelope, Side-Channel Gate, DID UI Backup, Apple & Cache Watchman",
+        "Asserts Round-180-FC negative probes trip all 5 Round-180-FC boundary rules",
+        pass,
+        "AIS v18.0-FC watchmen verified",
+        "One or more AIS v18.0-FC watchmen failed",
+    )
+}
+
+pub fn check_dtc_272() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let ws_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r181_fc/Cargo.toml"),
+        "[workspace]\nmembers = [\"apps/product/app\"]\n",
+        &fc_pallets,
+    );
+    let dp_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r181_fc/data_plane.rs"),
+        "async fn resolve_preloaded_tenant_entry() { if byok { return None; } None }\n",
+        &fc_pallets,
+    );
+    let plaid_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r181_fc/wiring_services.rs"),
+        "struct AppPlaidKeyResolver; fn x() { match e { VaultKeyError::ClientDidCustodyOnly(_) => Err(e) } }\n",
+        &fc_pallets,
+    );
+    let bak_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r181_fc/vault_backup.rs"),
+        "async fn query_live_integrity_tip() { conn.query(\"SELECT MAX(seq) FROM integrity_ops\", ()); }\n",
+        &fc_pallets,
+    );
+    let cc_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r181_fc/conn_cache.rs"),
+        "pub fn checkin() { let mut v = Vec::new(); }\n",
+        &fc_pallets,
+    );
+
+    let pass = ws_bad
+        .iter()
+        .any(|f| f.rule_code == "WORKSPACE-DEFAULT-MEMBERS-PRODUCT-ISOLATION-R181-FC-001")
+        && dp_bad
+            .iter()
+            .any(|f| f.rule_code == "WEB-ROUTES-SERVICE-LAYER-SQL-ENCAPSULATION-R181-FC-002")
+        && plaid_bad
+            .iter()
+            .any(|f| f.rule_code == "DID-ZK-OAUTH-STAGING-SEAL-AND-PLAID-TOKEN-ESCROW-R181-FC-003")
+        && bak_bad
+            .iter()
+            .any(|f| f.rule_code == "PER-USER-ANTI-ROLLBACK-O1-WATERMARK-R181-FC-004")
+        && cc_bad
+            .iter()
+            .any(|f| f.rule_code == "INCREMENTAL-PUSH-CURSOR-AND-BOUNDED-CONN-ARCHIVE-R181-FC-005");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-272",
+        "AIS v18.1-FC Workspace Isolation, Data-Plane Gate, DID-ZK Escrow/OAuth, O(1) Watermark & Sync/Cache Watchman",
+        "Asserts Round-181-FC negative probes trip all 5 Round-181-FC boundary rules",
+        pass,
+        "AIS v18.1-FC watchmen verified",
+        "One or more AIS v18.1-FC watchmen failed",
+    )
+}
+
+pub fn check_dtc_273() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let fin_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r182_fc/finalize.rs"),
+        "async fn record_approved_metadata() { let label = source.label(approved_item); }\n",
+        &fc_pallets,
+    );
+    let onb_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r182_fc/consumer_onboarding.rs"),
+        "const GET_STARTED_STEP_SPECS: [&str; 6] = [\"profile\", \"a\", \"b\", \"c\", \"d\", \"e\"];\n",
+        &fc_pallets,
+    );
+    let ag_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r182_fc/agent_widget.js"),
+        "if (action.action === 'native_app_required') { const e = catalogEntryFor(id); }\n",
+        &fc_pallets,
+    );
+    let mob_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r182_fc/catalog_mobile.rs"),
+        "struct A { id: &'static str, description: &'static str } const X: A = A { id: \"google_health_connect\", description: \"Live today\" };\n",
+        &fc_pallets,
+    );
+    let mgr_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r182_fc/confirmation_manager.rs"),
+        "const SQL: &str = \"CREATE TABLE IF NOT EXISTS agent_confirmations (token TEXT)\";\n",
+        &fc_pallets,
+    );
+
+    let pass =
+        fin_bad.iter().any(|f| {
+            f.rule_code == "GLOBAL-LINEAL-BACKUP-LISTENER-AND-ZK-LABEL-REDACT-R182-FC-001"
+        }) && onb_bad.iter().any(|f| {
+            f.rule_code == "GET-STARTED-FOUR-STEP-SOVEREIGN-FLOW-NO-PURGED-STAGED-GATE-R182-FC-002"
+        }) && ag_bad.iter().any(|f| {
+            f.rule_code == "AGENT-ACTIONS-FAB-WIRING-AND-CONNECT-CARD-SOURCE-VAR-R182-FC-003"
+        }) && mob_bad.iter().any(|f| {
+            f.rule_code == "ANDROID-COMING-SOON-AND-OCR-DIGITAL-FILE-CONNECTORS-R182-FC-004"
+        }) && mgr_bad.iter().any(|f| {
+            f.rule_code == "BOUNDED-BACKUP-WORKER-WINDOW-AND-AGENT-CONFIRMATION-INDEX-R182-FC-005"
+        });
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-273",
+        "AIS v18.2-FC Lineal Backup, 4-Step Get Started, Agent Setup, Android Coming Soon & Bounds Watchman",
+        "Asserts Round-182-FC negative probes trip all 5 Round-182-FC boundary rules",
+        pass,
+        "AIS v18.2-FC watchmen verified",
+        "One or more AIS v18.2-FC watchmen failed",
+    )
+}
+
+pub fn check_dtc_274() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let hk_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r183_fc/user_vault.rs"),
+        "pub async fn write_normalized_health() { upsert_profile(); }\n",
+        &fc_pallets,
+    );
+    let key_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r183_fc/vault_backup.js"),
+        "var PLAINTEXT_EXCLUDED_VAULT_TABLES = new Set(['auth']);\n",
+        &fc_pallets,
+    );
+    let cas_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r183_fc/archives.rs"),
+        "async fn finalize_archive_inner() { write_manifest().await; }\n",
+        &fc_pallets,
+    );
+    let sync_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r183_fc/turso_sync.rs"),
+        "async fn record_sync_crud_integrity_op() { let _ = 1; }\n",
+        &fc_pallets,
+    );
+    let wf_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r183_fc/workflow_types.rs"),
+        "fn score(report: &R) { if !report.accounts.is_empty() {} }\n",
+        &fc_pallets,
+    );
+
+    let pass = hk_bad
+        .iter()
+        .any(|f| f.rule_code == "APPLE-HEALTH-DID-ZK-NO-PLAINTEXT-CLOUD-MIRROR-R183-FC-001")
+        && key_bad
+            .iter()
+            .any(|f| f.rule_code == "DID-KEY-NO-PLAINTEXT-EXPORT-AND-RECOVERY-BRIDGE-R183-FC-002")
+        && cas_bad.iter().any(|f| {
+            f.rule_code == "DURABLE-DIRTY-LINEAL-BACKUP-BATCH-RESTORE-AND-CAS-RETENTION-R183-FC-003"
+        })
+        && sync_bad.iter().any(|f| {
+            f.rule_code == "FULL-CRUD-BLOCKCHAIN-ANCHOR-AND-ZK-TOMBSTONE-CASCADE-R183-FC-004"
+        })
+        && wf_bad.iter().any(|f| {
+            f.rule_code == "ZK-REPORT-MULTI-SOURCE-AND-WORKFLOW-VECTOR-PARITY-R183-FC-005"
+        });
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-274",
+        "AIS v18.3-FC Server-Blind Health, DID Keyfile, CAS Ring, Full-CRUD & Workflow Parity Watchman",
+        "Asserts Round-183-FC negative probes trip all 5 Round-183-FC boundary rules",
+        pass,
+        "AIS v18.3-FC watchmen verified",
+        "One or more AIS v18.3-FC watchmen failed",
+    )
+}
+
+pub fn check_dtc_275() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let pull_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r184_fc/libsql_browser.js"),
+        "async function pullFromCloudZkEnvelope() { getTableUserIdColumn(tbl); }\nasync function pushToCloudZkEnvelope() {}\n",
+        &fc_pallets,
+    );
+    let fin_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r184_fc/bespoke_finalize.rs"),
+        "pub(crate) async fn record_approved_financial_data() { let _ = 1; }\n",
+        &fc_pallets,
+    );
+    let tile_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r184_fc/report_sources.rs"),
+        "pub(crate) fn count_approved_records_by_tile() { let _ = financial_tile_from_label(\"x\"); }\n",
+        &fc_pallets,
+    );
+    let cas_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r184_fc/archives.rs"),
+        "pub async fn upload_archive_chunk() { let _ = 1; }\n",
+        &fc_pallets,
+    );
+    let tok_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r184_fc/database_token.rs"),
+        "async fn try_provision_turso_user_db() { let _ = TursoPlatformClient::new(); }\n",
+        &fc_pallets,
+    );
+
+    let pass = pull_bad
+        .iter()
+        .any(|f| f.rule_code == "SYMMETRIC-ZK-PULL-AND-PILOT-SCHEMA-PARITY-R184-FC-001")
+        && fin_bad
+            .iter()
+            .any(|f| f.rule_code == "BESPOKE-FINALIZER-DID-ZK-BLINDNESS-R184-FC-002")
+        && tile_bad.iter().any(|f| {
+            f.rule_code == "DID-ZK-REPORT-TILE-CLASSIFICATION-AND-VECTOR-PRINT-R184-FC-003"
+        })
+        && cas_bad
+            .iter()
+            .any(|f| f.rule_code == "STRIPED-CAS-CHUNK-MANIFEST-AND-ABANDONED-GC-R184-FC-004")
+        && tok_bad
+            .iter()
+            .any(|f| f.rule_code == "BOUNDED-OUTBOX-COMPACTION-AND-CACHED-TOKEN-R184-FC-005");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-275",
+        "AIS v18.4-FC Symmetric ZK Pull, Bespoke Finalizer Blindness, Report Tiles & CAS/Outbox Watchman",
+        "Asserts Round-184-FC negative probes trip all 5 Round-184-FC boundary rules",
+        pass,
+        "AIS v18.4-FC watchmen verified",
+        "One or more AIS v18.4-FC watchmen failed",
+    )
+}
+
+pub fn check_dtc_276() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let keyset_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r185_fc/vault_zk_codec.js"),
+        "export function buildZkEnvelopePullQuery(u) { return { sql: 'SELECT * FROM zk_vault_records WHERE user_id = ? AND updated_at > ?' }; }\n",
+        &fc_pallets,
+    );
+    let idb_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r185_fc/libsql_idb.js"),
+        "async function pullFromCloudZkEnvelope() { await putRecord(tbl, plainRow); }\n",
+        &fc_pallets,
+    );
+    let schema_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r185_fc/pilot_schema.js"),
+        "function getTableCreateStatement(t) { return { accounts: `CREATE TABLE IF NOT EXISTS accounts` }[t]; }\n",
+        &fc_pallets,
+    );
+    let gc_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r185_fc/p2p_signaling.rs"),
+        "async fn cleanup_expired(&self) { conn.execute(\"UPDATE p2p_signaling_sessions SET status = 'expired'\", ()).await; }\n",
+        &fc_pallets,
+    );
+    let arc_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r185_fc/pooled_arc.rs"),
+        "async fn write(&self) { let conn = shared_wiring::connect_hardened(&self.db).await; }\n",
+        &fc_pallets,
+    );
+    let ast_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r185_fc/ais_ast.rs"),
+        "fn extract() { let _ = parse_regex_swift_declaration(t, i, d); }\n",
+        &fc_pallets,
+    );
+
+    let pass = keyset_bad
+        .iter()
+        .any(|f| f.rule_code == "ZK-KEYSET-PULL-BOUNDED-PROXY-R185-FC-001")
+        && idb_bad
+            .iter()
+            .any(|f| f.rule_code == "IDB-BATCH-LWW-TOMBSTONE-COMPACT-R185-FC-002")
+        && schema_bad
+            .iter()
+            .any(|f| f.rule_code == "PILOT-SCHEMA-DDL-CLOSURE-R185-FC-003")
+        && gc_bad
+            .iter()
+            .any(|f| f.rule_code == "EPHEMERAL-GC-CHUNKS-SIGNALING-SHARES-R185-FC-004")
+        && arc_bad
+            .iter()
+            .any(|f| f.rule_code == "POOLED-HARDENED-ARC-AND-REPORT-CCN-R185-FC-005")
+        && ast_bad
+            .iter()
+            .any(|f| f.rule_code == "AIS-SWIFT-KOTLIN-BRACE-SPAN-R185-FC-006");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-276",
+        "AIS v18.5-FC Keyset Pull, IDB Batch LWW, Schema Closure, Ephemeral GC, Pooled Arc & Swift Span Watchman",
+        "Asserts Round-185-FC negative probes trip all 6 Round-185-FC boundary rules",
+        pass,
+        "AIS v18.5-FC watchmen verified",
+        "One or more AIS v18.5-FC watchmen failed",
+    )
+}
