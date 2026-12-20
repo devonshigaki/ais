@@ -6662,3 +6662,86 @@ pub(super) fn check_dtc_srv_128() -> DiagnosticTroubleCode {
         &detail,
     )
 }
+
+pub(super) fn check_dtc_srv_129() -> DiagnosticTroubleCode {
+    let ag = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let srv = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let ok = [
+        (
+            "relocated/w80/cleanup.sh",
+            "#!/bin/sh\ndocker volume prune -f\n",
+            &srv,
+            "SRV-NO-DOCKER-VOLUME-PRUNE-K3S-HOSTPATH-001",
+        ),
+        (
+            "relocated/w80/models.ini",
+            "[*]\nc = 32768\n[qwen36-35b-a3b]\nc = 16384\n",
+            &srv,
+            "SRV-BURST-CACHE-RAM-AND-QWEN4-SPLIT-PARITY-001",
+        ),
+        (
+            "relocated/w80/gemini.rs",
+            "pub async fn probe_ctx_limit(&self) -> usize { 8192 }\n",
+            &ag,
+            "AGENT-ROUTER-PROBE-CTX-MODEL-AWARE-001",
+        ),
+        (
+            "relocated/w80/research_gov.rs",
+            "pub async fn fetch_treasury_fiscal(c: &reqwest::Client) -> Result<(), String> { let _ = c.get(\"https://api.fiscaldata.treasury.gov\").send().await; Ok(()) }\n",
+            &ag,
+            "AGENT-TREASURY-FISCAL-TRANSIENT-RETRY-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, pal, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, pal)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-129",
+        "[sovereign-srv] Wave-80 K3s HostPath Volume-Prune Guard, Burst Cache-RAM, Router Ctx & Treasury Retry Watchman",
+        "Verifies Wave-80 static boundary rules across shigaki-srv and agents",
+        ok,
+        "All Wave-80 static boundary watchmen verified",
+        "One or more Wave-80 static boundary watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_130() -> DiagnosticTroubleCode {
+    let mut ok = true;
+    let mut detail = String::from(
+        "Live models.ini cache-ram=1024, cache-reuse=256, 64K MoE & Qwen4 per_layer_token_embd=CPU nominal",
+    );
+    let models_ini = Path::new("/etc/freshcredit/models.ini");
+    if models_ini.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(models_ini) {
+            if !raw.contains("cache-ram = 1024") || !raw.contains("cache-reuse = 256") {
+                ok = false;
+                detail =
+                    "/etc/freshcredit/models.ini missing cache-ram = 1024 or cache-reuse = 256"
+                        .into();
+            } else if let Some((_, rest)) = raw.split_once("[qwen4-35b-a3b]") {
+                let sec = rest.split("\n[").next().unwrap_or(rest);
+                if !sec.contains("override-tensor = per_layer_token_embd=CPU") {
+                    ok = false;
+                    detail = "/etc/freshcredit/models.ini [qwen4-35b-a3b] missing override-tensor = per_layer_token_embd=CPU".into();
+                }
+            }
+        }
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-130",
+        "[sovereign-srv] Live Burst Cache-RAM Cap, 64K MoE & Qwen4 Split-Shard Parity Watchman",
+        "Verifies live /etc/freshcredit/models.ini enforces cache-ram=1024, cache-reuse=256, and Qwen4 PLE CPU offload",
+        ok,
+        &detail,
+        &detail,
+    )
+}

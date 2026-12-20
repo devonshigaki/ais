@@ -2296,6 +2296,10 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W79-OSS-HOUSE-BLEED" => "AIS-EXTERNAL-OSS-ZERO-HOUSE-POLICY-BLEED-001",
             "HOLD-W79-ARCHIVE-FAILOVER" => "ARCHIVE-SSD-FAILOVER-OFFLINE-SPINDLE-001",
             "HOLD-W79-C-UNSAFE-STRCPY" => "C-UNSAFE-MEM-OR-CMD-001",
+            "HOLD-W80-DOCKER-VOL-PRUNE" => "SRV-NO-DOCKER-VOLUME-PRUNE-K3S-HOSTPATH-001",
+            "HOLD-W80-BURST-CACHE-RAM" => "SRV-BURST-CACHE-RAM-AND-QWEN4-SPLIT-PARITY-001",
+            "HOLD-W80-ROUTER-CTX-BLIND" => "AGENT-ROUTER-PROBE-CTX-MODEL-AWARE-001",
+            "HOLD-W80-TREASURY-NO-RETRY" => "AGENT-TREASURY-FISCAL-TRANSIENT-RETRY-001",
             _ => "",
         };
         let _ = op;
@@ -14746,6 +14750,34 @@ fn holdout_cases_batch_97(
             "relocated/w79/sample.c",
             "void f(char *s) { char buf[16]; strcpy(buf, s); }\n",
             BTreeSet::from([PalletKind::Core]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W80-DOCKER-VOL-PRUNE",
+            "relocated/w80/cleanup.sh",
+            "#!/bin/sh\ndocker volume prune -f\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W80-BURST-CACHE-RAM",
+            "relocated/w80/models.ini",
+            "[*]\nc = 32768\n[qwen36-35b-a3b]\nc = 16384\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W80-ROUTER-CTX-BLIND",
+            "relocated/w80/gemini.rs",
+            "pub async fn probe_ctx_limit(&self) -> usize { 8192 }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W80-TREASURY-NO-RETRY",
+            "relocated/w80/research_gov.rs",
+            "pub async fn fetch_treasury_fiscal(c: &reqwest::Client) -> Result<(), String> { let _ = c.get(\"https://api.fiscaldata.treasury.gov\").send().await; Ok(()) }\n",
+            ag_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]

@@ -9025,6 +9025,10 @@ fn collect_ent_probes_batch_6(
         ("EVADE-W79-CRM-NO-429-GATE", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w79/secretary_crm.rs"), "pub async fn cleanup_crm_tasks_and_reports_with_protected() -> usize { 0 }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "CRM-CLEANUP-DELETE-FIRST-429-AWARE-001"),
         ("EVADE-W79-OSS-HOUSE-BLEED", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w79/structure.rs"), "pub fn check_unauthorized_scripts() -> usize { 0 }\n", &BTreeSet::from([PalletKind::Core])), "AIS-EXTERNAL-OSS-ZERO-HOUSE-POLICY-BLEED-001"),
         ("EVADE-W79-C-UNSAFE-STRCPY", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w79/sample.c"), "void f(char *s) { char buf[16]; strcpy(buf, s); }\n", &BTreeSet::from([PalletKind::Core])), "C-UNSAFE-MEM-OR-CMD-001"),
+        ("EVADE-W80-DOCKER-VOL-PRUNE", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w80/cleanup.sh"), "#!/bin/sh\ndocker volume prune -f\n", srv_pallets), "SRV-NO-DOCKER-VOLUME-PRUNE-K3S-HOSTPATH-001"),
+        ("EVADE-W80-BURST-CACHE-RAM", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w80/models.ini"), "[*]\nc = 32768\n[qwen36-35b-a3b]\nc = 16384\n", srv_pallets), "SRV-BURST-CACHE-RAM-AND-QWEN4-SPLIT-PARITY-001"),
+        ("EVADE-W80-ROUTER-CTX-BLIND", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w80/gemini.rs"), "pub async fn probe_ctx_limit(&self) -> usize { 8192 }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-ROUTER-PROBE-CTX-MODEL-AWARE-001"),
+        ("EVADE-W80-TREASURY-NO-RETRY", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w80/research_gov.rs"), "pub async fn fetch_treasury_fiscal(c: &reqwest::Client) -> Result<(), String> { let _ = c.get(\"https://api.fiscaldata.treasury.gov\").send().await; Ok(()) }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-TREASURY-FISCAL-TRANSIENT-RETRY-001"),
     ]);
 }
 

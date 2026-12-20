@@ -1271,6 +1271,8 @@ const PERFORMANCE_PREFIXES: &[&str] = &[
     "SRV-QWEN4-",
     "SRV-IVYBRIDGE-",
     "SRV-RTX3060-",
+    "SRV-BURST-CACHE-RAM-",
+    "AGENT-ROUTER-PROBE-CTX-",
 ];
 
 const SECURITY_EXTRA_PREFIXES: &[&str] = &[
@@ -1431,6 +1433,12 @@ const SECURITY_EXTRA_PREFIXES: &[&str] = &[
     "SRV-EPOCH-GRACE-",
     "SRV-HDPARM-",
     "SRV-PRO-SSD-",
+    "SRV-NO-DOCKER-VOLUME-PRUNE-",
+    "AGENT-TREASURY-FISCAL-",
+    "BROWSER-ATTESTATION-SKIP-",
+    "MOBILE-BLE-API33-",
+    "REVERY-AND-SCHEDULER-",
+    "BOUNDED-FANOUT-",
 ];
 
 pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
