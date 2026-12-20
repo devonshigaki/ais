@@ -9029,6 +9029,10 @@ fn collect_ent_probes_batch_6(
         ("EVADE-W80-BURST-CACHE-RAM", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w80/models.ini"), "[*]\nc = 32768\n[qwen36-35b-a3b]\nc = 16384\n", srv_pallets), "SRV-BURST-CACHE-RAM-AND-QWEN4-SPLIT-PARITY-001"),
         ("EVADE-W80-ROUTER-CTX-BLIND", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w80/gemini.rs"), "pub async fn probe_ctx_limit(&self) -> usize { 8192 }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-ROUTER-PROBE-CTX-MODEL-AWARE-001"),
         ("EVADE-W80-TREASURY-NO-RETRY", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w80/research_gov.rs"), "pub async fn fetch_treasury_fiscal(c: &reqwest::Client) -> Result<(), String> { let _ = c.get(\"https://api.fiscaldata.treasury.gov\").send().await; Ok(()) }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-TREASURY-FISCAL-TRANSIENT-RETRY-001"),
+        ("EVADE-W81-NVME-APST-DEFAULT", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w81/99-shigaki-nvme.conf"), "options nvme_core default_ps_max_latency_us=100000\n", srv_pallets), "SRV-NVME-PCIE-X8-WITNESS-AND-APST-001"),
+        ("EVADE-W81-NVME-SMART-MISSING", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w81/disk_healer.rs"), "pub fn parse_smart_json(dev: &str) -> bool { dev.is_empty() }\n", srv_pallets), "SRV-NVME-SMART-AND-CGROUP-IOMAX-001"),
+        ("EVADE-W81-SYS1-NO-KV-UNIFIED", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w81/sovereign-systemone.service"), "[Service]\nExecStart=/srv/ai/bin/llama-server-cuda --port 8095 --poll 0\n", srv_pallets), "SRV-SYSTEMONE-KV-UNIFIED-AND-SD-MMAP-001"),
+        ("EVADE-W81-SD-NO-PRE-UNLOAD", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w81/inference.rs"), "impl H { pub async fn generate_image_b64(&self) -> Result<(), String> { Ok(()) } }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-SD-PRE-UNLOAD-BURST-LOW-RAM-001"),
     ]);
 }
 

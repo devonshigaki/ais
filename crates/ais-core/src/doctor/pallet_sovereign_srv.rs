@@ -6745,3 +6745,90 @@ pub(super) fn check_dtc_srv_130() -> DiagnosticTroubleCode {
         &detail,
     )
 }
+
+pub(super) fn check_dtc_srv_131() -> DiagnosticTroubleCode {
+    let ag = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let srv = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let ok = [
+        (
+            "relocated/w81/99-shigaki-nvme.conf",
+            "options nvme_core default_ps_max_latency_us=100000\n",
+            &srv,
+            "SRV-NVME-PCIE-X8-WITNESS-AND-APST-001",
+        ),
+        (
+            "relocated/w81/disk_healer.rs",
+            "pub fn parse_smart_json(dev: &str) -> bool { dev.is_empty() }\n",
+            &srv,
+            "SRV-NVME-SMART-AND-CGROUP-IOMAX-001",
+        ),
+        (
+            "relocated/w81/sovereign-systemone.service",
+            "[Service]\nExecStart=/srv/ai/bin/llama-server-cuda --port 8095 --poll 0\n",
+            &srv,
+            "SRV-SYSTEMONE-KV-UNIFIED-AND-SD-MMAP-001",
+        ),
+        (
+            "relocated/w81/inference.rs",
+            "impl H { pub async fn generate_image_b64(&self) -> Result<(), String> { Ok(()) } }\n",
+            &ag,
+            "AGENT-SD-PRE-UNLOAD-BURST-LOW-RAM-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, pal, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, pal)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-131",
+        "[sovereign-srv] Wave-81 NVMe PCIe-x8 Witness, APST Cap, NVMe SMART/io.max, SystemOne/SD & Pre-SD Unload Watchman",
+        "Verifies Wave-81 static boundary rules across shigaki-srv and agents",
+        ok,
+        "All Wave-81 static boundary watchmen verified",
+        "One or more Wave-81 static boundary watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_132() -> DiagnosticTroubleCode {
+    let mut ok = true;
+    let mut detail = String::from(
+        "Live SystemOne (--load-mode none --kv-unified --cache-ram 128) & SD (--mmap) flags nominal",
+    );
+    let sys1 = Path::new("/etc/systemd/system/sovereign-systemone.service");
+    if sys1.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(sys1) {
+            if !raw.contains("--load-mode none")
+                || !raw.contains("--kv-unified")
+                || !raw.contains("--cache-ram 128")
+            {
+                ok = false;
+                detail = "sovereign-systemone.service missing --load-mode none / --kv-unified / --cache-ram 128".into();
+            }
+        }
+    }
+    let sd = Path::new("/etc/systemd/system/sovereign-sd.service");
+    if ok && sd.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(sd) {
+            if !raw.contains("--mmap") {
+                ok = false;
+                detail = "sovereign-sd.service missing --mmap".into();
+            }
+        }
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-132",
+        "[sovereign-srv] Live SystemOne KV-Unified & SD mmap Residency Watchman",
+        "Verifies live systemd units enforce SystemOne prompt-sharing flags and SD --mmap",
+        ok,
+        &detail,
+        &detail,
+    )
+}
