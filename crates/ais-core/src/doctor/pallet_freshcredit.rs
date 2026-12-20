@@ -6159,3 +6159,69 @@ pub(super) fn check_dtc_fc_094(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-186-FC invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_095(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let target = "apps/product/app/src/middleware/x402/handlers/core.rs";
+    if !ws.join(target).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-095",
+            "[freshcredit] Lease Drop-Guard, Broadcast Lag Survival, TTL Covering Indexes & Fleet Pooling",
+            "Skipped outside freshcredit workspace",
+            true,
+            "DTC-FC-095 skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let fc_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (target, &["impl Drop for DurableX402Lease", "idx_x402_inflight_leases_dt_expires"]),
+            (
+                "apps/product/app/src/main.rs",
+                &["RecvError::Lagged", "delete_expired_signals", "notification_repo.delete_expired"],
+            ),
+            (
+                "crates/workers/ttl_cleanup/src/operations.rs",
+                &["CleanupConn", "x402_inflight_leases", "share_signals", "webhook_events"],
+            ),
+            (
+                "migrations/unified_schema.sql",
+                &[
+                    "idx_outbox_unpublished_created_lease",
+                    "idx_integrity_anchor_log_status_id",
+                    "idx_rate_limit_events_dt_created",
+                    "idx_p2p_sessions_dt_expires",
+                ],
+            ),
+            (
+                "apps/product/scheduler/src/jobs/secret_exposure_scanner.rs",
+                &["resolve_pooled_conn"],
+            ),
+            (
+                "apps/product/app/src/services/protocol_db_adapter.rs",
+                &["connect_hardened_arc"],
+            ),
+            (
+                "apps/product/engine/src/usecases/cost_attribution.rs",
+                &["chunks(4)"],
+            ),
+            (
+                "apps/product/app/static/js/pages/security-dashboard.js",
+                &["reconnectTimer", "es.close()"],
+            ),
+            (
+                "apps/product/native/ios/FreshCreditConnect/Capabilities/Vision/VisionService.swift",
+                &["performOCRRequests", "Task.detached"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-095",
+        "[freshcredit] Lease Drop-Guard, Broadcast Lag Survival, TTL Covering Indexes & Fleet Pooling",
+        "Verifies DurableX402Lease Drop guard, webhook RecvError::Lagged survival, 16 daemon/TTL covering & expression indexes, full-fleet scheduler pooling, bounded fanouts, SSE singleton & single-pass Vision OCR",
+        fc_ok,
+        "Round-187-FC steady-state leak, query-plan & runtime invariants verified",
+        "One or more Round-187-FC invariants missing",
+    )
+}

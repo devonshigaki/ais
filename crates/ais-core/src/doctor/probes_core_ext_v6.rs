@@ -7816,3 +7816,62 @@ pub(crate) fn check_dtc_277() -> DiagnosticTroubleCode {
         "One or more AIS v18.6-FC watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_278() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let lease_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r187_fc/x402_core.rs"),
+        "struct DurableX402Lease { proof_key: String }\n",
+        &fc_pallets,
+    );
+    let ttl_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r187_fc/ttl_ops.rs"),
+        "pub struct LibSqlCleanupOperations { conn: () }\n",
+        &fc_pallets,
+    );
+    let pool_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r187_fc/scheduler_job.rs"),
+        "async fn run() { let _ = super::resolve_conn(db, None).await; }\n",
+        &fc_pallets,
+    );
+    let fanout_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r187_fc/bounded_fanout.rs"),
+        "async fn accumulate_cohort_metrics(dids: &[String]) { let _ = futures::future::try_join_all(dids.iter()).await; }\n",
+        &fc_pallets,
+    );
+    let sse_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r187_fc/security_dashboard.js"),
+        "function connectEventStream() { const es = new EventSource('/stream'); setTimeout(connectEventStream, 5000); }\n",
+        &fc_pallets,
+    );
+
+    let pass = lease_bad
+        .iter()
+        .any(|f| f.rule_code == "X402-LEASE-DROP-AND-BROADCAST-LAG-R187-FC-001")
+        && ttl_bad
+            .iter()
+            .any(|f| f.rule_code == "TTL-AND-DAEMON-COVERING-INDEXES-R187-FC-002")
+        && pool_bad
+            .iter()
+            .any(|f| f.rule_code == "SCHEDULER-FLEET-POOLED-AND-SPLIT-LEASE-R187-FC-003")
+        && fanout_bad
+            .iter()
+            .any(|f| f.rule_code == "COHORT-WORKFLOW-ENRICHMENT-BOUNDED-FANOUT-R187-FC-004")
+        && sse_bad
+            .iter()
+            .any(|f| f.rule_code == "BROWSER-SSE-AND-IOS-BATCH-VISION-GUARD-R187-FC-005");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-278",
+        "AIS v18.7-FC Lease Drop, Broadcast Lag, TTL Indexes, Scheduler Pooling, Fanout & SSE/Vision Watchman",
+        "Asserts Round-187-FC negative probes trip all 5 Round-187-FC boundary rules",
+        pass,
+        "AIS v18.7-FC watchmen verified",
+        "One or more AIS v18.7-FC watchmen failed",
+    )
+}

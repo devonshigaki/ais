@@ -2231,6 +2231,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V220-BROWSER-SKIP" => "BROWSER-ATTESTATION-SKIP-AND-GC-INDEXES-R186-FC-003",
             "HOLD-V220-BOUNDED-FANOUT" => "BOUNDED-FANOUT-AND-POOLED-SCHEDULER-R186-FC-004",
             "HOLD-V220-BLE-API33" => "MOBILE-BLE-API33-AND-BRIDGE-CCN-R186-FC-005",
+            "HOLD-V221-X402-LEASE-DROP" => "X402-LEASE-DROP-AND-BROADCAST-LAG-R187-FC-001",
+            "HOLD-V221-TTL-GC-INDEX" => "TTL-AND-DAEMON-COVERING-INDEXES-R187-FC-002",
+            "HOLD-V221-SCHEDULER-POOL" => "SCHEDULER-FLEET-POOLED-AND-SPLIT-LEASE-R187-FC-003",
+            "HOLD-V221-COHORT-FANOUT" => "COHORT-WORKFLOW-ENRICHMENT-BOUNDED-FANOUT-R187-FC-004",
+            "HOLD-V221-SSE-CLOSE" => "BROWSER-SSE-AND-IOS-BATCH-VISION-GUARD-R187-FC-005",
             "HOLD-W70-AUTOCODE-ORDER" | "HOLD-W70-AGENT-ROUNDROBIN" => {
                 "AUTOCODE-TIER-P0-DOMINANCE-001"
             }
@@ -14343,6 +14348,41 @@ fn holdout_cases_batch_97(
             "HOLD-V220-BLE-API33",
             "relocated/r186_fc/BleGattManager.kt",
             "class BleGattManager { fun read() { val cb = object : BluetoothGattCallback() { override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, s: Int) {} } } }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V221-X402-LEASE-DROP",
+            "relocated/r187_fc/x402_core.rs",
+            "struct DurableX402Lease { proof_key: String }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V221-TTL-GC-INDEX",
+            "relocated/r187_fc/ttl_ops.rs",
+            "pub struct LibSqlCleanupOperations { conn: () }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V221-SCHEDULER-POOL",
+            "relocated/r187_fc/scheduler_job.rs",
+            "async fn run() { let _ = super::resolve_conn(db, None).await; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V221-COHORT-FANOUT",
+            "relocated/r187_fc/bounded_fanout.rs",
+            "async fn accumulate_cohort_metrics(dids: &[String]) { let _ = futures::future::try_join_all(dids.iter()).await; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V221-SSE-CLOSE",
+            "relocated/r187_fc/security_dashboard.js",
+            "function connectEventStream() { const es = new EventSource('/stream'); setTimeout(connectEventStream, 5000); }\n",
             BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
             CompositionalEvasionOp::RelocatedPath,
         ),
