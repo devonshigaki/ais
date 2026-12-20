@@ -2199,6 +2199,10 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W76-MOE-14B" => "LOCAL-BURST-MOE-OVER-SPILLED-DENSE-14B-001",
             "HOLD-W76-ONTO-SEED" => "ONTOLOGY-SEED-IDEMPOTENT-MERGE-001",
             "HOLD-W76-K8S-REV" => "K8S-REV-HISTORY-AND-NON-DESTRUCTIVE-DOCKER-LOG-001",
+            "HOLD-W77-OSINT-UNGATED" | "HOLD-W77-CRM-LOOP" => "OPS-RICE-CASCADE-STAGE-GATE-001",
+            "HOLD-W77-XYZ-STORE-BLEED" => "ENCLAVE-OUTBOX-NO-RAW-STORE-BLEED-001",
+            "HOLD-W77-MOE-THRASH" => "LOCAL-BURST-SINGLE-MOE-RESIDENCY-001",
+            "HOLD-W77-IPV4-GPU429" => "MCP-GOV-IPV4-AND-GPU-429-BACKOFF-001",
             _ => "",
         };
         let _ = op;
@@ -14208,6 +14212,41 @@ fn holdout_cases_batch_97(
             "relocated/w76/k8s.yaml",
             "kind: Deployment\nspec:\n  replicas: 1\n",
             BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W77-OSINT-UNGATED",
+            "relocated/w77/lead_single.rs",
+            "async fn query_free_public_api_signals() {}\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W77-CRM-LOOP",
+            "relocated/w77/crm_hygiene.rs",
+            "pub async fn run_lead_cursor_and_outbound_sweep() {}\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W77-XYZ-STORE-BLEED",
+            "relocated/w77/scheduler.rs",
+            "pub async fn process_due_outbox_jobs_full(xyz_store: Option<&OutboxStore>) {}\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W77-MOE-THRASH",
+            "relocated/w77/autocode.rs",
+            "async fn run_local_tool_loop_inner() { let _ = model_override.unwrap_or(\"qwen25-coder-14b\"); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W77-IPV4-GPU429",
+            "relocated/w77/service_lib.rs",
+            "pub async fn run_server() { let _ = reqwest::Client::builder(); }\n",
+            ag_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]
