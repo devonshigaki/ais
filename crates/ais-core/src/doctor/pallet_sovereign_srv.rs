@@ -6169,3 +6169,98 @@ pub(super) fn check_dtc_srv_120() -> DiagnosticTroubleCode {
         &detail,
     )
 }
+
+pub(super) fn check_dtc_srv_121() -> DiagnosticTroubleCode {
+    let ag_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let srv_p = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let core_p = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let mut ok = [
+        (
+            "relocated/w76/inference.rs",
+            "fn build_provider_credit_endpoint() -> &'static str { \"gemini-2.5-flash\" }\n",
+            &ag_p,
+            "GEMINI4-HYDROGEN-CARBON-PRICING-AND-DEFAULT-001",
+        ),
+        (
+            "relocated/w76/gemini.rs",
+            "fn resolve_burst_model() { let full_vram_14b_first = true; let _ = full_vram_14b_first; }\n",
+            &ag_p,
+            "LOCAL-BURST-MOE-OVER-SPILLED-DENSE-14B-001",
+        ),
+        (
+            "relocated/w76/ontology.rs",
+            "fn ensure_default_ontology_seeded() {}\n",
+            &core_p,
+            "ONTOLOGY-SEED-IDEMPOTENT-MERGE-001",
+        ),
+        (
+            "relocated/w76/k8s.yaml",
+            "kind: Deployment\nspec:\n  replicas: 1\n",
+            &srv_p,
+            "K8S-REV-HISTORY-AND-NON-DESTRUCTIVE-DOCKER-LOG-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, pal, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, pal)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let mut detail = String::from("Wave-76 static watchmen & live burst-model parity verified");
+    let env_path = Path::new("/etc/shigaki-srv/autocode.env");
+    if env_path.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(env_path) {
+            if let Some(bm) = raw
+                .lines()
+                .find_map(|l| l.strip_prefix("LOCAL_LLM_BURST_MODEL="))
+            {
+                let t = bm.trim();
+                if t == "qwen3-14b" || t == "qwen25-coder-14b" {
+                    ok = false;
+                    detail = format!("Live autocode.env LOCAL_LLM_BURST_MODEL={t} spills 6 GiB to DDR3 (use qwen3-coder-30b-a3b)");
+                }
+            }
+        }
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-121",
+        "[sovereign-srv] Wave-76 Gemini-4 Default, MoE Burst Parity, Ontology Merge & K8s RevLimit Watchman",
+        "Verifies Wave-76 boundary rules and ensures live burst model is MoE rather than DDR3-spilled 14B",
+        ok,
+        &detail,
+        &detail,
+    )
+}
+
+pub(super) fn check_dtc_srv_122() -> DiagnosticTroubleCode {
+    let mut ok = true;
+    let mut detail = String::from("Docker daemon.json log cap <= 10m verified");
+    let dj = Path::new("/etc/docker/daemon.json");
+    if dj.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(dj) {
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) {
+                let sz = v["log-opts"]["max-size"].as_str().unwrap_or("");
+                if sz != "10m" && sz != "5m" {
+                    ok = false;
+                    detail = format!(
+                        "/etc/docker/daemon.json log-opts.max-size='{sz}' (expected '10m')"
+                    );
+                }
+            }
+        }
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-122",
+        "[sovereign-srv] Live Docker JSON Log Rotation Cap Watchman",
+        "Verifies /etc/docker/daemon.json limits container JSON logs to <= 10m",
+        ok,
+        &detail,
+        &detail,
+    )
+}

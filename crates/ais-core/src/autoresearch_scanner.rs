@@ -8962,6 +8962,10 @@ fn collect_ent_probes_batch_6(
         ("EVADE-W75-INF-SWITCH", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w75/inference.rs"), "pub enum SovereignInferenceMode { Cascading, FrontierDirect }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "INFERENCE-MODE-REVERSIBLE-SWITCH-AND-EGRESS-SANITIZE-001"),
         ("EVADE-W75-OSC-GUARD", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w75/harness.rs"), "pub struct StallDetector { turns: u32 }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "FRONTIER-CIRCUIT-BREAKER-AND-OSC-GUARD-001"),
         ("EVADE-W75-DASH-SHA", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w75/scheduler.rs"), "fn semantic_dashboard_snapshot_sha256() -> String { String::new() }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "TWENTY-DASHBOARD-HASH-STABILITY-AND-REDIS-AOF-001"),
+        ("EVADE-W76-GEM4-DEF", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w76/inference.rs"), "fn build_provider_credit_endpoint() -> &'static str { \"gemini-2.5-flash\" }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "GEMINI4-HYDROGEN-CARBON-PRICING-AND-DEFAULT-001"),
+        ("EVADE-W76-MOE-14B", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w76/gemini.rs"), "fn resolve_burst_model() { let full_vram_14b_first = true; let _ = full_vram_14b_first; }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "LOCAL-BURST-MOE-OVER-SPILLED-DENSE-14B-001"),
+        ("EVADE-W76-ONTO-SEED", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w76/ontology.rs"), "fn ensure_default_ontology_seeded() {}\n", &BTreeSet::from([PalletKind::Core])), "ONTOLOGY-SEED-IDEMPOTENT-MERGE-001"),
+        ("EVADE-W76-K8S-REV", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w76/k8s.yaml"), "kind: Deployment\nspec:\n  replicas: 1\n", srv_pallets), "K8S-REV-HISTORY-AND-NON-DESTRUCTIVE-DOCKER-LOG-001"),
     ]);
 }
 

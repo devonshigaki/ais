@@ -279,104 +279,174 @@ pub fn ensure_default_ontology_seeded(root: &Path) {
         }
     }
     let pages_path = dir.join("pages.jsonl");
-    if let Ok(mut pf) = fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&pages_path)
-    {
-        let now = unix_now();
-        let seed_pages = vec![
-            PageRecord {
-                name: "pages/ai-gateway-span-invariants".into(),
-                domain: "eng-services".into(),
-                title: "ai_gateway.rs Non-1-Hop AST Span Invariants".into(),
-                description: "Required inline symbols inside ai_chat_completions for AIS r89/r90/w67".into(),
-                content: "Keep Body::from_stream, \"no-transform\", run_streaming_ai_chat, split_browsing_context_and_compact_catalog, append_ephemeral_context_to_last_user, and is_burst_preempt_or_queue_err inside fn ai_chat_completions.".into(),
-                state: PageState::Published,
-                page_type: PageType::Class,
-                synonyms: vec!["ai_chat_completions".into(), "ai_gateway.rs".into(), "AI-GATEWAY-LIVE-SSE-TOKEN-STREAM-001".into()],
-                linked_assets: vec![AssetLink { asset_type: "url".into(), asset_id: "file://crates/agent-service/src/ai_gateway.rs".into(), category: "DATA_MAPPING".into() }],
-                rice_meta: RiceAssetMetadata { domain_tier: "tier_0_critical".into(), deprecated: false, blast_radius_id: "crate:agent-service".into(), owner: "pallet:agents".into() },
-                epistemic_tier: "GOVERNED_PAGE".into(),
-                updated_at_unix: now,
-            },
-            PageRecord {
-                name: "pages/local-llm-router-ctx".into(),
-                domain: "eng-services".into(),
-                title: "llama-server Router /props Zero n_ctx Guard".into(),
-                description: "Router mode /props returns n_ctx=0; fall back to /v1/models meta.n_ctx".into(),
-                content: "In llama-server router mode (:8090/:8094), GET /props returns default_generation_settings.n_ctx=0. Filter n_ctx > 0 before dividing by slots so max_tokens is not clamped to 256.".into(),
-                state: PageState::Published,
-                page_type: PageType::Property,
-                synonyms: vec!["probe_ctx_limit".into(), "gemini.rs".into(), "qwen35-9b".into()],
-                linked_assets: vec![AssetLink { asset_type: "url".into(), asset_id: "file://crates/agent-loop/src/gemini.rs".into(), category: "DATA_MAPPING".into() }],
-                rice_meta: RiceAssetMetadata { domain_tier: "tier_0_critical".into(), deprecated: false, blast_radius_id: "crate:agent-loop".into(), owner: "pallet:agents".into() },
-                epistemic_tier: "GOVERNED_PAGE".into(),
-                updated_at_unix: now,
-            },
-            PageRecord {
-                name: "pages/sqlite-wal-4mib".into(),
-                domain: "eng-ais".into(),
-                title: "SQLite WAL 4 MiB Journal Size Limit".into(),
-                description: "PRAGMA journal_mode=WAL must pair with PRAGMA journal_size_limit=4194304".into(),
-                content: "Every SQLite store using PRAGMA journal_mode=WAL; must set PRAGMA journal_size_limit=4194304; (never 67108864) and busy_timeout(5000ms).".into(),
-                state: PageState::Published,
-                page_type: PageType::Property,
-                synonyms: vec!["journal_mode=WAL".into(), "journal_size_limit".into(), "SQLITE-WAL-JOURNAL-SIZE-LIMIT-001".into()],
-                linked_assets: vec![AssetLink { asset_type: "url".into(), asset_id: "file://crates/socialmedia-agent/src/lib.rs".into(), category: "DATA_MAPPING".into() }],
-                rice_meta: RiceAssetMetadata { domain_tier: "tier_0_critical".into(), deprecated: false, blast_radius_id: "crate:socialmedia-agent".into(), owner: "pallet:agents".into() },
-                epistemic_tier: "GOVERNED_PAGE".into(),
-                updated_at_unix: now,
-            },
-            PageRecord {
-                name: "pages/sqlite-tenant-upsert".into(),
-                domain: "eng-services".into(),
-                title: "Multi-Tenant SQLite Upsert Entity Guard".into(),
-                description: "ON CONFLICT DO UPDATE SET on entity-scoped tables must check entity ownership".into(),
-                content: "All ON CONFLICT(...) DO UPDATE SET writes on entity-scoped cell.db tables (including ontology_pages) must append WHERE <table_name>.entity = excluded.entity and check rows_affected > 0.".into(),
-                state: PageState::Published,
-                page_type: PageType::Property,
-                synonyms: vec!["ontology_pages".into(), "SQL-UPSERT-TENANT-AUTO".into(), "SQL-SILENT-NOOP-AUTO".into()],
-                linked_assets: vec![AssetLink { asset_type: "url".into(), asset_id: "file://crates/agent-core/src/cell_store.rs".into(), category: "DATA_MAPPING".into() }],
-                rice_meta: RiceAssetMetadata { domain_tier: "tier_0_critical".into(), deprecated: false, blast_radius_id: "crate:agent-core".into(), owner: "pallet:agents".into() },
-                epistemic_tier: "GOVERNED_PAGE".into(),
-                updated_at_unix: now,
-            },
-            PageRecord {
-                name: "pages/autocode-converge-rice".into(),
-                domain: "eng-ais".into(),
-                title: "Autocode Converged Backlog & Constrained Frontier Gate".into(),
-                description: "autocode.rs must pass --converge to ais backlog and gate frontier escalations".into(),
-                content: "resolve_task_from_ais_backlog must invoke ais backlog --converge --json --limit 50 --root; Frontier escalation uses frontier_constrained_tools first before unlocking read_file/search_code.".into(),
-                state: PageState::Published,
-                page_type: PageType::Property,
-                synonyms: vec!["resolve_task_from_ais_backlog".into(), "--converge".into(), "frontier_constrained_tools".into()],
-                linked_assets: vec![AssetLink { asset_type: "url".into(), asset_id: "file://crates/agent-loop/src/autocode.rs".into(), category: "DATA_MAPPING".into() }],
-                rice_meta: RiceAssetMetadata { domain_tier: "tier_1_product".into(), deprecated: false, blast_radius_id: "crate:agent-loop".into(), owner: "pallet:agents".into() },
-                epistemic_tier: "GOVERNED_PAGE".into(),
-                updated_at_unix: now,
-            },
-            PageRecord {
-                name: "pages/twenty-crm-partial-indexes".into(),
-                domain: "eng-product".into(),
-                title: "Twenty CRM Partial Indexes, Dashboard Hash Stability & Redis AOF".into(),
-                description: "Keep semantic_dashboard_snapshot_sha256 invariant to CPU/RSS counters and Redis AOF non-blocking".into(),
-                content: "Twenty CRM custom objects (_blogDraft, _socialPost, person) use cursor pagination where deletedAt IS NULL. semantic_dashboard_snapshot_sha256 strips '- Updated:' and '- Resources (' lines, upsert_web_vitals_in_crm runs only on fresh fetches, and satellite-redis sets --appendfsync no.".into(),
-                state: PageState::Published,
-                page_type: PageType::Relationship,
-                synonyms: vec!["semantic_dashboard_snapshot_sha256".into(), "blogDraft".into(), "timelineActivity".into(), "satellite-redis".into()],
-                linked_assets: vec![AssetLink { asset_type: "url".into(), asset_id: "file://crates/agent-service/src/scheduler.rs".into(), category: "DATA_MAPPING".into() }],
-                rice_meta: RiceAssetMetadata { domain_tier: "tier_1_product".into(), deprecated: false, blast_radius_id: "crate:agent-service".into(), owner: "pallet:agents".into() },
-                epistemic_tier: "GOVERNED_PAGE".into(),
-                updated_at_unix: now,
-            },
-        ];
-        for p in &seed_pages {
-            if let Ok(line) = serde_json::to_string(p) {
-                let _ = writeln!(pf, "{line}");
-            }
+    let now = unix_now();
+    let mut seed_pages = default_builtin_pages(now);
+    seed_pages.extend(extra_builtin_pages(now));
+    let mut existing: Vec<PageRecord> = load_jsonl(&pages_path);
+    let existing_names: HashSet<String> = existing.iter().map(|p| p.name.clone()).collect();
+    let mut added = false;
+    for p in seed_pages {
+        if !existing_names.contains(&p.name) {
+            existing.push(p);
+            added = true;
         }
     }
+    if added || !pages_path.exists() {
+        let _ = write_jsonl_atomic(&pages_path, &existing);
+    }
+}
+
+fn default_builtin_pages(now: u64) -> Vec<PageRecord> {
+    vec![
+        PageRecord {
+            name: "pages/ai-gateway-span-invariants".into(),
+            domain: "eng-services".into(),
+            title: "ai_gateway.rs Non-1-Hop AST Span Invariants".into(),
+            description: "Required inline symbols inside ai_chat_completions for AIS r89/r90/w67".into(),
+            content: "Keep Body::from_stream, \"no-transform\", run_streaming_ai_chat, split_browsing_context_and_compact_catalog, append_ephemeral_context_to_last_user, and is_burst_preempt_or_queue_err inside fn ai_chat_completions; keep cal-org/sign-org satellite maps and ONTOLOGY_MCP_ENABLED check.".into(),
+            state: PageState::Published,
+            page_type: PageType::Class,
+            synonyms: vec!["ai_chat_completions".into(), "ai_gateway.rs".into(), "blocked_injection_response".into(), "retrieve_hybrid_rag_context".into()],
+            linked_assets: vec![AssetLink { asset_type: "url".into(), asset_id: "file://crates/agent-service/src/ai_gateway.rs".into(), category: "DATA_MAPPING".into() }],
+            rice_meta: RiceAssetMetadata { domain_tier: "tier_0_critical".into(), deprecated: false, blast_radius_id: "crate:agent-service".into(), owner: "pallet:agents".into() },
+            epistemic_tier: "GOVERNED_PAGE".into(),
+            updated_at_unix: now,
+        },
+        PageRecord {
+            name: "pages/local-llm-router-ctx".into(),
+            domain: "eng-services".into(),
+            title: "llama-server Router /props Zero n_ctx & MoE Burst Order".into(),
+            description: "Router mode /props returns n_ctx=0; prefer 3B-active MoE over spilled 14B".into(),
+            content: "In llama-server router mode (:8090/:8094), GET /props returns default_generation_settings.n_ctx=0; filter n_ctx > 0 before dividing by slots. On <48 GiB hosts, resolve_burst_model prefers qwen3-coder-30b-a3b / qwen36-35b-a3b over spilled dense qwen3-14b, and resolve_heavy_moe_local_model ranks qwen3-coder-30b-a3b / qwen36-35b-a3b ahead of 262k.".into(),
+            state: PageState::Published,
+            page_type: PageType::Property,
+            synonyms: vec!["probe_ctx_limit".into(), "resolve_heavy_moe_local_model".into(), "resolve_burst_model".into(), "gemini.rs".into()],
+            linked_assets: vec![AssetLink { asset_type: "url".into(), asset_id: "file://crates/agent-loop/src/gemini.rs".into(), category: "DATA_MAPPING".into() }],
+            rice_meta: RiceAssetMetadata { domain_tier: "tier_0_critical".into(), deprecated: false, blast_radius_id: "crate:agent-loop".into(), owner: "pallet:agents".into() },
+            epistemic_tier: "GOVERNED_PAGE".into(),
+            updated_at_unix: now,
+        },
+        PageRecord {
+            name: "pages/sqlite-wal-4mib".into(),
+            domain: "eng-ais".into(),
+            title: "SQLite WAL 4 MiB Journal Size Limit & busy_timeout".into(),
+            description: "PRAGMA journal_mode=WAL must pair with PRAGMA journal_size_limit=4194304".into(),
+            content: "Every SQLite store using PRAGMA journal_mode=WAL; must set PRAGMA journal_size_limit=4194304; (never 67108864) and checked conn.busy_timeout(Duration::from_millis(5000)).".into(),
+            state: PageState::Published,
+            page_type: PageType::Property,
+            synonyms: vec!["journal_mode=WAL".into(), "journal_size_limit".into(), "busy_timeout".into(), "StepJournal".into()],
+            linked_assets: vec![AssetLink { asset_type: "url".into(), asset_id: "file://crates/socialmedia-agent/src/lib.rs".into(), category: "DATA_MAPPING".into() }],
+            rice_meta: RiceAssetMetadata { domain_tier: "tier_0_critical".into(), deprecated: false, blast_radius_id: "crate:socialmedia-agent".into(), owner: "pallet:agents".into() },
+            epistemic_tier: "GOVERNED_PAGE".into(),
+            updated_at_unix: now,
+        },
+    ]
+}
+
+fn extra_builtin_pages(now: u64) -> Vec<PageRecord> {
+    let mut out = vec![
+        PageRecord {
+            name: "pages/sqlite-tenant-upsert".into(),
+            domain: "eng-services".into(),
+            title: "Multi-Tenant SQLite Upsert Entity Guard & 7d Trace Retention".into(),
+            description: "ON CONFLICT DO UPDATE SET checks entity ownership & rows_affected > 0".into(),
+            content: "All ON CONFLICT(...) DO UPDATE SET writes on entity-scoped cell.db tables (including ontology_pages) must append WHERE <table_name>.entity = excluded.entity and error if affected == 0. prune_stale_cell_tables prunes ai_trace_spans older than 7 * 86_400.".into(),
+            state: PageState::Published,
+            page_type: PageType::Property,
+            synonyms: vec!["ontology_pages".into(), "ai_trace_spans".into(), "SQL-UPSERT-TENANT-AUTO".into()],
+            linked_assets: vec![AssetLink { asset_type: "url".into(), asset_id: "file://crates/agent-core/src/cell_store.rs".into(), category: "DATA_MAPPING".into() }],
+            rice_meta: RiceAssetMetadata { domain_tier: "tier_0_critical".into(), deprecated: false, blast_radius_id: "crate:agent-core".into(), owner: "pallet:agents".into() },
+            epistemic_tier: "GOVERNED_PAGE".into(),
+            updated_at_unix: now,
+        },
+        PageRecord {
+            name: "pages/autocode-converge-rice".into(),
+            domain: "eng-ais".into(),
+            title: "Autocode Converged Backlog, Constrained Frontier & Oscillation Guard".into(),
+            description: "autocode.rs uses --converge, frontier_constrained_tools, check_task_budget & StallDetector".into(),
+            content: "resolve_task_from_ais_backlog must pass --converge to ais backlog; run_tool_loop checks check_task_budget(run_id, max_task_usd); StallDetector exposes record_state_turn; BacklogQuarantine::open deletes stale inflight_pre_compile_strike; frontier_constrained_tools filters out read_file | search_code.".into(),
+            state: PageState::Published,
+            page_type: PageType::Property,
+            synonyms: vec!["resolve_task_from_ais_backlog".into(), "--converge".into(), "frontier_constrained_tools".into(), "check_task_budget".into(), "record_state_turn".into(), "inflight_pre_compile_strike".into()],
+            linked_assets: vec![AssetLink { asset_type: "url".into(), asset_id: "file://crates/agent-loop/src/autocode.rs".into(), category: "DATA_MAPPING".into() }],
+            rice_meta: RiceAssetMetadata { domain_tier: "tier_1_product".into(), deprecated: false, blast_radius_id: "crate:agent-loop".into(), owner: "pallet:agents".into() },
+            epistemic_tier: "GOVERNED_PAGE".into(),
+            updated_at_unix: now,
+        },
+        PageRecord {
+            name: "pages/twenty-crm-partial-indexes".into(),
+            domain: "eng-product".into(),
+            title: "Twenty CRM Partial Indexes, Dashboard Hash Stability & Redis AOF".into(),
+            description: "Keep semantic_dashboard_snapshot_sha256 invariant to CPU/RSS counters and Redis AOF non-blocking".into(),
+            content: "Twenty CRM custom objects (_blogDraft, _socialPost, person) use cursor pagination where deletedAt IS NULL. semantic_dashboard_snapshot_sha256 strips '- Updated:' and '- Resources (' lines, upsert_web_vitals_in_crm runs only on fresh_ps_val, maintain_twenty_timeline_activity prunes >90d rows, and satellite-redis sets --appendfsync no.".into(),
+            state: PageState::Published,
+            page_type: PageType::Relationship,
+            synonyms: vec!["semantic_dashboard_snapshot_sha256".into(), "fresh_ps_val".into(), "blogDraft".into(), "timelineActivity".into(), "satellite-redis".into(), "appendfsync".into()],
+            linked_assets: vec![AssetLink { asset_type: "url".into(), asset_id: "file://crates/agent-service/src/scheduler.rs".into(), category: "DATA_MAPPING".into() }],
+            rice_meta: RiceAssetMetadata { domain_tier: "tier_1_product".into(), deprecated: false, blast_radius_id: "crate:agent-service".into(), owner: "pallet:agents".into() },
+            epistemic_tier: "GOVERNED_PAGE".into(),
+            updated_at_unix: now,
+        },
+    ];
+    out.extend([
+        PageRecord {
+            name: "pages/posthog-route-ast".into(),
+            domain: "telemetry-ops".into(),
+            title: "PostHog Route-to-AST Exception & Funnel Mapping".into(),
+            description: "Map PostHog $exception/$pageview pathname routes to entity-agnostic source paths".into(),
+            content: "poll_posthog_project_telemetry maps pathname routes via resolve_posthog_pathname_to_source_file using apps/web/app/{trimmed}/page.tsx (never commercial product paths inside standalone agents).".into(),
+            state: PageState::Published,
+            page_type: PageType::Property,
+            synonyms: vec!["POSTHOG-EXCEPTION-001".into(), "POSTHOG-FUNNEL-DROPOFF-001".into(), "resolve_posthog_pathname_to_source_file".into()],
+            linked_assets: vec![AssetLink { asset_type: "url".into(), asset_id: "file://crates/agent-loop/src/sensors.rs".into(), category: "DATA_MAPPING".into() }],
+            rice_meta: RiceAssetMetadata { domain_tier: "tier_1_product".into(), deprecated: false, blast_radius_id: "crate:agent-loop".into(), owner: "pallet:agents".into() },
+            epistemic_tier: "GOVERNED_PAGE".into(),
+            updated_at_unix: now,
+        },
+        PageRecord {
+            name: "pages/grail-ebpf-kswapd-pressure".into(),
+            domain: "telemetry-ops".into(),
+            title: "Grail eBPF kswapd0 Pressure & Cgroup Telemetry".into(),
+            description: "Emit kswapd0 reclaim alerts only under true mem_avail_mib < 6144 or psi_mem > 0.5 pressure".into(),
+            content: "shigaki_ebpf.prom exports cgroup memory.high/psi_mem and kswapd0 reclaim alerts strictly when mem_avail_mib < 6144 || ctr.kswapd_swap_allocs > 0 || psi_mem > 0.5; ais converge-signals ingests GRAIL-CGROUP-PRESSURE-001 with 7-day TTL.".into(),
+            state: PageState::Published,
+            page_type: PageType::Property,
+            synonyms: vec!["ebpf_trace".into(), "kswapd0".into(), "psi_mem".into(), "GRAIL-CGROUP-PRESSURE-001".into()],
+            linked_assets: vec![AssetLink { asset_type: "url".into(), asset_id: "file://crates/shigaki-srv/src/ebpf_trace.rs".into(), category: "DATA_MAPPING".into() }],
+            rice_meta: RiceAssetMetadata { domain_tier: "tier_1_product".into(), deprecated: false, blast_radius_id: "crate:shigaki-srv".into(), owner: "pallet:sovereign-srv".into() },
+            epistemic_tier: "GOVERNED_PAGE".into(),
+            updated_at_unix: now,
+        },
+        PageRecord {
+            name: "pages/multicloud-credit-egress-and-switch".into(),
+            domain: "finops-gov".into(),
+            title: "Reversible Inference Switch, Multi-Cloud Credits & 3-Ledger Separation".into(),
+            description: "Route Google Gemini 4 / Azure / Bedrock credits before 2027-03-05 with PII isolation".into(),
+            content: "SovereignInferenceMode switches Cascading <-> FrontierDirect. resolve_active_cloud_credit_endpoints checks now_unix < exp (CREDIT_DEADLINE_MARCH_5_2027_UNIX), enforces BEDROCK_ACTIVATE_ELIGIBLE_MODELS prefix matching, sanitizes via sanitize_for_external_llm, and keeps Support/Secretary/Lead raw corpora on chassis loopback. ServerFinOpsReport, AgentEconomicsReport, and AisAttributionReport are strictly non-commingled; evaluate_credit_burn_corridor caps daily burst at target_daily * 2.0.".into(),
+            state: PageState::Published,
+            page_type: PageType::Class,
+            synonyms: vec!["SovereignInferenceMode".into(), "FrontierDirect".into(), "CREDIT_DEADLINE_MARCH_5_2027_UNIX".into(), "BEDROCK_ACTIVATE_ELIGIBLE_MODELS".into(), "sanitize_for_external_llm".into(), "AgentEconomicsReport".into(), "ServerFinOpsReport".into()],
+            linked_assets: vec![AssetLink { asset_type: "url".into(), asset_id: "file://crates/agent-core/src/inference.rs".into(), category: "DATA_MAPPING".into() }],
+            rice_meta: RiceAssetMetadata { domain_tier: "tier_0_critical".into(), deprecated: false, blast_radius_id: "crate:agent-core".into(), owner: "pallet:agents".into() },
+            epistemic_tier: "GOVERNED_PAGE".into(),
+            updated_at_unix: now,
+        },
+        PageRecord {
+            name: "pages/p10-float-loop-and-fn-size".into(),
+            domain: "eng-ais".into(),
+            title: "NASA P10 Float-Loop Guard, Unwrap-Free & Reqwest URL Scrubbing".into(),
+            description: "Ban float while-loops, bare unwrap(), and unstripped reqwest URL errors".into(),
+            content: "POT-FLOAT-LOOP-001 forbids float comparisons in while-loop conditions (use integer bounds). RUST-UNWRAP-001 forbids bare unwrap()/expect() in production crates. REQWEST-ERR-NO-URL-LEAK-001 requires e.without_url() on HTTP client errors. FreshprotocolDao blocks public agreement slugs, research simulation seeding, and cross-brand corroboration; consumer freemail skips Apollo without org.".into(),
+            state: PageState::Published,
+            page_type: PageType::Property,
+            synonyms: vec!["POT-FLOAT-LOOP-001".into(), "without_url".into(), "FreshprotocolDao".into(), "consumer_freemail".into(), "is_ascii_hexdigit".into(), "blogDraft".into()],
+            linked_assets: vec![AssetLink { asset_type: "url".into(), asset_id: "file://crates/ais-core/src/ast_queries.rs".into(), category: "DATA_MAPPING".into() }],
+            rice_meta: RiceAssetMetadata { domain_tier: "tier_0_critical".into(), deprecated: false, blast_radius_id: "crate:ais-core".into(), owner: "pallet:core".into() },
+            epistemic_tier: "GOVERNED_PAGE".into(),
+            updated_at_unix: now,
+        },
+    ]);
+    out
 }
 
 #[must_use]
