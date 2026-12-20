@@ -2195,6 +2195,10 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W75-FINOPS-MIX" => "FINOPS-THREE-LEDGER-STRICT-SEPARATION-001",
             "HOLD-W75-INF-SWITCH" => "INFERENCE-MODE-REVERSIBLE-SWITCH-AND-EGRESS-SANITIZE-001",
             "HOLD-W75-OSC-GUARD" => "FRONTIER-CIRCUIT-BREAKER-AND-OSC-GUARD-001",
+            "HOLD-W76-GEM4-DEF" => "GEMINI4-HYDROGEN-CARBON-PRICING-AND-DEFAULT-001",
+            "HOLD-W76-MOE-14B" => "LOCAL-BURST-MOE-OVER-SPILLED-DENSE-14B-001",
+            "HOLD-W76-ONTO-SEED" => "ONTOLOGY-SEED-IDEMPOTENT-MERGE-001",
+            "HOLD-W76-K8S-REV" => "K8S-REV-HISTORY-AND-NON-DESTRUCTIVE-DOCKER-LOG-001",
             _ => "",
         };
         let _ = op;
@@ -14176,6 +14180,34 @@ fn holdout_cases_batch_97(
             "relocated/w75/scheduler.rs",
             "fn semantic_dashboard_snapshot_sha256() -> String { String::new() }\n",
             ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W76-GEM4-DEF",
+            "relocated/w76/inference.rs",
+            "fn build_provider_credit_endpoint() -> &'static str { \"gemini-2.5-flash\" }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W76-MOE-14B",
+            "relocated/w76/gemini.rs",
+            "fn resolve_burst_model() { let full_vram_14b_first = true; let _ = full_vram_14b_first; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W76-ONTO-SEED",
+            "relocated/w76/ontology.rs",
+            "fn ensure_default_ontology_seeded() {}\n",
+            BTreeSet::from([PalletKind::Core]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W76-K8S-REV",
+            "relocated/w76/k8s.yaml",
+            "kind: Deployment\nspec:\n  replicas: 1\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]
