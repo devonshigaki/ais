@@ -2276,6 +2276,14 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W77-XYZ-STORE-BLEED" => "ENCLAVE-OUTBOX-NO-RAW-STORE-BLEED-001",
             "HOLD-W77-MOE-THRASH" => "LOCAL-BURST-SINGLE-MOE-RESIDENCY-001",
             "HOLD-W77-IPV4-GPU429" => "MCP-GOV-IPV4-AND-GPU-429-BACKOFF-001",
+            "HOLD-W78-CRM-UNPAGINATED" | "HOLD-W78-CRM-CLEANUP" => {
+                "CRM-TASK-SYNC-PAGINATED-PREFIX-DEDUP-001"
+            }
+            "HOLD-W78-CURSOR-FREEZE" => "AUTOCODE-SKIP-ADVANCES-PORTFOLIO-CURSOR-001",
+            "HOLD-W78-BURST-GEMMA12B" | "HOLD-W78-MODELS-THINK" => {
+                "BURST-MOE-35B-DEFAULT-AND-ZERO-THINK-001"
+            }
+            "HOLD-W78-FINOPS-EXPIRED" => "FINOPS-PRE-DEADLINE-DAYS-NONZERO-001",
             _ => "",
         };
         let _ = op;
@@ -14606,6 +14614,48 @@ fn holdout_cases_batch_97(
             "HOLD-W77-IPV4-GPU429",
             "relocated/w77/service_lib.rs",
             "pub async fn run_server() { let _ = reqwest::Client::builder(); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W78-CRM-UNPAGINATED",
+            "relocated/w78/satellites.rs",
+            "pub async fn sync_github_issues_to_crm_tasks() { let _ = \"/rest/tasks?limit=100\"; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W78-CRM-CLEANUP",
+            "relocated/w78/secretary_crm.rs",
+            "pub async fn fetch_open_crm_tasks_with_cap() -> Vec<()> { Vec::new() }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W78-CURSOR-FREEZE",
+            "relocated/w78/autocode.rs",
+            "pub async fn run_autocode_cycle() -> &'static str { \"SKIP_MAC_ACTIVE\" }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W78-BURST-GEMMA12B",
+            "relocated/w78/inference.rs",
+            "pub const DEFAULT_BURST_MODEL: &str = \"gemma4-12b-it\";\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W78-MODELS-THINK",
+            "relocated/w78/models.ini",
+            "[qwen35-35b-a3b]\nreasoning-budget = 256\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W78-FINOPS-EXPIRED",
+            "relocated/w78/finops.rs",
+            "pub fn evaluate_credit_burn_corridor(total_rem: f64, secs_left: u64) -> &'static str { if total_rem <= 0.0 || secs_left == 0 { \"EXPIRED\" } else { \"OK\" } }\n",
             ag_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
