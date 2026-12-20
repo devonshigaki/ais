@@ -767,12 +767,15 @@ pub fn build_context_pack(
         "ais scan --fast".to_string()
     };
 
+    let consensus = crate::consensus::discover_repo_pattern_consensus(root, Some(&rel));
+
     Ok(json!({
         "path": rel,
         "language": format!("{lang:?}"),
         "symbol_slices": slices,
         "blast_radius_1hop": blast,
         "structural_violations": violations,
+        "repo_consensus_patterns": consensus.patterns,
         "lean_specs": lean_guards,
         "lessons": load_matching_lessons(root, &rel),
         "oracle_cmd": oracle_cmd,

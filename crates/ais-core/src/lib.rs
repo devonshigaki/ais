@@ -16,11 +16,13 @@ pub mod ast;
 pub mod ast_queries;
 pub mod ast_queries_script_json;
 pub mod cohesion;
+pub mod consensus;
 pub mod coupling;
 pub mod hotspots;
 pub mod layout;
 pub mod rust_health;
 pub use cohesion::*;
+pub use consensus::*;
 
 pub mod test_gaps;
 pub use test_gaps::*;
