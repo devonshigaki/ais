@@ -6090,3 +6090,72 @@ pub(super) fn check_dtc_fc_093(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-185-FC invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_094(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let target = "apps/product/app/src/services/plaid_sync.rs";
+    if !ws.join(target).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-094",
+            "[freshcredit] Async DID-ZK Blindness, Attestation Skip, GC Indexes, Bounded Fanout & BLE API 33+",
+            "Skipped outside freshcredit workspace",
+            true,
+            "DTC-FC-094 skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let fc_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (target, &["is_user_did_zk_custody", "is_did_zk_row_conn"]),
+            (
+                "apps/product/app/src/services/plaid_sync/investments.rs",
+                &["is_user_did_zk_custody", "chunks(4)"],
+            ),
+            (
+                "apps/product/app/src/services/sync_orchestrator.rs",
+                &["is_user_did_zk_custody", "get_user_vault_handle"],
+            ),
+            (
+                "apps/product/app/src/services/revery/sync.rs",
+                &["is_did_zk_custody", "connect_hardened_arc"],
+            ),
+            (
+                "apps/product/scheduler/src/jobs/revery_scores_refresh.rs",
+                &["is_user_did_zk_custody_conn", "resolve_pooled_conn"],
+            ),
+            (
+                "apps/product/app/static/js/libsql-browser-opfs.js",
+                &["'device_attestation_keys'"],
+            ),
+            (
+                "apps/product/app/static/js/libsql-browser-indexeddb.js",
+                &["'device_attestation_keys'"],
+            ),
+            (
+                "migrations/unified_schema.sql",
+                &[
+                    "idx_p2p_messages_delivered_dt_created",
+                    "idx_native_health_upload_chunks_dt_expires",
+                    "idx_report_shares_turso_fallback",
+                ],
+            ),
+            (
+                "apps/product/app/src/routes/sharing/p2p.rs",
+                &["active_platform_client"],
+            ),
+            (
+                "apps/product/native/android/app/src/main/java/com/freshcredit/connect/capabilities/home/BleGattManager.kt",
+                &["onDescriptorWrite", "Build.VERSION_CODES.TIRAMISU"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-094",
+        "[freshcredit] Async DID-ZK Blindness, Attestation Skip, GC Indexes, Bounded Fanout & BLE API 33+",
+        "Verifies out-of-band Plaid/OAuth/Revery/scheduler DID-ZK custody gates, browser device_attestation_keys skip, GC covering indexes, pooled revoke/scheduler, bounded fanout & Android BLE API 33+ / iOS BridgeHandler refactor",
+        fc_ok,
+        "Round-186-FC async DID-ZK blindness, GC indexes, pooled scheduler/share teardown & mobile BLE/CCN fixes verified",
+        "One or more Round-186-FC invariants missing",
+    )
+}

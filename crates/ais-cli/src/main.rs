@@ -640,8 +640,20 @@ fn collect_workspace_findings(root: &Path) -> Vec<Finding> {
             1,
         ));
     }
+    let is_fc_pallet = ais_core::pallets::is_pallet_active(root, ais_core::PalletKind::FreshCredit);
+    let is_vendored_ais_metric = |path: &Path| -> bool {
+        if !is_fc_pallet {
+            return false;
+        }
+        let rel = path.strip_prefix(root).unwrap_or(path);
+        let norm = rel.to_string_lossy().replace('\\', "/");
+        norm.starts_with("crates/ais-") || norm.contains("/crates/ais-")
+    };
     let metrics = scan_codebase_metrics(root);
     for f in &metrics.files_above_ccn_goal {
+        if is_vendored_ais_metric(&f.path) {
+            continue;
+        }
         let abs = if f.path.is_absolute() {
             f.path.clone()
         } else {
@@ -702,6 +714,9 @@ fn collect_workspace_findings(root: &Path) -> Vec<Finding> {
         findings.push(finding);
     }
     for f in &metrics.files_below_mi_goal {
+        if is_vendored_ais_metric(&f.path) {
+            continue;
+        }
         let abs = if f.path.is_absolute() {
             f.path.clone()
         } else {

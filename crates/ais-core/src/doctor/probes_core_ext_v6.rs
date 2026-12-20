@@ -7757,3 +7757,62 @@ pub fn check_dtc_276() -> DiagnosticTroubleCode {
         "One or more AIS v18.5-FC watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_277() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let plaid_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r186_fc/plaid_sync.rs"),
+        "pub async fn run_user_plaid_sync(state: &AppState, user_id: &str) { let _ = state.user_db_service.get_user_cloud_client(user_id).await; }\n",
+        &fc_pallets,
+    );
+    let revery_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r186_fc/revery_scores_refresh.rs"),
+        "async fn perform_consumer_score_refresh(conn: &Connection) { let _ = upsert_scores(conn).await; }\n",
+        &fc_pallets,
+    );
+    let browser_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r186_fc/browser_skip.js"),
+        "const tablesWithoutUserId = ['kilt_dids', 'gtt_model_metadata'];\n",
+        &fc_pallets,
+    );
+    let fanout_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r186_fc/bounded_fanout.rs"),
+        "async fn purge(updates: Vec<i64>) { let _ = futures::future::join_all(updates.into_iter().map(|_| async {})).await; }\n",
+        &fc_pallets,
+    );
+    let ble_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r186_fc/BleGattManager.kt"),
+        "class BleGattManager { fun read() { val cb = object : BluetoothGattCallback() { override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, s: Int) {} } } }\n",
+        &fc_pallets,
+    );
+
+    let pass = plaid_bad
+        .iter()
+        .any(|f| f.rule_code == "ASYNC-PLAID-OAUTH-DID-ZK-GATE-R186-FC-001")
+        && revery_bad
+            .iter()
+            .any(|f| f.rule_code == "REVERY-AND-SCHEDULER-DID-ZK-BLINDNESS-R186-FC-002")
+        && browser_bad
+            .iter()
+            .any(|f| f.rule_code == "BROWSER-ATTESTATION-SKIP-AND-GC-INDEXES-R186-FC-003")
+        && fanout_bad
+            .iter()
+            .any(|f| f.rule_code == "BOUNDED-FANOUT-AND-POOLED-SCHEDULER-R186-FC-004")
+        && ble_bad
+            .iter()
+            .any(|f| f.rule_code == "MOBILE-BLE-API33-AND-BRIDGE-CCN-R186-FC-005");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-277",
+        "AIS v18.6-FC Async DID-ZK Blindness, Attestation Skip, GC Indexes, Bounded Fanout & BLE API 33+ Watchman",
+        "Asserts Round-186-FC negative probes trip all 5 Round-186-FC boundary rules",
+        pass,
+        "AIS v18.6-FC watchmen verified",
+        "One or more AIS v18.6-FC watchmen failed",
+    )
+}
