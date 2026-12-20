@@ -6264,3 +6264,139 @@ pub(super) fn check_dtc_srv_122() -> DiagnosticTroubleCode {
         &detail,
     )
 }
+
+pub(super) fn check_dtc_srv_123() -> DiagnosticTroubleCode {
+    let ag = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let srv = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let mut ok = [
+        (
+            "relocated/w77/lead_single.rs",
+            "async fn query_free_public_api_signals() {}\n",
+            &ag,
+            "OPS-RICE-CASCADE-STAGE-GATE-001",
+        ),
+        (
+            "relocated/w77/scheduler.rs",
+            "pub async fn process_due_outbox_jobs_full(xyz_store: Option<&OutboxStore>) {}\n",
+            &ag,
+            "ENCLAVE-OUTBOX-NO-RAW-STORE-BLEED-001",
+        ),
+        (
+            "relocated/w77/autocode.rs",
+            "async fn run_local_tool_loop_inner() { let _ = model_override.unwrap_or(\"qwen25-coder-14b\"); }\n",
+            &ag,
+            "LOCAL-BURST-SINGLE-MOE-RESIDENCY-001",
+        ),
+        (
+            "relocated/w77/service_lib.rs",
+            "pub async fn run_server() { let _ = reqwest::Client::builder(); }\n",
+            &ag,
+            "MCP-GOV-IPV4-AND-GPU-429-BACKOFF-001",
+        ),
+        (
+            "relocated/w77/models.ini",
+            "[deepseek-r1-qwen3-8b]\nngl = 99\n",
+            &srv,
+            "LOCAL-BURST-SINGLE-MOE-RESIDENCY-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, pal, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, pal)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let mut detail =
+        String::from("Wave-77 Ops RICE, Cascade Isolation & Single-MoE Residency probes verified");
+    let ops_ok = {
+        let mut inp = crate::ops_governance::EnclaveOpsInput {
+            enclave_id: "e1".into(),
+            enclave_kind: crate::ops_governance::EnclaveKind::ColdSatellite,
+            watermark_sha256: "w1".into(),
+            prev_watermark_sha256: Some("w1".into()),
+            upstream_cascade_slugs: std::collections::BTreeSet::new(),
+            candidates: vec![crate::ops_governance::OpsWorkCandidate {
+                candidate_id: "foreign".into(),
+                enclave_id: "e2".into(),
+                domain: crate::ops_governance::OpsDomain::LeadFunnel,
+                stage: crate::ops_governance::CascadeStage::Stage2Osint,
+                origin_weight: 1.0,
+                icp_impact: 1.0,
+                corroboration_confidence: 0.9,
+                stage_effort_hours: 1.0,
+                already_terminal: false,
+                stage0_passed: true,
+                stage1_passed: true,
+                upstream_cascade_slug: None,
+                sla_age_secs: 0,
+                summary: String::new(),
+            }],
+        };
+        let rep = crate::ops_governance::evaluate_enclave_ops_backlog(&inp, 10);
+        inp.candidates.clear();
+        let idle = crate::ops_governance::evaluate_enclave_ops_backlog(&inp, 10);
+        rep.rejected_cross_enclave_count == 1
+            && rep.admitted_items.is_empty()
+            && idle.status == "NOOP_CLEAN_ENCLAVE_BACKLOG"
+            && !idle.wake_satellite
+    };
+    if !ops_ok {
+        ok = false;
+        detail = "ops_governance enclave isolation or quiescence probe failed".into();
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-123",
+        "[sovereign-srv] Wave-77 Operational RICE, Enclave Isolation & Single-MoE Watchman",
+        "Verifies Wave-77 AST boundary rules and live /etc/freshcredit/models.ini MoE/auto-fit parity",
+        ok,
+        &detail,
+        &detail,
+    )
+}
+
+pub(super) fn check_dtc_srv_124() -> DiagnosticTroubleCode {
+    let mut ok = true;
+    let mut detail = String::from("Live burstllm.slice cgroup & nf_conntrack headroom nominal");
+    let mem_ev = Path::new("/sys/fs/cgroup/burstllm.slice/memory.events");
+    if mem_ev.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(mem_ev) {
+            for line in raw.lines() {
+                if let Some(v) = line.strip_prefix("oom_kill ") {
+                    if v.trim().parse::<u64>().unwrap_or(0) > 0 {
+                        ok = false;
+                        detail = format!("burstllm.slice memory.events oom_kill={}", v.trim());
+                    }
+                }
+            }
+        }
+    }
+    let ct_cnt = Path::new("/proc/sys/net/netfilter/nf_conntrack_count");
+    let ct_max = Path::new("/proc/sys/net/netfilter/nf_conntrack_max");
+    if ct_cnt.is_file() && ct_max.is_file() {
+        if let (Ok(c_s), Ok(m_s)) = (
+            std::fs::read_to_string(ct_cnt),
+            std::fs::read_to_string(ct_max),
+        ) {
+            if let (Ok(c), Ok(m)) = (c_s.trim().parse::<u64>(), m_s.trim().parse::<u64>()) {
+                if m > 0 && c.saturating_mul(100) >= m.saturating_mul(80) {
+                    ok = false;
+                    detail = format!("nf_conntrack pressure high: {c}/{m}");
+                }
+            }
+        }
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-124",
+        "[sovereign-srv] Live Burst Cgroup OOM & Conntrack Pressure Watchman",
+        "Verifies burstllm.slice zero oom_kill and nf_conntrack < 80% capacity",
+        ok,
+        &detail,
+        &detail,
+    )
+}

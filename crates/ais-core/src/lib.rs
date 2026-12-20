@@ -54,6 +54,8 @@ pub mod cache;
 pub mod disk_healer;
 pub mod ontology;
 pub use ontology::*;
+pub mod ops_governance;
+pub use ops_governance::*;
 pub mod pallets;
 pub mod scope;
 pub use disk_healer::*;

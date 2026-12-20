@@ -219,6 +219,26 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Compute per-enclave Operational RICE & Cascade Compliance backlog
+    OpsBacklog {
+        #[arg(long)]
+        enclave: String,
+        #[arg(long)]
+        input: Option<PathBuf>,
+        #[arg(long, default_value_t = 25)]
+        limit: usize,
+        #[arg(long)]
+        converge: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Verify enclave operational backlog isolation and cascade stage compliance
+    OpsVerify {
+        #[arg(long)]
+        input: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -351,6 +371,14 @@ fn main() -> ExitCode {
         Commands::Attribution { ledger, json } => {
             run_attribution_cmd(&root, ledger.as_deref(), json)
         }
+        Commands::OpsBacklog {
+            enclave,
+            input,
+            limit,
+            converge,
+            json,
+        } => run_ops_backlog_cmd(&enclave, input.as_deref(), limit, converge, json),
+        Commands::OpsVerify { input, json } => run_ops_verify_cmd(&input, json),
     }
 }
 
@@ -1885,6 +1913,97 @@ fn run_attribution_cmd(root: &Path, ledger: Option<&Path>, json_mode: bool) -> E
         );
     }
     ExitCode::SUCCESS
+}
+
+fn load_ops_input(
+    enclave: &str,
+    input: Option<&Path>,
+) -> Result<ais_core::EnclaveOpsInput, String> {
+    if let Some(p) = input {
+        let raw = std::fs::read_to_string(p).map_err(|e| format!("read {}: {e}", p.display()))?;
+        let mut parsed: ais_core::EnclaveOpsInput =
+            serde_json::from_str(&raw).map_err(|e| format!("parse ops input json: {e}"))?;
+        if parsed.enclave_id.trim().is_empty() {
+            parsed.enclave_id = enclave.to_string();
+        }
+        return Ok(parsed);
+    }
+    Ok(ais_core::EnclaveOpsInput {
+        enclave_id: enclave.to_string(),
+        enclave_kind: ais_core::EnclaveKind::ColdSatellite,
+        watermark_sha256: String::new(),
+        prev_watermark_sha256: None,
+        upstream_cascade_slugs: Default::default(),
+        candidates: Vec::new(),
+    })
+}
+
+fn run_ops_backlog_cmd(
+    enclave: &str,
+    input: Option<&Path>,
+    limit: usize,
+    converge: bool,
+    json_mode: bool,
+) -> ExitCode {
+    let eff_limit = if converge { 1 } else { limit.max(1) };
+    match load_ops_input(enclave, input) {
+        Ok(inp) => {
+            let rep = ais_core::evaluate_enclave_ops_backlog(&inp, eff_limit);
+            if json_mode {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&rep).unwrap_or_else(|_| "{}".into())
+                );
+            } else {
+                println!(
+                    "AIS OpsBacklog [{}]: status={} wake_satellite={} admitted={} skipped_terminal={} violations={}",
+                    rep.enclave_id,
+                    rep.status,
+                    rep.wake_satellite,
+                    rep.admitted_items.len(),
+                    rep.skipped_terminal_count,
+                    rep.violations.len()
+                );
+            }
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("ops-backlog error: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run_ops_verify_cmd(input: &Path, json_mode: bool) -> ExitCode {
+    match load_ops_input("", Some(input)) {
+        Ok(inp) => {
+            let rep = ais_core::evaluate_enclave_ops_backlog(&inp, 0);
+            let ok = rep.violations.is_empty();
+            if json_mode {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&rep).unwrap_or_else(|_| "{}".into())
+                );
+            } else {
+                println!(
+                    "AIS OpsVerify [{}]: ok={} violations={} admitted={}",
+                    rep.enclave_id,
+                    ok,
+                    rep.violations.len(),
+                    rep.admitted_items.len()
+                );
+            }
+            if ok {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
+        }
+        Err(e) => {
+            eprintln!("ops-verify error: {e}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 fn run_backlog(root: &Path, json: bool, limit: usize) -> ExitCode {
