@@ -592,6 +592,44 @@ fn run_architecture(root: &Path, json: bool) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+fn top_complex_prod_functions(abs: &Path, raw: &str) -> (Option<String>, usize, Option<String>) {
+    let lang = ais_core::ast::SupportedLanguage::from_path(abs);
+    let eval_src = if matches!(lang, ais_core::ast::SupportedLanguage::Rust) {
+        ais_core::ast::strip_cfg_test_blocks(raw)
+    } else {
+        raw.to_string()
+    };
+    let lines: Vec<&str> = eval_src.lines().collect();
+    let mut fns: Vec<(String, usize, usize, usize)> =
+        ais_core::ast::extract_named_declarations(&eval_src, lang)
+            .into_iter()
+            .filter(|d| {
+                matches!(
+                    d.kind,
+                    ais_core::ast::NodeKind::Function | ais_core::ast::NodeKind::Method
+                )
+            })
+            .filter_map(|d| {
+                let name = d.name?;
+                let s = d.start_line.saturating_sub(1);
+                let e = d.end_line.max(d.start_line).min(lines.len());
+                let snippet = lines.get(s..e)?.join("\n");
+                let ccn = ais_core::metrics::compute_ccn(&snippet);
+                Some((name, d.start_line, d.end_line, ccn))
+            })
+            .collect();
+    fns.sort_by(|a, b| b.3.cmp(&a.3));
+    let first_line = fns.first().map_or(1, |t| t.1.max(1));
+    let first_sym = fns.first().map(|t| t.0.clone());
+    let top: Vec<String> = fns
+        .into_iter()
+        .take(3)
+        .map(|(n, s, e, c)| format!("{n} (L{s}..{e}, CCN={c})"))
+        .collect();
+    let h = (!top.is_empty()).then(|| format!("Top complex functions: {}", top.join(", ")));
+    (h, first_line, first_sym)
+}
+
 fn collect_workspace_findings(root: &Path) -> Vec<Finding> {
     let mut findings = Vec::new();
     let (_graph, taint_findings) = ais_core::scan_taint_violations(root);
@@ -661,39 +699,7 @@ fn collect_workspace_findings(root: &Path) -> Vec<Finding> {
         };
         let (hint, top_line, top_sym) = std::fs::read_to_string(&abs)
             .ok()
-            .map(|raw| {
-                let lang = ais_core::ast::SupportedLanguage::from_path(&abs);
-                let lines: Vec<&str> = raw.lines().collect();
-                let mut fns: Vec<(String, usize, usize, usize)> =
-                    ais_core::ast::extract_named_declarations(&raw, lang)
-                        .into_iter()
-                        .filter(|d| {
-                            matches!(
-                                d.kind,
-                                ais_core::ast::NodeKind::Function | ais_core::ast::NodeKind::Method
-                            )
-                        })
-                        .filter_map(|d| {
-                            let name = d.name?;
-                            let s = d.start_line.saturating_sub(1);
-                            let e = d.end_line.max(d.start_line).min(lines.len());
-                            let snippet = lines.get(s..e)?.join("\n");
-                            let ccn = ais_core::metrics::compute_ccn(&snippet);
-                            Some((name, d.start_line, d.end_line, ccn))
-                        })
-                        .collect();
-                fns.sort_by(|a, b| b.3.cmp(&a.3));
-                let first_line = fns.first().map_or(1, |t| t.1.max(1));
-                let first_sym = fns.first().map(|t| t.0.clone());
-                let top: Vec<String> = fns
-                    .into_iter()
-                    .take(3)
-                    .map(|(n, s, e, c)| format!("{n} (L{s}..{e}, CCN={c})"))
-                    .collect();
-                let h =
-                    (!top.is_empty()).then(|| format!("Top complex functions: {}", top.join(", ")));
-                (h, first_line, first_sym)
-            })
+            .map(|raw| top_complex_prod_functions(&abs, &raw))
             .unwrap_or((None, 1, None));
         let sym_note = top_sym
             .as_deref()
@@ -724,39 +730,7 @@ fn collect_workspace_findings(root: &Path) -> Vec<Finding> {
         };
         let (hint, top_line, top_sym) = std::fs::read_to_string(&abs)
             .ok()
-            .map(|raw| {
-                let lang = ais_core::ast::SupportedLanguage::from_path(&abs);
-                let lines: Vec<&str> = raw.lines().collect();
-                let mut fns: Vec<(String, usize, usize, usize)> =
-                    ais_core::ast::extract_named_declarations(&raw, lang)
-                        .into_iter()
-                        .filter(|d| {
-                            matches!(
-                                d.kind,
-                                ais_core::ast::NodeKind::Function | ais_core::ast::NodeKind::Method
-                            )
-                        })
-                        .filter_map(|d| {
-                            let name = d.name?;
-                            let s = d.start_line.saturating_sub(1);
-                            let e = d.end_line.max(d.start_line).min(lines.len());
-                            let snippet = lines.get(s..e)?.join("\n");
-                            let ccn = ais_core::metrics::compute_ccn(&snippet);
-                            Some((name, d.start_line, d.end_line, ccn))
-                        })
-                        .collect();
-                fns.sort_by(|a, b| b.3.cmp(&a.3));
-                let first_line = fns.first().map_or(1, |t| t.1.max(1));
-                let first_sym = fns.first().map(|t| t.0.clone());
-                let top: Vec<String> = fns
-                    .into_iter()
-                    .take(3)
-                    .map(|(n, s, e, c)| format!("{n} (L{s}..{e}, CCN={c})"))
-                    .collect();
-                let h =
-                    (!top.is_empty()).then(|| format!("Top complex functions: {}", top.join(", ")));
-                (h, first_line, first_sym)
-            })
+            .map(|raw| top_complex_prod_functions(&abs, &raw))
             .unwrap_or((None, 1, None));
         let sym_note = top_sym
             .as_deref()
@@ -2959,5 +2933,29 @@ mod tests {
         assert!(codes.contains(&"CHAOS-MONKEY-001"));
         assert!(codes.contains(&"VISUAL-SCREENSHOT-001"));
         assert!(codes.contains(&"LEAN-KERNEL-001"));
+    }
+
+    #[test]
+    fn metric_ccn_top_functions_excludes_cfg_test() {
+        let src = r#"
+pub fn prod_ok(x: i32) -> i32 {
+    if x > 0 { x + 1 } else { 0 }
+}
+#[cfg(test)]
+mod tests {
+    #[tokio::test]
+    async fn mega_test(a: i32, b: i32, c: i32) {
+        if a > 0 && b > 0 && c > 0 {
+            if a == 1 || b == 2 || c == 3 {
+                assert!(a + b + c > 0);
+            }
+        }
+    }
+}
+"#;
+        let (hint, line, sym) = top_complex_prod_functions(Path::new("src/sample.rs"), src);
+        assert_eq!(sym.as_deref(), Some("prod_ok"));
+        assert_eq!(line, 2);
+        assert!(hint.as_deref().is_some_and(|h| !h.contains("mega_test")));
     }
 }

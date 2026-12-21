@@ -6917,3 +6917,94 @@ pub(super) fn check_dtc_srv_134() -> DiagnosticTroubleCode {
         &detail,
     )
 }
+
+pub(super) fn check_dtc_srv_135() -> DiagnosticTroubleCode {
+    let ag = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let srv = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let ok = [
+        (
+            "relocated/w83/models_primary.ini",
+            "[qwen35-9b]\nmodel = /srv/samsung_raid0/ai/models/Qwen3.5-9B-Q5_K_M.gguf\ndevice = CUDA0\n",
+            &srv,
+            "SRV-SPEC-DENSE-NGRAM-AND-DFLASH2-001",
+        ),
+        (
+            "relocated/w83/daemon.rs",
+            "async fn check_and_recycle_idle_llama() { let _ = 1; }\n",
+            &srv,
+            "SRV-IDLE-BURST-8094-UNLOAD-001",
+        ),
+        (
+            "relocated/w83/bench.rs",
+            "pub fn cmd_bench_counterfactual() -> i32 { 0 }\n",
+            &ag,
+            "AGENT-BENCH-UNLOADS-BURST-8094-001",
+        ),
+        (
+            "relocated/w83/lead_single.rs",
+            "async fn query_free_public_api_signals(org: &str, contact_name: &str) { let _ = contact_name; }\n",
+            &ag,
+            "LEAD-B2B-NO-PERSON-OSINT-AND-BUDGET-PIVOT-001",
+        ),
+        (
+            "relocated/w83/cell_store.rs",
+            "impl OutboxStore { pub fn upsert_entity_ontology_page(&self) -> Result<(), String> { Ok(()) } }\n",
+            &ag,
+            "ONTOLOGY-GTM-NAMESPACE-AND-ZERO-PII-WRITE-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, pal, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, pal)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-135",
+        "[sovereign-srv] Wave-83 Speculative Roofline, :8094 Unload & Zero-PII Lead Watchman",
+        "Verifies Wave-83 static boundary rules across shigaki-srv, agents, and ais-cli",
+        ok,
+        "All Wave-83 static boundary watchmen verified",
+        "One or more Wave-83 static boundary watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_136() -> DiagnosticTroubleCode {
+    let mut ok = true;
+    let mut detail =
+        String::from("Live models_primary.ini (ngram-simple) & models.ini (draft-dflash2) nominal");
+    let primary = Path::new("/etc/shigaki-srv/models_primary.ini");
+    if primary.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(primary) {
+            if !raw.contains("spec-type = ngram-simple") {
+                ok = false;
+                detail =
+                    "models_primary.ini missing spec-type = ngram-simple on [qwen35-9b]".into();
+            }
+        }
+    }
+    let burst = Path::new("/etc/shigaki-srv/models.ini");
+    if ok && burst.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(burst) {
+            if !raw.contains("spec-type = draft-dflash2") {
+                ok = false;
+                detail = "models.ini missing spec-type = draft-dflash2 on [qwen4-35b-a3b-dflash2]"
+                    .into();
+            }
+        }
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-136",
+        "[sovereign-srv] Live Dense N-Gram & DFlash2 Speculative Decoding Watchman",
+        "Verifies live /etc/shigaki-srv tuning files wire zero-VRAM ngram-simple and draft-dflash2",
+        ok,
+        &detail,
+        &detail,
+    )
+}
