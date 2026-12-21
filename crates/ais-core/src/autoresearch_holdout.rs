@@ -2328,6 +2328,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W84-NVME-NO-ROOT-PORT" => "SRV-NVME-CPU-PEG-ROOT-WITNESS-AND-CUTOVER-001",
             "HOLD-W84-DAEMON-NO-RECLAIM" => "SRV-IDLE-BURST-CGROUP-FILE-RECLAIM-001",
             "HOLD-W84-HWTWIN-NO-CAL" => "AIS-HW-TWIN-CALIBRATED-PARETO-001",
+            "HOLD-W85-MODELS-NGRAM-MOD" => "SRV-DENSE-NGRAM-SIMPLE-AND-MODELS-SSOT-001",
+            "HOLD-W85-HOSTOPS-NO-APST" | "HOLD-W85-VERIFY-NO-APST" => {
+                "SRV-NVME-APST-SYSFS-ENFORCE-AND-VERIFY-001"
+            }
+            "HOLD-W85-CGROUPS-NO-IDLE-GATE" => "SRV-CGROUP-RECLAIM-WRITABLE-CONTROLPLANE-001",
+            "HOLD-W85-BENCH-SINGLE-MODEL" => "AGENT-BENCH-MULTIMODEL-IDENTICAL-SUITE-001",
             _ => "",
         };
         let _ = op;
@@ -14995,6 +15001,41 @@ fn holdout_cases_batch_97(
             "relocated/w84/hw_twin.rs",
             "pub fn verify_empirical_calibration() -> Result<(), String> { Ok(()) }\n",
             BTreeSet::from([PalletKind::Core]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W85-MODELS-NGRAM-MOD",
+            "relocated/w85/models.ini",
+            "[qwen25-coder-14b]\nspec-type = ngram-mod\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W85-HOSTOPS-NO-APST",
+            "relocated/w85/host_ops.rs",
+            "fn tune_block_and_disk_apm() { let _ = 1; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W85-VERIFY-NO-APST",
+            "relocated/w85/hardware.rs",
+            "fn check_dm_queue_alignment(errs: &mut Vec<String>) { let _ = errs; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W85-CGROUPS-NO-IDLE-GATE",
+            "relocated/w85/cgroups.rs",
+            "pub async fn run_burst_cache_reclaim_loop() { let _ = 1; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W85-BENCH-SINGLE-MODEL",
+            "relocated/w85/bench.rs",
+            "pub fn cmd_bench_counterfactual() -> i32 { 0 }\n",
+            ag_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]
