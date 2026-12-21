@@ -7188,3 +7188,90 @@ pub(super) fn check_dtc_srv_140() -> DiagnosticTroubleCode {
         &detail,
     )
 }
+
+pub(super) fn check_dtc_srv_141() -> DiagnosticTroubleCode {
+    let srv = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let ag = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let ok = [
+        (
+            "crates/shigaki-srv/src/psi.rs",
+            "pub async fn run_psi_shedder() { let severe = avail_mib < 1 || mem_avg10 > 20.0; }\n",
+            &srv,
+            "SRV-PSI-SUBHIERARCHY-MEM-PRESSURE-001",
+        ),
+        (
+            "crates/shigaki-srv/src/daemon.rs",
+            "async fn unload_idle_burst_router_models() { let _ = 1; }\n",
+            &srv,
+            "SRV-DAEMON-BURST-CPUSTAT-ACTIVITY-001",
+        ),
+        (
+            "crates/agent-loop/src/gemini.rs",
+            "fn resolve_burst_model() { let _ = 1; }\n",
+            &ag,
+            "AGENT-QWEN4-NVME-FAST-TIER-UNLOCK-001",
+        ),
+        (
+            "crates/agent-loop/src/bench.rs",
+            "async fn evaluate_arm() { for _t in 0..2 {} }\n",
+            &ag,
+            "AGENT-BENCH-FIXPOINT-MULTITURN-RAII-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, pal, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, pal)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-141",
+        "[sovereign-srv] Wave-86 Sub-Hierarchy PSI, Burst cpu.stat Gate, Qwen4 NVMe Unlock & Multi-Turn Fixpoint Bench Watchman",
+        "Verifies Wave-86 static boundary rules across shigaki-srv and agents",
+        ok,
+        "All Wave-86 static boundary watchmen verified",
+        "One or more Wave-86 static boundary watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_142() -> DiagnosticTroubleCode {
+    let mut ok = true;
+    let mut detail = String::from(
+        "Live sovereign-autocode.service Qwen4 preference & burstllm.slice PSI isolation nominal",
+    );
+    let unit = Path::new("/etc/systemd/system/sovereign-autocode.service");
+    if unit.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(unit) {
+            if !raw.contains("LOCAL_AI_PREFER_QWEN4=1") {
+                ok = false;
+                detail =
+                    "/etc/systemd/system/sovereign-autocode.service missing LOCAL_AI_PREFER_QWEN4=1"
+                        .into();
+            }
+        }
+    }
+    let burst_cpu =
+        Path::new("/sys/fs/cgroup/burstllm.slice/sovereign-llama-burst.service/cpu.max");
+    if ok && burst_cpu.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(burst_cpu) {
+            if raw.trim().starts_with("10000 ") {
+                ok = false;
+                detail = format!(
+                    "sovereign-llama-burst.service stuck in false PSI 10% CPUQuota throttle ({})",
+                    raw.trim()
+                );
+            }
+        }
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-142",
+        "[sovereign-srv] Live Qwen4 Auto-Preference & Non-Throttled Burst CPUQuota Watchman",
+        "Verifies live sovereign-autocode.service LOCAL_AI_PREFER_QWEN4=1 and burst CPUQuota is not clamped at 10% by false PSI shedding",
+        ok,
+        &detail,
+        &detail,
+    )
+}

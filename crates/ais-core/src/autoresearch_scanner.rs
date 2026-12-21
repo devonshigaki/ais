@@ -9068,6 +9068,10 @@ fn collect_ent_probes_batch_6(
         ("EVADE-W85-VERIFY-NO-APST", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w85/hardware.rs"), "fn check_dm_queue_alignment(errs: &mut Vec<String>) { let _ = errs; }\n", srv_pallets), "SRV-NVME-APST-SYSFS-ENFORCE-AND-VERIFY-001"),
         ("EVADE-W85-CGROUPS-NO-IDLE-GATE", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w85/cgroups.rs"), "pub async fn run_burst_cache_reclaim_loop() { let _ = 1; }\n", srv_pallets), "SRV-CGROUP-RECLAIM-WRITABLE-CONTROLPLANE-001"),
         ("EVADE-W85-BENCH-SINGLE-MODEL", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w85/bench.rs"), "pub fn cmd_bench_counterfactual() -> i32 { 0 }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-BENCH-MULTIMODEL-IDENTICAL-SUITE-001"),
+        ("EVADE-W86-PSI-RAW-MEMAVG10", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w86/psi.rs"), "pub async fn run_psi_shedder() { let severe = mem_avg10 > 20.0; }\n", srv_pallets), "SRV-PSI-SUBHIERARCHY-MEM-PRESSURE-001"),
+        ("EVADE-W86-DAEMON-NO-CPUSTAT", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w86/daemon.rs"), "async fn unload_idle_burst_router_models() { let _ = 1; }\n", srv_pallets), "SRV-DAEMON-BURST-CPUSTAT-ACTIVITY-001"),
+        ("EVADE-W86-GEMINI-48G-LOCKOUT", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w86/gemini.rs"), "fn resolve_burst_model() { let _ = 1; }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-QWEN4-NVME-FAST-TIER-UNLOCK-001"),
+        ("EVADE-W86-BENCH-2TURN-STATIC", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w86/bench.rs"), "async fn evaluate_arm() { for _t in 0..2 {} }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-BENCH-FIXPOINT-MULTITURN-RAII-001"),
     ]);
 }
 

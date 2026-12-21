@@ -540,6 +540,8 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_sovereign_srv::check_dtc_srv_138(),
             pallet_sovereign_srv::check_dtc_srv_139(),
             pallet_sovereign_srv::check_dtc_srv_140(),
+            pallet_sovereign_srv::check_dtc_srv_141(),
+            pallet_sovereign_srv::check_dtc_srv_142(),
         ] {
             report.record(dtc);
         }

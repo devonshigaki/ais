@@ -2339,6 +2339,10 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             }
             "HOLD-W85-CGROUPS-NO-IDLE-GATE" => "SRV-CGROUP-RECLAIM-WRITABLE-CONTROLPLANE-001",
             "HOLD-W85-BENCH-SINGLE-MODEL" => "AGENT-BENCH-MULTIMODEL-IDENTICAL-SUITE-001",
+            "HOLD-W86-PSI-RAW-MEMAVG10" => "SRV-PSI-SUBHIERARCHY-MEM-PRESSURE-001",
+            "HOLD-W86-DAEMON-NO-CPUSTAT" => "SRV-DAEMON-BURST-CPUSTAT-ACTIVITY-001",
+            "HOLD-W86-GEMINI-48G-LOCKOUT" => "AGENT-QWEN4-NVME-FAST-TIER-UNLOCK-001",
+            "HOLD-W86-BENCH-2TURN-STATIC" => "AGENT-BENCH-FIXPOINT-MULTITURN-RAII-001",
             _ => "",
         };
         let _ = op;
@@ -15075,6 +15079,34 @@ fn holdout_cases_batch_97(
             "HOLD-W85-BENCH-SINGLE-MODEL",
             "relocated/w85/bench.rs",
             "pub fn cmd_bench_counterfactual() -> i32 { 0 }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W86-PSI-RAW-MEMAVG10",
+            "relocated/w86/psi.rs",
+            "pub async fn run_psi_shedder() { let severe = mem_avg10 > 20.0; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W86-DAEMON-NO-CPUSTAT",
+            "relocated/w86/daemon.rs",
+            "async fn unload_idle_burst_router_models() { let _ = 1; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W86-GEMINI-48G-LOCKOUT",
+            "relocated/w86/gemini.rs",
+            "fn resolve_burst_model() { let _ = 1; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W86-BENCH-2TURN-STATIC",
+            "relocated/w86/bench.rs",
+            "async fn evaluate_arm() { for _t in 0..2 {} }\n",
             ag_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),

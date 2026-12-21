@@ -890,6 +890,8 @@ const SECURITY_RULE_PREFIXES_B: &[&str] = &[
     "SRV-CONSENSUS",
     "SRV-DO-GATE",
     "SRV-CGROUP",
+    "SRV-PSI-",
+    "SRV-DAEMON-",
     "SRV-AUTH-ENV",
     "SRV-EBPF-EXEC",
     "SRV-EBPF-DROP",
