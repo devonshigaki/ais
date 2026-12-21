@@ -6807,10 +6807,10 @@ pub(super) fn check_dtc_srv_132() -> DiagnosticTroubleCode {
         if let Ok(raw) = std::fs::read_to_string(sys1) {
             if !raw.contains("--load-mode none")
                 || !raw.contains("--kv-unified")
-                || !raw.contains("--cache-ram 128")
+                || (!raw.contains("--cache-ram 128") && !raw.contains("--cache-ram 256"))
             {
                 ok = false;
-                detail = "sovereign-systemone.service missing --load-mode none / --kv-unified / --cache-ram 128".into();
+                detail = "sovereign-systemone.service missing --load-mode none / --kv-unified / --cache-ram 128|256".into();
             }
         }
     }
@@ -7003,6 +7003,92 @@ pub(super) fn check_dtc_srv_136() -> DiagnosticTroubleCode {
         "DTC-SRV-136",
         "[sovereign-srv] Live Dense N-Gram & DFlash2 Speculative Decoding Watchman",
         "Verifies live /etc/shigaki-srv tuning files wire zero-VRAM ngram-simple and draft-dflash2",
+        ok,
+        &detail,
+        &detail,
+    )
+}
+
+pub(super) fn check_dtc_srv_137() -> DiagnosticTroubleCode {
+    let ag = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let srv = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let core = std::collections::BTreeSet::from([crate::pallets::PalletKind::Core]);
+    let ok = [
+        (
+            "relocated/w84/sovereign-systemone.service",
+            "[Service]\nExecStart=/srv/ai/bin/llama-server-cuda --cache-ram 128\nMemoryMax=1536M\n",
+            &srv,
+            "SRV-SYSTEMONE-2G-HEADROOM-AND-MEMO-001",
+        ),
+        (
+            "relocated/w84/hardware.rs",
+            "pub fn has_cpu_nvme_bifurcation_witness() -> bool { true }\n",
+            &srv,
+            "SRV-NVME-CPU-PEG-ROOT-WITNESS-AND-CUTOVER-001",
+        ),
+        (
+            "relocated/w84/daemon.rs",
+            "async fn unload_idle_burst_router_models() { let _ = 1; }\n",
+            &srv,
+            "SRV-IDLE-BURST-CGROUP-FILE-RECLAIM-001",
+        ),
+        (
+            "relocated/w84/inference.rs",
+            "impl SystemOneDecisionClient for HeavyInferenceLease { fn triage_inbound_communication(&self) { let _ = self.evaluate_systemone_triage(); } }\n",
+            &ag,
+            "SRV-SYSTEMONE-2G-HEADROOM-AND-MEMO-001",
+        ),
+        (
+            "relocated/w84/hw_twin.rs",
+            "pub fn verify_empirical_calibration() -> Result<(), String> { Ok(()) }\n",
+            &core,
+            "AIS-HW-TWIN-CALIBRATED-PARETO-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, pal, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, pal)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-137",
+        "[sovereign-srv] Wave-84 NVMe Root-Port Witness, Proactive Cgroup Reclaim, SystemOne 2G & HW Twin Watchman",
+        "Verifies Wave-84 static boundary rules across shigaki-srv, agents, and ais-core",
+        ok,
+        "All Wave-84 static boundary watchmen verified",
+        "One or more Wave-84 static boundary watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_138() -> DiagnosticTroubleCode {
+    let mut ok = true;
+    let mut detail =
+        String::from("Live SystemOne 2048M/--cache-ram 256 & HW Twin <=15% calibration nominal");
+    if let Err(e) = crate::hw_twin::verify_empirical_calibration() {
+        ok = false;
+        detail = e;
+    }
+    let sys1 = Path::new("/etc/systemd/system/sovereign-systemone.service");
+    if ok && sys1.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(sys1) {
+            if !raw.contains("MemoryMax=2048M") || !raw.contains("--cache-ram 256") {
+                ok = false;
+                detail =
+                    "sovereign-systemone.service missing MemoryMax=2048M / --cache-ram 256".into();
+            }
+        }
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-138",
+        "[sovereign-srv] Live SystemOne 2G Cgroup & Deterministic HW Twin Calibration Watchman",
+        "Verifies hardware digital twin calibration <=15% error and live SystemOne 2048M / --cache-ram 256",
         ok,
         &detail,
         &detail,

@@ -43,14 +43,14 @@ fn check_w81_srv_text(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
         && ctx.raw.contains("llama-server-cuda")
         && (!ctx.raw.contains("--load-mode none")
             || !ctx.raw.contains("--kv-unified")
-            || !ctx.raw.contains("--cache-ram 128"))
+            || (!ctx.raw.contains("--cache-ram 128") && !ctx.raw.contains("--cache-ram 256")))
     {
         emit_w81(
             ctx,
             findings,
             "SRV-SYSTEMONE-KV-UNIFIED-AND-SD-MMAP-001",
             Severity::High,
-            "sovereign-systemone.service must pass --load-mode none --kv-unified --cache-ram 128 to avoid boot-time stalls",
+            "sovereign-systemone.service must pass --load-mode none --kv-unified --cache-ram 128|256 to avoid boot-time stalls",
         );
         return;
     }

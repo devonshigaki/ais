@@ -239,6 +239,13 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Deterministic full-chassis hardware digital twin & roofline/Pareto optimizer
+    HwOptimize {
+        #[arg(long)]
+        verify_calibration: bool,
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -379,6 +386,10 @@ fn main() -> ExitCode {
             json,
         } => run_ops_backlog_cmd(&enclave, input.as_deref(), limit, converge, json),
         Commands::OpsVerify { input, json } => run_ops_verify_cmd(&input, json),
+        Commands::HwOptimize {
+            verify_calibration,
+            json,
+        } => run_hw_optimize_cmd(verify_calibration, json),
     }
 }
 
@@ -1993,6 +2004,73 @@ fn run_ops_verify_cmd(input: &Path, json_mode: bool) -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+fn run_hw_optimize_cmd(verify_calibration: bool, json_mode: bool) -> ExitCode {
+    let cal_res = ais_core::hw_twin::verify_empirical_calibration();
+    if verify_calibration {
+        match &cal_res {
+            Ok(anchors) => {
+                if !json_mode {
+                    println!("✅ Empirical Calibration Gate PASSED (<=15% error):");
+                    for a in anchors {
+                        println!(
+                            "  • {:<26} measured={:<7.2} sim={:<7.2} err={:.2}%",
+                            a.anchor_label, a.measured, a.simulated, a.rel_error_pct
+                        );
+                    }
+                }
+            }
+            Err(e) => {
+                eprintln!("❌ {e}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+    let spec = ais_core::hw_twin::ChassisHardwareSpec::default();
+    let matrix: Vec<ais_core::hw_twin::HardwareSimReport> =
+        ais_core::hw_twin::default_three_epoch_matrix()
+            .iter()
+            .map(|c| ais_core::hw_twin::simulate_chassis_config(&spec, c))
+            .collect();
+    let pareto = ais_core::hw_twin::optimize_pareto_frontier(&spec);
+    if json_mode {
+        let val = serde_json::json!({
+            "calibration": cal_res.ok(),
+            "three_epoch_matrix": matrix,
+            "pareto_top": pareto.into_iter().take(5).collect::<Vec<_>>(),
+        });
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&val).unwrap_or_else(|_| "{}".into())
+        );
+    } else {
+        println!("\n=== AIS DETERMINISTIC CHASSIS DIGITAL TWIN (3-EPOCH ROOFLINE) ===");
+        for r in &matrix {
+            println!(
+                "  • {:<30} | {:<23} | {:>5.1} tok/s | load={:>4.1}s | spill={:>3.0}% | P0_DB={:>4.0}MB/s | sys1={:>6.1}ms | ok={}",
+                r.label,
+                r.epoch,
+                r.steady_decode_tps,
+                r.cold_load_secs,
+                r.host_spillover_ratio * 100.0,
+                r.p0_db_reserved_mbps,
+                r.systemone_triage_ms_steady,
+                r.feasible
+            );
+        }
+        if let Some(best) = pareto.first() {
+            println!(
+                "\n🏆 Pareto Winner: {} ({:.2} patches/min, {:.1} tok/s, {:.1}W UPS, {:.1}C)",
+                best.label,
+                best.verified_patches_per_min,
+                best.steady_decode_tps,
+                best.peak_ups_watts,
+                best.max_gpu_temp_c
+            );
+        }
+    }
+    ExitCode::SUCCESS
 }
 
 fn run_backlog(root: &Path, json: bool, limit: usize) -> ExitCode {

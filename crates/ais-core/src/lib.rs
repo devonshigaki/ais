@@ -54,6 +54,7 @@ pub use entity_isolation::*;
 
 pub mod cache;
 pub mod disk_healer;
+pub mod hw_twin;
 pub mod ontology;
 pub use ontology::*;
 pub mod ops_governance;
