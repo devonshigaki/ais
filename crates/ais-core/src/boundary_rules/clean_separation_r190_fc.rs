@@ -205,7 +205,7 @@ fn check_conc_r190(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Findin
             findings,
             "CONC-R190-FC-003",
             Severity::High,
-            "http_client_adapter::build_default must memoize reqwest::Client per integration bounded by MAX_DEFAULT_CLIENTS",
+            "crates/adapters/http-client build_default must memoize reqwest::Client per integration bounded by MAX_DEFAULT_CLIENTS",
         );
         return;
     }
