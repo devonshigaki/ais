@@ -9058,6 +9058,11 @@ fn collect_ent_probes_batch_6(
         ("EVADE-W84-DAEMON-NO-RECLAIM", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w84/daemon.rs"), "async fn unload_idle_burst_router_models() { let _ = 1; }\n", srv_pallets), "SRV-IDLE-BURST-CGROUP-FILE-RECLAIM-001"),
         ("EVADE-W84-INF-NO-MEMO", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w84/inference.rs"), "impl SystemOneDecisionClient for HeavyInferenceLease { fn triage_inbound_communication(&self) { let _ = self.evaluate_systemone_triage(); } }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "SRV-SYSTEMONE-2G-HEADROOM-AND-MEMO-001"),
         ("EVADE-W84-HWTWIN-NO-CAL", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w84/hw_twin.rs"), "pub fn verify_empirical_calibration() -> Result<(), String> { Ok(()) }\n", &BTreeSet::from([PalletKind::Core])), "AIS-HW-TWIN-CALIBRATED-PARETO-001"),
+        ("EVADE-W85-MODELS-NGRAM-MOD", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w85/models.ini"), "[qwen25-coder-14b]\nspec-type = ngram-mod\n", srv_pallets), "SRV-DENSE-NGRAM-SIMPLE-AND-MODELS-SSOT-001"),
+        ("EVADE-W85-HOSTOPS-NO-APST", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w85/host_ops.rs"), "fn tune_block_and_disk_apm() { let _ = 1; }\n", srv_pallets), "SRV-NVME-APST-SYSFS-ENFORCE-AND-VERIFY-001"),
+        ("EVADE-W85-VERIFY-NO-APST", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w85/hardware.rs"), "fn check_dm_queue_alignment(errs: &mut Vec<String>) { let _ = errs; }\n", srv_pallets), "SRV-NVME-APST-SYSFS-ENFORCE-AND-VERIFY-001"),
+        ("EVADE-W85-CGROUPS-NO-IDLE-GATE", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w85/cgroups.rs"), "pub async fn run_burst_cache_reclaim_loop() { let _ = 1; }\n", srv_pallets), "SRV-CGROUP-RECLAIM-WRITABLE-CONTROLPLANE-001"),
+        ("EVADE-W85-BENCH-SINGLE-MODEL", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w85/bench.rs"), "pub fn cmd_bench_counterfactual() -> i32 { 0 }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-BENCH-MULTIMODEL-IDENTICAL-SUITE-001"),
     ]);
 }
 

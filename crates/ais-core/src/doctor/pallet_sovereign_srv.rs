@@ -7094,3 +7094,97 @@ pub(super) fn check_dtc_srv_138() -> DiagnosticTroubleCode {
         &detail,
     )
 }
+
+pub(super) fn check_dtc_srv_139() -> DiagnosticTroubleCode {
+    let ag = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let srv = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let ok = [
+        (
+            "relocated/w85/models.ini",
+            "[qwen25-coder-14b]\nspec-type = ngram-mod\n",
+            &srv,
+            "SRV-DENSE-NGRAM-SIMPLE-AND-MODELS-SSOT-001",
+        ),
+        (
+            "relocated/w85/host_ops.rs",
+            "fn tune_block_and_disk_apm() { let _ = 1; }\n",
+            &srv,
+            "SRV-NVME-APST-SYSFS-ENFORCE-AND-VERIFY-001",
+        ),
+        (
+            "relocated/w85/hardware.rs",
+            "fn check_dm_queue_alignment(errs: &mut Vec<String>) { let _ = errs; }\n",
+            &srv,
+            "SRV-NVME-APST-SYSFS-ENFORCE-AND-VERIFY-001",
+        ),
+        (
+            "relocated/w85/cgroups.rs",
+            "pub async fn run_burst_cache_reclaim_loop() { let _ = 1; }\n",
+            &srv,
+            "SRV-CGROUP-RECLAIM-WRITABLE-CONTROLPLANE-001",
+        ),
+        (
+            "relocated/w85/bench.rs",
+            "pub fn cmd_bench_counterfactual() -> i32 { 0 }\n",
+            &ag,
+            "AGENT-BENCH-MULTIMODEL-IDENTICAL-SUITE-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, pal, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, pal)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-139",
+        "[sovereign-srv] Wave-85 Dense N-Gram Rollout, Live APST Sysfs Clamp, Control-Plane Reclaim & Multi-Model Bench Watchman",
+        "Verifies Wave-85 static boundary rules across shigaki-srv and agents",
+        ok,
+        "All Wave-85 static boundary watchmen verified",
+        "One or more Wave-85 static boundary watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_140() -> DiagnosticTroubleCode {
+    let mut ok = true;
+    let mut detail =
+        String::from("Live models.ini dense ngram-simple & nvme_core APST <=5500us nominal");
+    let models = Path::new("/etc/shigaki-srv/models.ini");
+    if models.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(models) {
+            if raw.contains("spec-type = ngram-mod") || !raw.contains("[gemma4-12b-it-mtp]") {
+                ok = false;
+                detail =
+                    "/etc/shigaki-srv/models.ini still uses ngram-mod or lacks [gemma4-12b-it-mtp]"
+                        .into();
+            }
+        }
+    }
+    let apst = Path::new("/sys/module/nvme_core/parameters/default_ps_max_latency_us");
+    if ok && apst.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(apst) {
+            if raw.trim().parse::<u64>().unwrap_or(u64::MAX) > 5500 {
+                ok = false;
+                detail = format!(
+                    "nvme_core default_ps_max_latency_us={} (> 5500us)",
+                    raw.trim()
+                );
+            }
+        }
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-140",
+        "[sovereign-srv] Live Dense N-Gram Fleet & NVMe APST 5500us Sysfs Watchman",
+        "Verifies live /etc/shigaki-srv/models.ini dense speculative decode and nvme_core APST <= 5500us",
+        ok,
+        &detail,
+        &detail,
+    )
+}
