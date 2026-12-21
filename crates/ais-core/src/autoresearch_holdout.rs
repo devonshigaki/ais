@@ -2348,6 +2348,16 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W86-DAEMON-NO-CPUSTAT" => "SRV-DAEMON-BURST-CPUSTAT-ACTIVITY-001",
             "HOLD-W86-GEMINI-48G-LOCKOUT" => "AGENT-QWEN4-NVME-FAST-TIER-UNLOCK-001",
             "HOLD-W86-BENCH-2TURN-STATIC" => "AGENT-BENCH-FIXPOINT-MULTITURN-RAII-001",
+            "HOLD-W87-MSR-NO-BCLK-CLAMP" => "SRV-BCLK-COMPENSATED-TURBO-MSR-001",
+            "HOLD-W87-DAEMON-NO-TCPMSS" | "HOLD-W87-REDIS-NO-TRUNCATED" => {
+                "SRV-WG-TCPMSS-DAEMON-AND-REDIS-AOF-001"
+            }
+            "HOLD-W87-INF-NO-VRAM-YIELD" | "HOLD-W87-AUTOCODE-NO-ESCAPE-LOG" => {
+                "AGENT-VRAM-PRIMARY-YIELD-AND-RULE-SYNTH-001"
+            }
+            "HOLD-W87-MEDIA-BRAND-DRIFT" | "HOLD-W87-MEDIA-NO-LICENSE-GATE" => {
+                "MEDIA-BRAND-THEME-PARITY-AND-APACHE2-WEIGHTS-001"
+            }
             _ => "",
         };
         let _ = op;
@@ -15147,6 +15157,55 @@ fn holdout_cases_batch_97(
             "HOLD-W86-BENCH-2TURN-STATIC",
             "relocated/w86/bench.rs",
             "async fn evaluate_arm() { for _t in 0..2 {} }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W87-MSR-NO-BCLK-CLAMP",
+            "relocated/w87/host_ops.rs",
+            "pub fn clamp_turbo_ratio_msr(max_ratio: u8) { let _ = max_ratio; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W87-DAEMON-NO-TCPMSS",
+            "relocated/w87/daemon.rs",
+            "pub async fn run_server_sync() { let _ = 1; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W87-REDIS-NO-TRUNCATED",
+            "relocated/w87/03-databases.yaml",
+            "exec redis-server --appendonly yes --appendfsync no\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W87-INF-NO-VRAM-YIELD",
+            "relocated/w87/inference.rs",
+            "impl HeavyInferenceLease { pub async fn generate_image_b64(&self) { let _ = 1; } }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W87-AUTOCODE-NO-ESCAPE-LOG",
+            "relocated/w87/autocode.rs",
+            "async fn run_autocode_cycle() { let _ = 1; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W87-MEDIA-BRAND-DRIFT",
+            "relocated/w87/visual_style_manifest.toml",
+            "accent_hex = \"#F59E0B\"\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W87-MEDIA-NO-LICENSE-GATE",
+            "relocated/w87/agent_media.rs",
+            "pub struct VisualStyleManifest { pub schema_version: String }\n",
             ag_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
