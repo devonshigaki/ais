@@ -7924,3 +7924,52 @@ pub(crate) fn check_dtc_279() -> DiagnosticTroubleCode {
         "One or more AIS v18.8-FC watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_280() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let db_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r189_fc/unified_schema.sql"),
+        "CREATE TABLE IF NOT EXISTS api_keys (id TEXT PRIMARY KEY);\nCREATE INDEX IF NOT EXISTS idx_plaid_items_user_id ON plaid_items(user_id);\n",
+        &fc_pallets,
+    );
+    let conc_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r189_fc/conn_cache.rs"),
+        "pub async fn maybe_checkpoint_wal_periodic(conn: &Conn) { let k = std::ptr::from_ref(conn); }\n",
+        &fc_pallets,
+    );
+    let mem_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r189_fc/wallet_core.rs"),
+        "fn pair(&self, t: String) { self.sessions.insert(t, s); }\n",
+        &fc_pallets,
+    );
+    let mob_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r189_fc/FreshCreditWebView.swift"),
+        "final class Coordinator: NSObject, WKScriptMessageHandler { func bind(c: WKUserContentController) { c.add(self, name: \"freshcredit\") } }\n",
+        &fc_pallets,
+    );
+    let sep_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r189_fc/schema_evolution.rs"),
+        "async fn scan() { verify_zero_unindexed_foreign_keys(&conn, &t, &mut d).await; }\n",
+        &fc_pallets,
+    );
+
+    let pass = db_bad.iter().any(|f| f.rule_code == "DB-R189-FC-001")
+        && conc_bad.iter().any(|f| f.rule_code == "CONC-R189-FC-002")
+        && mem_bad.iter().any(|f| f.rule_code == "MEM-R189-FC-003")
+        && mob_bad.iter().any(|f| f.rule_code == "MOB-R189-FC-004")
+        && sep_bad.iter().any(|f| f.rule_code == "SEP-R189-FC-005");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-280",
+        "AIS v18.9-FC WAL DB-Sharding, Hot-Path OR Indexes, Cancel-Safe Guards, WebView Lifecycle & Isolation Watchman",
+        "Asserts Round-189-FC negative probes trip all 5 Round-189-FC boundary rules",
+        pass,
+        "AIS v18.9-FC watchmen verified",
+        "One or more AIS v18.9-FC watchmen failed",
+    )
+}

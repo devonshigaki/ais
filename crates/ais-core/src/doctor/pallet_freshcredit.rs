@@ -6300,3 +6300,71 @@ pub(super) fn check_dtc_fc_096(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-188-FC invariants missing",
     )
 }
+
+pub(crate) fn check_dtc_fc_097(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let target = "crates/shared-wiring/src/conn_cache.rs";
+    if !ws.join(target).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-097",
+            "[freshcredit] DB-Pointer WAL Sharding, Hot-Path OR Indexes, Cancel-Safe Guards & WebView Lifecycle",
+            "Skipped outside freshcredit workspace",
+            true,
+            "DTC-FC-097 skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let fc_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                target,
+                &["maybe_checkpoint_wal_periodic(db: &libsql::Database", "std::ptr::from_ref(db)"],
+            ),
+            (
+                "apps/product/adapters/src/db/pool/impls.rs",
+                &["self.pool.state.try_lock()", "conn.is_autocommit()"],
+            ),
+            (
+                "apps/product/mcp/src/auth.rs",
+                &["let shredded = {", "is_user_vault_shredded_cached(&conn, &context.user_id)"],
+            ),
+            (
+                "migrations/unified_schema.sql",
+                &[
+                    "idx_api_keys_key_hash",
+                    "idx_api_keys_lower_email",
+                    "idx_user_profile_verified_credential_did",
+                    "idx_outbox_published_at",
+                    "idx_payments_external_id",
+                    "idx_provider_settlement_accounts_account_provider",
+                    "idx_generated_reports_status_created",
+                ],
+            ),
+            (
+                "apps/product/engine/src/usecases/ucp/identity.rs",
+                &["InFlightLinkGuard"],
+            ),
+            (
+                "apps/product/engine/src/usecases/governance/mod.rs",
+                &["proposal_locks"],
+            ),
+            (
+                "apps/product/native/ios/FreshCreditConnect/WebView/FreshCreditWebView.swift",
+                &["WeakScriptMessageHandler", "dismantleUIView", "__fcLastNativeHapticTap || 0) < 150"],
+            ),
+            (
+                "apps/product/native/android/app/src/main/java/com/freshcredit/connect/webview/FreshCreditWebView.kt",
+                &["__fcLastNativeHapticTap || 0) < 150", "JSON.parse(event.data)"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-097",
+        "[freshcredit] DB-Pointer WAL Sharding, Hot-Path OR Indexes, Cancel-Safe Guards & WebView Lifecycle",
+        "Verifies DB-pointer WAL sharding, inline pool drop, zero-hold MCP auth, hot-path OR/auth indexes, RAII UCP flight guard, per-proposal governance lock, and iOS/Android WebView lifecycle/haptic debounce",
+        fc_ok,
+        "Round-189-FC invariants verified",
+        "One or more Round-189-FC invariants missing",
+    )
+}
