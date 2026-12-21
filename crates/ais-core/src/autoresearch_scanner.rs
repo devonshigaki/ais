@@ -9038,6 +9038,10 @@ fn collect_ent_probes_batch_6(
         ("EVADE-W81-NVME-SMART-MISSING", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w81/disk_healer.rs"), "pub fn parse_smart_json(dev: &str) -> bool { dev.is_empty() }\n", srv_pallets), "SRV-NVME-SMART-AND-CGROUP-IOMAX-001"),
         ("EVADE-W81-SYS1-NO-KV-UNIFIED", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w81/sovereign-systemone.service"), "[Service]\nExecStart=/srv/ai/bin/llama-server-cuda --port 8095 --poll 0\n", srv_pallets), "SRV-SYSTEMONE-KV-UNIFIED-AND-SD-MMAP-001"),
         ("EVADE-W81-SD-NO-PRE-UNLOAD", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w81/inference.rs"), "impl H { pub async fn generate_image_b64(&self) -> Result<(), String> { Ok(()) } }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-SD-PRE-UNLOAD-BURST-LOW-RAM-001"),
+        ("EVADE-W82-SD-14G-STALL", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w82/sovereign-sd.service"), "[Service]\nMemoryHigh=14G\nMemoryMax=14G\n", srv_pallets), "SRV-SD-16G-HEADROOM-AND-LLAMA-CACHE-1024-001"),
+        ("EVADE-W82-SYNC-BIJ-NVME", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w82/beta_deploy.rs"), "pub fn sync_live_systemd_and_traefik() { let _ = 1; }\n", srv_pallets), "SRV-HOST-CONFIG-SYNC-VERIFY-BIJECTION-001"),
+        ("EVADE-W82-COLD-SABLIER", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w82/scheduler.rs"), "fn should_wake_crm_for_entity() -> bool { true }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-COLD-SABLIER-NO-BACKGROUND-WAKE-001"),
+        ("EVADE-W82-INFLIGHT-DELETE", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w82/autocode.rs"), "struct BacklogQuarantine; impl BacklogQuarantine { fn open() { let _ = \"DELETE FROM backlog_quarantine WHERE last_error = 'inflight_pre_compile_strike';\"; } }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-AUTOCODE-INFLIGHT-STRIKE-PROMOTE-NOT-DELETE-001"),
     ]);
 }
 

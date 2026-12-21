@@ -133,6 +133,7 @@ pub fn compute_ais_attribution_report(
         .into_iter()
         .filter(|p| p.state == crate::ontology::PageState::Published)
         .count();
+    let (ar_score, ar_fp) = read_latest_autoresearch_metrics(root);
 
     AisAttributionReport {
         schema_version: "ais-attribution-v1".to_string(),
@@ -147,10 +148,31 @@ pub fn compute_ais_attribution_report(
         escalation_rate_with_ais: (escalate_ais * 1000.0).round() / 1000.0,
         tokens_per_pass_raw: tok_per_pass(&raw_rows).round(),
         tokens_per_pass_with_ais: tok_per_pass(&ais_rows).round(),
-        autoresearch_power_score: 1.0,
-        autoresearch_false_positives: 0,
+        autoresearch_power_score: ar_score,
+        autoresearch_false_positives: ar_fp,
         ontology_pages_published: pub_pages,
     }
+}
+
+fn read_latest_autoresearch_metrics(root: &Path) -> (f64, usize) {
+    let p = root.join(".ais/cache/autoresearch_scanner.tsv");
+    let Ok(raw) = fs::read_to_string(p) else {
+        return (0.0, 0);
+    };
+    let Some(last) = raw
+        .lines()
+        .rev()
+        .find(|l| !l.trim().is_empty() && !l.starts_with("eval_sha256"))
+    else {
+        return (0.0, 0);
+    };
+    let cols: Vec<&str> = last.split('\t').collect();
+    if cols.len() >= 9 {
+        let score = cols[2].parse::<f64>().unwrap_or(0.0);
+        let fp = cols[8].parse::<usize>().unwrap_or(0);
+        return (score, fp);
+    }
+    (0.0, 0)
 }
 
 #[cfg(test)]

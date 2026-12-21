@@ -6832,3 +6832,88 @@ pub(super) fn check_dtc_srv_132() -> DiagnosticTroubleCode {
         &detail,
     )
 }
+
+pub(super) fn check_dtc_srv_133() -> DiagnosticTroubleCode {
+    let ag = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let srv = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let ok = [
+        (
+            "relocated/w82/sovereign-sd.service",
+            "[Service]\nMemoryHigh=14G\nMemoryMax=14G\n",
+            &srv,
+            "SRV-SD-16G-HEADROOM-AND-LLAMA-CACHE-1024-001",
+        ),
+        (
+            "relocated/w82/beta_deploy.rs",
+            "pub fn sync_live_systemd_and_traefik() { let _ = 1; }\n",
+            &srv,
+            "SRV-HOST-CONFIG-SYNC-VERIFY-BIJECTION-001",
+        ),
+        (
+            "relocated/w82/scheduler.rs",
+            "fn should_wake_crm_for_entity() -> bool { true }\n",
+            &ag,
+            "AGENT-COLD-SABLIER-NO-BACKGROUND-WAKE-001",
+        ),
+        (
+            "relocated/w82/autocode.rs",
+            "struct BacklogQuarantine; impl BacklogQuarantine { fn open() { let _ = \"DELETE FROM backlog_quarantine WHERE last_error = 'inflight_pre_compile_strike';\"; } }\n",
+            &ag,
+            "AGENT-AUTOCODE-INFLIGHT-STRIKE-PROMOTE-NOT-DELETE-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, pal, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, pal)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-133",
+        "[sovereign-srv] Wave-82 SD 16G Headroom, Sync-Verify Bijection, Cold Sablier Gate & Quarantine Promote Watchman",
+        "Verifies Wave-82 static boundary rules across shigaki-srv and agents",
+        ok,
+        "All Wave-82 static boundary watchmen verified",
+        "One or more Wave-82 static boundary watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_134() -> DiagnosticTroubleCode {
+    let mut ok = true;
+    let mut detail = String::from(
+        "Live sovereign-sd.service (16G) & sovereign-llama.service (--cache-ram 1024 --load-mode none) nominal",
+    );
+    let sd = Path::new("/etc/systemd/system/sovereign-sd.service");
+    if sd.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(sd) {
+            if !raw.contains("MemoryHigh=16G") || !raw.contains("MemoryMax=16G") {
+                ok = false;
+                detail = "sovereign-sd.service missing MemoryHigh=16G / MemoryMax=16G".into();
+            }
+        }
+    }
+    let llama = Path::new("/etc/systemd/system/sovereign-llama.service");
+    if ok && llama.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(llama) {
+            if !raw.contains("--cache-ram 1024") || !raw.contains("--load-mode none") {
+                ok = false;
+                detail =
+                    "sovereign-llama.service missing --cache-ram 1024 / --load-mode none".into();
+            }
+        }
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-134",
+        "[sovereign-srv] Live SD 16G & Primary Llama Cache-RAM 1024 Watchman",
+        "Verifies live systemd units enforce 16G SD headroom and 1024 MiB primary cache-ram",
+        ok,
+        &detail,
+        &detail,
+    )
+}
