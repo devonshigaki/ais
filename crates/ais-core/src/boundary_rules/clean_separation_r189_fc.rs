@@ -324,16 +324,29 @@ fn check_mem_r189(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
+    use std::path::Path;
 
     #[test]
     fn test_r189_fc_rules_catch_pointer_domain_and_shadow_regression() {
-        let fc = std::collections::BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
-        let bad = crate::boundary_rules::scan_file_boundaries(
-            std::path::Path::new("."),
-            std::path::Path::new("relocated/r189_fc/conn_cache.rs"),
+        let fc = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+        let run = |path: &str, raw: &str| {
+            let ctx = super::RoundScanCtx::new(Path::new(path), path, raw, &fc).expect("ctx");
+            let mut out = Vec::new();
+            super::check_round189_fc_rules(&ctx, &mut out);
+            out
+        };
+        assert!(run(
+            "r189_fc/conn_cache.rs",
             "pub async fn maybe_checkpoint_wal_periodic(conn: &Conn) { let k = std::ptr::from_ref(conn); }\n",
-            &fc,
-        );
-        assert!(bad.iter().any(|f| f.rule_code == "CONC-R189-FC-002"));
+        )
+        .iter()
+        .any(|f| f.rule_code == "CONC-R189-FC-002"));
+        assert!(run(
+            "r189_fc/schema_evolution.rs",
+            "async fn scan() { verify_zero_unindexed_foreign_keys(&conn, &t, &mut d).await; }\n",
+        )
+        .iter()
+        .any(|f| f.rule_code == "SEP-R189-FC-005"));
     }
 }
