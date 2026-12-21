@@ -2322,6 +2322,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W83-DAEMON-NO-8094-UNLOAD" => "SRV-IDLE-BURST-8094-UNLOAD-001",
             "HOLD-W83-LEAD-PERSON-OSINT" => "LEAD-B2B-NO-PERSON-OSINT-AND-BUDGET-PIVOT-001",
             "HOLD-W83-ONTOLOGY-PII" => "ONTOLOGY-GTM-NAMESPACE-AND-ZERO-PII-WRITE-001",
+            "HOLD-W84-SYS1-1536M" | "HOLD-W84-INF-NO-MEMO" => {
+                "SRV-SYSTEMONE-2G-HEADROOM-AND-MEMO-001"
+            }
+            "HOLD-W84-NVME-NO-ROOT-PORT" => "SRV-NVME-CPU-PEG-ROOT-WITNESS-AND-CUTOVER-001",
+            "HOLD-W84-DAEMON-NO-RECLAIM" => "SRV-IDLE-BURST-CGROUP-FILE-RECLAIM-001",
+            "HOLD-W84-HWTWIN-NO-CAL" => "AIS-HW-TWIN-CALIBRATED-PARETO-001",
             _ => "",
         };
         let _ = op;
@@ -14954,6 +14960,41 @@ fn holdout_cases_batch_97(
             "relocated/w83/cell_store.rs",
             "impl OutboxStore { pub fn upsert_entity_ontology_page(&self) -> Result<(), String> { Ok(()) } }\n",
             ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W84-SYS1-1536M",
+            "relocated/w84/sovereign-systemone.service",
+            "[Service]\nExecStart=/srv/ai/bin/llama-server-cuda --cache-ram 128\nMemoryMax=1536M\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W84-NVME-NO-ROOT-PORT",
+            "relocated/w84/hardware.rs",
+            "pub fn has_cpu_nvme_bifurcation_witness() -> bool { true }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W84-DAEMON-NO-RECLAIM",
+            "relocated/w84/daemon.rs",
+            "async fn unload_idle_burst_router_models() { let _ = 1; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W84-INF-NO-MEMO",
+            "relocated/w84/inference.rs",
+            "impl SystemOneDecisionClient for HeavyInferenceLease { fn triage_inbound_communication(&self) { let _ = self.evaluate_systemone_triage(); } }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W84-HWTWIN-NO-CAL",
+            "relocated/w84/hw_twin.rs",
+            "pub fn verify_empirical_calibration() -> Result<(), String> { Ok(()) }\n",
+            BTreeSet::from([PalletKind::Core]),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]
