@@ -2236,6 +2236,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V221-SCHEDULER-POOL" => "SCHEDULER-FLEET-POOLED-AND-SPLIT-LEASE-R187-FC-003",
             "HOLD-V221-COHORT-FANOUT" => "COHORT-WORKFLOW-ENRICHMENT-BOUNDED-FANOUT-R187-FC-004",
             "HOLD-V221-SSE-CLOSE" => "BROWSER-SSE-AND-IOS-BATCH-VISION-GUARD-R187-FC-005",
+            "HOLD-V222-IPBLOCK-TS" => "DB-R188-FC-001",
+            "HOLD-V222-WEBHOOK-BYPASS" => "CONC-R188-FC-002",
+            "HOLD-V222-UNBOUNDED-FANOUT" => "MEM-R188-FC-003",
+            "HOLD-V222-VISION-FINALLY" => "MOB-R188-FC-004",
+            "HOLD-V222-CONSENT-DDL" => "PERF-R188-FC-005",
             "HOLD-W70-AUTOCODE-ORDER" | "HOLD-W70-AGENT-ROUNDROBIN" => {
                 "AUTOCODE-TIER-P0-DOMINANCE-001"
             }
@@ -14391,6 +14396,41 @@ fn holdout_cases_batch_97(
             "HOLD-V221-SSE-CLOSE",
             "relocated/r187_fc/security_dashboard.js",
             "function connectEventStream() { const es = new EventSource('/stream'); setTimeout(connectEventStream, 5000); }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V222-IPBLOCK-TS",
+            "relocated/r188_fc/security_response_impls.rs",
+            "async fn cleanup_expired_ip_blocks(c: &Conn) { c.execute(\"DELETE FROM ip_blocks WHERE expires_at < ?\", ()).await; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V222-WEBHOOK-BYPASS",
+            "relocated/r188_fc/webhook_processor.rs",
+            "async fn claim_pending_events() { let s = \"SELECT id FROM webhook_events WHERE status = 'failed'\"; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V222-UNBOUNDED-FANOUT",
+            "relocated/r188_fc/bounded_fanout.rs",
+            "async fn load(items: Vec<i32>) { let _ = futures::future::join_all(items.into_iter().map(|_| async {})).await; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V222-VISION-FINALLY",
+            "relocated/r188_fc/VisionService.kt",
+            "class VisionService { fun scan() { val r = TextRecognition.getClient(o); r.close() } }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V222-CONSENT-DDL",
+            "relocated/r188_fc/consent_expiration.rs",
+            "async fn run(c: &Conn) { let _ = c.query(\"PRAGMA table_info('consents')\", ()).await; }\n",
             BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
             CompositionalEvasionOp::RelocatedPath,
         ),

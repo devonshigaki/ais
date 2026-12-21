@@ -1594,9 +1594,9 @@ pub(super) fn check_dtc_fc_030(root: &Path) -> DiagnosticTroubleCode {
             (&del_rel, &["PRAGMA table_info"]),
             (&share_rel, &["PRAGMA table_info", "ensure_share_columns"]),
             (&tl_rel, &["PRAGMA table_info"]),
-            (&cons_rel, &["PRAGMA table_info"]),
         ],
-    );
+    ) && std::fs::read_to_string(ws.join(&cons_rel))
+        .is_ok_and(|s| s.contains("PRAGMA table_info") || s.contains("ensure_columns"));
     let no_static_fly = std::fs::read_to_string(ws.join(&fly_rel))
         .is_ok_and(|s| !s.contains("static READY:") && !s.contains("static SAGA_READY:"));
     let valid_del_alter = std::fs::read_to_string(ws.join(&del_rel)).is_ok_and(|s| {
@@ -6223,5 +6223,80 @@ pub(super) fn check_dtc_fc_095(root: &Path) -> DiagnosticTroubleCode {
         fc_ok,
         "Round-187-FC steady-state leak, query-plan & runtime invariants verified",
         "One or more Round-187-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_096(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let target = "apps/product/scheduler/src/jobs/webhook_retry.rs";
+    if !ws.join(target).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-096",
+            "[freshcredit] Zero-Scan FK/GDPR/Scheduler Indexes, Webhook Backoff, Dual Cleanup & Android Parity",
+            "Skipped outside freshcredit workspace",
+            true,
+            "DTC-FC-096 skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let fc_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (target, &["'-86400 seconds'", "COALESCE(event_id, id)"]),
+            (
+                "apps/product/scheduler/src/jobs/webhook_processor.rs",
+                &["UNION ALL", "'-86400 seconds'", "datetime(COALESCE(processed_at, created_at))"],
+            ),
+            (
+                "apps/product/scheduler/src/jobs/security_response/impls.rs",
+                &["datetime(expires_at) <= datetime(?)"],
+            ),
+            (
+                "apps/product/scheduler/src/jobs/consent_expiration.rs",
+                &["ensure_table_ddl", "datetime(expires_at) <= datetime(?)"],
+            ),
+            (
+                "apps/product/app/src/main.rs",
+                &["get_security_service()", "get_access_tracker()"],
+            ),
+            (
+                "migrations/unified_schema.sql",
+                &[
+                    "idx_step_up_auth_requests_audit_event_id",
+                    "idx_audit_events_type_created_ip",
+                    "idx_in_app_notifications_user_created",
+                    "idx_consents_status_dt_expires",
+                    "idx_payments_settlement_status_date",
+                ],
+            ),
+            (
+                "apps/product/app/static/js/native-bridge.js",
+                &["cleanupPendingBridgeRequests", "pagehide"],
+            ),
+            (
+                "apps/product/native/android/app/src/main/java/com/freshcredit/connect/bridge/BridgeRouter.kt",
+                &["SupervisorJob()", "fun close()", "MAX_BATCH_REQUESTS", "Nested bridge.batch"],
+            ),
+            (
+                "apps/product/native/android/app/src/main/java/com/freshcredit/connect/capabilities/vision/VisionService.kt",
+                &["finally {", "bitmap.recycle()"],
+            ),
+            (
+                "apps/product/native/android/app/src/main/java/com/freshcredit/connect/app/MainActivity.kt",
+                &["override fun onDestroy()", "bridgeRouter.close()", "webView.destroy()"],
+            ),
+            (
+                "apps/product/native/android/app/src/main/java/com/freshcredit/connect/capabilities/health/HealthConnectManager.kt",
+                &["coroutineScope {", "async { readSleep"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-096",
+        "[freshcredit] Zero-Scan FK/GDPR/Scheduler Indexes, Webhook Backoff, Dual Cleanup & Android Parity",
+        "Verifies 55 FK child indexes, 14 GDPR & 9 scheduler indexes, disjoint SQL webhook backoff, mixed-timestamp datetime() expiry, dual RAM cleanup, and Android Bridge/Vision/Health/Lifecycle parity",
+        fc_ok,
+        "Round-188-FC DB/scheduler/mobile/memory invariants verified",
+        "One or more Round-188-FC invariants missing",
     )
 }

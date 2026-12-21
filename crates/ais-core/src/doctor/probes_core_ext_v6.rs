@@ -7875,3 +7875,52 @@ pub(crate) fn check_dtc_278() -> DiagnosticTroubleCode {
         "One or more AIS v18.7-FC watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_279() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let db_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r188_fc/security_response_impls.rs"),
+        "async fn cleanup_expired_ip_blocks(c: &Conn) { c.execute(\"DELETE FROM ip_blocks WHERE expires_at < ?\", ()).await; }\n",
+        &fc_pallets,
+    );
+    let conc_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r188_fc/webhook_processor.rs"),
+        "async fn claim_pending_events() { let s = \"SELECT id FROM webhook_events WHERE status = 'failed'\"; }\n",
+        &fc_pallets,
+    );
+    let mem_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r188_fc/bounded_fanout.rs"),
+        "async fn load(items: Vec<i32>) { let _ = futures::future::join_all(items.into_iter().map(|_| async {})).await; }\n",
+        &fc_pallets,
+    );
+    let mob_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r188_fc/VisionService.kt"),
+        "class VisionService { fun scan() { val r = TextRecognition.getClient(o); r.close() } }\n",
+        &fc_pallets,
+    );
+    let perf_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r188_fc/consent_expiration.rs"),
+        "async fn run(c: &Conn) { let _ = c.query(\"PRAGMA table_info('consents')\", ()).await; }\n",
+        &fc_pallets,
+    );
+
+    let pass = db_bad.iter().any(|f| f.rule_code == "DB-R188-FC-001")
+        && conc_bad.iter().any(|f| f.rule_code == "CONC-R188-FC-002")
+        && mem_bad.iter().any(|f| f.rule_code == "MEM-R188-FC-003")
+        && mob_bad.iter().any(|f| f.rule_code == "MOB-R188-FC-004")
+        && perf_bad.iter().any(|f| f.rule_code == "PERF-R188-FC-005");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-279",
+        "AIS v18.8-FC FK/GDPR/Scheduler Indexes, Webhook Backoff, Dual Cleanup, Android Parity & Perf Watchman",
+        "Asserts Round-188-FC negative probes trip all 5 Round-188-FC boundary rules",
+        pass,
+        "AIS v18.8-FC watchmen verified",
+        "One or more AIS v18.8-FC watchmen failed",
+    )
+}
