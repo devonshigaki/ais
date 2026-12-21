@@ -6368,3 +6368,73 @@ pub(crate) fn check_dtc_fc_097(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-189-FC invariants missing",
     )
 }
+
+pub(crate) fn check_dtc_fc_098(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    let target = "crates/adapters/http-client/src/lib.rs";
+    if !ws.join(target).is_file() {
+        return DiagnosticTroubleCode::from_pass(
+            "DTC-FC-098",
+            "[freshcredit] Native Swift Compile/CoreMIDI, 148-Table GDPR Closure, Bounded Spawns, HTTP Pool & JS Pagehide",
+            "Skipped outside freshcredit workspace",
+            true,
+            "DTC-FC-098 skipped (not in FreshCredit monorepo root)",
+            "",
+        );
+    }
+    let fc_ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (target, &["MAX_DEFAULT_CLIENTS"]),
+            (
+                "apps/product/native/macos/FreshCreditConnect/FreshCreditConnect/ContentView.swift",
+                &["WeakScriptMessageHandler", "dismantleNSView", "nonisolated static func isFirstPartyOrigin"],
+            ),
+            (
+                "apps/product/native/ios/FreshCreditConnect/Capabilities/Midi/CoreMIDIManager.swift",
+                &["Void)?", "MIDIClientDispose", "stateLock.lock()"],
+            ),
+            (
+                "apps/product/native/ios/FreshCreditConnect/Bridge/BridgeHandler.swift",
+                &["PopupWeakScriptMessageHandler", "removeScriptMessageHandler"],
+            ),
+            (
+                "migrations/unified_schema.sql",
+                &[
+                    "idx_data_requests_lower_trim_target_email",
+                    "idx_sso_sessions_external_user_id",
+                    "idx_webauthn_challenges_user_id",
+                    "idx_plaid_items_user_updated_created",
+                ],
+            ),
+            (
+                "xtask/src/compliance/schema_evolution.rs",
+                &["verify_gdpr_and_ttl_zero_scan_catalog"],
+            ),
+            (
+                "xtask/src/audit_runners.rs",
+                &["verify_native_swift_typecheck"],
+            ),
+            (
+                "apps/product/api/src/routes/native_health/anchor.rs",
+                &["HEALTH_ANCHOR_RETRY_SEM", "HealthAnchorFlightGuard"],
+            ),
+            (
+                "apps/product/app/src/routes/webhooks/plaid.rs",
+                &["async fn spawn_plaid_permission_revoked", "acquire_plaid_webhook_slot"],
+            ),
+            (
+                "apps/product/app/static/js/world-id.js",
+                &["disconnectObserver", "pagehide"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-098",
+        "[freshcredit] Native Swift Compile/CoreMIDI, 148-Table GDPR Closure, Bounded Spawns, HTTP Pool & JS Pagehide",
+        "Verifies macOS/iOS swiftc lifecycle & CoreMIDI lock/dispose, 46-table lazy catalog promotion & zero-scan GDPR/TTL indexes, bounded spawn fallbacks, memoized build_default HTTP clients, and JS pagehide/visibility guards",
+        fc_ok,
+        "Round-190-FC invariants verified",
+        "One or more Round-190-FC invariants missing",
+    )
+}

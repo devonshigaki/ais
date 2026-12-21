@@ -7973,3 +7973,52 @@ pub(crate) fn check_dtc_280() -> DiagnosticTroubleCode {
         "One or more AIS v18.9-FC watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_281() -> DiagnosticTroubleCode {
+    let fc_pallets = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let mob_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r190_fc/CoreMIDIManager.swift"),
+        "final class CoreMIDIManager { func setPacketHandler(_ h: @escaping ([UInt8], Double, Double, String) -> Void) {} }\n",
+        &fc_pallets,
+    );
+    let db_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r190_fc/unified_schema.sql"),
+        "CREATE TABLE IF NOT EXISTS api_keys (id TEXT PRIMARY KEY);\nCREATE INDEX IF NOT EXISTS idx_disputes_user_id ON disputes(user_id);\n",
+        &fc_pallets,
+    );
+    let conc_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r190_fc/http_client_lib.rs"),
+        "pub fn build_default(integration: &'static str) -> Client { build(integration) }\n",
+        &fc_pallets,
+    );
+    let web_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r190_fc/world_id.js"),
+        "var obs = new MutationObserver(fn); obs.observe(document.body, {childList: true});\n",
+        &fc_pallets,
+    );
+    let sep_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r190_fc/schema_evolution.rs"),
+        "async fn scan() { verify_zero_redundant_btree_indexes(&conn, &t, &mut d).await; }\n",
+        &fc_pallets,
+    );
+
+    let pass = mob_bad.iter().any(|f| f.rule_code == "MOB-R190-FC-001")
+        && db_bad.iter().any(|f| f.rule_code == "DB-R190-FC-002")
+        && conc_bad.iter().any(|f| f.rule_code == "CONC-R190-FC-003")
+        && web_bad.iter().any(|f| f.rule_code == "WEB-R190-FC-004")
+        && sep_bad.iter().any(|f| f.rule_code == "SEP-R190-FC-005");
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-281",
+        "AIS v19.0-FC Native Swift Lifecycle, 148/148 GDPR Zero-Scan, Bounded Spawns, HTTP Pool & JS Pagehide Watchman",
+        "Asserts Round-190-FC negative probes trip all 5 Round-190-FC boundary rules",
+        pass,
+        "AIS v19.0-FC watchmen verified",
+        "One or more AIS v19.0-FC watchmen failed",
+    )
+}

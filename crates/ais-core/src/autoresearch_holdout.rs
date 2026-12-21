@@ -2246,6 +2246,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V223-WALLET-UNBOUNDED" => "MEM-R189-FC-003",
             "HOLD-V223-IOS-STRONG-MSG" => "MOB-R189-FC-004",
             "HOLD-V223-SCHEMA-EVOL-GATE" => "SEP-R189-FC-005",
+            "HOLD-V224-COREMIDI-LOCK" => "MOB-R190-FC-001",
+            "HOLD-V224-GDPR-CATALOG" => "DB-R190-FC-002",
+            "HOLD-V224-HTTP-POOL" => "CONC-R190-FC-003",
+            "HOLD-V224-JS-OBSERVER" => "WEB-R190-FC-004",
+            "HOLD-V224-GDPR-EXPLAIN-GATE" => "SEP-R190-FC-005",
             "HOLD-W70-AUTOCODE-ORDER" | "HOLD-W70-AGENT-ROUNDROBIN" => {
                 "AUTOCODE-TIER-P0-DOMINANCE-001"
             }
@@ -14491,6 +14496,41 @@ fn holdout_cases_batch_97(
             "HOLD-V223-SCHEMA-EVOL-GATE",
             "relocated/r189_fc/schema_evolution.rs",
             "async fn scan() { verify_zero_unindexed_foreign_keys(&conn, &t, &mut d).await; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V224-COREMIDI-LOCK",
+            "relocated/r190_fc/CoreMIDIManager.swift",
+            "final class CoreMIDIManager { func setPacketHandler(_ h: @escaping ([UInt8], Double, Double, String) -> Void) {} }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V224-GDPR-CATALOG",
+            "relocated/r190_fc/unified_schema.sql",
+            "CREATE TABLE IF NOT EXISTS api_keys (id TEXT PRIMARY KEY);\nCREATE INDEX IF NOT EXISTS idx_disputes_user_id ON disputes(user_id);\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V224-HTTP-POOL",
+            "relocated/r190_fc/http_client_lib.rs",
+            "pub fn build_default(integration: &'static str) -> Client { build(integration) }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V224-JS-OBSERVER",
+            "relocated/r190_fc/world_id.js",
+            "var obs = new MutationObserver(fn); obs.observe(document.body, {childList: true});\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V224-GDPR-EXPLAIN-GATE",
+            "relocated/r190_fc/schema_evolution.rs",
+            "async fn scan() { verify_zero_redundant_btree_indexes(&conn, &t, &mut d).await; }\n",
             BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
             CompositionalEvasionOp::RelocatedPath,
         ),
