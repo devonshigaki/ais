@@ -2241,6 +2241,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V222-UNBOUNDED-FANOUT" => "MEM-R188-FC-003",
             "HOLD-V222-VISION-FINALLY" => "MOB-R188-FC-004",
             "HOLD-V222-CONSENT-DDL" => "PERF-R188-FC-005",
+            "HOLD-V223-WAL-CONN-PTR" => "CONC-R189-FC-002",
+            "HOLD-V223-SCHEMA-SHADOW" => "DB-R189-FC-001",
+            "HOLD-V223-WALLET-UNBOUNDED" => "MEM-R189-FC-003",
+            "HOLD-V223-IOS-STRONG-MSG" => "MOB-R189-FC-004",
+            "HOLD-V223-SCHEMA-EVOL-GATE" => "SEP-R189-FC-005",
             "HOLD-W70-AUTOCODE-ORDER" | "HOLD-W70-AGENT-ROUNDROBIN" => {
                 "AUTOCODE-TIER-P0-DOMINANCE-001"
             }
@@ -14447,6 +14452,41 @@ fn holdout_cases_batch_97(
             "HOLD-V222-CONSENT-DDL",
             "relocated/r188_fc/consent_expiration.rs",
             "async fn run(c: &Conn) { let _ = c.query(\"PRAGMA table_info('consents')\", ()).await; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V223-WAL-CONN-PTR",
+            "relocated/r189_fc/conn_cache.rs",
+            "pub async fn maybe_checkpoint_wal_periodic(conn: &Conn) { let k = std::ptr::from_ref(conn); }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V223-SCHEMA-SHADOW",
+            "relocated/r189_fc/unified_schema.sql",
+            "CREATE TABLE IF NOT EXISTS api_keys (id TEXT PRIMARY KEY);\nCREATE INDEX IF NOT EXISTS idx_plaid_items_user_id ON plaid_items(user_id);\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V223-WALLET-UNBOUNDED",
+            "relocated/r189_fc/wallet_core.rs",
+            "fn pair(&self, t: String) { self.sessions.insert(t, s); }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V223-IOS-STRONG-MSG",
+            "relocated/r189_fc/FreshCreditWebView.swift",
+            "final class Coordinator: NSObject, WKScriptMessageHandler { func bind(c: WKUserContentController) { c.add(self, name: \"freshcredit\") } }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-V223-SCHEMA-EVOL-GATE",
+            "relocated/r189_fc/schema_evolution.rs",
+            "async fn scan() { verify_zero_unindexed_foreign_keys(&conn, &t, &mut d).await; }\n",
             BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]),
             CompositionalEvasionOp::RelocatedPath,
         ),
