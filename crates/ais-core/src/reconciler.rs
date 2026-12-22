@@ -1497,6 +1497,11 @@ const SECURITY_EXTRA_PREFIXES: &[&str] = &[
     "SRV-AUDIO-KOKORO-",
     "AGENT-VIDEO-LEASE-",
     "AGENT-MEDIA-NVENC-",
+    "SRV-NVME-LUKS-4K-",
+    "SRV-CHASSIS-BASE-MOUNT-",
+    "SRV-POWER-TUNE-",
+    "SRV-CHASSIS-UNLOCK-",
+    "AGENT-APOLLO-422-",
 ];
 
 pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {

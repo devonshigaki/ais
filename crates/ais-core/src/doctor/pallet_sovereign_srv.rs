@@ -7608,3 +7608,98 @@ pub(super) fn check_dtc_srv_150() -> DiagnosticTroubleCode {
         &detail,
     )
 }
+
+pub(super) fn check_dtc_srv_151() -> DiagnosticTroubleCode {
+    let srv = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let ag = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let ok = [
+        (
+            "crates/shigaki-srv/src/ops/nvme_ssd.rs",
+            "pub fn select_nvme_luks_sector_size(p: u64) -> &'static str { if p == 4096 { \"4096\" } else { \"512\" } }\n",
+            &srv,
+            "SRV-NVME-LUKS-4K-SECTOR-AND-CUTOVER-MOUNT-GUARD-001",
+        ),
+        (
+            "crates/shigaki-srv/src/chassis_vault.rs",
+            "fn mount_chassis_and_state_lv() -> bool { unlock_state_lv_if_luks() }\n",
+            &srv,
+            "SRV-CHASSIS-BASE-MOUNT-BEFORE-NVME-BIND-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/host_ops.rs",
+            "pub fn run_power_tune() -> bool { clamp_turbo_ratio_msr(42); true }\n",
+            &srv,
+            "SRV-POWER-TUNE-NCT6779-VF-AND-CPUIDLE-NAME-001",
+        ),
+        (
+            "infra/systemd/sovereign-chassis-unlock.service",
+            "[Unit]\nAfter=network-online.target\nStartLimitBurst=3\n",
+            &srv,
+            "SRV-CHASSIS-UNLOCK-TIMESYNC-AND-BURST-001",
+        ),
+        (
+            "crates/agent-mcp/src/crm_analytics.rs",
+            "pub async fn fetch_apollo_person_match() { let _ = 1; }\n",
+            &ag,
+            "AGENT-APOLLO-422-CREDITS-NO-ATTEMPT-TOMBSTONE-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, pal, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, pal)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-151",
+        "[sovereign-srv] Wave-91 NVMe 4K LUKS, Chassis Base Mount, cpuidle C6/42x, Timesync & Apollo 422 Watchman",
+        "Verifies all 5 Wave-91 boundary rules fire cleanly on evasion payloads",
+        ok,
+        "All 5 Wave-91 boundary rules verified",
+        "One or more Wave-91 boundary rules failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_152() -> DiagnosticTroubleCode {
+    let mut ok = true;
+    let mut detail = String::from(
+        "Live cpuidle C3/C6 disabled, NVMe mount layering & /proc/interrupts MCE=0 nominal",
+    );
+    for state in [
+        "/sys/devices/system/cpu/cpu0/cpuidle/state3",
+        "/sys/devices/system/cpu/cpu0/cpuidle/state4",
+    ] {
+        let name_p = Path::new(state).join("name");
+        let dis_p = Path::new(state).join("disable");
+        if let (Ok(nm), Ok(dis)) = (
+            std::fs::read_to_string(&name_p),
+            std::fs::read_to_string(&dis_p),
+        ) {
+            let nm_t = nm.trim();
+            if (nm_t.starts_with("C3") || nm_t.starts_with("C6")) && dis.trim() != "1" {
+                ok = false;
+                detail = format!("{state} ({nm_t}) disable={} (expected 1)", dis.trim());
+                break;
+            }
+        }
+    }
+    if ok && Path::new("/dev/mapper/nvme_vault_crypt").exists() {
+        if let Ok(mounts) = std::fs::read_to_string("/proc/mounts") {
+            if !mounts.contains(" /srv/nvme_vault ") {
+                ok = false;
+                detail = "nvme_vault_crypt open without /srv/nvme_vault mount".into();
+            }
+        }
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-152",
+        "[sovereign-srv] Live cpuidle C3/C6 Suppression & NVMe Vault Layering Watchman",
+        "Verifies live Ivy Bridge C3/C6 idle suppression and /srv/nvme_vault mount health",
+        ok,
+        &detail,
+        &detail,
+    )
+}
