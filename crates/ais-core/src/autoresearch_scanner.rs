@@ -9092,6 +9092,11 @@ fn collect_ent_probes_batch_6(
         ("EVADE-W89-MCE-DMESG-FORK", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w89/daemon.rs"), "pub fn enforce_live_vf_thermal_ratchet() { let _ = \"dmesg\"; }\n", srv_pallets), "SRV-MCE-PROC-INTERRUPTS-ZERO-FORK-001"),
         ("EVADE-W89-BENCH-NO-ORACLE", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w89/bench.rs"), "async fn evaluate_arm() { let _ = 1; }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-BENCH-BEHAVIORAL-RUSTC-TEST-ORACLE-001"),
         ("EVADE-W89-SCHED-SELF-STAGE", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w89/scheduler.rs"), "async fn run_single_agent_role_sweep() { send_and_stage_report(); reconcile_twenty_approved_records_for(); }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-SABLIER-NO-SELF-STAGE-FEEDBACK-WAKE-001"),
+        ("EVADE-W90-P0-IDLE-IOPRIO", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("infra/systemd/sovereign-llama.service"), "[Service]\nIOSchedulingClass=idle\n", srv_pallets), "SRV-P0-INFERENCE-NO-IDLE-IOPRIO-001"),
+        ("EVADE-W90-FAN-NO-FAILSAFE", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w90/daemon.rs"), "fn apply_pwm(&self, duty: u8) -> bool { false }\n", srv_pallets), "SRV-FAN-PWM-HARDWARE-FAILSAFE-RESTORE-001"),
+        ("EVADE-W90-KOKORO-LOWERCASE", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w90/audio.rs"), "pub fn synthesize_kokoro_tts_wav(t: &str) { let _ = t.to_ascii_lowercase(); }\n", srv_pallets), "SRV-AUDIO-KOKORO-PROSODY-AND-VOICE-REF-PIN-001"),
+        ("EVADE-W90-VIDEO-NO-RAM-GUARD", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w90/inference.rs"), "pub async fn submit_video_gen_job(&self) { let _ = 1; }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-VIDEO-LEASE-RAM-GUARD-AND-NVENC-001"),
+        ("EVADE-W90-MEDIA-NO-NVENC", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w90/agent_media.rs"), "pub fn build_explainer_nvenc_args() -> Vec<String> { vec![\"libx264\".into()] }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-MEDIA-NVENC-LOUDNORM-EXPLAINER-001"),
     ]);
 }
 

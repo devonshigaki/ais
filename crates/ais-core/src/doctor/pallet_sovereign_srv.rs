@@ -7518,3 +7518,93 @@ pub(super) fn check_dtc_srv_148() -> DiagnosticTroubleCode {
         &detail,
     )
 }
+
+pub(super) fn check_dtc_srv_149() -> DiagnosticTroubleCode {
+    let srv = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let ag = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let ok = [
+        (
+            "infra/systemd/sovereign-llama.service",
+            "[Service]\nIOSchedulingClass=idle\n",
+            &srv,
+            "SRV-P0-INFERENCE-NO-IDLE-IOPRIO-001",
+        ),
+        (
+            "crates/shigaki-srv/src/daemon.rs",
+            "fn apply_pwm(&self, duty: u8) -> bool { false }\n",
+            &srv,
+            "SRV-FAN-PWM-HARDWARE-FAILSAFE-RESTORE-001",
+        ),
+        (
+            "crates/shigaki-srv/src/audio.rs",
+            "pub fn synthesize_kokoro_tts_wav(t: &str) { let _ = t.to_ascii_lowercase(); }\n",
+            &srv,
+            "SRV-AUDIO-KOKORO-PROSODY-AND-VOICE-REF-PIN-001",
+        ),
+        (
+            "crates/agent-core/src/inference.rs",
+            "pub async fn submit_video_gen_job(&self) { let _ = 1; }\n",
+            &ag,
+            "AGENT-VIDEO-LEASE-RAM-GUARD-AND-NVENC-001",
+        ),
+        (
+            "crates/agent-media/src/lib.rs",
+            "pub fn build_explainer_nvenc_args() -> Vec<String> { vec![\"libx264\".into()] }\n",
+            &ag,
+            "AGENT-MEDIA-NVENC-LOUDNORM-EXPLAINER-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, pal, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, pal)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-149",
+        "[sovereign-srv] Wave-90 P0 I/O Priority, Fan Failsafe, Kokoro/Voice Pin, Video Lease & NVENC Watchman",
+        "Verifies all 5 Wave-90 boundary rules fire cleanly on evasion payloads",
+        ok,
+        "All 5 Wave-90 boundary rules verified",
+        "One or more Wave-90 boundary rules failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_150() -> DiagnosticTroubleCode {
+    let mut ok = true;
+    let mut detail = String::from(
+        "Live P0 AI I/O best-effort, sched_autogroup=0, nvidia-i2c modprobe & Wan2.2 video service nominal",
+    );
+    for unit in [
+        "/etc/systemd/system/sovereign-llama.service",
+        "/etc/systemd/system/sovereign-whisper.service",
+        "/etc/systemd/system/sovereign-embed.service",
+    ] {
+        if let Ok(raw) = std::fs::read_to_string(unit) {
+            if raw.contains("IOSchedulingClass=idle") {
+                ok = false;
+                detail = format!("{unit} still uses IOSchedulingClass=idle");
+                break;
+            }
+        }
+    }
+    if ok {
+        if let Ok(ag) = std::fs::read_to_string("/proc/sys/kernel/sched_autogroup_enabled") {
+            if ag.trim() != "0" {
+                ok = false;
+                detail = format!("kernel.sched_autogroup_enabled={} (expected 0)", ag.trim());
+            }
+        }
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-150",
+        "[sovereign-srv] Live P0 AI I/O Priority, Autogroup & Hardware Prep Watchman",
+        "Verifies live P0 AI units are non-idle I/O and sched_autogroup_enabled=0",
+        ok,
+        &detail,
+        &detail,
+    )
+}

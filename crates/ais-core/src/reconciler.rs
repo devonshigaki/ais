@@ -1492,6 +1492,11 @@ const SECURITY_EXTRA_PREFIXES: &[&str] = &[
     "MOBILE-BLE-API33-",
     "REVERY-AND-SCHEDULER-",
     "BOUNDED-FANOUT-",
+    "SRV-P0-INFERENCE-",
+    "SRV-FAN-PWM-",
+    "SRV-AUDIO-KOKORO-",
+    "AGENT-VIDEO-LEASE-",
+    "AGENT-MEDIA-NVENC-",
 ];
 
 pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
