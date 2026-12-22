@@ -899,6 +899,7 @@ const SECURITY_RULE_PREFIXES_B: &[&str] = &[
     "SRV-DAEMON-",
     "SRV-BCLK-",
     "SRV-WG-",
+    "SRV-VF-",
     "MEDIA-BRAND-",
     "SRV-AUTH-ENV",
     "SRV-EBPF-EXEC",

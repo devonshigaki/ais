@@ -590,6 +590,56 @@ fn tokenize_terms(s: &str) -> Vec<String> {
 }
 
 #[must_use]
+pub fn extract_query_centered_summary(content: &str, terms: &[String], max_chars: usize) -> String {
+    let chars: Vec<char> = content.chars().collect();
+    if chars.len() <= max_chars || max_chars == 0 {
+        return content.to_string();
+    }
+    let lower: String = content.to_ascii_lowercase();
+    let mut best_char_idx = 0usize;
+    let mut best_hits = 0usize;
+    // Find byte offsets where query terms match and evaluate density across a max_chars window.
+    let mut match_char_positions: Vec<usize> = Vec::new();
+    for term in terms {
+        if term.is_empty() {
+            continue;
+        }
+        let mut start_b = 0usize;
+        while let Some(pos) = lower[start_b..].find(term.as_str()) {
+            let abs_b = start_b + pos;
+            let char_pos = content[..abs_b].chars().count();
+            match_char_positions.push(char_pos);
+            start_b = abs_b + term.len();
+        }
+    }
+    match_char_positions.sort_unstable();
+    let half = max_chars / 2;
+    for &pos in &match_char_positions {
+        let win_start = pos.saturating_sub(half).min(chars.len() - max_chars);
+        let win_end = win_start + max_chars;
+        let cnt = match_char_positions
+            .iter()
+            .filter(|&&p| p >= win_start && p < win_end)
+            .count();
+        if cnt > best_hits {
+            best_hits = cnt;
+            best_char_idx = win_start;
+        }
+    }
+    let win_end = (best_char_idx + max_chars).min(chars.len());
+    let slice: String = chars[best_char_idx..win_end].iter().collect();
+    let mut out = String::new();
+    if best_char_idx > 0 {
+        out.push_str("...");
+    }
+    out.push_str(&slice);
+    if win_end < chars.len() {
+        out.push_str("...");
+    }
+    out
+}
+
+#[must_use]
 pub fn search_ontology(
     root: &Path,
     query: &str,
@@ -641,10 +691,8 @@ pub fn search_ontology(
         if final_score < MIN_ONTOLOGY_HIT_SCORE {
             continue;
         }
-        let mut summary: String = p.content.chars().take(MAX_ONTOLOGY_SUMMARY_CHARS).collect();
-        if p.content.chars().count() > MAX_ONTOLOGY_SUMMARY_CHARS {
-            summary.push_str("...");
-        }
+        let summary =
+            extract_query_centered_summary(&p.content, &terms, MAX_ONTOLOGY_SUMMARY_CHARS);
         hits.push(OntologySearchHit {
             id: p.name,
             kind: "page".into(),
@@ -684,14 +732,8 @@ pub fn search_ontology(
         if score < MIN_ONTOLOGY_HIT_SCORE {
             continue;
         }
-        let mut summary: String = s
-            .body_markdown
-            .chars()
-            .take(MAX_ONTOLOGY_SUMMARY_CHARS)
-            .collect();
-        if s.body_markdown.chars().count() > MAX_ONTOLOGY_SUMMARY_CHARS {
-            summary.push_str("...");
-        }
+        let summary =
+            extract_query_centered_summary(&s.body_markdown, &terms, MAX_ONTOLOGY_SUMMARY_CHARS);
         hits.push(OntologySearchHit {
             id: s.id,
             kind: "snippet".into(),
@@ -1021,6 +1063,16 @@ mod tests {
         let hits = search_ontology(&dir, "ai_chat_completions", 3, None);
         assert!(!hits.is_empty());
         assert_eq!(hits[0].epistemic_tier, "GOVERNED_PAGE");
+        let long_body = format!(
+            "{} evaluate_credit_burn_corridor caps daily spend at target_daily * 2.0.",
+            "Intro padding sentence for ontology page. ".repeat(18)
+        );
+        let kwic = extract_query_centered_summary(
+            &long_body,
+            &["target_daily".to_string(), "corridor".to_string()],
+            MAX_ONTOLOGY_SUMMARY_CHARS,
+        );
+        assert!(kwic.contains("target_daily * 2.0"), "kwic={kwic}");
         let _ = fs::remove_dir_all(&dir);
     }
 }

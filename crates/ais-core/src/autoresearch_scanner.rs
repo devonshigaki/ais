@@ -9084,6 +9084,9 @@ fn collect_ent_probes_batch_6(
         ("EVADE-W87-AUTOCODE-NO-ESCAPE-LOG", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w87/autocode.rs"), "async fn run_autocode_cycle() { let _ = 1; }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-VRAM-PRIMARY-YIELD-AND-RULE-SYNTH-001"),
         ("EVADE-W87-MEDIA-BRAND-DRIFT", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w87/visual_style_manifest.toml"), "accent_hex = \"#F59E0B\"\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "MEDIA-BRAND-THEME-PARITY-AND-APACHE2-WEIGHTS-001"),
         ("EVADE-W87-MEDIA-NO-LICENSE-GATE", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w87/agent_media.rs"), "pub struct VisualStyleManifest { pub schema_version: String }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "MEDIA-BRAND-THEME-PARITY-AND-APACHE2-WEIGHTS-001"),
+        ("EVADE-W88-MSR-NO-VF-COOLER", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w88/host_ops.rs"), "pub fn clamp_turbo_ratio_msr(max_ratio: u8) { let _ = max_ratio; }\n", srv_pallets), "SRV-VF-COOLER-42X-ADMISSION-AND-MCE-GUARD-001"),
+        ("EVADE-W88-DAEMON-NO-RATCHET", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w88/daemon.rs"), "pub async fn run_server_sync() { let _ = 1; }\n", srv_pallets), "SRV-VF-COOLER-42X-ADMISSION-AND-MCE-GUARD-001"),
+        ("EVADE-W88-BENCH-NO-CANARY", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w88/bench.rs"), "pub fn cmd_bench_counterfactual() -> i32 { 0 }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-BENCH-GEMINI-PAID-CANARY-AND-SANITIZE-001"),
     ]);
 }
 

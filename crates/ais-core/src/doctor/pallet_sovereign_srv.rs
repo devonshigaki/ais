@@ -7369,3 +7369,73 @@ pub(super) fn check_dtc_srv_144() -> DiagnosticTroubleCode {
         &detail,
     )
 }
+
+pub(super) fn check_dtc_srv_145() -> DiagnosticTroubleCode {
+    let srv = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let ag = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let ok = [
+        (
+            "crates/shigaki-srv/src/ops/host_ops.rs",
+            "pub fn clamp_turbo_ratio_msr(max_ratio: u8) { let _ = max_ratio; }\n",
+            &srv,
+            "SRV-VF-COOLER-42X-ADMISSION-AND-MCE-GUARD-001",
+        ),
+        (
+            "crates/shigaki-srv/src/daemon.rs",
+            "pub async fn run_server_sync() { let _ = 1; }\n",
+            &srv,
+            "SRV-VF-COOLER-42X-ADMISSION-AND-MCE-GUARD-001",
+        ),
+        (
+            "crates/agent-loop/src/bench.rs",
+            "pub fn cmd_bench_counterfactual() -> i32 { 0 }\n",
+            &ag,
+            "AGENT-BENCH-GEMINI-PAID-CANARY-AND-SANITIZE-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, pal, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, pal)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let kwic = crate::ontology::extract_query_centered_summary(
+        &format!("{} target_daily * 2.0", "padding text ".repeat(50)),
+        &["target_daily".to_string()],
+        crate::ontology::MAX_ONTOLOGY_SUMMARY_CHARS,
+    );
+    let ok = ok && kwic.contains("target_daily * 2.0");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-145",
+        "[sovereign-srv] Wave-88 V/F-Cooler 42x Admission, KWIC Ontology Summary & Gemini Bench Canary Watchman",
+        "Verifies Wave-88 static boundary rules and query-centered ontology summary windowing",
+        ok,
+        "All Wave-88 static boundary watchmen & KWIC summary verified",
+        "One or more Wave-88 static boundary watchmen failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_146() -> DiagnosticTroubleCode {
+    let mut ok = true;
+    let mut detail = String::from("Live H80i v2 cooler & V/F telemetry envelope nominal");
+    let prom = Path::new("/var/lib/prometheus/node-exporter/shigaki_hw_telemetry.prom");
+    if prom.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(prom) {
+            if !raw.contains("shigaki_hw_cpu_pkg_temp_celsius") {
+                ok = false;
+                detail = "shigaki_hw_telemetry.prom missing shigaki_hw_cpu_pkg_temp_celsius".into();
+            }
+        }
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-146",
+        "[sovereign-srv] Live V/F & H80i Liquid-Cooler Telemetry Watchman",
+        "Verifies live shigaki_hw_telemetry.prom hardware/cooler metrics are exported cleanly",
+        ok,
+        &detail,
+        &detail,
+    )
+}

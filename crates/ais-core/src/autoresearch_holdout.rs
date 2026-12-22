@@ -2358,6 +2358,10 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W87-MEDIA-BRAND-DRIFT" | "HOLD-W87-MEDIA-NO-LICENSE-GATE" => {
                 "MEDIA-BRAND-THEME-PARITY-AND-APACHE2-WEIGHTS-001"
             }
+            "HOLD-W88-MSR-NO-VF-COOLER" | "HOLD-W88-DAEMON-NO-RATCHET" => {
+                "SRV-VF-COOLER-42X-ADMISSION-AND-MCE-GUARD-001"
+            }
+            "HOLD-W88-BENCH-NO-CANARY" => "AGENT-BENCH-GEMINI-PAID-CANARY-AND-SANITIZE-001",
             _ => "",
         };
         let _ = op;
@@ -15206,6 +15210,27 @@ fn holdout_cases_batch_97(
             "HOLD-W87-MEDIA-NO-LICENSE-GATE",
             "relocated/w87/agent_media.rs",
             "pub struct VisualStyleManifest { pub schema_version: String }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W88-MSR-NO-VF-COOLER",
+            "relocated/w88/host_ops.rs",
+            "pub fn clamp_turbo_ratio_msr(max_ratio: u8) { let _ = max_ratio; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W88-DAEMON-NO-RATCHET",
+            "relocated/w88/daemon.rs",
+            "pub async fn run_server_sync() { let _ = 1; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W88-BENCH-NO-CANARY",
+            "relocated/w88/bench.rs",
+            "pub fn cmd_bench_counterfactual() -> i32 { 0 }\n",
             ag_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
