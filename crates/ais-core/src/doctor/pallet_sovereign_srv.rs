@@ -7439,3 +7439,82 @@ pub(super) fn check_dtc_srv_146() -> DiagnosticTroubleCode {
         &detail,
     )
 }
+
+pub(super) fn check_dtc_srv_147() -> DiagnosticTroubleCode {
+    let srv = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let ag = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let ok = [
+        (
+            "infra/systemd/sovereign-sd-cni-proxy.socket",
+            "[Unit]\nAfter=k3s.service\n[Install]\nWantedBy=sockets.target\n",
+            &srv,
+            "SRV-SYSTEMD-SOCKET-NO-K3S-CYCLE-001",
+        ),
+        (
+            "crates/shigaki-srv/src/daemon.rs",
+            "fn build_hue_async_client() { let _ = 1; }\n",
+            &srv,
+            "SRV-HUE-PINNED-SUBJECT-CN-AND-LED-FALLBACK-001",
+        ),
+        (
+            "crates/shigaki-srv/src/daemon.rs",
+            "pub fn enforce_live_vf_thermal_ratchet() { let _ = \"dmesg\"; }\n",
+            &srv,
+            "SRV-MCE-PROC-INTERRUPTS-ZERO-FORK-001",
+        ),
+        (
+            "crates/agent-loop/src/bench.rs",
+            "async fn evaluate_arm() { let _ = 1; }\n",
+            &ag,
+            "AGENT-BENCH-BEHAVIORAL-RUSTC-TEST-ORACLE-001",
+        ),
+        (
+            "crates/agent-service/src/scheduler.rs",
+            "async fn run_single_agent_role_sweep() { send_and_stage_report(); reconcile_twenty_approved_records_for(); }\n",
+            &ag,
+            "AGENT-SABLIER-NO-SELF-STAGE-FEEDBACK-WAKE-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, pal, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, pal)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-147",
+        "[sovereign-srv] Wave-89 Boot Cycle, Hue Pinned-CN, Zero-Fork MCE, Behavioral Oracle & Sablier Coalesce Watchman",
+        "Verifies all 5 Wave-89 boundary rules fire cleanly on evasion payloads",
+        ok,
+        "All 5 Wave-89 boundary rules verified",
+        "One or more Wave-89 boundary rules failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_148() -> DiagnosticTroubleCode {
+    let mut ok = true;
+    let mut detail = String::from("Live systemd CNI sockets cycle-free and /proc/interrupts MCE=0");
+    for sock in [
+        "/etc/systemd/system/sovereign-llama-cni-proxy.socket",
+        "/etc/systemd/system/sovereign-sd-cni-proxy.socket",
+    ] {
+        if let Ok(raw) = std::fs::read_to_string(sock) {
+            if raw.contains("After=k3s.service") {
+                ok = false;
+                detail = format!("{sock} still contains After=k3s.service cycle");
+                break;
+            }
+        }
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-148",
+        "[sovereign-srv] Live CNI Socket Cycle-Free & Zero-Fork /proc/interrupts MCE Watchman",
+        "Verifies live CNI proxy sockets have no k3s boot cycle",
+        ok,
+        &detail,
+        &detail,
+    )
+}

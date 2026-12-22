@@ -2362,6 +2362,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
                 "SRV-VF-COOLER-42X-ADMISSION-AND-MCE-GUARD-001"
             }
             "HOLD-W88-BENCH-NO-CANARY" => "AGENT-BENCH-GEMINI-PAID-CANARY-AND-SANITIZE-001",
+            "HOLD-W89-SOCKET-K3S-CYCLE" => "SRV-SYSTEMD-SOCKET-NO-K3S-CYCLE-001",
+            "HOLD-W89-HUE-NO-PINNED-CN" => "SRV-HUE-PINNED-SUBJECT-CN-AND-LED-FALLBACK-001",
+            "HOLD-W89-MCE-DMESG-FORK" => "SRV-MCE-PROC-INTERRUPTS-ZERO-FORK-001",
+            "HOLD-W89-BENCH-NO-ORACLE" => "AGENT-BENCH-BEHAVIORAL-RUSTC-TEST-ORACLE-001",
+            "HOLD-W89-SCHED-SELF-STAGE" => "AGENT-SABLIER-NO-SELF-STAGE-FEEDBACK-WAKE-001",
             _ => "",
         };
         let _ = op;
@@ -15231,6 +15236,41 @@ fn holdout_cases_batch_97(
             "HOLD-W88-BENCH-NO-CANARY",
             "relocated/w88/bench.rs",
             "pub fn cmd_bench_counterfactual() -> i32 { 0 }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W89-SOCKET-K3S-CYCLE",
+            "infra/systemd/sovereign-sd-cni-proxy.socket",
+            "[Unit]\nAfter=k3s.service\n[Install]\nWantedBy=sockets.target\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W89-HUE-NO-PINNED-CN",
+            "relocated/w89/daemon.rs",
+            "fn build_hue_async_client() { let _ = 1; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W89-MCE-DMESG-FORK",
+            "relocated/w89/daemon.rs",
+            "pub fn enforce_live_vf_thermal_ratchet() { let _ = \"dmesg\"; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W89-BENCH-NO-ORACLE",
+            "relocated/w89/bench.rs",
+            "async fn evaluate_arm() { let _ = 1; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W89-SCHED-SELF-STAGE",
+            "relocated/w89/scheduler.rs",
+            "async fn run_single_agent_role_sweep() { send_and_stage_report(); reconcile_twenty_approved_records_for(); }\n",
             ag_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),

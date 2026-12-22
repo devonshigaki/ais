@@ -9087,6 +9087,11 @@ fn collect_ent_probes_batch_6(
         ("EVADE-W88-MSR-NO-VF-COOLER", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w88/host_ops.rs"), "pub fn clamp_turbo_ratio_msr(max_ratio: u8) { let _ = max_ratio; }\n", srv_pallets), "SRV-VF-COOLER-42X-ADMISSION-AND-MCE-GUARD-001"),
         ("EVADE-W88-DAEMON-NO-RATCHET", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w88/daemon.rs"), "pub async fn run_server_sync() { let _ = 1; }\n", srv_pallets), "SRV-VF-COOLER-42X-ADMISSION-AND-MCE-GUARD-001"),
         ("EVADE-W88-BENCH-NO-CANARY", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w88/bench.rs"), "pub fn cmd_bench_counterfactual() -> i32 { 0 }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-BENCH-GEMINI-PAID-CANARY-AND-SANITIZE-001"),
+        ("EVADE-W89-SOCKET-K3S-CYCLE", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("infra/systemd/sovereign-sd-cni-proxy.socket"), "[Unit]\nAfter=k3s.service\n[Install]\nWantedBy=sockets.target\n", srv_pallets), "SRV-SYSTEMD-SOCKET-NO-K3S-CYCLE-001"),
+        ("EVADE-W89-HUE-NO-PINNED-CN", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w89/daemon.rs"), "fn build_hue_async_client() { let _ = 1; }\n", srv_pallets), "SRV-HUE-PINNED-SUBJECT-CN-AND-LED-FALLBACK-001"),
+        ("EVADE-W89-MCE-DMESG-FORK", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w89/daemon.rs"), "pub fn enforce_live_vf_thermal_ratchet() { let _ = \"dmesg\"; }\n", srv_pallets), "SRV-MCE-PROC-INTERRUPTS-ZERO-FORK-001"),
+        ("EVADE-W89-BENCH-NO-ORACLE", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w89/bench.rs"), "async fn evaluate_arm() { let _ = 1; }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-BENCH-BEHAVIORAL-RUSTC-TEST-ORACLE-001"),
+        ("EVADE-W89-SCHED-SELF-STAGE", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w89/scheduler.rs"), "async fn run_single_agent_role_sweep() { send_and_stage_report(); reconcile_twenty_approved_records_for(); }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-SABLIER-NO-SELF-STAGE-FEEDBACK-WAKE-001"),
     ]);
 }
 
