@@ -849,6 +849,178 @@ fn scan_atomic_ordering(
     }
 }
 
+const HTTP_BOUND_EXEMPT_PATH_PARTS: &[&str] = &["tests/", "e2e/"];
+
+const HTTP_RECEIVER_EXACT: &[&str] = &[
+    "resp",
+    "response",
+    "res",
+    "http_resp",
+    "api_resp",
+    "r",
+    "get_resp",
+    "patch_resp",
+    "poll_resp",
+];
+
+const HTTP_RECEIVER_SUFFIXES: &[&str] = &["_resp", "_response"];
+
+const HTTP_JSON_SIZE_GUARDS: &[&str] = &[
+    "content_length",
+    "read_bounded_json",
+    "MAX_BODY",
+    "MAX_REQ",
+    "MAX_VAULT",
+    "MAX_PAYLOAD",
+];
+
+const HTTP_BODY_SIZE_GUARDS: &[&str] = &[
+    "content_length",
+    "read_bounded_json",
+    "read_bounded_bytes",
+    "read_bounded_text",
+    "MAX_BODY",
+    "MAX_REQ",
+    "MAX_VAULT",
+    "MAX_RESP",
+    "MAX_PAYLOAD",
+];
+
+const HTTP_FOUNDATION_OR_PORT_PATHS: &[&str] = &[
+    "packages/sdk/",
+    "crates/sim-service/",
+    "crates/ais-cli/",
+    "crates/engine-ports/",
+    "crates/adapters/entra/",
+    "crates/adapters/plaid/src/",
+    "crates/services/notifications/",
+];
+
+const HTTP_OAUTH_ONLY_PATHS: &[&str] = &[
+    "/oidc/",
+    "/ucp/identity",
+    "/staging/",
+    "identity-provider/",
+    "_proxy.rs",
+    "workflow_runner/impls/actions",
+];
+
+fn is_http_bound_exempt_path(is_canary: bool, path_str: &str) -> bool {
+    if is_canary {
+        return false;
+    }
+    path_str.ends_with("crates/adapters/http-client/src/lib.rs")
+        || HTTP_BOUND_EXEMPT_PATH_PARTS
+            .iter()
+            .any(|part| path_str.contains(part))
+}
+
+fn is_http_response_receiver(receiver: &str, is_canary: bool) -> bool {
+    if is_canary || (receiver.contains(".send(") && receiver.contains(".await")) {
+        return true;
+    }
+    let recv_lower = receiver.to_ascii_lowercase();
+    HTTP_RECEIVER_EXACT.contains(&recv_lower.as_str())
+        || HTTP_RECEIVER_SUFFIXES
+            .iter()
+            .any(|suffix| recv_lower.ends_with(suffix))
+}
+
+fn extract_call_method_and_receiver<'a>(
+    call_node: tree_sitter::Node<'a>,
+    eval_content: &'a str,
+) -> (&'a str, &'a str) {
+    let fn_node = call_node.child_by_field_name("function");
+    let field_expr = fn_node.and_then(|f| {
+        if f.kind() == "generic_function" {
+            f.child_by_field_name("function")
+        } else {
+            Some(f)
+        }
+    });
+    let method_name = field_expr
+        .and_then(|f| f.child_by_field_name("field"))
+        .and_then(|m| m.utf8_text(eval_content.as_bytes()).ok())
+        .unwrap_or("");
+    let receiver = field_expr
+        .and_then(|f| f.child_by_field_name("value"))
+        .and_then(|v| v.utf8_text(eval_content.as_bytes()).ok())
+        .unwrap_or("");
+    (method_name, receiver)
+}
+
+fn enclosing_fn_has_size_guard(call_node: tree_sitter::Node<'_>, eval_content: &str) -> bool {
+    let mut curr = call_node.parent();
+    while let Some(parent) = curr {
+        if parent.kind() == "function_item" {
+            let fn_txt = parent.utf8_text(eval_content.as_bytes()).unwrap_or("");
+            let call_txt = call_node.utf8_text(eval_content.as_bytes()).unwrap_or("");
+            let is_json_call = call_txt.contains(".json(") || call_txt.contains(".json::<");
+            let guards = if is_json_call {
+                HTTP_JSON_SIZE_GUARDS
+            } else {
+                HTTP_BODY_SIZE_GUARDS
+            };
+            return guards.iter().any(|guard| fn_txt.contains(guard));
+        }
+        curr = parent.parent();
+    }
+    false
+}
+
+fn is_inline_http_bound_exempt(line_text: &str) -> bool {
+    line_text.contains("HTTP-BOUND-EXEMPT") || line_text.contains("compliance:ignore")
+}
+
+fn is_app_or_non_shigaki_crate(path_str: &str) -> bool {
+    path_str.contains("canary_http_json_bound")
+        || path_str.starts_with("apps/")
+        || path_str.contains("/apps/")
+        || (path_str.starts_with("crates/") && !path_str.contains("shigaki-srv"))
+}
+
+fn classify_http_bound_rule(
+    method_name: &str,
+    path_str: &str,
+) -> (&'static str, Severity, &'static str) {
+    const DEFAULT_RULE: (&str, Severity, &str) = (
+        "HTTP-BOUND-001",
+        Severity::Medium,
+        "Unbounded HTTP response body buffering (.bytes()/.text()/.json().await) without Content-Length or streaming byte cap; use a bounded HTTP body reader (e.g. read_bounded_bytes/text/json)",
+    );
+    if method_name != "json" {
+        return DEFAULT_RULE;
+    }
+    if HTTP_FOUNDATION_OR_PORT_PATHS
+        .iter()
+        .any(|p| path_str.contains(p))
+        || path_str.contains("canary_sdk_http_bound")
+    {
+        return (
+            "SDK-HTTP-BOUND-001",
+            Severity::High,
+            "Unbounded .json().await on HTTP response in standalone foundation/port/adapter crate; use bounded chunk reader",
+        );
+    }
+    if HTTP_OAUTH_ONLY_PATHS.iter().any(|p| path_str.contains(p))
+        || path_str.contains("canary_oauth_http_bound")
+    {
+        return (
+            "OAUTH-HTTP-BOUND-001",
+            Severity::High,
+            "Unbounded .json().await on untrusted OAuth/OIDC/UCP/proxy endpoint without Content-Length cap; use read_bounded_bytes + serde_json::from_slice",
+        );
+    }
+    if is_app_or_non_shigaki_crate(path_str) {
+        return (
+            "HTTP-JSON-BOUND-001",
+            Severity::High,
+            "Unbounded .json().await on HTTP response; use bounded read_bounded_json",
+        );
+    }
+    DEFAULT_RULE
+}
+
 fn scan_http_bounded_body(
     file: &Path,
     eval_content: &str,
@@ -857,11 +1029,7 @@ fn scan_http_bounded_body(
     path_str: &str,
     violations: &mut Vec<ScmQueryViolation>,
 ) {
-    if !is_canary
-        && (path_str.ends_with("crates/adapters/http-client/src/lib.rs")
-            || path_str.contains("tests/")
-            || path_str.contains("e2e/"))
-    {
+    if is_http_bound_exempt_path(is_canary, path_str) {
         return;
     }
     if let Some(query) = HTTP_BOUND_QUERY.as_ref() {
@@ -869,151 +1037,168 @@ fn scan_http_bounded_body(
         for m in cursor.matches(query, tree.root_node(), eval_content.as_bytes()) {
             for capture in m.captures {
                 if query.capture_names()[capture.index as usize] == "call" {
-                    let fn_node = capture.node.child_by_field_name("function");
-                    let field_expr = fn_node.and_then(|f| {
-                        if f.kind() == "generic_function" {
-                            f.child_by_field_name("function")
-                        } else {
-                            Some(f)
-                        }
-                    });
-                    let method_name = field_expr
-                        .and_then(|f| f.child_by_field_name("field"))
-                        .and_then(|m| m.utf8_text(eval_content.as_bytes()).ok())
-                        .unwrap_or("");
-                    let receiver = field_expr
-                        .and_then(|f| f.child_by_field_name("value"))
-                        .and_then(|v| v.utf8_text(eval_content.as_bytes()).ok())
-                        .unwrap_or("");
-                    let is_chained_reqwest =
-                        receiver.contains(".send(") && receiver.contains(".await");
-                    let recv_lower = receiver.to_ascii_lowercase();
-                    let is_http_receiver = is_canary
-                        || is_chained_reqwest
-                        || matches!(
-                            recv_lower.as_str(),
-                            "resp"
-                                | "response"
-                                | "res"
-                                | "http_resp"
-                                | "api_resp"
-                                | "r"
-                                | "get_resp"
-                                | "patch_resp"
-                                | "poll_resp"
-                        )
-                        || recv_lower.ends_with("_resp")
-                        || recv_lower.ends_with("_response");
-                    if !is_http_receiver {
+                    let (method_name, receiver) =
+                        extract_call_method_and_receiver(capture.node, eval_content);
+                    if !is_http_response_receiver(receiver, is_canary) {
                         continue;
                     }
-                    let mut curr = capture.node.parent();
-                    let mut has_size_guard = false;
-                    while let Some(parent) = curr {
-                        if parent.kind() == "function_item" {
-                            let fn_txt = parent.utf8_text(eval_content.as_bytes()).unwrap_or("");
-                            let call_txt = capture
-                                .node
-                                .utf8_text(eval_content.as_bytes())
-                                .unwrap_or("");
-                            let is_json_call =
-                                call_txt.contains(".json(") || call_txt.contains(".json::<");
-                            let has_bounded_reader_or_cap = if is_json_call {
-                                fn_txt.contains("content_length")
-                                    || fn_txt.contains("read_bounded_json")
-                                    || fn_txt.contains("MAX_BODY")
-                                    || fn_txt.contains("MAX_REQ")
-                                    || fn_txt.contains("MAX_VAULT")
-                                    || fn_txt.contains("MAX_PAYLOAD")
-                            } else {
-                                fn_txt.contains("content_length")
-                                    || fn_txt.contains("read_bounded_json")
-                                    || fn_txt.contains("read_bounded_bytes")
-                                    || fn_txt.contains("read_bounded_text")
-                                    || fn_txt.contains("MAX_BODY")
-                                    || fn_txt.contains("MAX_REQ")
-                                    || fn_txt.contains("MAX_VAULT")
-                                    || fn_txt.contains("MAX_RESP")
-                                    || fn_txt.contains("MAX_PAYLOAD")
-                            };
-                            if has_bounded_reader_or_cap {
-                                has_size_guard = true;
-                            }
-                            break;
-                        }
-                        curr = parent.parent();
-                    }
-                    if has_size_guard {
+                    if enclosing_fn_has_size_guard(capture.node, eval_content) {
                         continue;
                     }
                     let line = capture.node.start_position().row + 1;
                     let line_text = eval_content.lines().nth(line - 1).unwrap_or("");
-                    if !line_text.contains("HTTP-BOUND-EXEMPT")
-                        && !line_text.contains("compliance:ignore")
-                    {
-                        let is_foundation_or_port = path_str.contains("packages/sdk/")
-                            || path_str.contains("crates/sim-service/")
-                            || path_str.contains("crates/ais-cli/")
-                            || path_str.contains("crates/engine-ports/")
-                            || path_str.contains("crates/adapters/entra/")
-                            || path_str.contains("crates/adapters/plaid/src/")
-                            || path_str.contains("crates/services/notifications/");
-                        let is_oauth_only = path_str.contains("/oidc/")
-                            || path_str.contains("/ucp/identity")
-                            || path_str.contains("/staging/")
-                            || path_str.contains("identity-provider/")
-                            || path_str.contains("_proxy.rs")
-                            || path_str.contains("workflow_runner/impls/actions");
-                        let (rule_code, sev, desc) = if method_name == "json" {
-                            if is_foundation_or_port || path_str.contains("canary_sdk_http_bound") {
-                                (
-                                    "SDK-HTTP-BOUND-001",
-                                    Severity::High,
-                                    "Unbounded .json().await on HTTP response in standalone foundation/port/adapter crate; use bounded chunk reader",
-                                )
-                            } else if is_oauth_only || path_str.contains("canary_oauth_http_bound")
-                            {
-                                (
-                                    "OAUTH-HTTP-BOUND-001",
-                                    Severity::High,
-                                    "Unbounded .json().await on untrusted OAuth/OIDC/UCP/proxy endpoint without Content-Length cap; use read_bounded_bytes + serde_json::from_slice",
-                                )
-                            } else if path_str.contains("canary_http_json_bound")
-                                || path_str.starts_with("apps/")
-                                || path_str.contains("/apps/")
-                                || (path_str.starts_with("crates/")
-                                    && !path_str.contains("shigaki-srv"))
-                            {
-                                (
-                                    "HTTP-JSON-BOUND-001",
-                                    Severity::High,
-                                    "Unbounded .json().await on HTTP response; use bounded read_bounded_json",
-                                )
-                            } else {
-                                (
-                                    "HTTP-BOUND-001",
-                                    Severity::Medium,
-                                    "Unbounded HTTP response body buffering (.bytes()/.text()/.json().await) without Content-Length or streaming byte cap; use a bounded HTTP body reader (e.g. read_bounded_bytes/text/json)",
-                                )
-                            }
-                        } else {
-                            (
-                                "HTTP-BOUND-001",
-                                Severity::Medium,
-                                "Unbounded HTTP response body buffering (.bytes()/.text()/.json().await) without Content-Length or streaming byte cap; use a bounded HTTP body reader (e.g. read_bounded_bytes/text/json)",
-                            )
-                        };
-                        violations.push(ScmQueryViolation {
-                            rule_code,
-                            severity: sev,
-                            description: desc.to_string(),
-                            file_path: file.to_path_buf(),
-                            line,
-                        });
+                    if is_inline_http_bound_exempt(line_text) {
+                        continue;
                     }
+                    let (rule_code, sev, desc) = classify_http_bound_rule(method_name, path_str);
+                    violations.push(ScmQueryViolation {
+                        rule_code,
+                        severity: sev,
+                        description: desc.to_string(),
+                        file_path: file.to_path_buf(),
+                        line,
+                    });
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod http_bounded_body_tests {
+    use super::*;
+
+    fn scan_snippet(path: &str, code: &str, is_canary: bool) -> Vec<ScmQueryViolation> {
+        let mut parser = tree_sitter::Parser::new();
+        parser
+            .set_language(&tree_sitter_rust::language())
+            .expect("rust grammar");
+        let tree = parser.parse(code, None).expect("parse rust snippet");
+        let mut violations = Vec::new();
+        scan_http_bounded_body(
+            Path::new(path),
+            code,
+            &tree,
+            is_canary,
+            path,
+            &mut violations,
+        );
+        violations
+    }
+
+    #[test]
+    fn classifies_http_bound_rules_by_method_and_path() {
+        let cases = [
+            (
+                "json",
+                "packages/sdk/src/lib.rs",
+                "SDK-HTTP-BOUND-001",
+                Severity::High,
+            ),
+            (
+                "json",
+                "canary_sdk_http_bound.rs",
+                "SDK-HTTP-BOUND-001",
+                Severity::High,
+            ),
+            (
+                "json",
+                "apps/auth/oidc/token.rs",
+                "OAUTH-HTTP-BOUND-001",
+                Severity::High,
+            ),
+            (
+                "json",
+                "canary_oauth_http_bound.rs",
+                "OAUTH-HTTP-BOUND-001",
+                Severity::High,
+            ),
+            (
+                "json",
+                "apps/web/src/client.rs",
+                "HTTP-JSON-BOUND-001",
+                Severity::High,
+            ),
+            (
+                "json",
+                "crates/foo/src/lib.rs",
+                "HTTP-JSON-BOUND-001",
+                Severity::High,
+            ),
+            (
+                "json",
+                "canary_http_json_bound.rs",
+                "HTTP-JSON-BOUND-001",
+                Severity::High,
+            ),
+            (
+                "json",
+                "crates/shigaki-srv/src/lib.rs",
+                "HTTP-BOUND-001",
+                Severity::Medium,
+            ),
+            (
+                "text",
+                "packages/sdk/src/lib.rs",
+                "HTTP-BOUND-001",
+                Severity::Medium,
+            ),
+            (
+                "bytes",
+                "apps/auth/oidc/token.rs",
+                "HTTP-BOUND-001",
+                Severity::Medium,
+            ),
+        ];
+        for (method, path, expected_code, expected_sev) in cases {
+            let (code, sev, _) = classify_http_bound_rule(method, path);
+            assert_eq!(code, expected_code, "method={method} path={path}");
+            assert_eq!(sev, expected_sev, "method={method} path={path}");
+        }
+    }
+
+    #[test]
+    fn filters_non_http_receivers_and_honors_canary() {
+        let non_http = "async fn f(db: Db) { let _ = db.json().await; }";
+        assert!(scan_snippet("crates/foo/src/lib.rs", non_http, false).is_empty());
+        assert_eq!(
+            scan_snippet("crates/foo/src/lib.rs", non_http, true).len(),
+            1
+        );
+
+        let http_recv = "async fn f(api_resp: Resp) { let _ = api_resp.json().await; }";
+        let vs = scan_snippet("crates/foo/src/lib.rs", http_recv, false);
+        assert_eq!(vs.len(), 1);
+        assert_eq!(vs[0].rule_code, "HTTP-JSON-BOUND-001");
+    }
+
+    #[test]
+    fn honors_size_guards_inline_and_path_exemptions() {
+        let json_guarded =
+            "async fn f(resp: Resp) { let _ = resp.content_length(); let _ = resp.json().await; }";
+        assert!(scan_snippet("crates/foo/src/lib.rs", json_guarded, false).is_empty());
+
+        let bytes_only_guard_on_json =
+            "async fn f(resp: Resp) { let _ = MAX_RESP; let _ = resp.json().await; }";
+        assert_eq!(
+            scan_snippet("crates/foo/src/lib.rs", bytes_only_guard_on_json, false).len(),
+            1
+        );
+
+        let bytes_guard_on_bytes =
+            "async fn f(resp: Resp) { let _ = MAX_RESP; let _ = resp.bytes().await; }";
+        assert!(scan_snippet("crates/foo/src/lib.rs", bytes_guard_on_bytes, false).is_empty());
+
+        let inline_exempt =
+            "async fn f(resp: Resp) { let _ = resp.json().await; // HTTP-BOUND-EXEMPT\n}";
+        assert!(scan_snippet("crates/foo/src/lib.rs", inline_exempt, false).is_empty());
+
+        let unguarded = "async fn f(resp: Resp) { let _ = resp.json().await; }";
+        assert!(scan_snippet("crates/foo/tests/integration.rs", unguarded, false).is_empty());
+        assert_eq!(
+            scan_snippet("crates/foo/tests/integration.rs", unguarded, true).len(),
+            1
+        );
     }
 }
 
