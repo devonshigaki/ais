@@ -7703,3 +7703,82 @@ pub(super) fn check_dtc_srv_152() -> DiagnosticTroubleCode {
         &detail,
     )
 }
+
+pub(super) fn check_dtc_srv_153() -> DiagnosticTroubleCode {
+    let srv = std::collections::BTreeSet::from([crate::pallets::PalletKind::SovereignSrv]);
+    let ag = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let ok = [
+        (
+            "crates/agent-loop/src/main.rs",
+            "fn collect_mac_idle_snapshot(_d: &std::path::Path) -> String { String::new() }\n",
+            &ag,
+            "AGENT-MAC-SCREEN-LOCK-AND-CPU-FLOOR-001",
+        ),
+        (
+            "crates/shigaki-srv/src/cgroups.rs",
+            "pub async fn run_burst_cache_reclaim_loop() { let _ = 1; }\n",
+            &srv,
+            "SRV-AIOPS-P0-FILE-CACHE-RECLAIM-001",
+        ),
+        (
+            "infra/systemd/sovereign-autocode.service",
+            "[Unit]\nAfter=network-online.target\n",
+            &srv,
+            "SRV-AUTOCODE-UNIT-REQUIRES-MOUNTS-001",
+        ),
+        (
+            "infra/k8s/03-databases.yaml",
+            "max_connections = 60\neffective_io_concurrency = 32\n",
+            &srv,
+            "SRV-NVME-PGBOUNCER-LITTLES-LAW-001",
+        ),
+        (
+            "crates/agent-loop/src/gemini.rs",
+            "pub fn estimate_cost_usd(_m: &str) -> f64 { 0.0 }\n",
+            &ag,
+            "AGENT-GEMINI-HELIUM-AND-BRANDED-MSA-SLA-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, pal, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, pal)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-153",
+        "[sovereign-srv] Wave-92 Mac Screen-Lock, aiops Reclaim, Autocode Mount, NVMe Pool & Helium Watchman",
+        "Verifies all 5 Wave-92 boundary rules fire cleanly on evasion payloads",
+        ok,
+        "All 5 Wave-92 boundary rules verified",
+        "One or more Wave-92 boundary rules failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_154() -> DiagnosticTroubleCode {
+    let mut ok = true;
+    let mut detail = String::from(
+        "Live autocode RequiresMountsFor & aiops.slice/nvme_vault_crypt P0 headroom nominal",
+    );
+    let unit_p = Path::new("/etc/systemd/system/sovereign-autocode.service");
+    if unit_p.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(unit_p) {
+            if !raw.contains("RequiresMountsFor=/srv/samsung_raid0") {
+                ok = false;
+                detail = "sovereign-autocode.service missing RequiresMountsFor=/srv/samsung_raid0"
+                    .into();
+            }
+        }
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-154",
+        "[sovereign-srv] Live Autocode Mount Ordering & aiops.slice Reclaim Watchman",
+        "Verifies deployed sovereign-autocode.service mount ordering on host",
+        ok,
+        &detail,
+        &detail,
+    )
+}

@@ -9102,6 +9102,11 @@ fn collect_ent_probes_batch_6(
         ("EVADE-W91-POWERTUNE-NO-C6", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w91/host_ops.rs"), "pub fn run_power_tune() -> bool { clamp_turbo_ratio_msr(42); true }\n", srv_pallets), "SRV-POWER-TUNE-NCT6779-VF-AND-CPUIDLE-NAME-001"),
         ("EVADE-W91-UNLOCK-BURST3", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("infra/systemd/sovereign-chassis-unlock.service"), "[Unit]\nAfter=network-online.target\nStartLimitBurst=3\n", srv_pallets), "SRV-CHASSIS-UNLOCK-TIMESYNC-AND-BURST-001"),
         ("EVADE-W91-APOLLO-NO-422-CHECK", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w91/crm_analytics.rs"), "pub async fn fetch_apollo_person_match() { let _ = 1; }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-APOLLO-422-CREDITS-NO-ATTEMPT-TOMBSTONE-001"),
+        ("EVADE-W92-MAC-NO-LOCK", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w92/main.rs"), "fn collect_mac_idle_snapshot(_d: &std::path::Path) -> String { String::new() }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-MAC-SCREEN-LOCK-AND-CPU-FLOOR-001"),
+        ("EVADE-W92-AIOPS-NO-RECLAIM", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w92/cgroups.rs"), "pub async fn run_burst_cache_reclaim_loop() { let _ = 1; }\n", srv_pallets), "SRV-AIOPS-P0-FILE-CACHE-RECLAIM-001"),
+        ("EVADE-W92-AUTOCODE-NO-MNT", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("infra/systemd/sovereign-autocode.service"), "[Unit]\nAfter=network-online.target\n", srv_pallets), "SRV-AUTOCODE-UNIT-REQUIRES-MOUNTS-001"),
+        ("EVADE-W92-NVME-POOL10", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w92/03-databases.yaml"), "max_connections = 60\neffective_io_concurrency = 32\n", srv_pallets), "SRV-NVME-PGBOUNCER-LITTLES-LAW-001"),
+        ("EVADE-W92-GEMINI-NO-HELIUM", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w92/gemini.rs"), "pub fn estimate_cost_usd(_m: &str) -> f64 { 0.0 }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-GEMINI-HELIUM-AND-BRANDED-MSA-SLA-001"),
     ]);
 }
 

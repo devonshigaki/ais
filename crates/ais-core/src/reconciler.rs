@@ -1502,6 +1502,11 @@ const SECURITY_EXTRA_PREFIXES: &[&str] = &[
     "SRV-POWER-TUNE-",
     "SRV-CHASSIS-UNLOCK-",
     "AGENT-APOLLO-422-",
+    "AGENT-MAC-SCREEN-LOCK-",
+    "SRV-AIOPS-P0-FILE-CACHE-",
+    "SRV-AUTOCODE-UNIT-REQUIRES-",
+    "SRV-NVME-PGBOUNCER-",
+    "AGENT-GEMINI-HELIUM-",
 ];
 
 pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
