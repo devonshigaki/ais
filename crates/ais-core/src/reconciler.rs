@@ -1507,6 +1507,11 @@ const SECURITY_EXTRA_PREFIXES: &[&str] = &[
     "SRV-AUTOCODE-UNIT-REQUIRES-",
     "SRV-NVME-PGBOUNCER-",
     "AGENT-GEMINI-HELIUM-",
+    "SRV-NVME-SMART-",
+    "SRV-BIND-MOUNT-SHADOW-",
+    "SRV-KUBEPODS-POST-BACKUP-",
+    "AGENT-WATERFALL-CARBON-",
+    "SRV-STEWARD-PAM-NO-FALSE-",
 ];
 
 pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {

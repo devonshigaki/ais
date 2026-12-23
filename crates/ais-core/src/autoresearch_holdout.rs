@@ -2382,6 +2382,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W92-AUTOCODE-NO-MNT" => "SRV-AUTOCODE-UNIT-REQUIRES-MOUNTS-001",
             "HOLD-W92-NVME-POOL10" => "SRV-NVME-PGBOUNCER-LITTLES-LAW-001",
             "HOLD-W92-GEMINI-NO-HELIUM" => "AGENT-GEMINI-HELIUM-AND-BRANDED-MSA-SLA-001",
+            "HOLD-W93-NVME-NO-SMART" => "SRV-NVME-SMART-AND-FAULT-TREE-COVERAGE-001",
+            "HOLD-W93-NO-SENTINEL" => "SRV-BIND-MOUNT-SHADOW-SENTINEL-001",
+            "HOLD-W93-NO-KUBEPODS-REC" => "SRV-KUBEPODS-POST-BACKUP-CACHE-RECLAIM-001",
+            "HOLD-W93-NO-CARBON-TERM" => "AGENT-WATERFALL-CARBON-TERMINAL-AND-TOURNAMENT-001",
+            "HOLD-W93-STEWARD-PAM-FP" => "SRV-STEWARD-PAM-NO-FALSE-ALARM-001",
             _ => "",
         };
         let _ = op;
@@ -15392,6 +15397,41 @@ fn holdout_cases_batch_97(
             "relocated/w92/gemini.rs",
             "pub fn estimate_cost_usd(_m: &str) -> f64 { 0.0 }\n",
             ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W93-NVME-NO-SMART",
+            "relocated/w93/disk_healer.rs",
+            "pub const PRO_SSD_BY_ID: &str = \"x\";\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W93-NO-SENTINEL",
+            "relocated/w93/chassis_vault.rs",
+            "pub fn apply_nvme_option_c_bind_mounts() { let _ = 1; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W93-NO-KUBEPODS-REC",
+            "relocated/w93/cgroups.rs",
+            "pub async fn run_burst_cache_reclaim_loop() { let _ = 1; }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W93-NO-CARBON-TERM",
+            "relocated/w93/lib.rs",
+            "pub enum ModelEscalationTier { LocalGpu, Gemini4Carbon }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W93-STEWARD-PAM-FP",
+            "relocated/w93/steward.rs",
+            "pub fn summarize_journal_errors(raw: &str) -> String { raw.to_string() }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]
