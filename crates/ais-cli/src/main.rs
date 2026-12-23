@@ -986,97 +986,159 @@ fn collect_standalone_ast_findings(root: &Path) -> Vec<Finding> {
 
 fn run_scan(root: &Path, json: bool, sync_docs: bool, fast: bool) -> ExitCode {
     let report = scan_codebase_metrics(root);
-    let manifest_res = ais_core::pallets::load_manifest_checked(root);
-    let manifest_err = manifest_res.as_ref().err().cloned();
-    let manifest = manifest_res.unwrap_or_default();
-    let qg_mi_ok = manifest
-        .quality_gates
-        .as_ref()
-        .and_then(|q| q.min_maintainability_index)
-        .is_none_or(|min_mi| report.avg_mi >= min_mi);
-    let qg_ccn_ok = manifest
-        .quality_gates
-        .as_ref()
-        .and_then(|q| q.max_cyclomatic_complexity)
-        .is_none_or(|max_ccn| report.avg_ccn <= max_ccn);
-    let qg_file_mi_ok = manifest
-        .quality_gates
-        .as_ref()
-        .and_then(|q| q.min_file_maintainability_index)
-        .is_none_or(|min_f| report.min_mi >= min_f);
-    let qg_file_ccn_ok = manifest
-        .quality_gates
-        .as_ref()
-        .and_then(|q| q.max_file_cyclomatic_complexity)
-        .is_none_or(|max_f| report.max_ccn <= max_f);
-    let quality_gates_ok =
-        manifest_err.is_none() && qg_mi_ok && qg_ccn_ok && qg_file_mi_ok && qg_file_ccn_ok;
+    let gates = scan_cmd::evaluate_quality_gates(root, &report);
     if json {
-        let rustfmt_ok = if root.join("Cargo.toml").exists() {
-            Command::new(resolve_cargo_bin())
-                .args(["fmt", "--all", "--", "--check"])
-                .current_dir(root)
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status()
-                .map(|s| s.success())
-                .unwrap_or(false)
-        } else {
-            true
-        };
-        let rust_health = ais_core::analyze_workspace_rust_health(root, 0);
-        let ast_findings = collect_standalone_ast_findings(root);
-        let (_g, taint_findings) = ais_core::scan_taint_violations(root);
+        let rustfmt_ok = scan_cmd::check_rustfmt(root, true);
         let struct_report = ais_core::scan_codebase_structure(root);
-        let ent_findings = ais_core::scan_entity_isolation(root);
-        let bnd_findings = ais_core::scan_workspace_boundaries(root);
-        let bleed_findings: Vec<Finding> =
-            ais_core::coverage_bleed::evaluate_construct_coverage(root)
-                .findings
-                .into_iter()
-                .map(|f| {
-                    Finding::new(
-                        f.rule_code,
-                        ais_core::Severity::High,
-                        f.description,
-                        f.file_path,
-                        f.line_number,
-                    )
-                })
-                .collect();
-        let pot_ok = rust_health.production_unwraps == 0 && ast_findings.is_empty();
-        let ok = pot_ok
-            && rustfmt_ok
-            && manifest_err.is_none()
-            && taint_findings.is_empty()
-            && ent_findings.is_empty()
-            && bnd_findings.is_empty()
-            && bleed_findings.is_empty()
-            && struct_report.total_violations == 0
-            && quality_gates_ok;
+        let mut scan_data = scan_cmd::collect_json_scan_data(
+            root,
+            &report,
+            &gates,
+            rustfmt_ok,
+            &struct_report.findings,
+            struct_report.total_violations,
+        );
+        let ok = scan_data.core_ok && rustfmt_ok;
+        scan_data.payload["status"] = serde_json::json!(if ok { "ok" } else { "fail" });
+        println!("{}", scan_data.payload);
+        return if ok {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
+    }
+    scan_cmd::run_human_scan(root, sync_docs, fast, &report, &gates)
+}
+
+mod scan_cmd {
+    use super::{collect_standalone_ast_findings, resolve_cargo_bin};
+    use ais_core::{
+        analyze_mutation_coverage, analyze_workspace_churn, analyze_workspace_rust_health,
+        audit_rule_overlap_matrix, coverage_bleed, pallets, scan_codebase_structure,
+        scan_entity_isolation, scan_taint_violations, scan_workspace_boundaries,
+        scan_workspace_semantic_duplicates, Finding, QualityMetricsReport, RustHealthReport,
+        Severity, StructureScanReport,
+    };
+    use std::path::{Path, PathBuf};
+    use std::process::{Command, ExitCode, Stdio};
+
+    pub(super) struct QualityGateStatus {
+        manifest_err: Option<String>,
+        quality_gates_ok: bool,
+    }
+
+    pub(super) struct JsonScanData {
+        pub(super) core_ok: bool,
+        pub(super) payload: serde_json::Value,
+    }
+
+    fn check_quality_thresholds(
+        q: &pallets::QualityGatesConfig,
+        report: &QualityMetricsReport,
+    ) -> bool {
+        let avg_mi_ok = q
+            .min_maintainability_index
+            .is_none_or(|min_mi| report.avg_mi >= min_mi);
+        let avg_ccn_ok = q
+            .max_cyclomatic_complexity
+            .is_none_or(|max_ccn| report.avg_ccn <= max_ccn);
+        let min_mi_ok = q
+            .min_file_maintainability_index
+            .is_none_or(|min_f| report.min_mi >= min_f);
+        let max_ccn_ok = q
+            .max_file_cyclomatic_complexity
+            .is_none_or(|max_f| report.max_ccn <= max_f);
+        [avg_mi_ok, avg_ccn_ok, min_mi_ok, max_ccn_ok]
+            .into_iter()
+            .all(|ok| ok)
+    }
+
+    pub(super) fn evaluate_quality_gates(
+        root: &Path,
+        report: &QualityMetricsReport,
+    ) -> QualityGateStatus {
+        let manifest_res = pallets::load_manifest_checked(root);
+        let manifest_err = manifest_res.as_ref().err().cloned();
+        let manifest = manifest_res.unwrap_or_default();
+        let thresholds_ok = manifest
+            .quality_gates
+            .as_ref()
+            .is_none_or(|q| check_quality_thresholds(q, report));
+        QualityGateStatus {
+            quality_gates_ok: manifest_err.is_none() && thresholds_ok,
+            manifest_err,
+        }
+    }
+
+    pub(super) fn check_rustfmt(root: &Path, quiet: bool) -> bool {
+        if !root.join("Cargo.toml").exists() {
+            return true;
+        }
+        if !quiet {
+            print!("  • Code Formatting (rustfmt)... ");
+        }
+        let mut cmd = Command::new(resolve_cargo_bin());
+        cmd.args(["fmt", "--all", "--", "--check"])
+            .current_dir(root);
+        if quiet {
+            cmd.stdout(Stdio::null()).stderr(Stdio::null());
+        }
+        let ok = cmd.status().map(|s| s.success()).unwrap_or(false);
+        if !quiet {
+            let status = if ok {
+                "✅ PASS"
+            } else {
+                "❌ FAIL (formatting diffs detected, run `cargo fmt --all`)"
+            };
+            println!("{status}");
+        }
+        ok
+    }
+
+    fn collect_bleed_findings(root: &Path) -> Vec<Finding> {
+        coverage_bleed::evaluate_construct_coverage(root)
+            .findings
+            .into_iter()
+            .map(|f| {
+                Finding::new(
+                    f.rule_code,
+                    Severity::High,
+                    f.description,
+                    f.file_path,
+                    f.line_number,
+                )
+            })
+            .collect()
+    }
+    fn collect_json_findings(
+        report: &QualityMetricsReport,
+        rustfmt_ok: bool,
+        gates: &QualityGateStatus,
+        groups: &[&[Finding]],
+    ) -> Vec<Finding> {
         let mut all_findings = Vec::new();
         if !rustfmt_ok {
             all_findings.push(Finding::new(
                 "RUST-FMT-001",
-                ais_core::Severity::High,
+                Severity::High,
                 "Workspace formatting diffs detected; run `cargo fmt --all`",
                 PathBuf::from("Cargo.toml"),
                 1,
             ));
         }
-        if let Some(err) = manifest_err {
+        if let Some(err) = &gates.manifest_err {
             all_findings.push(Finding::new(
                 "AIS-MANIFEST-PARSE-001",
-                ais_core::Severity::Critical,
-                err,
+                Severity::Critical,
+                err.clone(),
                 PathBuf::from("ais.yaml"),
                 1,
             ));
         }
-        if !quality_gates_ok {
+        if !gates.quality_gates_ok {
             all_findings.push(Finding::new(
                 "METRIC-GATE-001",
-                ais_core::Severity::High,
+                Severity::High,
                 format!(
                     "Quality gate failed (avg_mi={:.1}, avg_ccn={:.1}, min_mi={:.1}, max_ccn={})",
                     report.avg_mi, report.avg_ccn, report.min_mi, report.max_ccn
@@ -1085,123 +1147,123 @@ fn run_scan(root: &Path, json: bool, sync_docs: bool, fast: bool) -> ExitCode {
                 1,
             ));
         }
-        all_findings.extend(ast_findings.clone());
-        all_findings.extend(taint_findings.clone());
-        all_findings.extend(ent_findings.clone());
-        all_findings.extend(bnd_findings.clone());
-        all_findings.extend(bleed_findings.clone());
-        all_findings.extend(struct_report.findings.clone());
-        println!(
-            "{}",
-            serde_json::json!({
-                "status": if ok { "ok" } else { "fail" },
-                "files_scanned": report.files_scanned,
-                "total_loc": report.total_loc,
-                "avg_ccn": (report.avg_ccn * 10.0).round() / 10.0,
-                "max_ccn": report.max_ccn,
-                "avg_mi": (report.avg_mi * 10.0).round() / 10.0,
-                "min_mi": (report.min_mi * 10.0).round() / 10.0,
-                "rustfmt_ok": rustfmt_ok,
-                "quality_gates_ok": quality_gates_ok,
-                "production_unwraps": rust_health.production_unwraps,
-                "ast_violations": ast_findings.len(),
-                "taint_findings": taint_findings.len(),
-                "entity_violations": ent_findings.len(),
-                "boundary_violations": bnd_findings.len(),
-                "bleed_violations": bleed_findings.len(),
-                "structural_violations": struct_report.total_violations,
-                "findings": all_findings,
-            })
-        );
-        return if ok {
-            ExitCode::SUCCESS
-        } else {
-            ExitCode::FAILURE
-        };
+        for group in groups {
+            all_findings.extend_from_slice(group);
+        }
+        all_findings
+    }
+    pub(super) fn collect_json_scan_data(
+        root: &Path,
+        report: &QualityMetricsReport,
+        gates: &QualityGateStatus,
+        rustfmt_ok: bool,
+        struct_findings: &[Finding],
+        structural_violations: usize,
+    ) -> JsonScanData {
+        let rust_health = analyze_workspace_rust_health(root, 0);
+        let ast_findings = collect_standalone_ast_findings(root);
+        let (_g, taint_findings) = scan_taint_violations(root);
+        let ent_findings = scan_entity_isolation(root);
+        let bnd_findings = scan_workspace_boundaries(root);
+        let bleed_findings = collect_bleed_findings(root);
+        let groups: [&[Finding]; 6] = [
+            &ast_findings,
+            &taint_findings,
+            &ent_findings,
+            &bnd_findings,
+            &bleed_findings,
+            struct_findings,
+        ];
+        let all_findings = collect_json_findings(report, rustfmt_ok, gates, &groups);
+        let core_ok = [
+            rust_health.production_unwraps == 0,
+            ast_findings.is_empty(),
+            gates.manifest_err.is_none(),
+            taint_findings.is_empty(),
+            ent_findings.is_empty(),
+            bnd_findings.is_empty(),
+            bleed_findings.is_empty(),
+            structural_violations == 0,
+            gates.quality_gates_ok,
+        ]
+        .into_iter()
+        .all(|pass| pass);
+        let payload = serde_json::json!({
+            "status": "fail",
+            "files_scanned": report.files_scanned,
+            "total_loc": report.total_loc,
+            "avg_ccn": (report.avg_ccn * 10.0).round() / 10.0,
+            "max_ccn": report.max_ccn,
+            "avg_mi": (report.avg_mi * 10.0).round() / 10.0,
+            "min_mi": (report.min_mi * 10.0).round() / 10.0,
+            "rustfmt_ok": rustfmt_ok,
+            "quality_gates_ok": gates.quality_gates_ok,
+            "production_unwraps": rust_health.production_unwraps,
+            "ast_violations": ast_findings.len(),
+            "taint_findings": taint_findings.len(),
+            "entity_violations": ent_findings.len(),
+            "boundary_violations": bnd_findings.len(),
+            "bleed_violations": bleed_findings.len(),
+            "structural_violations": structural_violations,
+            "findings": all_findings,
+        });
+        JsonScanData { core_ok, payload }
     }
 
-    println!("╔══════════════════════════════════════════════════════════════════╗");
-    println!("║   AIS INCREMENTAL CODEBASE & ARCHITECTURAL SCANNER               ║");
-    println!("╚══════════════════════════════════════════════════════════════════╝\n");
-    println!("Files Scanned:          {}", report.files_scanned);
-    println!("Total Lines of Code:    {}", report.total_loc);
-    println!("Average Complexity:     {:.1} CCN", report.avg_ccn);
-    println!("Average Maintainability:{:.1} / 100", report.avg_mi);
+    fn print_scan_header(report: &QualityMetricsReport) {
+        println!("╔══════════════════════════════════════════════════════════════════╗");
+        println!("║   AIS INCREMENTAL CODEBASE & ARCHITECTURAL SCANNER               ║");
+        println!("╚══════════════════════════════════════════════════════════════════╝\n");
+        println!("Files Scanned:          {}", report.files_scanned);
+        println!("Total Lines of Code:    {}", report.total_loc);
+        println!("Average Complexity:     {:.1} CCN", report.avg_ccn);
+        println!("Average Maintainability:{:.1} / 100", report.avg_mi);
+        println!("\n🔍 Running AIS Code Quality & Compliance Gates...");
+    }
 
-    println!("\n🔍 Running AIS Code Quality & Compliance Gates...");
-    let has_xtask = !fast && root.join("xtask/Cargo.toml").exists();
-
-    // Check 1: Code Formatting (only when Cargo.toml exists)
-    let fmt_ok = if root.join("Cargo.toml").exists() {
-        print!("  • Code Formatting (rustfmt)... ");
-        let fmt_status = Command::new(resolve_cargo_bin())
-            .args(["fmt", "--all", "--", "--check"])
-            .current_dir(root)
-            .status();
-        let ok = fmt_status.map(|s| s.success()).unwrap_or(false);
-        if ok {
-            println!("✅ PASS");
-        } else {
-            println!("❌ FAIL (formatting diffs detected, run `cargo fmt --all`)");
-        }
-        ok
-    } else {
-        true
-    };
-
-    let rust_health = ais_core::analyze_workspace_rust_health(root, 0);
-    let ast_findings = collect_standalone_ast_findings(root);
-    let ast_ok = rust_health.production_unwraps == 0 && ast_findings.is_empty();
-
-    let (comp_ok, audit_ok, pot_ok, recon_ok) = if has_xtask {
-        fn run_xtask_cmd(root: &Path, args: &[&str]) -> bool {
-            let prebuilt_rel = root.join("target/release/xtask");
-            let prebuilt_dbg = root.join("target/debug/xtask");
-            if prebuilt_rel.is_file() {
-                return Command::new(&prebuilt_rel)
-                    .args(args)
-                    .current_dir(root)
-                    .status()
-                    .map(|s| s.success())
-                    .unwrap_or(false);
-            }
-            if prebuilt_dbg.is_file() {
-                return Command::new(&prebuilt_dbg)
-                    .args(args)
-                    .current_dir(root)
-                    .status()
-                    .map(|s| s.success())
-                    .unwrap_or(false);
-            }
-            Command::new(resolve_cargo_bin())
-                .arg("xtask")
+    fn run_xtask_cmd(root: &Path, args: &[&str]) -> bool {
+        let prebuilt_rel = root.join("target/release/xtask");
+        let prebuilt_dbg = root.join("target/debug/xtask");
+        if prebuilt_rel.is_file() {
+            return Command::new(&prebuilt_rel)
                 .args(args)
-                .env("CARGO_TARGET_DIR", root.join(".ais/xtask-target"))
                 .current_dir(root)
                 .status()
                 .map(|s| s.success())
-                .unwrap_or(false)
+                .unwrap_or(false);
         }
-        // Check 2: Architecture, Security & Design Compliance
-        print!("  • Architecture & Frontend Compliance... ");
-        let comp_ok = run_xtask_cmd(root, &["compliance", "--tier=all"]);
-
-        // Check 3: 14 Comprehensive Quality Dimensions
-        print!("  • 14 Comprehensive Quality Dimensions... ");
-        let audit_ok = run_xtask_cmd(root, &["audit-proprietary", "--fast"]);
-
-        // Check 4: Power of Ten Safety-Critical Invariants
-        print!("  • Power of Ten Safety-Critical Invariants (POT)... ");
-        let xtask_pot_ok = run_xtask_cmd(root, &["pot"]);
+        if prebuilt_dbg.is_file() {
+            return Command::new(&prebuilt_dbg)
+                .args(args)
+                .current_dir(root)
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false);
+        }
+        Command::new(resolve_cargo_bin())
+            .arg("xtask")
+            .args(args)
+            .env("CARGO_TARGET_DIR", root.join(".ais/xtask-target"))
+            .current_dir(root)
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false)
+    }
+    fn report_ast_gate(
+        label: &str,
+        ast_ok: bool,
+        rust_health: &RustHealthReport,
+        ast_findings: &[Finding],
+    ) {
         println!(
-            "  • Rust Health & Declarative AST Gate... {} (unwraps={}, expects={}, unsafe={}, ast_violations={})",
+            "  • {label}... {} (unwraps={}, expects={}, unsafe={}, ast_violations={})",
             if ast_ok { "✅ PASS" } else { "❌ FAIL" },
             rust_health.production_unwraps,
             rust_health.production_expects,
             rust_health.unsafe_blocks,
             ast_findings.len()
         );
-        for af in &ast_findings {
+        for af in ast_findings {
             eprintln!(
                 "    - [{}] {}:{}: {}",
                 af.rule_code,
@@ -1209,89 +1271,91 @@ fn run_scan(root: &Path, json: bool, sync_docs: bool, fast: bool) -> ExitCode {
                 af.line,
                 af.message
             );
-        }
-
-        (comp_ok, audit_ok, xtask_pot_ok && ast_ok, true)
-    } else {
-        println!(
-            "  • Standalone Rust Health & AST Gate... {} (unwraps={}, expects={}, unsafe={}, ast_violations={})",
-            if ast_ok { "✅ PASS" } else { "❌ FAIL" },
-            rust_health.production_unwraps,
-            rust_health.production_expects,
-            rust_health.unsafe_blocks,
-            ast_findings.len()
-        );
-        for af in &ast_findings {
-            eprintln!(
-                "    - [{}] {}:{}: {}",
-                af.rule_code,
-                af.file.display(),
-                af.line,
-                af.message
-            );
-        }
-        (true, true, ast_ok, true)
-    };
-
-    // Check 5: Inter-Procedural Semantic Callgraph & Taint-Flow Analysis
-    print!("  • Semantic Callgraph & Taint Flow (TAINT)... ");
-    let (_graph, taint_findings) = ais_core::scan_taint_violations(root);
-    let taint_ok = taint_findings.is_empty();
-    if taint_ok {
-        println!("✅ PASS (0 unsafe data flows detected)");
-    } else {
-        println!(
-            "❌ FAIL ({} tainted data flows detected)",
-            taint_findings.len()
-        );
-        for f in &taint_findings {
-            eprintln!("    - [{}] {}", f.rule_code, f.message);
         }
     }
 
-    // Check 6: Rule Contradiction Reconciler & Precedence Matrix
-    let recon_ok = if has_xtask {
-        print!("  • Rule Contradiction Reconciler & Harmony Matrix... ");
-        let prebuilt_rel = root.join("target/release/xtask");
-        let prebuilt_dbg = root.join("target/debug/xtask");
-        let recon_status = if prebuilt_rel.is_file() {
-            Command::new(&prebuilt_rel)
-                .arg("reconcile")
-                .current_dir(root)
-                .status()
-        } else if prebuilt_dbg.is_file() {
-            Command::new(&prebuilt_dbg)
-                .arg("reconcile")
-                .current_dir(root)
-                .status()
-        } else {
-            Command::new(resolve_cargo_bin())
-                .args(["xtask", "reconcile"])
-                .env("CARGO_TARGET_DIR", root.join(".ais/xtask-target"))
-                .current_dir(root)
-                .status()
-        };
-        recon_status.map(|s| s.success()).unwrap_or(false)
-    } else {
-        let overlaps = ais_core::audit_rule_overlap_matrix();
-        println!(
-            "  • Rule Overlap Matrix (Standalone)... {}",
-            if overlaps.is_empty() {
-                "✅ PASS (0 overlapping rule triggers)"
-            } else {
-                "⚠️  OVERLAP DETECTED"
-            }
+    fn run_xtask_primary_gates(
+        root: &Path,
+        ast_ok: bool,
+        rust_health: &RustHealthReport,
+        ast_findings: &[Finding],
+    ) -> (bool, bool, bool) {
+        // Check 2: Architecture, Security & Design Compliance
+        print!("  • Architecture & Frontend Compliance... ");
+        let comp_ok = run_xtask_cmd(root, &["compliance", "--tier=all"]);
+        // Check 3: 14 Comprehensive Quality Dimensions
+        print!("  • 14 Comprehensive Quality Dimensions... ");
+        let audit_ok = run_xtask_cmd(root, &["audit-proprietary", "--fast"]);
+        // Check 4: Power of Ten Safety-Critical Invariants
+        print!("  • Power of Ten Safety-Critical Invariants (POT)... ");
+        let xtask_pot_ok = run_xtask_cmd(root, &["pot"]);
+        report_ast_gate(
+            "Rust Health & Declarative AST Gate",
+            ast_ok,
+            rust_health,
+            ast_findings,
         );
-        let _ = recon_ok;
+        (comp_ok, audit_ok, xtask_pot_ok && ast_ok)
+    }
+    fn run_primary_gates(root: &Path, has_xtask: bool) -> (bool, bool, bool) {
+        let rust_health = analyze_workspace_rust_health(root, 0);
+        let ast_findings = collect_standalone_ast_findings(root);
+        let ast_ok = rust_health.production_unwraps == 0 && ast_findings.is_empty();
+        if has_xtask {
+            return run_xtask_primary_gates(root, ast_ok, &rust_health, &ast_findings);
+        }
+        report_ast_gate(
+            "Standalone Rust Health & AST Gate",
+            ast_ok,
+            &rust_health,
+            &ast_findings,
+        );
+        (true, true, ast_ok)
+    }
+
+    // Check 5: Inter-Procedural Semantic Callgraph & Taint-Flow Analysis
+    fn run_taint_gate(root: &Path) -> bool {
+        print!("  • Semantic Callgraph & Taint Flow (TAINT)... ");
+        let (_graph, taint_findings) = scan_taint_violations(root);
+        let taint_ok = taint_findings.is_empty();
+        if taint_ok {
+            println!("✅ PASS (0 unsafe data flows detected)");
+        } else {
+            println!(
+                "❌ FAIL ({} tainted data flows detected)",
+                taint_findings.len()
+            );
+            for f in &taint_findings {
+                eprintln!("    - [{}] {}", f.rule_code, f.message);
+            }
+        }
+        taint_ok
+    }
+
+    // Check 6: Rule Contradiction Reconciler & Precedence Matrix
+    fn run_reconcile_gate(root: &Path, has_xtask: bool) -> bool {
+        if has_xtask {
+            print!("  • Rule Contradiction Reconciler & Harmony Matrix... ");
+            return run_xtask_cmd(root, &["reconcile"]);
+        }
+        let overlaps = audit_rule_overlap_matrix();
+        let status = if overlaps.is_empty() {
+            "✅ PASS (0 overlapping rule triggers)"
+        } else {
+            "⚠️  OVERLAP DETECTED"
+        };
+        println!("  • Rule Overlap Matrix (Standalone)... {status}");
         overlaps.is_empty()
-    };
+    }
 
     // Check 7: Semantic Deduplication & MinHash LSH Clones
-    print!("  • Semantic Deduplication & MinHash LSH Clones... ");
-    let clusters = ais_core::scan_workspace_semantic_duplicates(root, 95.0);
-    if clusters.is_empty() {
-        println!("✅ PASS (0 high-similarity clone clusters detected)");
-    } else {
+    fn run_dedup_check(root: &Path) {
+        print!("  • Semantic Deduplication & MinHash LSH Clones... ");
+        let clusters = scan_workspace_semantic_duplicates(root, 95.0);
+        if clusters.is_empty() {
+            println!("✅ PASS (0 high-similarity clone clusters detected)");
+            return;
+        }
         println!(
             "ℹ️  SURFACED ({} candidate clone pairs >= 95% similarity)",
             clusters.len()
@@ -1311,48 +1375,54 @@ fn run_scan(root: &Path, json: bool, sync_docs: bool, fast: bool) -> ExitCode {
     }
 
     // Check 8: AST Mutation Testing Efficacy
-    print!("  • AST Mutation Testing Efficacy Gate... ");
-    let mutation_report = ais_core::analyze_mutation_coverage(root);
-    if mutation_report.empirical_outcomes_present {
-        println!(
-            "✅ PASS ({:.1}% empirical mutant kill rate: {}/{} caught across {} sites)",
-            mutation_report.mutation_efficacy_score,
-            mutation_report.mutants_caught,
-            mutation_report.mutants_caught + mutation_report.mutants_missed,
-            mutation_report.total_mutation_sites
-        );
-    } else if mutation_report.stale_outcomes_present {
-        println!(
-            "⚠️  STALE EMPIRICAL OUTCOMES -> heuristic fallback ({:.1}% static proxy across {} sites; re-run cargo-mutants)",
-            mutation_report.mutation_efficacy_score, mutation_report.total_mutation_sites
-        );
-    } else {
-        println!(
-            "⚠️  HEURISTIC ({:.1}% static site-coverage proxy across {} sites; run cargo-mutants for empirical kill rate)",
-            mutation_report.mutation_efficacy_score, mutation_report.total_mutation_sites
-        );
+    fn run_mutation_check(root: &Path) {
+        print!("  • AST Mutation Testing Efficacy Gate... ");
+        let mutation_report = analyze_mutation_coverage(root);
+        if mutation_report.empirical_outcomes_present {
+            println!(
+                "✅ PASS ({:.1}% empirical mutant kill rate: {}/{} caught across {} sites)",
+                mutation_report.mutation_efficacy_score,
+                mutation_report.mutants_caught,
+                mutation_report.mutants_caught + mutation_report.mutants_missed,
+                mutation_report.total_mutation_sites
+            );
+        } else if mutation_report.stale_outcomes_present {
+            println!(
+                "⚠️  STALE EMPIRICAL OUTCOMES -> heuristic fallback ({:.1}% static proxy across {} sites; re-run cargo-mutants)",
+                mutation_report.mutation_efficacy_score, mutation_report.total_mutation_sites
+            );
+        } else {
+            println!(
+                "⚠️  HEURISTIC ({:.1}% static site-coverage proxy across {} sites; run cargo-mutants for empirical kill rate)",
+                mutation_report.mutation_efficacy_score, mutation_report.total_mutation_sites
+            );
+        }
     }
 
     // Check 9: Empirical Code Churn & Hazard Engine
-    print!("  • Empirical Code Churn & Hazard Engine... ");
-    let churn_report = ais_core::analyze_workspace_churn(root, 30);
-    let critical_hazard_count = churn_report
-        .top_hazard_files
-        .iter()
-        .take(10)
-        .filter(|f| f.hazard_score > 90.0)
-        .count();
-    println!(
-        "✅ PASS ({} files tracked, {} critical hazard files)",
-        churn_report.total_files_tracked, critical_hazard_count
-    );
+    fn run_churn_check(root: &Path) {
+        print!("  • Empirical Code Churn & Hazard Engine... ");
+        let churn_report = analyze_workspace_churn(root, 30);
+        let critical_hazard_count = churn_report
+            .top_hazard_files
+            .iter()
+            .take(10)
+            .filter(|f| f.hazard_score > 90.0)
+            .count();
+        println!(
+            "✅ PASS ({} files tracked, {} critical hazard files)",
+            churn_report.total_files_tracked, critical_hazard_count
+        );
+    }
 
     // Check 10: Codebase Structure & Root Hygiene Guard
-    print!("  • Codebase Structure & Root Hygiene Guard... ");
-    let struct_report = ais_core::scan_codebase_structure(root);
-    if struct_report.total_violations == 0 {
-        println!("✅ PASS (Workspace root & data isolation clean)");
-    } else {
+    fn run_structure_check(root: &Path) -> StructureScanReport {
+        print!("  • Codebase Structure & Root Hygiene Guard... ");
+        let struct_report = scan_codebase_structure(root);
+        if struct_report.total_violations == 0 {
+            println!("✅ PASS (Workspace root & data isolation clean)");
+            return struct_report;
+        }
         println!(
             "⚠️  FAIL ({} structural violations detected)",
             struct_report.total_violations
@@ -1365,53 +1435,53 @@ fn run_scan(root: &Path, json: bool, sync_docs: bool, fast: bool) -> ExitCode {
                 f.message
             );
         }
+        struct_report
     }
 
-    if sync_docs && has_xtask {
+    fn run_doc_sync_step(root: &Path, subcmd: &str, label: &str, warn_msg: &str) {
+        print!("  • {label}... ");
+        let status = Command::new(resolve_cargo_bin())
+            .args(["xtask", subcmd])
+            .current_dir(root)
+            .status();
+        if status.map(|s| s.success()).unwrap_or(false) {
+            println!("✅ SYNCHRONIZED");
+        } else {
+            println!("⚠️  WARNING ({warn_msg})");
+        }
+    }
+
+    fn sync_workspace_docs(root: &Path) {
         println!("\n📝 Synchronizing Codebase Documentation & Living Backlog...");
-        print!("  • Updating docs/BACKLOG.md (RICE & Financial Debt Ledger)... ");
-        let backlog_status = Command::new(resolve_cargo_bin())
-            .args(["xtask", "harvest-backlog"])
-            .current_dir(root)
-            .status();
-        if backlog_status.map(|s| s.success()).unwrap_or(false) {
-            println!("✅ SYNCHRONIZED");
-        } else {
-            println!("⚠️  WARNING (failed to harvest backlog)");
-        }
-
-        print!("  • Updating audit/compliance-executive-summary.md & telemetry... ");
-        let report_status = Command::new(resolve_cargo_bin())
-            .args(["xtask", "report"])
-            .current_dir(root)
-            .status();
-        if report_status.map(|s| s.success()).unwrap_or(false) {
-            println!("✅ SYNCHRONIZED");
-        } else {
-            println!("⚠️  WARNING (failed to generate executive report)");
-        }
+        run_doc_sync_step(
+            root,
+            "harvest-backlog",
+            "Updating docs/BACKLOG.md (RICE & Financial Debt Ledger)",
+            "failed to harvest backlog",
+        );
+        run_doc_sync_step(
+            root,
+            "report",
+            "Updating audit/compliance-executive-summary.md & telemetry",
+            "failed to generate executive report",
+        );
     }
 
-    let ent_findings = ais_core::scan_entity_isolation(root);
-    let bnd_findings = ais_core::scan_workspace_boundaries(root);
-    let bleed_findings: Vec<Finding> = ais_core::coverage_bleed::evaluate_construct_coverage(root)
-        .findings
+    fn report_violation_blockers(root: &Path, struct_report: &StructureScanReport) -> bool {
+        let ent_findings = scan_entity_isolation(root);
+        let bnd_findings = scan_workspace_boundaries(root);
+        let bleed_findings = collect_bleed_findings(root);
+        let has_blockers = [
+            !ent_findings.is_empty(),
+            !bnd_findings.is_empty(),
+            !bleed_findings.is_empty(),
+            struct_report.total_violations > 0,
+        ]
         .into_iter()
-        .map(|f| {
-            Finding::new(
-                f.rule_code,
-                ais_core::Severity::High,
-                f.description,
-                f.file_path,
-                f.line_number,
-            )
-        })
-        .collect();
-    if !ent_findings.is_empty()
-        || !bnd_findings.is_empty()
-        || !bleed_findings.is_empty()
-        || struct_report.total_violations > 0
-    {
+        .any(|flag| flag);
+        if !has_blockers {
+            return false;
+        }
         eprintln!(
             "\n🛑 AIS SCAN FAILED: {} entity-isolation, {} boundary, {} bleed, {} structure violation(s):",
             ent_findings.len(),
@@ -1432,12 +1502,19 @@ fn run_scan(root: &Path, json: bool, sync_docs: bool, fast: bool) -> ExitCode {
                 f.message
             );
         }
-        return ExitCode::FAILURE;
+        true
     }
-    if fmt_ok && comp_ok && audit_ok && pot_ok && taint_ok && recon_ok && quality_gates_ok {
-        println!("\n✅ Incremental AST & compliance scan completed with zero regression blocks.");
-        ExitCode::SUCCESS
-    } else {
+    fn finalize_scan(
+        all_ok: bool,
+        report: &QualityMetricsReport,
+        quality_gates_ok: bool,
+    ) -> ExitCode {
+        if all_ok {
+            println!(
+                "\n✅ Incremental AST & compliance scan completed with zero regression blocks."
+            );
+            return ExitCode::SUCCESS;
+        }
         if !quality_gates_ok {
             eprintln!(
                 "  • Quality Gates (ais.yaml)... ❌ FAIL (min_mi={:.1}, max_ccn={})",
@@ -1446,6 +1523,43 @@ fn run_scan(root: &Path, json: bool, sync_docs: bool, fast: bool) -> ExitCode {
         }
         eprintln!("\n🛑 AIS SCAN FAILED: Violations detected across quality dimensions.");
         ExitCode::FAILURE
+    }
+
+    pub(super) fn run_human_scan(
+        root: &Path,
+        sync_docs: bool,
+        fast: bool,
+        report: &QualityMetricsReport,
+        gates: &QualityGateStatus,
+    ) -> ExitCode {
+        print_scan_header(report);
+        let has_xtask = !fast && root.join("xtask/Cargo.toml").exists();
+        let fmt_ok = check_rustfmt(root, false);
+        let (comp_ok, audit_ok, pot_ok) = run_primary_gates(root, has_xtask);
+        let taint_ok = run_taint_gate(root);
+        let recon_ok = run_reconcile_gate(root, has_xtask);
+        run_dedup_check(root);
+        run_mutation_check(root);
+        run_churn_check(root);
+        let struct_report = run_structure_check(root);
+        if sync_docs && has_xtask {
+            sync_workspace_docs(root);
+        }
+        if report_violation_blockers(root, &struct_report) {
+            return ExitCode::FAILURE;
+        }
+        let all_ok = [
+            fmt_ok,
+            comp_ok,
+            audit_ok,
+            pot_ok,
+            taint_ok,
+            recon_ok,
+            gates.quality_gates_ok,
+        ]
+        .into_iter()
+        .all(|ok| ok);
+        finalize_scan(all_ok, report, gates.quality_gates_ok)
     }
 }
 
