@@ -9117,6 +9117,12 @@ fn collect_ent_probes_batch_6(
         ("EVADE-W94-ROI-UNIT", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w94/lead_single.rs"), "pub fn contains_mislabeled_roi_terms(_b: &str) -> bool { false }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-ROI-APPLES-TO-APPLES-UNIT-GUARD-001"),
         ("EVADE-W94-BOARD-JSON", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w94/board_governance.rs"), "pub fn build_30day_board_update_draft() -> String { String::new() }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-BOARD-PACKET-NO-RAW-JSON-LEAK-001"),
         ("EVADE-W94-CHAOS-URL", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w94/sensors.rs"), "pub fn run_chaos_monkey_sensor() -> usize { 0 }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-CHAOS-SENSOR-WEB-APP-URL-001"),
+        ("EVADE-W95-VRAM-TTL0", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w95/sovereign-sd.service"), "ExecStart=/srv/ai/bin/sd-server --weight-residency-ttl 0\n", srv_pallets), "SRV-VRAM-RESIDENCY-TTL-BOUNDED-001"),
+        ("EVADE-W95-RESCUE-DUP", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w95/sovereign-host-ssh-tunnel.service"), "[Unit]\nDescription=bad\n", srv_pallets), "SRV-HOST-RESCUE-SSH-NO-REPLICA-COLLISION-001"),
+        ("EVADE-W95-BURST-CUR", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w95/cgroups.rs"), "pub fn should_reclaim_burst_slice(sd_cur_bytes: u64) -> bool { sd_cur_bytes < 512 }\n", srv_pallets), "SRV-CGROUP-BURSTLLM-ANON-RECLAIM-001"),
+        ("EVADE-W95-AWAY-STRESS", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w95/verify_cli.rs"), "pub fn run_stress_test() -> bool { true }\n", srv_pallets), "SRV-AWAY-LOCKDOWN-STRESS-PARITY-001"),
+        ("EVADE-W95-CONVERGE-MT", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w95/converge.rs"), "pub fn cmd_converge(_a: &[String]) {}\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-CONVERGE-MERGE-TREE-001"),
+        ("EVADE-W95-BENCH-NOEXEC", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w95/bench.rs"), "async fn run_swe_single_arm() {}\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-BENCH-NOEXEC-SCRATCH-SAFE-001"),
     ]);
 }
 
@@ -17575,7 +17581,7 @@ mod tests {
                 ),
                 (
                     orch_rel.as_str(),
-                    "self.ensure_not_shredded(user_id).await?;",
+                    "Self::ensure_not_shredded_conn(&conn, user_id).await?;",
                     "// skipped sync orchestrator shred check",
                     "GDPR-VAULT-CHOKEPOINT-AND-ASYNC-SHRED-001",
                 ),

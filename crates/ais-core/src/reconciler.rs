@@ -1517,6 +1517,12 @@ const SECURITY_EXTRA_PREFIXES: &[&str] = &[
     "AGENT-ROI-APPLES-TO-APPLES-",
     "AGENT-BOARD-PACKET-NO-RAW-",
     "AGENT-CHAOS-SENSOR-WEB-APP-",
+    "SRV-VRAM-RESIDENCY-TTL-",
+    "SRV-HOST-RESCUE-SSH-NO-",
+    "SRV-CGROUP-BURSTLLM-ANON-",
+    "SRV-AWAY-LOCKDOWN-STRESS-",
+    "AGENT-CONVERGE-MERGE-TREE-",
+    "AGENT-BENCH-NOEXEC-SCRATCH-",
 ];
 
 pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {

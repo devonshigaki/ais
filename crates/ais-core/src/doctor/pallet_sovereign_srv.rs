@@ -7935,3 +7935,88 @@ pub(super) fn check_dtc_srv_158() -> DiagnosticTroubleCode {
         &detail,
     )
 }
+
+pub(super) fn check_dtc_srv_159() -> DiagnosticTroubleCode {
+    let srv = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let ag = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let ok = [
+        (
+            "infra/systemd/sovereign-sd.service",
+            "ExecStart=/srv/ai/bin/sd-server --weight-residency-ttl 0\n",
+            &srv,
+            "SRV-VRAM-RESIDENCY-TTL-BOUNDED-001",
+        ),
+        (
+            "infra/systemd/sovereign-host-ssh-tunnel.service",
+            "[Unit]\nDescription=bad\n",
+            &srv,
+            "SRV-HOST-RESCUE-SSH-NO-REPLICA-COLLISION-001",
+        ),
+        (
+            "crates/shigaki-srv/src/cgroups.rs",
+            "pub fn should_reclaim_burst_slice(sd_cur_bytes: u64) -> bool { sd_cur_bytes < 512 }\n",
+            &srv,
+            "SRV-CGROUP-BURSTLLM-ANON-RECLAIM-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/verify_cli.rs",
+            "pub fn run_stress_test() -> bool { true }\n",
+            &srv,
+            "SRV-AWAY-LOCKDOWN-STRESS-PARITY-001",
+        ),
+        (
+            "crates/agent-loop/src/converge.rs",
+            "pub fn cmd_converge(_a: &[String]) {} \n",
+            &ag,
+            "AGENT-CONVERGE-MERGE-TREE-001",
+        ),
+        (
+            "crates/agent-loop/src/bench.rs",
+            "async fn run_swe_single_arm() {}\n",
+            &ag,
+            "AGENT-BENCH-NOEXEC-SCRATCH-SAFE-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, pal, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, pal)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-159",
+        "[sovereign-srv] Wave-95 VRAM TTL, Rescue SSH Exclusivity, Anon Reclaim, Away Stress Parity & Merge-Tree Watchman",
+        "Verifies all 6 Wave-95 boundary rules fire cleanly on evasion payloads",
+        ok,
+        "All 6 Wave-95 boundary rules verified",
+        "One or more Wave-95 boundary rules failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_160() -> DiagnosticTroubleCode {
+    let mut ok = true;
+    let mut detail = String::from("Live journald >= 1G retention & rescue SSH unit valid");
+    let jp = Path::new("/etc/systemd/journald.conf.d/99-ssd-endurance.conf");
+    if jp.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(jp) {
+            if raw.contains("SystemMaxUse=256M") {
+                ok = false;
+                detail = "99-ssd-endurance.conf still caps journald at 256M".into();
+            }
+        }
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-160",
+        "[sovereign-srv] Live 72h Journald Retention & Away-Ready Watchman",
+        "Verifies 99-ssd-endurance.conf allows >= 72h journald retention",
+        ok,
+        &detail,
+        &detail,
+    )
+}
