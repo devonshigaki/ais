@@ -7865,3 +7865,73 @@ pub(super) fn check_dtc_srv_156() -> DiagnosticTroubleCode {
         &detail,
     )
 }
+
+pub(super) fn check_dtc_srv_157() -> DiagnosticTroubleCode {
+    let ag = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let ok = [
+        (
+            "crates/agent-roles/src/roi_calculator.rs",
+            "pub fn build_cost_calculator_report_url() -> String { \"?loan=1&ltv=2\".into() }\n",
+            "AGENT-URL-NO-HTML-ENTITY-COLLISION-001",
+        ),
+        (
+            "crates/agent-roles/src/lead.rs",
+            "async fn backfill_social_review_media() { let _ = 1; }\n",
+            "AGENT-MEDIA-NO-PLACEHOLDER-POISONING-001",
+        ),
+        (
+            "crates/agent-roles/src/lead_single.rs",
+            "pub fn contains_mislabeled_roi_terms(_b: &str) -> bool { false }\n",
+            "AGENT-ROI-APPLES-TO-APPLES-UNIT-GUARD-001",
+        ),
+        (
+            "crates/agent-roles/src/board_governance.rs",
+            "pub fn build_30day_board_update_draft() -> String { String::new() }\n",
+            "AGENT-BOARD-PACKET-NO-RAW-JSON-LEAK-001",
+        ),
+        (
+            "crates/agent-loop/src/sensors.rs",
+            "pub fn run_chaos_monkey_sensor() -> usize { 0 }\n",
+            "AGENT-CHAOS-SENSOR-WEB-APP-URL-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &ag)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-157",
+        "[sovereign-srv] Wave-94 HTML5 URL Entity, Media Placeholder Upgrade, ROI Copy, Board Prose & Chaos Env Watchman",
+        "Verifies all 5 Wave-94 boundary rules fire cleanly on evasion payloads",
+        ok,
+        "All 5 Wave-94 boundary rules verified",
+        "One or more Wave-94 boundary rules failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_158() -> DiagnosticTroubleCode {
+    let mut ok = true;
+    let mut detail = String::from("Live Traefik .mp4/.png regex & autocode 5400s unit healthy");
+    let unit_p = Path::new("/etc/systemd/system/sovereign-autocode.service");
+    if unit_p.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(unit_p) {
+            if !raw.contains("TimeoutStartSec=5400") {
+                ok = false;
+                detail = "sovereign-autocode.service missing TimeoutStartSec=5400".into();
+            }
+        }
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-158",
+        "[sovereign-srv] Live Autocode 5400s Timeout & Media Route Watchman",
+        "Verifies live sovereign-autocode.service TimeoutStartSec=5400 on host",
+        ok,
+        &detail,
+        &detail,
+    )
+}

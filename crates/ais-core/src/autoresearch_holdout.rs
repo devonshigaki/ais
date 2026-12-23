@@ -2387,6 +2387,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W93-NO-KUBEPODS-REC" => "SRV-KUBEPODS-POST-BACKUP-CACHE-RECLAIM-001",
             "HOLD-W93-NO-CARBON-TERM" => "AGENT-WATERFALL-CARBON-TERMINAL-AND-TOURNAMENT-001",
             "HOLD-W93-STEWARD-PAM-FP" => "SRV-STEWARD-PAM-NO-FALSE-ALARM-001",
+            "HOLD-W94-URL-LTV" => "AGENT-URL-NO-HTML-ENTITY-COLLISION-001",
+            "HOLD-W94-MEDIA-STUCK" => "AGENT-MEDIA-NO-PLACEHOLDER-POISONING-001",
+            "HOLD-W94-ROI-UNIT" => "AGENT-ROI-APPLES-TO-APPLES-UNIT-GUARD-001",
+            "HOLD-W94-BOARD-JSON" => "AGENT-BOARD-PACKET-NO-RAW-JSON-LEAK-001",
+            "HOLD-W94-CHAOS-URL" => "AGENT-CHAOS-SENSOR-WEB-APP-URL-001",
             _ => "",
         };
         let _ = op;
@@ -15432,6 +15437,41 @@ fn holdout_cases_batch_97(
             "relocated/w93/steward.rs",
             "pub fn summarize_journal_errors(raw: &str) -> String { raw.to_string() }\n",
             BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W94-URL-LTV",
+            "relocated/w94/roi_calculator.rs",
+            "pub fn build_cost_calculator_report_url() -> String { \"?loan=1&ltv=2\".into() }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W94-MEDIA-STUCK",
+            "relocated/w94/lead.rs",
+            "async fn backfill_social_review_media() { let _ = 1; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W94-ROI-UNIT",
+            "relocated/w94/lead_single.rs",
+            "pub fn contains_mislabeled_roi_terms(_b: &str) -> bool { false }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W94-BOARD-JSON",
+            "relocated/w94/board_governance.rs",
+            "pub fn build_30day_board_update_draft() -> String { String::new() }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W94-CHAOS-URL",
+            "relocated/w94/sensors.rs",
+            "pub fn run_chaos_monkey_sensor() -> usize { 0 }\n",
+            ag_pallets.clone(),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]

@@ -1512,6 +1512,11 @@ const SECURITY_EXTRA_PREFIXES: &[&str] = &[
     "SRV-KUBEPODS-POST-BACKUP-",
     "AGENT-WATERFALL-CARBON-",
     "SRV-STEWARD-PAM-NO-FALSE-",
+    "AGENT-URL-NO-HTML-ENTITY-",
+    "AGENT-MEDIA-NO-PLACEHOLDER-",
+    "AGENT-ROI-APPLES-TO-APPLES-",
+    "AGENT-BOARD-PACKET-NO-RAW-",
+    "AGENT-CHAOS-SENSOR-WEB-APP-",
 ];
 
 pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
