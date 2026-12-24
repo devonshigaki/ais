@@ -583,43 +583,183 @@ pub fn check_workspace_layout_boundaries(
     }
 }
 
-fn check_toolchain_parity_and_split_brain(
-    root: &Path,
-    pallets: &BTreeSet<PalletKind>,
-    findings: &mut Vec<Finding>,
-) {
-    let root_cargo = root.join("Cargo.toml");
-    if let Ok(cargo_str) = fs::read_to_string(&root_cargo) {
-        if cargo_str.contains("[workspace]") {
-            let mut sub_channel: Option<String> = None;
-            for excl in extract_workspace_exclude(&cargo_str) {
-                let tc = root.join(&excl).join("rust-toolchain.toml");
-                if let Ok(tc_str) = fs::read_to_string(&tc) {
-                    if let Some(ch) = extract_toolchain_channel(&tc_str) {
-                        sub_channel = Some(ch);
-                        break;
-                    }
-                }
-            }
-            if let Some(expected_ch) = sub_channel {
-                let root_tc = root.join("rust-toolchain.toml");
-                let actual = fs::read_to_string(&root_tc)
-                    .ok()
-                    .and_then(|s| extract_toolchain_channel(&s));
-                if actual.as_deref() != Some(expected_ch.as_str()) {
-                    findings.push(make_finding(
-                        "PKG-TOOLCHAIN-PARITY-001",
-                        Severity::High,
-                        format!(
-                            "Root rust-toolchain.toml missing or mismatched with excluded sub-workspace channel '{expected_ch}'"
-                        ),
-                        root_tc,
-                        1,
-                    ));
-                }
+fn find_excluded_toolchain_channel(root: &Path, cargo_str: &str) -> Option<String> {
+    for excl in extract_workspace_exclude(cargo_str) {
+        let tc = root.join(&excl).join("rust-toolchain.toml");
+        if let Ok(tc_str) = fs::read_to_string(&tc) {
+            if let Some(ch) = extract_toolchain_channel(&tc_str) {
+                return Some(ch);
             }
         }
     }
+    None
+}
+
+fn is_sibling_hooks_path(root: &Path, hp: &str) -> bool {
+    hp.contains("../")
+        || (hp.starts_with('/') && !hp.starts_with(&root.to_string_lossy().to_string()))
+}
+
+fn check_git_hook_isolation(root: &Path, findings: &mut Vec<Finding>) {
+    let Ok(git_cfg) = fs::read_to_string(root.join(".git/config")) else {
+        return;
+    };
+    for line in git_cfg.lines() {
+        let Some((k, v)) = line.trim().split_once('=') else {
+            continue;
+        };
+        if !k.trim().eq_ignore_ascii_case("hookspath") {
+            continue;
+        }
+        let hp = v.trim();
+        if is_sibling_hooks_path(root, hp) {
+            findings.push(make_finding(
+                "GIT-HOOK-ISOLATION-001",
+                Severity::High,
+                format!("Repository .git/config core.hooksPath ({hp}) points into a sibling repository; use repo-local .githooks"),
+                root.join(".git/config"),
+                1,
+            ));
+        }
+    }
+}
+
+const GHOST_FOUNDATION_CRATES: &[&str] = &[
+    "agent-core",
+    "agent-harness",
+    "agent-loop",
+    "agent-mcp",
+    "agent-media",
+    "agent-roles",
+    "agent-service",
+    "eventmanager-agent",
+    "socialmedia-agent",
+    "libsql-local",
+    "libsql-cloud",
+    "libsql-common",
+    "libsql-schema-validator",
+    "consistency",
+    "db-migrations",
+    "fresh-protocol-spec",
+    "freshcredit-nomt-core",
+    "blockchain-client",
+    "nomt-client",
+    "nomt-server",
+    "nomt-sidecar",
+];
+
+fn check_ghost_foundation_dirs(root: &Path, findings: &mut Vec<Finding>) {
+    for ghost_crate in GHOST_FOUNDATION_CRATES {
+        let dir_p = root.join("crates").join(ghost_crate);
+        if dir_p.exists() && !dir_p.join("Cargo.toml").is_file() {
+            findings.push(make_finding(
+                "CLEAN-SEP-9REPO-REVERSE-DAG-AND-GHOST-DIR-001",
+                Severity::High,
+                format!(
+                    "Orphan extracted foundation directory crates/{ghost_crate} without Cargo.toml must be removed"
+                ),
+                dir_p,
+                1,
+            ));
+        }
+    }
+}
+
+fn check_precommit_ratchet_gate(root: &Path, findings: &mut Vec<Finding>) {
+    if !root.join("xtask/Cargo.toml").is_file()
+        || !root.join("audit/raw/ratchet_baseline.json").is_file()
+    {
+        return;
+    }
+    let hook_path = root.join(".githooks/pre-commit");
+    if let Ok(hook_txt) = fs::read_to_string(&hook_path) {
+        if !hook_txt.contains("ratchet") {
+            findings.push(make_finding(
+                "PRECOMMIT-RATCHET-GATE-001",
+                Severity::High,
+                ".githooks/pre-commit must enforce `xtask -- ratchet` when audit/raw/ratchet_baseline.json exists",
+                hook_path,
+                1,
+            ));
+        }
+    }
+}
+
+fn check_orphan_nomt_wasm(root: &Path, findings: &mut Vec<Finding>) {
+    if root.join("crates/nomt-wasm").exists() && !root.join("crates/nomt-wasm/Cargo.toml").is_file()
+    {
+        findings.push(make_finding(
+            "CLEAN-SEP-WORKSPACE-CLIPPY-AND-GITIGNORE-001",
+            Severity::Low,
+            "Empty orphan directory crates/nomt-wasm must be removed (nomt-wasm lives in freshprotocol)",
+            root.join("crates/nomt-wasm"),
+            1,
+        ));
+    }
+}
+
+fn check_ais_foundation_bijection(root: &Path, findings: &mut Vec<Finding>) {
+    let Some(parent) = root.parent() else {
+        return;
+    };
+    let ais_repo = parent.join("ais");
+    if !ais_repo.join("crates/ais-core/src").is_dir() {
+        return;
+    }
+    let ais_pairs = [
+        ("crates/ais-core/src", "crates/ais-core/src"),
+        ("crates/ais-cli/src", "crates/ais-cli/src"),
+    ];
+    let drift = find_first_sim_bijection_drift(root, &ais_repo, &ais_pairs)
+        .or_else(|| find_first_sim_bijection_drift(&ais_repo, root, &ais_pairs));
+    if let Some(drift_path) = drift {
+        findings.push(make_finding(
+            "AIS-FOUNDATION-SRC-BIJECTION-001",
+            Severity::High,
+            format!(
+                "Vendored crates/ais-{{core,cli}}/src drift against ../ais ({}); run scripts/sync-foundations.sh",
+                drift_path.display()
+            ),
+            drift_path,
+            1,
+        ));
+    }
+}
+
+fn check_repo_root_basics(root: &Path, findings: &mut Vec<Finding>) {
+    if !root.join("ais.yaml").is_file() {
+        findings.push(make_finding(
+            "CLEAN-SEP-9REPO-TOTALITY-001",
+            Severity::High,
+            "Managed repository root missing governance ais.yaml manifest",
+            root.join("ais.yaml"),
+            1,
+        ));
+    }
+    if let Ok(gi) = fs::read_to_string(root.join(".gitignore")) {
+        if !gi.contains(".ais") {
+            findings.push(make_finding(
+                "CLEAN-SEP-9REPO-TOTALITY-001",
+                Severity::Medium,
+                ".gitignore must ignore .ais/ runtime cache directory",
+                root.join(".gitignore"),
+                1,
+            ));
+        }
+    }
+    check_git_hook_isolation(root, findings);
+    if !root.join(".mcp.json").is_file() && !root.join(".vscode/mcp.json").is_file() {
+        findings.push(make_finding(
+            "MCP-LENS-PARITY-001",
+            Severity::Low,
+            "Managed repository root missing .mcp.json AIS Lens registration",
+            root.join(".mcp.json"),
+            1,
+        ));
+    }
+}
+
+fn check_split_brain_contracts(root: &Path, findings: &mut Vec<Finding>) {
     let has_ais = root.join("crates/ais-core/src/lib.rs").is_file();
     let has_sim = root.join("crates/sim-core/src/lib.rs").is_file();
     let is_canonical_ais = has_ais && !has_sim && root.join("crates/ais-cli/src/main.rs").is_file();
@@ -634,227 +774,146 @@ fn check_toolchain_parity_and_split_brain(
         ));
     }
     if has_ais {
-        let lib_ok = fs::read_to_string(root.join("crates/ais-core/src/lib.rs"))
-            .is_ok_and(|s| s.contains("AIS_SOURCE_MERKLE_HEX"));
-        if !lib_ok || !root.join("crates/ais-core/build.rs").is_file() {
+        check_ais_merkle_lock(root, findings);
+    }
+}
+
+fn check_ais_merkle_lock(root: &Path, findings: &mut Vec<Finding>) {
+    let lib_ok = fs::read_to_string(root.join("crates/ais-core/src/lib.rs"))
+        .is_ok_and(|s| s.contains("AIS_SOURCE_MERKLE_HEX"));
+    if !lib_ok || !root.join("crates/ais-core/build.rs").is_file() {
+        findings.push(make_finding(
+            "AIS-SPLIT-BRAIN-LOCK-002",
+            Severity::High,
+            "crates/ais-core must pin AIS_SOURCE_MERKLE_HEX via build.rs for split-brain lock verification",
+            root.join("crates/ais-core/src/lib.rs"),
+            1,
+        ));
+    }
+}
+
+fn check_root_toolchain_parity(root: &Path, findings: &mut Vec<Finding>) {
+    let Ok(cargo_str) = fs::read_to_string(root.join("Cargo.toml")) else {
+        return;
+    };
+    if !cargo_str.contains("[workspace]") {
+        return;
+    }
+    let Some(expected_ch) = find_excluded_toolchain_channel(root, &cargo_str) else {
+        return;
+    };
+    let root_tc = root.join("rust-toolchain.toml");
+    let actual = fs::read_to_string(&root_tc)
+        .ok()
+        .and_then(|s| extract_toolchain_channel(&s));
+    if actual.as_deref() != Some(expected_ch.as_str()) {
+        findings.push(make_finding(
+            "PKG-TOOLCHAIN-PARITY-001",
+            Severity::High,
+            format!(
+                "Root rust-toolchain.toml missing or mismatched with excluded sub-workspace channel '{expected_ch}'"
+            ),
+            root_tc,
+            1,
+        ));
+    }
+}
+
+fn check_sim_foundation_bijection(root: &Path, findings: &mut Vec<Finding>) {
+    if !root.join("crates/sim-core/src").is_dir() {
+        return;
+    }
+    let Some(parent) = root.parent() else {
+        return;
+    };
+    let sim_repo = parent.join("simulator");
+    if !sim_repo.join("crates/sim-core/src").is_dir() {
+        return;
+    }
+    let app_sim_rel = ["apps/", "product/simulator"].concat();
+    let pairs = [
+        ("crates/sim-core", "crates/sim-core"),
+        ("crates/sim-artifacts", "crates/sim-artifacts"),
+        ("crates/sim-report", "crates/sim-report"),
+        ("crates/sim-runner", "crates/sim-runner"),
+        ("crates/sim-service", "crates/sim-service"),
+        ("crates/testnet-agent-bridge", "crates/testnet-agent-bridge"),
+        (app_sim_rel.as_str(), "apps/simulator"),
+    ];
+    let rev_pairs = [
+        ("crates/sim-core", "crates/sim-core"),
+        ("crates/sim-artifacts", "crates/sim-artifacts"),
+        ("crates/sim-report", "crates/sim-report"),
+        ("crates/sim-runner", "crates/sim-runner"),
+        ("crates/sim-service", "crates/sim-service"),
+        ("crates/testnet-agent-bridge", "crates/testnet-agent-bridge"),
+        ("apps/simulator", app_sim_rel.as_str()),
+    ];
+    let drift = find_first_sim_bijection_drift(root, &sim_repo, &pairs)
+        .or_else(|| find_first_sim_bijection_drift(&sim_repo, root, &rev_pairs));
+    if let Some(drift_path) = drift {
+        findings.push(make_finding(
+            "SIM-FOUNDATION-SRC-BIJECTION-001",
+            Severity::High,
+            format!(
+                "Simulator foundation drift against ../simulator ({}); run scripts/sync-foundations.sh --push-sim",
+                drift_path.display()
+            ),
+            drift_path,
+            1,
+        ));
+    }
+}
+
+fn check_archive_secret_hygiene(root: &Path, findings: &mut Vec<Finding>) {
+    let Some(parent) = root.parent() else {
+        return;
+    };
+    let auth_dir = parent.join("_archive/socialmedia-agent/auth");
+    if !auth_dir.is_dir() {
+        return;
+    }
+    for f in [
+        "linkedin_auth.json",
+        "instagram_auth.json",
+        "partiful_auth.json",
+        "facebook_auth.json",
+    ] {
+        let p = auth_dir.join(f);
+        if p.is_file() {
             findings.push(make_finding(
-                "AIS-SPLIT-BRAIN-LOCK-002",
-                Severity::High,
-                "crates/ais-core must pin AIS_SOURCE_MERKLE_HEX via build.rs for split-brain lock verification",
-                root.join("crates/ais-core/src/lib.rs"),
+                "ARCHIVE-SECRET-HYGIENE-001",
+                Severity::Critical,
+                format!(
+                    "Cleartext Playwright cookie file present in sibling archive: {}",
+                    p.display()
+                ),
+                p,
                 1,
             ));
         }
     }
+}
+
+fn check_toolchain_parity_and_split_brain(
+    root: &Path,
+    pallets: &BTreeSet<PalletKind>,
+    findings: &mut Vec<Finding>,
+) {
+    check_root_toolchain_parity(root, findings);
+    check_split_brain_contracts(root, findings);
     let is_repo_root = root.join(".git").exists()
         && (root.join("Cargo.toml").is_file() || root.join("package.json").is_file());
     if is_repo_root {
-        if !root.join("ais.yaml").is_file() {
-            findings.push(make_finding(
-                "CLEAN-SEP-9REPO-TOTALITY-001",
-                Severity::High,
-                "Managed repository root missing governance ais.yaml manifest",
-                root.join("ais.yaml"),
-                1,
-            ));
-        }
-        if let Ok(gi) = fs::read_to_string(root.join(".gitignore")) {
-            if !gi.contains(".ais") {
-                findings.push(make_finding(
-                    "CLEAN-SEP-9REPO-TOTALITY-001",
-                    Severity::Medium,
-                    ".gitignore must ignore .ais/ runtime cache directory",
-                    root.join(".gitignore"),
-                    1,
-                ));
-            }
-        }
-        if let Ok(git_cfg) = fs::read_to_string(root.join(".git/config")) {
-            for line in git_cfg.lines() {
-                let t = line.trim();
-                if let Some((k, v)) = t.split_once('=') {
-                    if k.trim().eq_ignore_ascii_case("hookspath") {
-                        let hp = v.trim();
-                        if hp.contains("../")
-                            || (hp.starts_with('/')
-                                && !hp.starts_with(&root.to_string_lossy().to_string()))
-                        {
-                            findings.push(make_finding(
-                                "GIT-HOOK-ISOLATION-001",
-                                Severity::High,
-                                format!("Repository .git/config core.hooksPath ({hp}) points into a sibling repository; use repo-local .githooks"),
-                                root.join(".git/config"),
-                                1,
-                            ));
-                        }
-                    }
-                }
-            }
-        }
-        if !root.join(".mcp.json").is_file() && !root.join(".vscode/mcp.json").is_file() {
-            findings.push(make_finding(
-                "MCP-LENS-PARITY-001",
-                Severity::Low,
-                "Managed repository root missing .mcp.json AIS Lens registration",
-                root.join(".mcp.json"),
-                1,
-            ));
-        }
-        if root.join("xtask/Cargo.toml").is_file()
-            && root.join("audit/raw/ratchet_baseline.json").is_file()
-        {
-            let hook_path = root.join(".githooks/pre-commit");
-            if let Ok(hook_txt) = fs::read_to_string(&hook_path) {
-                if !hook_txt.contains("ratchet") {
-                    findings.push(make_finding(
-                        "PRECOMMIT-RATCHET-GATE-001",
-                        Severity::High,
-                        ".githooks/pre-commit must enforce `xtask -- ratchet` when audit/raw/ratchet_baseline.json exists",
-                        hook_path,
-                        1,
-                    ));
-                }
-            }
-        }
-        if root.join("crates/nomt-wasm").exists()
-            && !root.join("crates/nomt-wasm/Cargo.toml").is_file()
-        {
-            findings.push(make_finding(
-                "CLEAN-SEP-WORKSPACE-CLIPPY-AND-GITIGNORE-001",
-                Severity::Low,
-                "Empty orphan directory crates/nomt-wasm must be removed (nomt-wasm lives in freshprotocol)",
-                root.join("crates/nomt-wasm"),
-                1,
-            ));
-        }
+        check_repo_root_basics(root, findings);
+        check_precommit_ratchet_gate(root, findings);
+        check_orphan_nomt_wasm(root, findings);
         if pallets.contains(&PalletKind::FreshCredit) {
-            if let Some(parent) = root.parent() {
-                let ais_repo = parent.join("ais");
-                if ais_repo.join("crates/ais-core/src").is_dir() {
-                    let ais_pairs = [
-                        ("crates/ais-core/src", "crates/ais-core/src"),
-                        ("crates/ais-cli/src", "crates/ais-cli/src"),
-                    ];
-                    let drift = find_first_sim_bijection_drift(root, &ais_repo, &ais_pairs)
-                        .or_else(|| find_first_sim_bijection_drift(&ais_repo, root, &ais_pairs));
-                    if let Some(drift_path) = drift {
-                        findings.push(make_finding(
-                            "AIS-FOUNDATION-SRC-BIJECTION-001",
-                            Severity::High,
-                            format!(
-                                "Vendored crates/ais-{{core,cli}}/src drift against ../ais ({}); run scripts/sync-foundations.sh",
-                                drift_path.display()
-                            ),
-                            drift_path,
-                            1,
-                        ));
-                    }
-                }
-            }
+            check_ais_foundation_bijection(root, findings);
+            check_ghost_foundation_dirs(root, findings);
+            check_sim_foundation_bijection(root, findings);
         }
-        if pallets.contains(&PalletKind::FreshCredit) {
-            for ghost_crate in [
-                "agent-core",
-                "agent-harness",
-                "agent-loop",
-                "agent-mcp",
-                "agent-media",
-                "agent-roles",
-                "agent-service",
-                "eventmanager-agent",
-                "socialmedia-agent",
-                "libsql-local",
-                "libsql-cloud",
-                "libsql-common",
-                "libsql-schema-validator",
-                "consistency",
-                "db-migrations",
-                "fresh-protocol-spec",
-                "freshcredit-nomt-core",
-                "blockchain-client",
-                "nomt-client",
-                "nomt-server",
-                "nomt-sidecar",
-            ] {
-                let dir_p = root.join("crates").join(ghost_crate);
-                if dir_p.exists() && !dir_p.join("Cargo.toml").is_file() {
-                    findings.push(make_finding(
-                        "CLEAN-SEP-9REPO-REVERSE-DAG-AND-GHOST-DIR-001",
-                        Severity::High,
-                        format!(
-                            "Orphan extracted foundation directory crates/{ghost_crate} without Cargo.toml must be removed"
-                        ),
-                        dir_p,
-                        1,
-                    ));
-                }
-            }
-        }
-        if pallets.contains(&PalletKind::FreshCredit) && root.join("crates/sim-core/src").is_dir() {
-            if let Some(parent) = root.parent() {
-                let sim_repo = parent.join("simulator");
-                if sim_repo.join("crates/sim-core/src").is_dir() {
-                    let app_sim_rel = ["apps/", "product/simulator"].concat();
-                    let pairs = [
-                        ("crates/sim-core", "crates/sim-core"),
-                        ("crates/sim-artifacts", "crates/sim-artifacts"),
-                        ("crates/sim-report", "crates/sim-report"),
-                        ("crates/sim-runner", "crates/sim-runner"),
-                        ("crates/sim-service", "crates/sim-service"),
-                        ("crates/testnet-agent-bridge", "crates/testnet-agent-bridge"),
-                        (app_sim_rel.as_str(), "apps/simulator"),
-                    ];
-                    let rev_pairs = [
-                        ("crates/sim-core", "crates/sim-core"),
-                        ("crates/sim-artifacts", "crates/sim-artifacts"),
-                        ("crates/sim-report", "crates/sim-report"),
-                        ("crates/sim-runner", "crates/sim-runner"),
-                        ("crates/sim-service", "crates/sim-service"),
-                        ("crates/testnet-agent-bridge", "crates/testnet-agent-bridge"),
-                        ("apps/simulator", app_sim_rel.as_str()),
-                    ];
-                    let drift = find_first_sim_bijection_drift(root, &sim_repo, &pairs)
-                        .or_else(|| find_first_sim_bijection_drift(&sim_repo, root, &rev_pairs));
-                    if let Some(drift_path) = drift {
-                        findings.push(make_finding(
-                            "SIM-FOUNDATION-SRC-BIJECTION-001",
-                            Severity::High,
-                            format!(
-                                "Simulator foundation drift against ../simulator ({}); run scripts/sync-foundations.sh --push-sim",
-                                drift_path.display()
-                            ),
-                            drift_path,
-                            1,
-                        ));
-                    }
-                }
-            }
-        }
-        if let Some(parent) = root.parent() {
-            let auth_dir = parent.join("_archive/socialmedia-agent/auth");
-            if auth_dir.is_dir() {
-                for f in [
-                    "linkedin_auth.json",
-                    "instagram_auth.json",
-                    "partiful_auth.json",
-                    "facebook_auth.json",
-                ] {
-                    let p = auth_dir.join(f);
-                    if p.is_file() {
-                        findings.push(make_finding(
-                            "ARCHIVE-SECRET-HYGIENE-001",
-                            Severity::Critical,
-                            format!(
-                                "Cleartext Playwright cookie file present in sibling archive: {}",
-                                p.display()
-                            ),
-                            p,
-                            1,
-                        ));
-                    }
-                }
-            }
-        }
+        check_archive_secret_hygiene(root, findings);
     }
 }
 

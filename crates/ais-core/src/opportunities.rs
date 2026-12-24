@@ -628,258 +628,264 @@ pub fn scan_cohesion_decomposition_opportunities(
     signals
 }
 
+const SKIP_CLONE_SCAN_SEGMENTS: &[&str] =
+    &["scripts/", "fixtures", "canary", "mock", "libsql-browser"];
+const SKIP_CLONE_FN_SUFFIXES: &[&str] = &["_routes", "_router"];
+
+fn should_skip_clone_scan_file(path: &std::path::Path, rel_path: &std::path::Path) -> bool {
+    let p_str = rel_path.to_string_lossy();
+    crate::provenance::is_test_or_mock_path(path)
+        || SKIP_CLONE_SCAN_SEGMENTS
+            .iter()
+            .any(|seg| p_str.contains(seg))
+}
+
+fn extract_brace_balanced_fn_end(lines: &[&str], start_idx: usize) -> Option<usize> {
+    let mut brace_depth = 0i32;
+    let mut started = false;
+    for (curr_idx, curr_line) in lines.iter().enumerate().skip(start_idx) {
+        for ch in curr_line.chars() {
+            match ch {
+                ';' if !started => return None,
+                '{' => {
+                    brace_depth += 1;
+                    started = true;
+                }
+                '}' => brace_depth -= 1,
+                _ => {}
+            }
+        }
+        if started && brace_depth == 0 {
+            return Some(curr_idx + 1);
+        }
+    }
+    None
+}
+
+fn collect_file_clone_fingerprints(
+    rel_path: &std::path::Path,
+    clean_content: &str,
+    fingerprints: &mut Vec<crate::dedup::FunctionFingerprint>,
+) {
+    let lines: Vec<&str> = clean_content.lines().collect();
+    for (idx, line) in lines.iter().enumerate() {
+        let Some(fn_name) = FN_DECL_RE
+            .captures(line)
+            .and_then(|cap| cap.get(1))
+            .map(|m| m.as_str())
+        else {
+            continue;
+        };
+        if fn_name.starts_with("test_")
+            || SKIP_CLONE_FN_SUFFIXES.iter().any(|s| fn_name.ends_with(s))
+        {
+            continue;
+        }
+        let Some(end_idx) = extract_brace_balanced_fn_end(&lines, idx) else {
+            continue;
+        };
+        if end_idx <= idx {
+            continue;
+        }
+        let fn_code = lines[idx..end_idx].join("\n");
+        let fn_loc = fn_code.lines().filter(|l| !l.trim().is_empty()).count();
+        if fn_loc >= 25 && fn_code.len() >= 400 {
+            fingerprints.push(crate::dedup::fingerprint_code_snippet(
+                rel_path.to_path_buf(),
+                fn_name.to_string(),
+                idx + 1,
+                &fn_code,
+            ));
+        }
+    }
+}
+
+const TRIVIAL_CLONE_FN_NAMES: &[&str] = &[
+    "default",
+    "fmt",
+    "new",
+    "clone",
+    "into",
+    "from",
+    "as_ref",
+    "as_str",
+    "from_row",
+    "from_pending_row",
+    "from_create_request",
+];
+const CLIENT_PATH_SEGMENTS: &[&str] = &["/client", "/http"];
+const SECTION_COMPONENT_SUFFIXES: &[&str] = &["Section", "_section"];
+const ROUTE_ENDPOINT_SUFFIXES: &[&str] = &[
+    "_page",
+    "Page",
+    "_callback",
+    "_handler",
+    "_start",
+    "_staging",
+    "Layout",
+    "_layout",
+];
+
+fn ends_with_any(s: &str, suffixes: &[&str]) -> bool {
+    suffixes.iter().any(|suf| s.ends_with(suf))
+}
+
+fn is_port_adapter_pair(path_a: &str, path_b: &str) -> bool {
+    let a_is_db = path_a.contains("/db/");
+    let b_is_db = path_b.contains("/db/");
+    let a_is_client = CLIENT_PATH_SEGMENTS.iter().any(|seg| path_a.contains(seg));
+    let b_is_client = CLIENT_PATH_SEGMENTS.iter().any(|seg| path_b.contains(seg));
+    (a_is_db && b_is_client) || (b_is_db && a_is_client)
+}
+
+fn is_trivial_or_same_file_clone(dup: &crate::dedup::SemanticDuplicateCluster) -> bool {
+    if dup.file_a == dup.file_b {
+        return true;
+    }
+    [dup.function_a.as_str(), dup.function_b.as_str()]
+        .iter()
+        .any(|name| TRIVIAL_CLONE_FN_NAMES.contains(name) || name.starts_with("init_"))
+}
+
+fn is_excluded_boundary_pair(
+    dup: &crate::dedup::SemanticDuplicateCluster,
+    path_a: &str,
+    path_b: &str,
+) -> bool {
+    let fns = [dup.function_a.as_str(), dup.function_b.as_str()];
+    let both_distinct_sections = fns
+        .iter()
+        .all(|name| ends_with_any(name, SECTION_COMPONENT_SUFFIXES))
+        && dup.function_a != dup.function_b;
+    let both_staging = [path_a, path_b].iter().all(|p| p.contains("staging/"))
+        && fns.iter().all(|name| name.starts_with("stage_"));
+    let both_routes = fns
+        .iter()
+        .all(|name| ends_with_any(name, ROUTE_ENDPOINT_SUFFIXES));
+    both_distinct_sections || both_staging || both_routes
+}
+
+fn is_actionable_clone_pair(dup: &crate::dedup::SemanticDuplicateCluster) -> bool {
+    if is_trivial_or_same_file_clone(dup) {
+        return false;
+    }
+    let path_a = dup.file_a.to_string_lossy();
+    let path_b = dup.file_b.to_string_lossy();
+    !is_port_adapter_pair(&path_a, &path_b) && !is_excluded_boundary_pair(dup, &path_a, &path_b)
+}
+
+type FnNodeKey<'a> = (&'a Path, &'a str, usize);
+
+fn cluster_duplicate_equivalences<'a>(
+    duplicates: &'a [crate::dedup::SemanticDuplicateCluster],
+) -> (Vec<FnNodeKey<'a>>, BTreeMap<usize, Vec<usize>>) {
+    let mut fn_ids: BTreeMap<FnNodeKey<'a>, usize> = BTreeMap::new();
+    let mut id_to_fn: Vec<FnNodeKey<'a>> = Vec::new();
+    let mut register = |key: FnNodeKey<'a>| {
+        *fn_ids.entry(key).or_insert_with(|| {
+            let id = id_to_fn.len();
+            id_to_fn.push(key);
+            id
+        })
+    };
+
+    let mut pairs = Vec::with_capacity(duplicates.len());
+    for dup in duplicates {
+        let id_a = register((dup.file_a.as_path(), dup.function_a.as_str(), dup.line_a));
+        let id_b = register((dup.file_b.as_path(), dup.function_b.as_str(), dup.line_b));
+        pairs.push((id_a, id_b));
+    }
+
+    let mut dsu = DisjointSet::new(id_to_fn.len());
+    for (id_a, id_b) in pairs {
+        dsu.union(id_a, id_b);
+    }
+
+    let mut clusters: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for idx in 0..id_to_fn.len() {
+        clusters.entry(dsu.find(idx)).or_default().push(idx);
+    }
+    (id_to_fn, clusters)
+}
+
+fn build_clone_cluster_signal(
+    mut members: Vec<usize>,
+    id_to_fn: &[FnNodeKey<'_>],
+    fn_loc_map: &BTreeMap<FnNodeKey<'_>, usize>,
+) -> OpportunitySignal {
+    members.sort_by(|&a, &b| id_to_fn[a].cmp(&id_to_fn[b]));
+    let lead = id_to_fn[members[0]];
+    let member_locs: Vec<PathBuf> = members
+        .iter()
+        .map(|&idx| id_to_fn[idx].0.to_path_buf())
+        .collect();
+    let k = member_locs.len();
+
+    // Exact LOC reduction from individual fingerprints
+    let est_loc_reduction: usize = members
+        .iter()
+        .skip(1)
+        .map(|&idx| fn_loc_map.get(&id_to_fn[idx]).copied().unwrap_or(25))
+        .sum();
+    let hours_saved = (k as f64) * 1.5;
+
+    OpportunitySignal {
+        signal_code: "OPP-ARCH-CLONE".to_string(),
+        category: OpportunityCategory::ArchitectureConsolidation,
+        title: format!(
+            "Consolidate {k}-Site Subroutine Equivalence Cluster around '{}'",
+            lead.1
+        ),
+        file: lead.0.to_path_buf(),
+        line: lead.2,
+        target_locations: member_locs,
+        potential_gain: format!(
+            "Consolidates {k} duplicate sites into 1 canonical helper, eliminating logic drift and saving ~{est_loc_reduction} LOC"
+        ),
+        deterministic_recipe: "Extract canonical subroutine into shared helper module (ensure <= 60 LOC per POT-004; if target module > 700 lines, extract to dedicated submodule per POT-011)".to_string(),
+        roi: OpportunityRoi {
+            engineering_hours_saved: hours_saved,
+            loc_reduction_estimate: est_loc_reduction,
+            blast_radius: k,
+            roce_score: ((hours_saved * 100.0) / (k as f64 + 1.0) * 10.0).round() / 10.0,
+            priority_tier: if k >= 4 {
+                "Strategic Batch (Sequenced)".to_string()
+            } else {
+                "Quick Win (Fix First)".to_string()
+            },
+        },
+    }
+}
+
 /// 4. Detect semantic clone clusters across subroutines via MinHash LSH and Union-Find clique collapse
 pub fn scan_clone_consolidation_opportunities(
     index: &WorkspaceSourceIndex,
 ) -> Vec<OpportunitySignal> {
-    let mut signals = Vec::new();
     let mut fingerprints = Vec::new();
-
     for file in &index.polyglot_files {
-        let p_str = file.rel_path.to_string_lossy();
-        if crate::provenance::is_test_or_mock_path(&file.path)
-            || p_str.contains("scripts/")
-            || p_str.contains("fixtures")
-            || p_str.contains("canary")
-            || p_str.contains("mock")
-            || p_str.contains("libsql-browser")
-        {
-            continue;
-        }
-
-        let lines: Vec<&str> = file.clean_content.lines().collect();
-        for (idx, line) in lines.iter().enumerate() {
-            if let Some(cap) = FN_DECL_RE.captures(line) {
-                if let Some(fn_match) = cap.get(1) {
-                    let fn_name = fn_match.as_str().to_string();
-                    if fn_name.starts_with("test_")
-                        || fn_name.ends_with("_routes")
-                        || fn_name.ends_with("_router")
-                    {
-                        continue;
-                    }
-
-                    // Brace-balanced extraction of function body
-                    let mut brace_depth = 0;
-                    let mut started = false;
-                    let mut end_idx = idx;
-                    let mut hit_semicolon_before_brace = false;
-
-                    for (curr_idx, curr_line) in lines.iter().enumerate().skip(idx) {
-                        for ch in curr_line.chars() {
-                            if ch == ';' && !started {
-                                hit_semicolon_before_brace = true;
-                                break;
-                            }
-                            if ch == '{' {
-                                brace_depth += 1;
-                                started = true;
-                            } else if ch == '}' {
-                                brace_depth -= 1;
-                            }
-                        }
-                        if hit_semicolon_before_brace {
-                            break;
-                        }
-                        if started && brace_depth == 0 {
-                            end_idx = curr_idx + 1;
-                            break;
-                        }
-                    }
-
-                    if hit_semicolon_before_brace || !started || end_idx <= idx {
-                        continue;
-                    }
-
-                    let fn_code = lines[idx..end_idx].join("\n");
-                    let fn_loc = fn_code.lines().filter(|l| !l.trim().is_empty()).count();
-                    if fn_loc >= 25 && fn_code.len() >= 400 {
-                        fingerprints.push(crate::dedup::fingerprint_code_snippet(
-                            file.rel_path.clone(),
-                            fn_name,
-                            idx + 1,
-                            &fn_code,
-                        ));
-                    }
-                }
-            }
+        if !should_skip_clone_scan_file(&file.path, &file.rel_path) {
+            collect_file_clone_fingerprints(&file.rel_path, &file.clean_content, &mut fingerprints);
         }
     }
 
     let duplicates = crate::dedup::detect_lsh_duplicate_clusters(&fingerprints, 95.0);
-
-    let trivial_names = [
-        "default",
-        "fmt",
-        "new",
-        "clone",
-        "into",
-        "from",
-        "as_ref",
-        "as_str",
-        "from_row",
-        "from_pending_row",
-        "from_create_request",
-    ];
-
     // Filter out trivial std trait accessors, port-adapter correspondences, and require distinct files for cross-module clone detection
     let non_trivial_dups: Vec<_> = duplicates
         .into_iter()
-        .filter(|dup| {
-            if trivial_names.contains(&dup.function_a.as_str())
-                || trivial_names.contains(&dup.function_b.as_str())
-                || dup.function_a.starts_with("init_")
-                || dup.function_b.starts_with("init_")
-                || dup.file_a == dup.file_b
-            {
-                return false;
-            }
-
-            let path_a = dup.file_a.to_string_lossy();
-            let path_b = dup.file_b.to_string_lossy();
-
-            // Port-adapter correspondence: database persistence adapter vs. network HTTP/RPC client adapter
-            let a_is_db = path_a.contains("/db/");
-            let b_is_db = path_b.contains("/db/");
-            let a_is_client = path_a.contains("/client") || path_a.contains("/http");
-            let b_is_client = path_b.contains("/client") || path_b.contains("/http");
-            if (a_is_db && b_is_client) || (b_is_db && a_is_client) {
-                return false;
-            }
-
-            // Distinct UI section components with different names are independent sections sharing CSS layout tokens
-            let a_is_section =
-                dup.function_a.ends_with("Section") || dup.function_a.ends_with("_section");
-            let b_is_section =
-                dup.function_b.ends_with("Section") || dup.function_b.ends_with("_section");
-            if a_is_section && b_is_section && dup.function_a != dup.function_b {
-                return false;
-            }
-
-            // Provider-specific data staging repositories insert into distinct staging tables
-            if path_a.contains("staging/")
-                && path_b.contains("staging/")
-                && dup.function_a.starts_with("stage_")
-                && dup.function_b.starts_with("stage_")
-            {
-                return false;
-            }
-
-            // Route endpoints, page entry points, layout roots, and staging completion handlers are distinct HTTP boundaries
-            let a_is_route_endpoint = dup.function_a.ends_with("_page")
-                || dup.function_a.ends_with("Page")
-                || dup.function_a.ends_with("_callback")
-                || dup.function_a.ends_with("_handler")
-                || dup.function_a.ends_with("_start")
-                || dup.function_a.ends_with("_staging")
-                || dup.function_a.ends_with("Layout")
-                || dup.function_a.ends_with("_layout");
-            let b_is_route_endpoint = dup.function_b.ends_with("_page")
-                || dup.function_b.ends_with("Page")
-                || dup.function_b.ends_with("_callback")
-                || dup.function_b.ends_with("_handler")
-                || dup.function_b.ends_with("_start")
-                || dup.function_b.ends_with("_staging")
-                || dup.function_b.ends_with("Layout")
-                || dup.function_b.ends_with("_layout");
-            if a_is_route_endpoint && b_is_route_endpoint {
-                return false;
-            }
-
-            true
-        })
+        .filter(is_actionable_clone_pair)
         .collect();
 
-    let mut fn_ids: BTreeMap<(&Path, &str, usize), usize> = BTreeMap::new();
-    let mut id_to_fn: Vec<(&Path, &str, usize)> = Vec::new();
+    let fn_loc_map: BTreeMap<FnNodeKey<'_>, usize> = fingerprints
+        .iter()
+        .map(|fp| ((fp.file.as_path(), fp.name.as_str(), fp.line), fp.loc))
+        .collect();
 
-    for dup in &non_trivial_dups {
-        let key_a = (dup.file_a.as_path(), dup.function_a.as_str(), dup.line_a);
-        let id_a = *fn_ids.entry(key_a).or_insert_with(|| {
-            let id = id_to_fn.len();
-            id_to_fn.push(key_a);
-            id
-        });
-
-        let key_b = (dup.file_b.as_path(), dup.function_b.as_str(), dup.line_b);
-        let id_b = *fn_ids.entry(key_b).or_insert_with(|| {
-            let id = id_to_fn.len();
-            id_to_fn.push(key_b);
-            id
-        });
-
-        let _ = (id_a, id_b);
-    }
-
-    let mut fn_loc_map: BTreeMap<(&Path, &str, usize), usize> = BTreeMap::new();
-    for fp in &fingerprints {
-        fn_loc_map.insert((fp.file.as_path(), fp.name.as_str(), fp.line), fp.loc);
-    }
-
-    let mut dsu = DisjointSet::new(id_to_fn.len());
-    for dup in &non_trivial_dups {
-        let key_a = (dup.file_a.as_path(), dup.function_a.as_str(), dup.line_a);
-        let key_b = (dup.file_b.as_path(), dup.function_b.as_str(), dup.line_b);
-        if let (Some(&id_a), Some(&id_b)) = (fn_ids.get(&key_a), fn_ids.get(&key_b)) {
-            dsu.union(id_a, id_b);
-        }
-    }
-
-    // Group functions into disjoint equivalence classes
-    let mut clusters: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
-    for idx in 0..id_to_fn.len() {
-        let root_idx = dsu.find(idx);
-        clusters.entry(root_idx).or_default().push(idx);
-    }
-
-    for (_root_idx, mut members) in clusters {
-        if members.len() >= 2 {
-            members.sort_by(|&a, &b| id_to_fn[a].cmp(&id_to_fn[b]));
-            let lead = id_to_fn[members[0]];
-            let member_locs: Vec<PathBuf> = members
-                .iter()
-                .map(|&idx| id_to_fn[idx].0.to_path_buf())
-                .collect();
-            let k = member_locs.len();
-
-            // Exact LOC reduction from individual fingerprints
-            let est_loc_reduction: usize = members
-                .iter()
-                .skip(1)
-                .map(|&idx| fn_loc_map.get(&id_to_fn[idx]).copied().unwrap_or(25))
-                .sum();
-            let hours_saved = (k as f64) * 1.5;
-
-            signals.push(OpportunitySignal {
-                signal_code: "OPP-ARCH-CLONE".to_string(),
-                category: OpportunityCategory::ArchitectureConsolidation,
-                title: format!(
-                    "Consolidate {k}-Site Subroutine Equivalence Cluster around '{}'",
-                    lead.1
-                ),
-                file: lead.0.to_path_buf(),
-                line: lead.2,
-                target_locations: member_locs,
-                potential_gain: format!(
-                    "Consolidates {k} duplicate sites into 1 canonical helper, eliminating logic drift and saving ~{est_loc_reduction} LOC"
-                ),
-                deterministic_recipe: "Extract canonical subroutine into shared helper module (ensure <= 60 LOC per POT-004; if target module > 700 lines, extract to dedicated submodule per POT-011)".to_string(),
-                roi: OpportunityRoi {
-                    engineering_hours_saved: hours_saved,
-                    loc_reduction_estimate: est_loc_reduction,
-                    blast_radius: k,
-                    roce_score: ((hours_saved * 100.0) / (k as f64 + 1.0) * 10.0).round() / 10.0,
-                    priority_tier: if k >= 4 {
-                        "Strategic Batch (Sequenced)".to_string()
-                    } else {
-                        "Quick Win (Fix First)".to_string()
-                    },
-                },
-            });
-        }
-    }
-
-    signals
+    let (id_to_fn, clusters) = cluster_duplicate_equivalences(&non_trivial_dups);
+    clusters
+        .into_values()
+        .filter(|members| members.len() >= 2)
+        .map(|members| build_clone_cluster_signal(members, &id_to_fn, &fn_loc_map))
+        .collect()
 }
 
 /// 5. Detect large embedded inline HTML / SQL string blobs in Rust files
