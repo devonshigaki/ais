@@ -1202,6 +1202,79 @@ mod http_bounded_body_tests {
     }
 }
 
+struct SqliteTimeoutRule<'a> {
+    query: Option<&'a tree_sitter::Query>,
+    capture_name: &'a str,
+    description: &'a str,
+}
+
+fn enclosing_function_is_hardened(
+    node: tree_sitter::Node<'_>,
+    eval_content: &str,
+    is_hardened: impl Fn(&str) -> bool,
+) -> bool {
+    let mut curr = node.parent();
+    while let Some(parent) = curr {
+        if parent.kind() == "function_item" {
+            let fn_txt = parent.utf8_text(eval_content.as_bytes()).unwrap_or("");
+            return is_hardened(fn_txt);
+        }
+        curr = parent.parent();
+    }
+    false
+}
+
+fn scan_sqlite_busy_timeout_rule(
+    file: &Path,
+    eval_content: &str,
+    tree: &tree_sitter::Tree,
+    rule: &SqliteTimeoutRule<'_>,
+    call_matches: impl Fn(&str) -> bool,
+    is_hardened: impl Fn(&str) -> bool,
+    violations: &mut Vec<ScmQueryViolation>,
+) {
+    let Some(query) = rule.query else {
+        return;
+    };
+    let mut cursor = tree_sitter::QueryCursor::new();
+    for m in cursor.matches(query, tree.root_node(), eval_content.as_bytes()) {
+        for capture in m.captures {
+            if query.capture_names()[capture.index as usize] != rule.capture_name {
+                continue;
+            }
+            let call_text = capture
+                .node
+                .utf8_text(eval_content.as_bytes())
+                .unwrap_or("");
+            if !call_matches(call_text)
+                || enclosing_function_is_hardened(capture.node, eval_content, &is_hardened)
+            {
+                continue;
+            }
+            violations.push(ScmQueryViolation {
+                rule_code: "DB-SQLITE-001",
+                severity: Severity::High,
+                description: rule.description.to_string(),
+                file_path: file.to_path_buf(),
+                line: capture.node.start_position().row + 1,
+            });
+        }
+    }
+}
+
+fn is_libsql_hardened(fn_txt: &str) -> bool {
+    fn_txt.contains("busy_timeout")
+        || fn_txt.contains("connect_hardened")
+        || fn_txt.contains("DbExecutor")
+        || fn_txt.contains("new_remote(")
+        || fn_txt.contains("open_remote_libsql_with_namespace(")
+}
+
+fn is_rusqlite_hardened(fn_txt: &str) -> bool {
+    (fn_txt.contains("busy_timeout") && !fn_txt.contains("let _ = conn.busy_timeout"))
+        || fn_txt.contains("open_hardened_sqlite")
+}
+
 fn scan_libsql_busy_timeout(
     file: &Path,
     eval_content: &str,
@@ -1209,90 +1282,35 @@ fn scan_libsql_busy_timeout(
     is_canary: bool,
     violations: &mut Vec<ScmQueryViolation>,
 ) {
-    if let Some(query) = LIBSQL_BUILDER_QUERY.as_ref() {
-        let mut cursor = tree_sitter::QueryCursor::new();
-        for m in cursor.matches(query, tree.root_node(), eval_content.as_bytes()) {
-            for capture in m.captures {
-                if query.capture_names()[capture.index as usize] == "builder_call" {
-                    let call_text = capture
-                        .node
-                        .utf8_text(eval_content.as_bytes())
-                        .unwrap_or("");
-                    if !call_text.contains("libsql::Builder") && !is_canary {
-                        continue;
-                    }
-                    let mut curr = capture.node.parent();
-                    let mut hardened = false;
-                    while let Some(parent) = curr {
-                        if parent.kind() == "function_item" {
-                            let fn_txt = parent.utf8_text(eval_content.as_bytes()).unwrap_or("");
-                            if fn_txt.contains("busy_timeout")
-                                || fn_txt.contains("connect_hardened")
-                                || fn_txt.contains("DbExecutor")
-                                || fn_txt.contains("new_remote(")
-                                || fn_txt.contains("open_remote_libsql_with_namespace(")
-                            {
-                                hardened = true;
-                            }
-                            break;
-                        }
-                        curr = parent.parent();
-                    }
-                    if !hardened {
-                        let line = capture.node.start_position().row + 1;
-                        violations.push(ScmQueryViolation {
-                            rule_code: "DB-SQLITE-001",
-                            severity: Severity::High,
-                            description: "libsql::Builder local/replica database open lacks busy_timeout and PRAGMA foreign_keys = ON (use hardened connection helper)".to_string(),
-                            file_path: file.to_path_buf(),
-                            line,
-                        });
-                    }
-                }
-            }
-        }
-    }
-    if let Some(query) = RUSQLITE_OPEN_QUERY.as_ref() {
-        let mut cursor = tree_sitter::QueryCursor::new();
-        for m in cursor.matches(query, tree.root_node(), eval_content.as_bytes()) {
-            for capture in m.captures {
-                if query.capture_names()[capture.index as usize] == "conn_open" {
-                    let call_text = capture
-                        .node
-                        .utf8_text(eval_content.as_bytes())
-                        .unwrap_or("");
-                    if !call_text.contains("Connection::open") {
-                        continue;
-                    }
-                    let mut curr = capture.node.parent();
-                    let mut hardened = false;
-                    while let Some(parent) = curr {
-                        if parent.kind() == "function_item" {
-                            let fn_txt = parent.utf8_text(eval_content.as_bytes()).unwrap_or("");
-                            if (fn_txt.contains("busy_timeout")
-                                && !fn_txt.contains("let _ = conn.busy_timeout"))
-                                || fn_txt.contains("open_hardened_sqlite")
-                            {
-                                hardened = true;
-                            }
-                            break;
-                        }
-                        curr = parent.parent();
-                    }
-                    if !hardened {
-                        let line = capture.node.start_position().row + 1;
-                        violations.push(ScmQueryViolation {
-                            rule_code: "DB-SQLITE-001",
-                            severity: Severity::High,
-                            description: "rusqlite::Connection::open lacks checked busy_timeout(...) hardening".to_string(),
-                            file_path: file.to_path_buf(),
-                            line,
-                        });
-                    }
-                }
-            }
-        }
-    }
+    let libsql_rule = SqliteTimeoutRule {
+        query: LIBSQL_BUILDER_QUERY.as_ref(),
+        capture_name: "builder_call",
+        description: "libsql::Builder local/replica database open lacks busy_timeout and PRAGMA foreign_keys = ON (use hardened connection helper)",
+    };
+    scan_sqlite_busy_timeout_rule(
+        file,
+        eval_content,
+        tree,
+        &libsql_rule,
+        |call_text| call_text.contains("libsql::Builder") || is_canary,
+        is_libsql_hardened,
+        violations,
+    );
+
+    let rusqlite_rule = SqliteTimeoutRule {
+        query: RUSQLITE_OPEN_QUERY.as_ref(),
+        capture_name: "conn_open",
+        description: "rusqlite::Connection::open lacks checked busy_timeout(...) hardening",
+    };
+    scan_sqlite_busy_timeout_rule(
+        file,
+        eval_content,
+        tree,
+        &rusqlite_rule,
+        |call_text| call_text.contains("Connection::open"),
+        is_rusqlite_hardened,
+        violations,
+    );
 }
 
 fn scan_select_cancellation_safety(
