@@ -2398,6 +2398,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W95-AWAY-STRESS" => "SRV-AWAY-LOCKDOWN-STRESS-PARITY-001",
             "HOLD-W95-CONVERGE-MT" => "AGENT-CONVERGE-MERGE-TREE-001",
             "HOLD-W95-BENCH-NOEXEC" => "AGENT-BENCH-NOEXEC-SCRATCH-SAFE-001",
+            "HOLD-W100-ISSUE-ID" => "AIS-BACKLOG-STABLE-ISSUE-ID-001",
+            "HOLD-W100-PR-ATTR" => "AGENT-PR-EXPLAINS-BACKLOG-ISSUE-ID-001",
+            "HOLD-W100-MATRIX" => "AGENT-PORTFOLIO-SEVERITY-BAND-PROJECT-MATRIX-001",
+            "HOLD-W100-CONV-GH" => "AGENT-CONVERGE-GITHUB-SAFE-AND-DEPS-GC-001",
+            "HOLD-W100-UDEV-LOCK" => "SRV-UDEV-FLIPPER-LOCKDOWN-SERVICE-001",
             _ => "",
         };
         let _ = op;
@@ -15520,6 +15525,41 @@ fn holdout_cases_batch_97(
             "relocated/w95/bench.rs",
             "async fn run_swe_single_arm() {}\n",
             ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W100-ISSUE-ID",
+            "relocated/w100/risk.rs",
+            "pub struct RiskAssessment { pub contextual_risk_score: f32 }\n",
+            BTreeSet::from([PalletKind::Core]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W100-PR-ATTR",
+            "relocated/w100/autocode.rs",
+            "async fn ship() { let _ = \"create_draft_pr\"; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W100-MATRIX",
+            "relocated/w100/autocode_portfolio.rs",
+            "pub fn select_prioritized_portfolio_indices(_e: &[&str]) -> Vec<usize> { vec![] }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W100-CONV-GH",
+            "relocated/w100/converge.rs",
+            "fn auto_converge_single_repo() {}\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W100-UDEV-LOCK",
+            "relocated/w100/99-flipper-presence.rules",
+            "ACTION==\"remove\", RUN+=\"/usr/local/bin/shigaki-srv gatekeeper ssh-lock\"\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]

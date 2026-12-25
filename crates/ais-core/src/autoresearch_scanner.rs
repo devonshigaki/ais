@@ -9123,6 +9123,11 @@ fn collect_ent_probes_batch_6(
         ("EVADE-W95-AWAY-STRESS", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w95/verify_cli.rs"), "pub fn run_stress_test() -> bool { true }\n", srv_pallets), "SRV-AWAY-LOCKDOWN-STRESS-PARITY-001"),
         ("EVADE-W95-CONVERGE-MT", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w95/converge.rs"), "pub fn cmd_converge(_a: &[String]) {}\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-CONVERGE-MERGE-TREE-001"),
         ("EVADE-W95-BENCH-NOEXEC", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w95/bench.rs"), "async fn run_swe_single_arm() {}\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-BENCH-NOEXEC-SCRATCH-SAFE-001"),
+        ("EVADE-W100-ISSUE-ID", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w100/risk.rs"), "pub struct RiskAssessment { pub contextual_risk_score: f32 }\n", &BTreeSet::from([PalletKind::Core])), "AIS-BACKLOG-STABLE-ISSUE-ID-001"),
+        ("EVADE-W100-PR-ATTR", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w100/autocode.rs"), "async fn ship() { let _ = \"create_draft_pr\"; }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-PR-EXPLAINS-BACKLOG-ISSUE-ID-001"),
+        ("EVADE-W100-MATRIX", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w100/autocode_portfolio.rs"), "pub fn select_prioritized_portfolio_indices(_e: &[&str]) -> Vec<usize> { vec![] }\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-PORTFOLIO-SEVERITY-BAND-PROJECT-MATRIX-001"),
+        ("EVADE-W100-CONV-GH", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w100/converge.rs"), "fn auto_converge_single_repo() {}\n", &BTreeSet::from([PalletKind::Core, PalletKind::Agents])), "AGENT-CONVERGE-GITHUB-SAFE-AND-DEPS-GC-001"),
+        ("EVADE-W100-UDEV-LOCK", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w100/99-flipper-presence.rules"), "ACTION==\"remove\", RUN+=\"/usr/local/bin/shigaki-srv gatekeeper ssh-lock\"\n", srv_pallets), "SRV-UDEV-FLIPPER-LOCKDOWN-SERVICE-001"),
     ]);
 }
 

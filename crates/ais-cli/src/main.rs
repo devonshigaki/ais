@@ -113,6 +113,9 @@ enum Commands {
         limit: usize,
         #[arg(long)]
         converge: bool,
+        /// Verify that a specific deterministic AIS issue_id is absent from the UNTRUNCATED workspace scan (exit 0=resolved, 1=still open)
+        #[arg(long)]
+        verify_resolved: Option<String>,
     },
     /// Analyze Git commit frequency and empirical defect hazard hotspots
     Churn {
@@ -345,11 +348,15 @@ fn main() -> ExitCode {
             json,
             limit,
             converge,
+            verify_resolved,
         } => {
             if converge {
                 let _ = run_converge_signals_inner(&root, true, true);
             }
-            run_backlog(&root, json, limit)
+            if let Some(target_id) = verify_resolved {
+                return run_verify_resolved(&root, &target_id, json);
+            }
+            run_backlog(&root, json, limit, converge)
         }
         Commands::Churn { days, json } => run_churn(&root, days, json),
         Commands::Mutate { json } => run_mutate(&root, json),
@@ -1825,7 +1832,8 @@ fn build_backlog_assessments(root: &Path, limit: usize) -> Vec<ais_core::RiskAss
             ais_core::evaluate_risk_with_ontology(f, meta)
         })
         .collect();
-    let mut assessments = ais_core::dedup_and_rank_assessments(raw_assessments);
+    let mut assessments =
+        ais_core::dedup_and_rank_assessments_for_root(Some(root), raw_assessments);
     assessments.truncate(limit.max(1));
     assessments
 }
@@ -2187,14 +2195,170 @@ fn run_hw_optimize_cmd(verify_calibration: bool, json_mode: bool) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-fn run_backlog(root: &Path, json: bool, limit: usize) -> ExitCode {
-    let assessments = build_backlog_assessments(root, limit);
+fn read_git_head_short_sha(root: &Path) -> String {
+    Command::new("git")
+        .args([
+            "-C",
+            &root.to_string_lossy(),
+            "rev-parse",
+            "--short=12",
+            "HEAD",
+        ])
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "unknown".to_string())
+}
+
+fn unix_now_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+fn update_issue_ledger(root: &Path, full_assessments: &[ais_core::RiskAssessment]) {
+    let ais_dir = root.join(".ais");
+    if std::fs::create_dir_all(&ais_dir).is_err() {
+        return;
+    }
+    let ledger_path = ais_dir.join("issue_ledger.jsonl");
+    let mut last_status = std::collections::BTreeMap::<String, String>::new();
+    let mut last_meta = std::collections::BTreeMap::<String, serde_json::Value>::new();
+    if let Ok(raw) = std::fs::read_to_string(&ledger_path) {
+        for line in raw.lines() {
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(line) {
+                if let (Some(id), Some(st)) = (v["issue_id"].as_str(), v["status"].as_str()) {
+                    last_status.insert(id.to_string(), st.to_string());
+                    last_meta.insert(id.to_string(), v);
+                }
+            }
+        }
+    }
+    let (head_sha, ts) = (read_git_head_short_sha(root), unix_now_secs());
+    let mut current_ids = std::collections::BTreeSet::new();
+    let mut events = Vec::new();
+    for a in full_assessments {
+        if a.issue_id.is_empty() {
+            continue;
+        }
+        current_ids.insert(a.issue_id.clone());
+        let next_st = match last_status.get(&a.issue_id).map(String::as_str) {
+            None => Some("OPEN"),
+            Some("RESOLVED") => Some("REGRESSED"),
+            _ => None,
+        };
+        if let Some(st) = next_st {
+            let rel = ais_core::canonicalize_issue_rel_path(Some(root), &a.finding.file);
+            events.push(
+                serde_json::json!({
+                    "issue_id": a.issue_id,
+                    "status": st,
+                    "rule_code": a.finding.rule_code,
+                    "severity": a.finding.severity.to_string(),
+                    "priority": format!("{:?}", a.priority),
+                    "file": rel,
+                    "line": a.finding.line,
+                    "logical_symbol": a.logical_symbol,
+                    "rice_score": a.rice.rice_score,
+                    "crs": a.contextual_risk_score,
+                    "sha": head_sha,
+                    "ts_unix": ts,
+                })
+                .to_string(),
+            );
+        }
+    }
+    for (id, prev_st) in &last_status {
+        if matches!(prev_st.as_str(), "OPEN" | "REGRESSED" | "IN_REVIEW_PR")
+            && !current_ids.contains(id)
+        {
+            let m = last_meta.get(id);
+            events.push(
+                serde_json::json!({
+                    "issue_id": id,
+                    "status": "RESOLVED",
+                    "rule_code": m.and_then(|v| v["rule_code"].as_str()).unwrap_or(""),
+                    "severity": m.and_then(|v| v["severity"].as_str()).unwrap_or(""),
+                    "file": m.and_then(|v| v["file"].as_str()).unwrap_or(""),
+                    "logical_symbol": m.and_then(|v| v["logical_symbol"].as_str()),
+                    "resolved_by_sha": head_sha,
+                    "ts_unix": ts,
+                })
+                .to_string(),
+            );
+        }
+    }
+    if !events.is_empty() {
+        use std::io::Write;
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&ledger_path)
+        {
+            for ev in events {
+                let _ = writeln!(f, "{ev}");
+            }
+        }
+    }
+}
+
+fn run_verify_resolved(root: &Path, target_id: &str, json: bool) -> ExitCode {
+    let want = target_id.trim();
+    let full = build_backlog_assessments(root, usize::MAX);
+    let remaining = full.iter().find(|a| a.issue_id == want);
+    let resolved = remaining.is_none();
+    if json {
+        let payload = serde_json::json!({
+            "issue_id": want,
+            "resolved": resolved,
+            "untruncated_total": full.len(),
+            "remaining": remaining.map(|a| serde_json::json!({
+                "rule_code": a.finding.rule_code,
+                "file": ais_core::canonicalize_issue_rel_path(Some(root), &a.finding.file),
+                "line": a.finding.line,
+                "message": a.finding.message,
+            })),
+        });
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&payload).unwrap_or_else(|_| "{}".to_string())
+        );
+    } else if resolved {
+        println!(
+            "RESOLVED: {want} is absent across all {} untruncated backlog findings.",
+            full.len()
+        );
+    } else if let Some(a) = remaining {
+        println!(
+            "OPEN: {want} still present at {}:{} — {}",
+            ais_core::canonicalize_issue_rel_path(Some(root), &a.finding.file),
+            a.finding.line,
+            a.finding.message
+        );
+    }
+    if resolved {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
+fn run_backlog(root: &Path, json: bool, limit: usize, converge: bool) -> ExitCode {
+    let mut assessments = build_backlog_assessments(root, usize::MAX);
+    if converge {
+        update_issue_ledger(root, &assessments);
+    }
+    let untruncated_total = assessments.len();
+    assessments.truncate(limit.max(1));
 
     if json {
         let payload = serde_json::json!({
             "root": root,
             "prompt": "Review the backlog and what should we focus on next?",
             "total": assessments.len(),
+            "untruncated_total": untruncated_total,
             "items": assessments,
         });
         println!(
@@ -2209,8 +2373,9 @@ fn run_backlog(root: &Path, json: bool, limit: usize) -> ExitCode {
     println!("╚══════════════════════════════════════════════════════════════════╝\n");
     for (idx, a) in assessments.iter().enumerate() {
         println!(
-            "  [{:>2}] {} | RICE={:>5.1} | [{}] {}:{} — {}",
+            "  [{:>2}] {} | {} | RICE={:>5.1} | [{}] {}:{} — {}",
             idx + 1,
+            a.issue_id,
             a.priority,
             a.rice.rice_score,
             a.finding.rule_code,

@@ -5,6 +5,10 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RiskAssessment {
+    #[serde(default)]
+    pub issue_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub logical_symbol: Option<String>,
     pub finding: Finding,
     pub contextual_risk_score: f32,
     pub financial: FinancialEngineeringDebt,
@@ -279,7 +283,9 @@ pub fn evaluate_risk_with_ontology(
             "Opportunistic (Opportunistic Cleanups)".to_string()
         };
 
-    RiskAssessment {
+    let mut ra = RiskAssessment {
+        issue_id: String::new(),
+        logical_symbol: None,
         finding: finding.clone(),
         contextual_risk_score,
         financial: FinancialEngineeringDebt {
@@ -296,16 +302,187 @@ pub fn evaluate_risk_with_ontology(
             rice_score,
             batch_category,
         },
+    };
+    let sym = extract_logical_symbol(&ra.finding.message, ra.finding.hint.as_deref());
+    ra.issue_id = compute_structural_issue_id(None, &ra.finding, sym.as_deref(), None, 0);
+    ra.logical_symbol = sym;
+    ra
+}
+
+pub fn extract_logical_symbol(message: &str, hint: Option<&str>) -> Option<String> {
+    for pat in ["(fn `", "fn `"] {
+        if let Some((_, rest)) = message.split_once(pat) {
+            if let Some((sym, _)) = rest.split_once('`') {
+                let s = sym.trim();
+                if !s.is_empty() && s.len() <= 128 {
+                    return Some(s.to_string());
+                }
+            }
+        }
+    }
+    if let Some(h) = hint {
+        for marker in ["Symbol Hint:", "fn `", "symbol="] {
+            if let Some((_, rest)) = h.split_once(marker) {
+                let tok: String = rest
+                    .trim_start()
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == ':')
+                    .collect();
+                if !tok.is_empty() && tok.len() <= 128 {
+                    return Some(tok);
+                }
+            }
+        }
+    }
+    None
+}
+
+pub fn canonicalize_issue_rel_path(
+    root: Option<&std::path::Path>,
+    file: &std::path::Path,
+) -> String {
+    let stripped = root.and_then(|r| file.strip_prefix(r).ok()).unwrap_or(file);
+    let mut s = stripped.to_string_lossy().replace('\\', "/");
+    if let Some((_, tail)) = s.split_once("/worktrees/run-") {
+        if let Some((_, rel)) = tail.split_once('/') {
+            s = rel.to_string();
+        }
+    }
+    if let Some(r) = root {
+        let r_norm = r.to_string_lossy().replace('\\', "/");
+        let r_trim = r_norm.trim_end_matches('/');
+        if !r_trim.is_empty() {
+            if let Some(rest) = s.strip_prefix(r_trim) {
+                s = rest.trim_start_matches('/').to_string();
+            }
+        }
+    }
+    while let Some(rest) = s.strip_prefix("./") {
+        s = rest.to_string();
+    }
+    s
+}
+
+fn format_short_rule_tag(rule_code: &str) -> String {
+    let mut out = String::new();
+    for ch in rule_code.trim().chars() {
+        if ch.is_ascii_alphanumeric() {
+            out.push(ch.to_ascii_uppercase());
+        } else if (ch == '-' || ch == '_') && !out.ends_with('-') && !out.is_empty() {
+            out.push('-');
+        }
+        if out.len() >= 24 {
+            break;
+        }
+    }
+    let trimmed = out.trim_end_matches('-');
+    if trimmed.is_empty() {
+        "RULE".to_string()
+    } else {
+        trimmed.to_string()
     }
 }
 
-pub fn dedup_and_rank_assessments(mut assessments: Vec<RiskAssessment>) -> Vec<RiskAssessment> {
+fn read_normalized_line_sig(
+    root: Option<&std::path::Path>,
+    rel_path: &str,
+    line: usize,
+) -> Option<String> {
+    let base = root?;
+    if line == 0 {
+        return None;
+    }
+    let raw = std::fs::read_to_string(base.join(rel_path)).ok()?;
+    let target = raw.lines().nth(line.saturating_sub(1))?;
+    let collapsed = target.split_whitespace().collect::<Vec<_>>().join(" ");
+    (!collapsed.is_empty()).then_some(collapsed)
+}
+
+fn sha256_prefix_12(input: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(input.as_bytes());
+    let mut hex = String::with_capacity(12);
+    for b in digest.iter().take(6) {
+        hex.push_str(&format!("{b:02x}"));
+    }
+    hex
+}
+
+pub fn compute_structural_issue_id(
+    root: Option<&std::path::Path>,
+    finding: &Finding,
+    logical_symbol: Option<&str>,
+    line_sig: Option<&str>,
+    ordinal: usize,
+) -> String {
+    let rel = canonicalize_issue_rel_path(root, &finding.file);
+    let tag = format_short_rule_tag(&finding.rule_code);
+    let rule = finding.rule_code.trim();
+    let sym = logical_symbol.unwrap_or("");
+    let sig = if !sym.is_empty() {
+        ""
+    } else {
+        line_sig.unwrap_or("")
+    };
+    let hash_input = format!("sarif-v1|{rule}|{rel}|{sym}|{sig}|{ordinal}");
+    let h12 = sha256_prefix_12(&hash_input);
+    format!("AIS-{tag}-{h12}")
+}
+
+pub fn assign_structural_issue_ids(
+    root: Option<&std::path::Path>,
+    assessments: &mut [RiskAssessment],
+) {
+    let mut indices: Vec<usize> = (0..assessments.len()).collect();
+    indices.sort_by(|&i, &j| {
+        let a = &assessments[i].finding;
+        let b = &assessments[j].finding;
+        let ra = canonicalize_issue_rel_path(root, &a.file);
+        let rb = canonicalize_issue_rel_path(root, &b.file);
+        a.rule_code
+            .cmp(&b.rule_code)
+            .then_with(|| ra.cmp(&rb))
+            .then_with(|| a.line.cmp(&b.line))
+    });
+    let mut seen_counts: std::collections::BTreeMap<(String, String, String, String), usize> =
+        std::collections::BTreeMap::new();
+    for idx in indices {
+        let a = &mut assessments[idx];
+        let rel = canonicalize_issue_rel_path(root, &a.finding.file);
+        let sym = extract_logical_symbol(&a.finding.message, a.finding.hint.as_deref());
+        let needs_line_sig = sym.is_none() || a.finding.rule_code.starts_with("OPP-");
+        let line_sig = if needs_line_sig {
+            read_normalized_line_sig(root, &rel, a.finding.line)
+        } else {
+            None
+        };
+        let key = (
+            a.finding.rule_code.clone(),
+            rel,
+            sym.clone().unwrap_or_default(),
+            line_sig.clone().unwrap_or_default(),
+        );
+        let ord = *seen_counts.entry(key).and_modify(|c| *c += 1).or_insert(0);
+        a.issue_id =
+            compute_structural_issue_id(root, &a.finding, sym.as_deref(), line_sig.as_deref(), ord);
+        a.logical_symbol = sym;
+    }
+}
+
+pub fn dedup_and_rank_assessments(assessments: Vec<RiskAssessment>) -> Vec<RiskAssessment> {
+    dedup_and_rank_assessments_for_root(None, assessments)
+}
+
+pub fn dedup_and_rank_assessments_for_root(
+    root: Option<&std::path::Path>,
+    mut assessments: Vec<RiskAssessment>,
+) -> Vec<RiskAssessment> {
     let mut best: std::collections::BTreeMap<(String, String, usize), RiskAssessment> =
         std::collections::BTreeMap::new();
     for a in assessments.drain(..) {
         let key = (
             a.finding.rule_code.clone(),
-            a.finding.file.to_string_lossy().into_owned(),
+            canonicalize_issue_rel_path(root, &a.finding.file),
             a.finding.line,
         );
         best.entry(key)
@@ -317,11 +494,13 @@ pub fn dedup_and_rank_assessments(mut assessments: Vec<RiskAssessment>) -> Vec<R
             .or_insert(a);
     }
     let mut out: Vec<RiskAssessment> = best.into_values().collect();
+    assign_structural_issue_ids(root, &mut out);
     out.sort_by(|a, b| {
         a.priority
             .cmp(&b.priority)
             .then_with(|| b.rice.rice_score.total_cmp(&a.rice.rice_score))
             .then_with(|| a.finding.rule_code.cmp(&b.finding.rule_code))
+            .then_with(|| a.issue_id.cmp(&b.issue_id))
     });
     out
 }
@@ -418,5 +597,52 @@ mod tests {
             r_sec.contextual_risk_score,
             r_low.contextual_risk_score
         );
+    }
+
+    #[test]
+    fn structural_issue_id_is_invariant_to_line_shift_metric_drift_and_worktree_prefix() {
+        let f1 = Finding::new(
+            "METRIC-CCN-001",
+            Severity::Medium,
+            "High cyclomatic complexity (20 CCN > 10) in src/lib.rs (fn `validate_draft_shape`)",
+            PathBuf::from("/home/shigaki89/freshcredit/apps/product/src/drafts.rs"),
+            27,
+        );
+        let f2 = Finding::new(
+            "METRIC-CCN-001",
+            Severity::Medium,
+            "High cyclomatic complexity (19 CCN > 10) in src/lib.rs (fn `validate_draft_shape`)",
+            PathBuf::from("/srv/samsung_raid0/autocode-sandbox/freshcredit/worktrees/run-123/apps/product/src/drafts.rs"),
+            57,
+        );
+        let mut a = vec![evaluate_risk(&f1)];
+        let mut b = vec![evaluate_risk(&f2)];
+        let root = std::path::Path::new("/home/shigaki89/freshcredit");
+        assign_structural_issue_ids(Some(root), &mut a);
+        assign_structural_issue_ids(Some(root), &mut b);
+        assert!(a[0].issue_id.starts_with("AIS-METRIC-CCN-001-"));
+        assert_eq!(a[0].issue_id, b[0].issue_id);
+        assert_eq!(a[0].logical_symbol.as_deref(), Some("validate_draft_shape"));
+    }
+
+    #[test]
+    fn same_rule_same_file_distinct_sites_produce_distinct_issue_ids() {
+        let f1 = Finding::new(
+            "OPP-ASYNC-WATERFALL",
+            Severity::Medium,
+            "Batch Sequential Async Loop Iterations",
+            PathBuf::from("crates/agent-core/src/inference.rs"),
+            1105,
+        );
+        let f2 = Finding::new(
+            "OPP-ASYNC-WATERFALL",
+            Severity::Medium,
+            "Batch Sequential Async Loop Iterations",
+            PathBuf::from("crates/agent-core/src/inference.rs"),
+            1383,
+        );
+        let out = dedup_and_rank_assessments(vec![evaluate_risk(&f1), evaluate_risk(&f2)]);
+        assert_eq!(out.len(), 2);
+        assert_ne!(out[0].issue_id, out[1].issue_id);
     }
 }
