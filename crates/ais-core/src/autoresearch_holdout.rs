@@ -2403,6 +2403,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W100-MATRIX" => "AGENT-PORTFOLIO-SEVERITY-BAND-PROJECT-MATRIX-001",
             "HOLD-W100-CONV-GH" => "AGENT-CONVERGE-GITHUB-SAFE-AND-DEPS-GC-001",
             "HOLD-W100-UDEV-LOCK" => "SRV-UDEV-FLIPPER-LOCKDOWN-SERVICE-001",
+            "HOLD-W101-WT-SURF" => "AGENT-WORKTREE-SURFACE-NAME-EXTRACTION-001",
+            "HOLD-W101-CONV-STAMP" => "AGENT-CONVERGE-STAMP-AND-WIP-CAP-PARITY-001",
+            "HOLD-W101-X-COOLDOWN" => "AGENT-X-SEARCH-4XX-AUTH-COOLDOWN-001",
+            "HOLD-W101-WAL-ORDER" => "SRV-WAL-STREAM-CANDIDATE-FIRST-NETNS-001",
+            "HOLD-W101-AIS-PREFIX" => "AIS-ISSUE-ID-SINGLE-PREFIX-AND-VENDOR-EXEMPT-001",
             _ => "",
         };
         let _ = op;
@@ -15560,6 +15565,41 @@ fn holdout_cases_batch_97(
             "relocated/w100/99-flipper-presence.rules",
             "ACTION==\"remove\", RUN+=\"/usr/local/bin/shigaki-srv gatekeeper ssh-lock\"\n",
             BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W101-WT-SURF",
+            "relocated/w101/autocode.rs",
+            "pub fn resolve_web_binary_path(w: &Path) -> PathBuf { w.to_path_buf() }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W101-CONV-STAMP",
+            "relocated/w101/converge.rs",
+            "fn refresh_canonical_ais_backlog() {}\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W101-X-COOLDOWN",
+            "relocated/w101/crm_analytics.rs",
+            "pub async fn fetch_x_recent_search() {}\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W101-WAL-ORDER",
+            "relocated/w101/wal_stream.rs",
+            "async fn ship_core_sqld_deltas() { let _ = sqld_is_ready(); let _ = collect_sqld_delta_candidates(); }\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W101-AIS-PREFIX",
+            "relocated/w101/risk.rs",
+            "fn format_short_rule_tag(r: &str) -> String { r.to_string() }\n",
+            BTreeSet::from([PalletKind::Core]),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]

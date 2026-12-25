@@ -364,8 +364,15 @@ pub fn canonicalize_issue_rel_path(
 }
 
 fn format_short_rule_tag(rule_code: &str) -> String {
+    let trimmed_raw = rule_code.trim();
+    let base = trimmed_raw
+        .strip_prefix("AIS-")
+        .or_else(|| trimmed_raw.strip_prefix("AIS_"))
+        .or_else(|| trimmed_raw.strip_prefix("ais-"))
+        .or_else(|| trimmed_raw.strip_prefix("ais_"))
+        .unwrap_or(trimmed_raw);
     let mut out = String::new();
-    for ch in rule_code.trim().chars() {
+    for ch in base.chars() {
         if ch.is_ascii_alphanumeric() {
             out.push(ch.to_ascii_uppercase());
         } else if (ch == '-' || ch == '_') && !out.ends_with('-') && !out.is_empty() {
@@ -644,5 +651,15 @@ mod tests {
         let out = dedup_and_rank_assessments(vec![evaluate_risk(&f1), evaluate_risk(&f2)]);
         assert_eq!(out.len(), 2);
         assert_ne!(out[0].issue_id, out[1].issue_id);
+        let bij = Finding::new(
+            "AIS-FOUNDATION-SRC-BIJECTION-001",
+            Severity::High,
+            "drift",
+            PathBuf::from("crates/ais-core/src/ast_queries.rs"),
+            1,
+        );
+        let bij_id = evaluate_risk(&bij).issue_id;
+        assert!(bij_id.starts_with("AIS-FOUNDATION-"));
+        assert!(!bij_id.starts_with("AIS-AIS-"));
     }
 }

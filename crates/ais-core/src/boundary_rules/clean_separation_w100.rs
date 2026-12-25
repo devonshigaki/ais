@@ -15,7 +15,9 @@ pub(super) fn check_w100_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Findin
         }
     }
     if let Some(prod) = ctx.rust_prod.as_deref() {
-        check_w100_ais_core(ctx, prod, findings);
+        if !ctx.pallets.contains(&PalletKind::FreshCredit) {
+            check_w100_ais_core(ctx, prod, findings);
+        }
     }
 }
 

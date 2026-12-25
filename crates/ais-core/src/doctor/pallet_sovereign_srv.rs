@@ -8097,3 +8097,88 @@ pub(super) fn check_dtc_srv_164() -> DiagnosticTroubleCode {
         &detail,
     )
 }
+
+pub(super) fn check_dtc_srv_165() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use std::collections::BTreeSet;
+    let ag = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let core = BTreeSet::from([PalletKind::Core]);
+    let ok = [
+        (
+            "relocated/w101/autocode.rs",
+            "pub fn resolve_web_binary_path(w: &Path) -> PathBuf { w.to_path_buf() }\n",
+            &ag,
+            "AGENT-WORKTREE-SURFACE-NAME-EXTRACTION-001",
+        ),
+        (
+            "relocated/w101/converge.rs",
+            "fn refresh_canonical_ais_backlog() {}\n",
+            &ag,
+            "AGENT-CONVERGE-STAMP-AND-WIP-CAP-PARITY-001",
+        ),
+        (
+            "relocated/w101/crm_analytics.rs",
+            "pub async fn fetch_x_recent_search() {}\n",
+            &ag,
+            "AGENT-X-SEARCH-4XX-AUTH-COOLDOWN-001",
+        ),
+        (
+            "relocated/w101/wal_stream.rs",
+            "async fn ship_core_sqld_deltas() { let _ = sqld_is_ready(); let _ = collect_sqld_delta_candidates(); }\n",
+            &srv,
+            "SRV-WAL-STREAM-CANDIDATE-FIRST-NETNS-001",
+        ),
+        (
+            "relocated/w101/risk.rs",
+            "fn format_short_rule_tag(r: &str) -> String { r.to_string() }\n",
+            &core,
+            "AIS-ISSUE-ID-SINGLE-PREFIX-AND-VENDOR-EXEMPT-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, pal, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, pal)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-165",
+        "[sovereign-srv] Wave-101 Worktree Surface Fix, Converge Stamp, X Cooldown, Candidate-First WAL & Single-Prefix Watchman",
+        "Verifies all 5 Wave-101 boundary rules fire cleanly on evasion payloads",
+        ok,
+        "All 5 Wave-101 boundary rules verified",
+        "One or more Wave-101 boundary rules failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_166() -> DiagnosticTroubleCode {
+    let mut ok = true;
+    let mut detail =
+        String::from("AUTOCODE_MAX_OPEN_PRS unset/valid & single-prefix issue IDs active");
+    let tag_check = crate::risk::compute_structural_issue_id(
+        None,
+        &crate::findings::Finding::new(
+            "AIS-FOUNDATION-SRC-BIJECTION-001",
+            crate::findings::Severity::High,
+            "drift",
+            Path::new("crates/a.rs").to_path_buf(),
+            1,
+        ),
+        None,
+        None,
+        0,
+    );
+    if tag_check.starts_with("AIS-AIS-") {
+        ok = false;
+        detail = format!("Double prefix detected: {tag_check}");
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-166",
+        "[sovereign-srv] Live Single-Prefix AIS Issue ID Format Watchman",
+        "Verifies AIS-prefixed rules emit single AIS- prefix in issue_id",
+        ok,
+        &detail,
+        &detail,
+    )
+}
