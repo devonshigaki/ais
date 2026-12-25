@@ -8182,3 +8182,76 @@ pub(super) fn check_dtc_srv_166() -> DiagnosticTroubleCode {
         &detail,
     )
 }
+
+pub(super) fn check_dtc_srv_167() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use std::collections::BTreeSet;
+    let ag = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let ok = [
+        (
+            "relocated/w102/autocode.rs",
+            "fn f(worktree: &Path) { let is_ais_repo = worktree.join(\"crates/ais-core/Cargo.toml\").is_file(); let _ = is_ais_repo; }\n",
+            &ag,
+            "AGENT-NO-VENDORED-AIS-EDIT-IN-CONSUMERS-001",
+        ),
+        (
+            "relocated/w102/agent_loop_main.rs",
+            "fn collect_dirty_files_for_repo() { let _ = (0..200).take(128).count(); }\n",
+            &ag,
+            "AGENT-MAC-DIRTY-FILES-UNTRUNCATED-AND-EDIT-GUARDED-001",
+        ),
+        (
+            "relocated/w102/agent_loop_main_wip.rs",
+            "fn run() { println!(\"SKIP_ALL_PORTFOLIO_REPOS_ACTIVE_OR_CAPPED\"); }\n",
+            &ag,
+            "AGENT-PORTFOLIO-WIP-CAP-FALLTHROUGH-001",
+        ),
+        (
+            "relocated/w102/vault_unseal.rs",
+            "pub fn heal_stale_hrana_baton_clients() {}\n",
+            &srv,
+            "SRV-HRANA-HEAL-PROC-INCARNATION-GATE-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, pal, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, pal)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-167",
+        "[sovereign-srv] Wave-102 Vendored AIS Guard, Untruncated Dirty Files, WIP Fallthrough & Dual-sqld /proc Gate Watchman",
+        "Verifies all 4 Wave-102 boundary rules fire cleanly on evasion payloads",
+        ok,
+        "All 4 Wave-102 boundary rules verified",
+        "One or more Wave-102 boundary rules failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_168() -> DiagnosticTroubleCode {
+    let mut ok = true;
+    let mut detail = String::from("mac_presence.json absent or untruncated");
+    let mp = Path::new("/run/shigaki-srv/mac_presence.json");
+    if mp.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(mp) {
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) {
+                if let Some(arr) = v["snapshot"]["dirty_files_truncated_repos"].as_array() {
+                    if !arr.is_empty() {
+                        ok = false;
+                        detail = format!("dirty_files_truncated_repos non-empty: {arr:?}");
+                    }
+                }
+            }
+        }
+    }
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-168",
+        "[sovereign-srv] Live MacBook Dirty-File Snapshot Completeness Watchman",
+        "Verifies /run/shigaki-srv/mac_presence.json has zero silently truncated dirty repos",
+        ok,
+        &detail,
+        &detail,
+    )
+}

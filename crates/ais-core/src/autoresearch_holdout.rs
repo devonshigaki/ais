@@ -2408,6 +2408,10 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W101-X-COOLDOWN" => "AGENT-X-SEARCH-4XX-AUTH-COOLDOWN-001",
             "HOLD-W101-WAL-ORDER" => "SRV-WAL-STREAM-CANDIDATE-FIRST-NETNS-001",
             "HOLD-W101-AIS-PREFIX" => "AIS-ISSUE-ID-SINGLE-PREFIX-AND-VENDOR-EXEMPT-001",
+            "HOLD-W102-VENDOR-AIS" => "AGENT-NO-VENDORED-AIS-EDIT-IN-CONSUMERS-001",
+            "HOLD-W102-DIRTY-128" => "AGENT-MAC-DIRTY-FILES-UNTRUNCATED-AND-EDIT-GUARDED-001",
+            "HOLD-W102-WIP-FALL" => "AGENT-PORTFOLIO-WIP-CAP-FALLTHROUGH-001",
+            "HOLD-W102-HRANA-GATE" => "SRV-HRANA-HEAL-PROC-INCARNATION-GATE-001",
             _ => "",
         };
         let _ = op;
@@ -15600,6 +15604,34 @@ fn holdout_cases_batch_97(
             "relocated/w101/risk.rs",
             "fn format_short_rule_tag(r: &str) -> String { r.to_string() }\n",
             BTreeSet::from([PalletKind::Core]),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W102-VENDOR-AIS",
+            "relocated/w102/autocode.rs",
+            "fn f(worktree: &Path) { let is_ais_repo = worktree.join(\"crates/ais-core/Cargo.toml\").is_file(); let _ = is_ais_repo; }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W102-DIRTY-128",
+            "relocated/w102/agent_loop_main.rs",
+            "fn collect_dirty_files_for_repo() { let _ = (0..200).take(128).count(); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W102-WIP-FALL",
+            "relocated/w102/agent_loop_main_wip.rs",
+            "fn run() { println!(\"SKIP_ALL_PORTFOLIO_REPOS_ACTIVE_OR_CAPPED\"); }\n",
+            ag_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-W102-HRANA-GATE",
+            "relocated/w102/vault_unseal.rs",
+            "pub fn heal_stale_hrana_baton_clients() {}\n",
+            BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]),
             CompositionalEvasionOp::RelocatedPath,
         ),
     ]
