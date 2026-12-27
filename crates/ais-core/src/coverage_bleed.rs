@@ -6,8 +6,9 @@
 //! 2. `scan_sql_upsert_bleed`: Automatically enforces multi-tenant ownership guards (`WHERE <table>.<owner> = excluded.<owner>`).
 //! 3. `ConstructCoverage`: Measures fine-grained symbol-level and hazard-level coverage (L5).
 
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 
 /// Multi-tenant table metadata discovered dynamically from schema DDL
@@ -51,40 +52,47 @@ pub const CANONICAL_OWNER_COLUMNS: &[&str] = &[
 impl SchemaCatalog {
     /// Discover all table schemas and multi-tenant owner columns across the repository
     pub fn discover(root: &Path) -> Self {
+        use rayon::prelude::*;
+
         let mut tables = BTreeMap::new();
         let inv = crate::structure::WorkspaceInventory::discover(root);
         let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
-        let mut file_contents: Vec<(PathBuf, String)> = Vec::new();
-        for abs_path in inv.collect_canonical_files(root) {
-            let rel_path = abs_path.strip_prefix(root).unwrap_or(&abs_path);
-            if rel_path.components().any(|c| {
-                crate::structure::is_ignored_directory_name(&c.as_os_str().to_string_lossy())
-            }) || crate::pallets::is_manifest_excluded(
-                root,
-                &abs_path,
-                manifest_excludes.as_ref(),
-            ) {
-                continue;
-            }
-            let path_low = rel_path.to_string_lossy().to_lowercase();
-            if path_low.contains("scanner_canaries") {
-                continue;
-            }
-            let ext = abs_path.extension().and_then(|e| e.to_str()).unwrap_or("");
-            if ext != "sql" && is_bleed_skipped_path(rel_path, &["rs", "ts", "js", "py"], &[]) {
-                continue;
-            }
-            if matches!(ext, "sql" | "rs" | "ts" | "js" | "py") {
-                if let Ok(raw_content) = std::fs::read_to_string(&abs_path) {
-                    let content = if ext == "rs" {
-                        crate::ast::strip_cfg_test_blocks(&raw_content)
-                    } else {
-                        raw_content
-                    };
-                    Self::extract_tables_from_content(&abs_path, &content, &mut tables);
-                    file_contents.push((abs_path, content));
+        let canonical = inv.collect_canonical_files(root);
+        let file_contents: Vec<(PathBuf, String)> = canonical
+            .par_iter()
+            .filter_map(|abs_path| {
+                let rel_path = abs_path.strip_prefix(root).unwrap_or(abs_path);
+                if rel_path.components().any(|c| {
+                    crate::structure::is_ignored_directory_name(&c.as_os_str().to_string_lossy())
+                }) || crate::pallets::is_manifest_excluded(
+                    root,
+                    abs_path,
+                    manifest_excludes.as_ref(),
+                ) {
+                    return None;
                 }
-            }
+                let path_low = rel_path.to_string_lossy().to_lowercase();
+                if path_low.contains("scanner_canaries") {
+                    return None;
+                }
+                let ext = abs_path.extension().and_then(|e| e.to_str()).unwrap_or("");
+                if ext != "sql" && is_bleed_skipped_path(rel_path, &["rs", "ts", "js", "py"], &[]) {
+                    return None;
+                }
+                if !matches!(ext, "sql" | "rs" | "ts" | "js" | "py") {
+                    return None;
+                }
+                let raw_content = std::fs::read_to_string(abs_path).ok()?;
+                let content = if ext == "rs" {
+                    crate::ast::strip_cfg_test_blocks(&raw_content)
+                } else {
+                    raw_content
+                };
+                Some((abs_path.clone(), content))
+            })
+            .collect();
+        for (abs_path, content) in &file_contents {
+            Self::extract_tables_from_content(abs_path, content, &mut tables);
         }
         for (_abs_path, content) in &file_contents {
             Self::extract_ensure_table_calls(content, &mut tables);
@@ -519,23 +527,41 @@ pub fn scan_sql_upsert_bleed(
     root: &Path,
     catalog: &SchemaCatalog,
 ) -> (usize, usize, Vec<ConstructCoverageFinding>) {
+    use rayon::prelude::*;
+
+    let tracked = crate::discovery::collect_git_tracked_files(root);
+    let per_file: Vec<(usize, Vec<ConstructCoverageFinding>)> = tracked
+        .par_iter()
+        .filter_map(|rel_path| scan_sql_upsert_bleed_file(root, rel_path, catalog))
+        .collect();
     let mut findings = Vec::new();
     let mut total_scanned: usize = 0;
-    let tracked = crate::discovery::collect_git_tracked_files(root);
+    for (s, f) in per_file {
+        total_scanned += s;
+        findings.extend(f);
+    }
+    let guarded = total_scanned.saturating_sub(findings.len());
+    (total_scanned, guarded, findings)
+}
 
-    for rel_path in &tracked {
+fn scan_sql_upsert_bleed_file(
+    root: &Path,
+    rel_path: &Path,
+    catalog: &SchemaCatalog,
+) -> Option<(usize, Vec<ConstructCoverageFinding>)> {
+    let mut findings = Vec::new();
+    let mut total_scanned: usize = 0;
+    {
         let ext = rel_path.extension().and_then(|e| e.to_str()).unwrap_or("");
         if !matches!(ext, "rs" | "sql") {
-            continue;
+            return None;
         }
 
         if is_bleed_skipped_path(rel_path, &["rs", "sql"], &[]) {
-            continue;
+            return None;
         }
 
-        let Some(content) = read_prod_content(root, rel_path) else {
-            continue;
-        };
+        let content = read_prod_content(root, rel_path)?;
 
         let upper = content.to_ascii_uppercase();
         let mut search_idx = 0;
@@ -655,7 +681,7 @@ pub fn scan_sql_upsert_bleed(
                             let first_owner = &detected_owners[0];
                             findings.push(ConstructCoverageFinding {
                                 rule_code: "SQL-UPSERT-TENANT-AUTO".to_string(),
-                                file_path: rel_path.clone(),
+                                file_path: rel_path.to_path_buf(),
                                 line_number: line_no,
                                 table_name: table_name.clone(),
                                 construct_type: "ON CONFLICT DO UPDATE".to_string(),
@@ -672,8 +698,7 @@ pub fn scan_sql_upsert_bleed(
         }
     }
 
-    let guarded = total_scanned.saturating_sub(findings.len());
-    (total_scanned, guarded, findings)
+    Some((total_scanned, findings))
 }
 
 /// Resolve the target table, primary key, and detected owner columns from an upsert snippet
@@ -1152,38 +1177,43 @@ pub fn scan_sql_select_bleed(
     root: &Path,
     catalog: &SchemaCatalog,
 ) -> (usize, usize, Vec<ConstructCoverageFinding>) {
-    let mut findings = Vec::new();
-    let mut total_scanned: usize = 0;
     let tracked = crate::discovery::collect_git_tracked_files(root);
-    for rel_path in &tracked {
-        if is_bleed_skipped_path(
-            rel_path,
-            &["rs"],
-            &[
-                "crud.rs",
-                "paginated.rs",
-                "governance",
-                "compliance",
-                "pool/mod.rs",
-            ],
-        ) {
-            continue;
-        }
-        let path_low = rel_path.to_string_lossy().to_lowercase();
-        let is_shared_store_module = path_low.contains("adapters/src/db/")
-            || path_low.contains("mcp/src/db/")
-            || path_low.ends_with("/outbox.rs")
-            || path_low.ends_with("/cell_store.rs")
-            || path_low.ends_with("/ai_gsd.rs");
-        if !is_shared_store_module {
-            continue;
-        }
-        if let Some(content) = read_prod_content(root, rel_path) {
+    let per_file: Vec<(usize, Vec<ConstructCoverageFinding>)> = tracked
+        .par_iter()
+        .filter_map(|rel_path| {
+            if is_bleed_skipped_path(
+                rel_path,
+                &["rs"],
+                &[
+                    "crud.rs",
+                    "paginated.rs",
+                    "governance",
+                    "compliance",
+                    "pool/mod.rs",
+                ],
+            ) {
+                return None;
+            }
+            let path_low = rel_path.to_string_lossy().to_lowercase();
+            let is_shared_store_module = path_low.contains("adapters/src/db/")
+                || path_low.contains("mcp/src/db/")
+                || path_low.ends_with("/outbox.rs")
+                || path_low.ends_with("/cell_store.rs")
+                || path_low.ends_with("/ai_gsd.rs");
+            if !is_shared_store_module {
+                return None;
+            }
+            let content = read_prod_content(root, rel_path)?;
             let (scanned, _, file_findings) =
                 scan_sql_select_bleed_in_source(rel_path, &content, catalog);
-            total_scanned += scanned;
-            findings.extend(file_findings);
-        }
+            Some((scanned, file_findings))
+        })
+        .collect();
+    let mut total_scanned = 0usize;
+    let mut findings = Vec::new();
+    for (s, ff) in per_file {
+        total_scanned += s;
+        findings.extend(ff);
     }
     let guarded = total_scanned.saturating_sub(findings.len());
     (total_scanned, guarded, findings)
@@ -1309,47 +1339,56 @@ pub fn scan_silent_noop_writes(root: &Path) -> (usize, usize, Vec<ConstructCover
 
 /// Scans for floating point arithmetic without boundary checks and unchecked power/cast hazards
 pub fn scan_numerical_hazards(root: &Path) -> (usize, usize, Vec<ConstructCoverageFinding>) {
+    let tracked = crate::discovery::collect_git_tracked_files(root);
+    let per_file: Vec<(usize, Vec<ConstructCoverageFinding>)> = tracked
+        .par_iter()
+        .filter_map(|rel_path| {
+            if is_bleed_skipped_path(rel_path, &["rs"], &["example", "doctor"]) {
+                return None;
+            }
+            let raw_content = read_prod_content(root, rel_path)?;
+            let content = crate::boundary_rules::strip_rust_line_comments_quote_aware(&raw_content);
+            let path_str_low = rel_path.to_string_lossy().to_lowercase();
+            let lines: Vec<&str> = content.lines().collect();
+            let mut local_scanned = 0usize;
+            let mut local_findings = Vec::new();
+
+            for (line_idx, line) in lines.iter().enumerate() {
+                let trimmed = line.trim();
+                if ["//", "///", "/*", "*", "\""]
+                    .iter()
+                    .any(|p| trimmed.starts_with(p))
+                {
+                    continue;
+                }
+                if trimmed.contains(".powf(") {
+                    local_scanned += 1;
+                    check_powf_bounds(&lines, line_idx, trimmed, rel_path, &mut local_findings);
+                }
+                if !path_str_low.contains("sim-")
+                    && trimmed.contains(" / ")
+                    && !trimmed.ends_with('\\')
+                    && !line_has_slash_in_string(trimmed)
+                {
+                    check_unchecked_division(
+                        &lines,
+                        line_idx,
+                        trimmed,
+                        rel_path,
+                        &mut local_scanned,
+                        &mut local_findings,
+                    );
+                }
+            }
+            Some((local_scanned, local_findings))
+        })
+        .collect();
+
+    let mut total_scanned = 0usize;
     let mut findings = Vec::new();
-    let mut total_scanned: usize = 0;
-
-    for rel_path in &crate::discovery::collect_git_tracked_files(root) {
-        if is_bleed_skipped_path(rel_path, &["rs"], &["example", "doctor"]) {
-            continue;
-        }
-        let Some(raw_content) = read_prod_content(root, rel_path) else {
-            continue;
-        };
-        let content = crate::boundary_rules::strip_rust_line_comments_quote_aware(&raw_content);
-        let path_str_low = rel_path.to_string_lossy().to_lowercase();
-        let lines: Vec<&str> = content.lines().collect();
-
-        for (line_idx, line) in lines.iter().enumerate() {
-            let trimmed = line.trim();
-            if ["//", "///", "/*", "*", "\""]
-                .iter()
-                .any(|p| trimmed.starts_with(p))
-            {
-                continue;
-            }
-            if trimmed.contains(".powf(") {
-                total_scanned += 1;
-                check_powf_bounds(&lines, line_idx, trimmed, rel_path, &mut findings);
-            }
-            if !path_str_low.contains("sim-")
-                && trimmed.contains(" / ")
-                && !trimmed.ends_with('\\')
-                && !line_has_slash_in_string(trimmed)
-            {
-                check_unchecked_division(
-                    &lines,
-                    line_idx,
-                    trimmed,
-                    rel_path,
-                    &mut total_scanned,
-                    &mut findings,
-                );
-            }
-        }
+    for (s, ff) in per_file {
+        total_scanned += s;
+        findings.extend(ff);
     }
 
     let guarded = total_scanned.saturating_sub(findings.len());
@@ -1434,139 +1473,202 @@ fn check_unchecked_division(
 }
 
 /// Scans production Rust and non-UI TypeScript files for declared public functions and verifies test coverage
+fn scan_rust_public_symbols(
+    rel_path: &Path,
+    content: &str,
+    ident_set: &HashSet<&str>,
+    test_corpus: &str,
+) -> (usize, usize, Vec<ConstructCoverageFinding>) {
+    let prod_content = crate::ast::strip_cfg_test_blocks(content);
+    let inline_tests = content
+        .find("#[cfg(test)]")
+        .map_or("", |pos| &content[pos..]);
+    let mut total_symbols = 0usize;
+    let mut tested_symbols = 0usize;
+    let mut file_findings = Vec::new();
+    for (line_idx, line) in prod_content.lines().enumerate() {
+        let trimmed = line.trim();
+        if (!trimmed.starts_with("pub fn ") && !trimmed.starts_with("pub async fn "))
+            || trimmed.contains("CANARY")
+        {
+            continue;
+        }
+        let after_fn = trimmed
+            .strip_prefix("pub async fn ")
+            .or_else(|| trimmed.strip_prefix("pub fn "))
+            .unwrap_or(trimmed);
+        let fn_name = after_fn
+            .split(|c: char| c == '(' || c == '<' || c.is_whitespace())
+            .next()
+            .unwrap_or("");
+        if fn_name.is_empty() || fn_name == "new" || fn_name == "default" {
+            continue;
+        }
+        total_symbols += 1;
+        if ident_set.contains(fn_name)
+            || inline_tests.contains(fn_name)
+            || test_corpus.contains(fn_name)
+        {
+            tested_symbols += 1;
+        } else if file_findings.len() < 10 {
+            file_findings.push(ConstructCoverageFinding {
+                rule_code: "SYMBOL-UNTESTED-AUTO".to_string(),
+                file_path: rel_path.to_path_buf(),
+                line_number: line_idx + 1,
+                table_name: fn_name.to_string(),
+                construct_type: "PUBLIC_FN".to_string(),
+                description: format!(
+                    "Public API function '{fn_name}' has zero direct callgraph test coverage"
+                ),
+            });
+        }
+    }
+    (total_symbols, tested_symbols, file_findings)
+}
+
+fn scan_ts_public_symbols(
+    rel_path: &Path,
+    content: &str,
+    ident_set: &HashSet<&str>,
+    test_corpus: &str,
+) -> (usize, usize, Vec<ConstructCoverageFinding>) {
+    let prod_ts = crate::ast::strip_js_ts_comments_quote_aware(content);
+    let mut total_symbols = 0usize;
+    let mut tested_symbols = 0usize;
+    let mut file_findings = Vec::new();
+    for (line_idx, line) in prod_ts.lines().enumerate() {
+        let trimmed = line.trim();
+        if (!trimmed.starts_with("export function ")
+            && !trimmed.starts_with("export async function "))
+            || trimmed.contains("CANARY")
+        {
+            continue;
+        }
+        let after_fn = trimmed
+            .strip_prefix("export async function ")
+            .or_else(|| trimmed.strip_prefix("export function "))
+            .unwrap_or(trimmed);
+        let fn_name = after_fn
+            .split(|c: char| c == '(' || c == '<' || c.is_whitespace())
+            .next()
+            .unwrap_or("");
+        if fn_name.is_empty() {
+            continue;
+        }
+        total_symbols += 1;
+        if ident_set.contains(fn_name) || test_corpus.contains(fn_name) {
+            tested_symbols += 1;
+        } else if file_findings.len() < 10 {
+            file_findings.push(ConstructCoverageFinding {
+                rule_code: "SYMBOL-UNTESTED-AUTO".to_string(),
+                file_path: rel_path.to_path_buf(),
+                line_number: line_idx + 1,
+                table_name: fn_name.to_string(),
+                construct_type: "PUBLIC_FN".to_string(),
+                description: format!(
+                    "Exported TS function '{fn_name}' has zero direct callgraph test coverage"
+                ),
+            });
+        }
+    }
+    (total_symbols, tested_symbols, file_findings)
+}
+
 pub fn scan_uncalled_public_symbols(root: &Path) -> (usize, usize, Vec<ConstructCoverageFinding>) {
-    let mut findings = Vec::new();
-    let mut total_symbols = 0;
-    let mut tested_symbols = 0;
     let tracked = crate::discovery::collect_git_tracked_files(root);
 
-    // Build whole-workspace test corpus for cross-file and integration test matching
-    let mut test_corpus = String::new();
-    for rel_path in &tracked {
-        let path_str = rel_path.to_string_lossy();
-        if path_str.contains("test")
-            || path_str.contains("spec")
-            || crate::provenance::is_test_or_mock_path(rel_path)
-        {
-            let abs_path = root.join(rel_path);
-            if let Ok(c) = std::fs::read_to_string(&abs_path) {
-                test_corpus.push_str(&c);
-                test_corpus.push('\n');
+    // Build whole-workspace test corpus in parallel for cross-file and integration test matching
+    let test_chunks: Vec<String> = tracked
+        .par_iter()
+        .filter_map(|rel_path| {
+            let path_str = rel_path.to_string_lossy();
+            if path_str.contains("test")
+                || path_str.contains("spec")
+                || crate::provenance::is_test_or_mock_path(rel_path)
+            {
+                let abs_path = root.join(rel_path);
+                std::fs::read_to_string(&abs_path).ok()
+            } else {
+                None
+            }
+        })
+        .collect();
+    let total_test_bytes: usize = test_chunks.iter().map(|c| c.len() + 1).sum();
+    let mut test_corpus = String::with_capacity(total_test_bytes);
+    for chunk in &test_chunks {
+        test_corpus.push_str(chunk);
+        test_corpus.push('\n');
+    }
+    drop(test_chunks);
+
+    // Pre-index identifier tokens so exact-match symbols resolve in O(1) without 20MB substring scans
+    let mut ident_set: HashSet<&str> = HashSet::with_capacity(131_072);
+    let bytes = test_corpus.as_bytes();
+    let mut idx = 0usize;
+    while idx < bytes.len() {
+        while idx < bytes.len() && !(bytes[idx].is_ascii_alphanumeric() || bytes[idx] == b'_') {
+            idx += 1;
+        }
+        let start = idx;
+        while idx < bytes.len() && (bytes[idx].is_ascii_alphanumeric() || bytes[idx] == b'_') {
+            idx += 1;
+        }
+        if idx > start {
+            if let Ok(tok) = std::str::from_utf8(&bytes[start..idx]) {
+                ident_set.insert(tok);
             }
         }
     }
 
-    for rel_path in &tracked {
-        let ext = rel_path.extension().and_then(|e| e.to_str()).unwrap_or("");
-        if ext != "rs" && ext != "ts" && ext != "tsx" {
-            continue;
-        }
-        if crate::provenance::is_test_or_mock_path(rel_path) {
-            continue;
-        }
-        let path_low = rel_path
-            .to_string_lossy()
-            .replace('\\', "/")
-            .to_ascii_lowercase();
-        if (ext == "ts" || ext == "tsx")
-            && (path_low.ends_with(".d.ts")
-                || path_low.contains("/app/")
-                || path_low.starts_with("app/")
-                || path_low.contains("/pages/")
-                || path_low.starts_with("pages/")
-                || path_low.contains("/components/")
-                || path_low.starts_with("components/")
-                || path_low.ends_with("middleware.ts")
-                || path_low.ends_with("next.config.ts"))
-        {
-            continue;
-        }
+    let per_file: Vec<(usize, usize, Vec<ConstructCoverageFinding>)> = tracked
+        .par_iter()
+        .filter_map(|rel_path| {
+            let ext = rel_path.extension().and_then(|e| e.to_str()).unwrap_or("");
+            if ext != "rs" && ext != "ts" && ext != "tsx" {
+                return None;
+            }
+            if crate::provenance::is_test_or_mock_path(rel_path) {
+                return None;
+            }
+            let path_low = rel_path
+                .to_string_lossy()
+                .replace('\\', "/")
+                .to_ascii_lowercase();
+            if (ext == "ts" || ext == "tsx")
+                && (path_low.ends_with(".d.ts")
+                    || path_low.contains("/app/")
+                    || path_low.starts_with("app/")
+                    || path_low.contains("/pages/")
+                    || path_low.starts_with("pages/")
+                    || path_low.contains("/components/")
+                    || path_low.starts_with("components/")
+                    || path_low.ends_with("middleware.ts")
+                    || path_low.ends_with("next.config.ts"))
+            {
+                return None;
+            }
 
-        let abs_path = root.join(rel_path);
-        let Ok(content) = std::fs::read_to_string(&abs_path) else {
-            continue;
-        };
-
-        if ext == "rs" {
-            let prod_content = crate::ast::strip_cfg_test_blocks(&content);
-            let inline_tests = if let Some(pos) = content.find("#[cfg(test)]") {
-                &content[pos..]
+            let abs_path = root.join(rel_path);
+            let content = std::fs::read_to_string(&abs_path).ok()?;
+            let (total_symbols, tested_symbols, file_findings) = if ext == "rs" {
+                scan_rust_public_symbols(rel_path, &content, &ident_set, &test_corpus)
             } else {
-                ""
+                scan_ts_public_symbols(rel_path, &content, &ident_set, &test_corpus)
             };
 
-            for (line_idx, line) in prod_content.lines().enumerate() {
-                let trimmed = line.trim();
-                if (trimmed.starts_with("pub fn ") || trimmed.starts_with("pub async fn "))
-                    && !trimmed.contains("CANARY")
-                {
-                    let after_fn = trimmed
-                        .strip_prefix("pub async fn ")
-                        .or_else(|| trimmed.strip_prefix("pub fn "))
-                        .unwrap_or(trimmed);
+            Some((total_symbols, tested_symbols, file_findings))
+        })
+        .collect();
 
-                    let fn_name = after_fn
-                        .split(|c: char| c == '(' || c == '<' || c.is_whitespace())
-                        .next()
-                        .unwrap_or("");
-                    if fn_name.is_empty() || fn_name == "new" || fn_name == "default" {
-                        continue;
-                    }
-
-                    total_symbols += 1;
-                    let is_called = inline_tests.contains(fn_name) || test_corpus.contains(fn_name);
-                    if is_called {
-                        tested_symbols += 1;
-                    } else if findings.len() < 10 {
-                        findings.push(ConstructCoverageFinding {
-                            rule_code: "SYMBOL-UNTESTED-AUTO".to_string(),
-                            file_path: rel_path.clone(),
-                            line_number: line_idx + 1,
-                            table_name: fn_name.to_string(),
-                            construct_type: "PUBLIC_FN".to_string(),
-                            description: format!(
-                                "Public API function '{fn_name}' has zero direct callgraph test coverage"
-                            ),
-                        });
-                    }
-                }
-            }
-        } else {
-            let prod_ts = crate::ast::strip_js_ts_comments_quote_aware(&content);
-            for (line_idx, line) in prod_ts.lines().enumerate() {
-                let trimmed = line.trim();
-                if (trimmed.starts_with("export function ")
-                    || trimmed.starts_with("export async function "))
-                    && !trimmed.contains("CANARY")
-                {
-                    let after_fn = trimmed
-                        .strip_prefix("export async function ")
-                        .or_else(|| trimmed.strip_prefix("export function "))
-                        .unwrap_or(trimmed);
-                    let fn_name = after_fn
-                        .split(|c: char| c == '(' || c == '<' || c.is_whitespace())
-                        .next()
-                        .unwrap_or("");
-                    if fn_name.is_empty() {
-                        continue;
-                    }
-                    total_symbols += 1;
-                    if test_corpus.contains(fn_name) {
-                        tested_symbols += 1;
-                    } else if findings.len() < 10 {
-                        findings.push(ConstructCoverageFinding {
-                            rule_code: "SYMBOL-UNTESTED-AUTO".to_string(),
-                            file_path: rel_path.clone(),
-                            line_number: line_idx + 1,
-                            table_name: fn_name.to_string(),
-                            construct_type: "PUBLIC_FN".to_string(),
-                            description: format!(
-                                "Exported TS function '{fn_name}' has zero direct callgraph test coverage"
-                            ),
-                        });
-                    }
-                }
-            }
+    let mut total_symbols = 0usize;
+    let mut tested_symbols = 0usize;
+    let mut findings = Vec::new();
+    for (t, s, ff) in per_file {
+        total_symbols += t;
+        tested_symbols += s;
+        if findings.len() < 10 {
+            let rem = 10 - findings.len();
+            findings.extend(ff.into_iter().take(rem));
         }
     }
 
@@ -1599,14 +1701,55 @@ pub struct ConstructCoverageReport {
 /// Executes full construct-level coverage and schema invariant scan across all 7 hazard classes
 pub fn evaluate_construct_coverage(root: &Path) -> ConstructCoverageReport {
     let catalog = SchemaCatalog::discover(root);
-    let (upsert_total, upsert_guarded, upsert_findings) = scan_sql_upsert_bleed(root, &catalog);
-    let (update_total, update_guarded, update_findings) = scan_sql_update_bleed(root, &catalog);
-    let (delete_total, delete_guarded, delete_findings) = scan_sql_delete_bleed(root, &catalog);
-    let (select_total, select_guarded, select_findings) = scan_sql_select_bleed(root, &catalog);
-    let (noop_total, noop_guarded, noop_findings) = scan_silent_noop_writes(root);
-    let (num_total, num_guarded, num_findings) = scan_numerical_hazards(root);
-    let (sym_total, sym_tested, sym_findings) = scan_uncalled_public_symbols(root);
-    let col_findings = scan_schema_query_column_bijection(root, &catalog);
+    let (
+        (
+            (
+                (upsert_total, upsert_guarded, upsert_findings),
+                (update_total, update_guarded, update_findings),
+            ),
+            (
+                (delete_total, delete_guarded, delete_findings),
+                (select_total, select_guarded, select_findings),
+            ),
+        ),
+        (
+            ((noop_total, noop_guarded, noop_findings), (num_total, num_guarded, num_findings)),
+            ((sym_total, sym_tested, sym_findings), col_findings),
+        ),
+    ) = rayon::join(
+        || {
+            rayon::join(
+                || {
+                    rayon::join(
+                        || scan_sql_upsert_bleed(root, &catalog),
+                        || scan_sql_update_bleed(root, &catalog),
+                    )
+                },
+                || {
+                    rayon::join(
+                        || scan_sql_delete_bleed(root, &catalog),
+                        || scan_sql_select_bleed(root, &catalog),
+                    )
+                },
+            )
+        },
+        || {
+            rayon::join(
+                || {
+                    rayon::join(
+                        || scan_silent_noop_writes(root),
+                        || scan_numerical_hazards(root),
+                    )
+                },
+                || {
+                    rayon::join(
+                        || scan_uncalled_public_symbols(root),
+                        || scan_schema_query_column_bijection(root, &catalog),
+                    )
+                },
+            )
+        },
+    );
 
     let multi_tenant_count = catalog
         .tables
@@ -1948,28 +2091,32 @@ pub fn scan_schema_query_column_bijection(
     root: &Path,
     catalog: &SchemaCatalog,
 ) -> Vec<ConstructCoverageFinding> {
-    let mut findings = Vec::new();
     let inv = crate::structure::WorkspaceInventory::discover(root);
-    for abs_path in inv.collect_canonical_files(root) {
-        let rel = abs_path.strip_prefix(root).unwrap_or(&abs_path);
-        if is_bleed_skipped_path(
-            rel,
-            &["rs", "ts", "js"],
-            &["platform_database/operations.rs", "plaid_freshness.rs"],
-        ) {
-            continue;
-        }
-        if let Some(prod) = read_prod_content(root, rel) {
+    let files = inv.collect_canonical_files(root);
+    files
+        .par_iter()
+        .filter_map(|abs_path| {
+            let rel = abs_path.strip_prefix(root).unwrap_or(abs_path);
+            if is_bleed_skipped_path(
+                rel,
+                &["rs", "ts", "js"],
+                &["platform_database/operations.rs", "plaid_freshness.rs"],
+            ) {
+                return None;
+            }
+            let prod = read_prod_content(root, rel)?;
             let ext = rel.extension().and_then(|e| e.to_str()).unwrap_or("");
             let cleaned = if matches!(ext, "ts" | "js") {
                 crate::ast::strip_js_ts_comments_quote_aware(&prod)
             } else {
                 prod
             };
-            check_insert_columns_against_catalog(rel, &cleaned, catalog, &mut findings);
-        }
-    }
-    findings
+            let mut local = Vec::new();
+            check_insert_columns_against_catalog(rel, &cleaned, catalog, &mut local);
+            Some(local)
+        })
+        .flatten()
+        .collect()
 }
 
 #[cfg(test)]

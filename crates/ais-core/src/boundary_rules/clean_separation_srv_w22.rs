@@ -178,6 +178,7 @@ fn check_rust_w22(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding
                     "_wif_key",
                     "sasl_passwd",
                     "acme.json",
+                    "mail_secrets",
                     "/run/sovereign-vault/",
                 ]
                 .iter()

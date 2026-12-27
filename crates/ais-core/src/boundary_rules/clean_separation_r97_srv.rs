@@ -17,18 +17,20 @@ pub(super) fn check_round97_srv_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec
 }
 
 fn check_edge_worker_r97(ctx: &RoundScanCtx<'_>, js_clean: &str, findings: &mut Vec<Finding>) {
-    for span in extract_all_js_fn_spans(js_clean, "tryBareMetalPrimaryFetch") {
-        if span.contains("controller.signal.aborted")
-            && (!span.contains("!isWebhook") || !span.contains("isWebhook"))
-        {
-            findings.push(make_finding(
-                "EDGE-DO-WEBHOOK-TIMEOUT-BUFFER-AND-BOUNDED-AUDIT-001",
-                Severity::Critical,
-                "tryBareMetalPrimaryFetch must exempt isWebhook from 504 abort return so blackholed webhooks fall through to DO SQLite buffering",
-                ctx.file.to_path_buf(),
-                1,
-            ));
-            break;
+    for fn_name in ["tryBareMetalPrimaryFetch", "shouldReturnMutationTimeout"] {
+        for span in extract_all_js_fn_spans(js_clean, fn_name) {
+            if span.contains("controller.signal.aborted")
+                && (!span.contains("!isWebhook") || !span.contains("isWebhook"))
+            {
+                findings.push(make_finding(
+                    "EDGE-DO-WEBHOOK-TIMEOUT-BUFFER-AND-BOUNDED-AUDIT-001",
+                    Severity::Critical,
+                    "tryBareMetalPrimaryFetch must exempt isWebhook from 504 abort return so blackholed webhooks fall through to DO SQLite buffering",
+                    ctx.file.to_path_buf(),
+                    1,
+                ));
+                break;
+            }
         }
     }
     for span in extract_all_js_fn_spans(js_clean, "recordWebhookReplayOutcome") {

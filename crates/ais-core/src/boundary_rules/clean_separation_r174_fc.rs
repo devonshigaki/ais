@@ -161,14 +161,14 @@ fn check_perf_leaks_and_wellknown_cache_r174(
 ) {
     if (ctx.norm.ends_with("shared-wiring/src/vault_keys_cache.rs")
         || ctx.norm.contains("r174_fc/vault_keys_cache.rs"))
-        && (prod.contains("(bool, Instant)") || !prod.contains("entry_order"))
+        && (prod.contains("(bool, Instant)") || !prod.contains("LruCache"))
     {
         emit(
             ctx,
             findings,
             "PERF-SCHEMA-MEMO-SHRED-CACHE-DNS-CANON-AND-P2P-POLL-R174-FC-004",
             Severity::High,
-            "vault_keys_cache must separate shredded tombstones from active entries (entry_order)",
+            "vault_keys_cache must separate shredded tombstones from active entries using bounded LruCache",
         );
         return;
     }

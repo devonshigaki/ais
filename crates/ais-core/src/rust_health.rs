@@ -295,6 +295,35 @@ pub fn analyze_workspace_rust_health(
     root: &Path,
     active_findings_count: usize,
 ) -> RustHealthReport {
+    use rayon::prelude::*;
+
+    let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
+    let paths: Vec<std::path::PathBuf> = WalkDir::new(root)
+        .into_iter()
+        .filter_entry(|e| {
+            !e.file_type().is_dir()
+                || !crate::structure::is_ignored_directory_name(&e.file_name().to_string_lossy())
+        })
+        .filter_map(Result::ok)
+        .map(|entry| entry.into_path())
+        .filter(|path| {
+            !(is_ignored_path(path)
+                || crate::pallets::is_manifest_excluded(root, path, manifest_excludes.as_ref())
+                || path.extension().and_then(|e| e.to_str()) != Some("rs")
+                || crate::is_test_or_mock_path(path)
+                || path.to_string_lossy().contains("canary"))
+        })
+        .collect();
+
+    let per_file: Vec<FileHealthCounts> = paths
+        .par_iter()
+        .filter_map(|path| {
+            fs::read_to_string(path)
+                .ok()
+                .map(|c| scan_rust_file_health(&c))
+        })
+        .collect();
+
     let mut production_loc = 0;
     let mut unsafe_blocks = 0;
     let mut production_unwraps = 0;
@@ -302,29 +331,7 @@ pub fn analyze_workspace_rust_health(
     let mut production_asserts = 0;
     let mut dynamic_dispatch_count = 0;
     let mut static_dispatch_count = 0;
-
-    let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
-    for entry in WalkDir::new(root)
-        .into_iter()
-        .filter_entry(|e| {
-            !e.file_type().is_dir()
-                || !crate::structure::is_ignored_directory_name(&e.file_name().to_string_lossy())
-        })
-        .filter_map(Result::ok)
-    {
-        let path = entry.path();
-        if is_ignored_path(path)
-            || crate::pallets::is_manifest_excluded(root, path, manifest_excludes.as_ref())
-            || path.extension().and_then(|e| e.to_str()) != Some("rs")
-            || crate::is_test_or_mock_path(path)
-            || path.to_string_lossy().contains("canary")
-        {
-            continue;
-        }
-        let Ok(content) = fs::read_to_string(path) else {
-            continue;
-        };
-        let fc = scan_rust_file_health(&content);
+    for fc in per_file {
         production_loc += fc.loc;
         unsafe_blocks += fc.unsafe_blocks;
         production_unwraps += fc.unwraps;

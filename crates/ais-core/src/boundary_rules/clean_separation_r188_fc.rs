@@ -93,7 +93,8 @@ fn check_kotlin_r188(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) -> boo
     if (ctx.norm.ends_with("vision/VisionService.kt")
         || ctx.norm.contains("r188_fc/VisionService.kt"))
         && ctx.raw.contains("TextRecognition.getClient")
-        && (!ctx.raw.contains("finally {") || !ctx.raw.contains("bitmap.recycle()"))
+        && ((!ctx.raw.contains("finally {") && !ctx.raw.contains("addOnCompleteListener"))
+            || !ctx.raw.contains("bitmap.recycle()"))
     {
         emit(
             ctx,

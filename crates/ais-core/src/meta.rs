@@ -487,27 +487,40 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
             });
         }
     }
+    check_overlap_batch_r38_r40(&mut conflicts);
+    check_overlap_batch_r42(&mut conflicts);
+    check_overlap_batch_r43(&mut conflicts);
+    check_overlap_batch_r133(&mut conflicts);
+    check_overlap_batch_r135(&mut conflicts);
+    conflicts.extend(audit_all_rules_corpus_matrix());
+    conflicts
+}
+
+fn collect_ag_pair_static(
+    probes: &[(&str, &str, &str)],
+    rule: &str,
+) -> std::collections::BTreeSet<String> {
     let ag_pallets = std::collections::BTreeSet::from([
         crate::pallets::PalletKind::Core,
         crate::pallets::PalletKind::Agents,
     ]);
-    let collect_ag_pair =
-        |probes: &[(&str, &str, &str)], rule: &str| -> std::collections::BTreeSet<String> {
-            let mut out = std::collections::BTreeSet::new();
-            for &(pid, rel, code) in probes {
-                for f in crate::boundary_rules::scan_file_boundaries(
-                    Path::new("."),
-                    Path::new(rel),
-                    code,
-                    &ag_pallets,
-                ) {
-                    if f.rule_code == rule {
-                        out.insert(format!("{pid}:{}:{}", f.file.display(), f.line));
-                    }
-                }
+    let mut out = std::collections::BTreeSet::new();
+    for (pid, rel, code) in probes {
+        for f in crate::boundary_rules::scan_file_boundaries(
+            Path::new("."),
+            Path::new(rel),
+            code,
+            &ag_pallets,
+        ) {
+            if f.rule_code == rule {
+                out.insert(format!("{pid}:{}:{}", f.file.display(), f.line));
             }
-            out
-        };
+        }
+    }
+    out
+}
+
+fn check_overlap_batch_r38_r40(conflicts: &mut Vec<RuleConflict>) {
     let mcp_probes = [
         (
             "p_r38_mcp",
@@ -556,14 +569,16 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
             "pub async fn dispatch_daily_role_digests() { let _ = store.claim_pending_tasks(\"secretary\", 10); }\n",
         ),
     ];
-    let s_r38_mcp = collect_ag_pair(&mcp_probes, "MCP-ORIGIN-URL-PARSE-AND-JSONRPC-001");
-    let s_r39_mcp = collect_ag_pair(&mcp_probes, "MCP-TRANSPORT-PARITY-002");
-    let s_r35_key = collect_ag_pair(&key_probes, "KEYRING-ENTITY-PRECEDENCE-001");
-    let s_r39_key = collect_ag_pair(&key_probes, "KEYRING-STRICT-ENTITY-ISOLATION-001");
-    let s_r37_ban = collect_ag_pair(&stat_probes, "BANDIT-INTERVENTIONAL-PROPENSITY-001");
-    let s_r39_stat = collect_ag_pair(&stat_probes, "STAT-MARTINGALE-SIMPLEX-CONSERVATION-001");
-    let s_r37_cell = collect_ag_pair(&sqlite_probes, "SQLITE-CELL-COMPLETE-LIFECYCLE-001");
-    let s_r39_task = collect_ag_pair(&sqlite_probes, "SQLITE-SINGLE-HANDLE-AND-TASK-KIND-001");
+    let s_r38_mcp = collect_ag_pair_static(&mcp_probes, "MCP-ORIGIN-URL-PARSE-AND-JSONRPC-001");
+    let s_r39_mcp = collect_ag_pair_static(&mcp_probes, "MCP-TRANSPORT-PARITY-002");
+    let s_r35_key = collect_ag_pair_static(&key_probes, "KEYRING-ENTITY-PRECEDENCE-001");
+    let s_r39_key = collect_ag_pair_static(&key_probes, "KEYRING-STRICT-ENTITY-ISOLATION-001");
+    let s_r37_ban = collect_ag_pair_static(&stat_probes, "BANDIT-INTERVENTIONAL-PROPENSITY-001");
+    let s_r39_stat =
+        collect_ag_pair_static(&stat_probes, "STAT-MARTINGALE-SIMPLEX-CONSERVATION-001");
+    let s_r37_cell = collect_ag_pair_static(&sqlite_probes, "SQLITE-CELL-COMPLETE-LIFECYCLE-001");
+    let s_r39_task =
+        collect_ag_pair_static(&sqlite_probes, "SQLITE-SINGLE-HANDLE-AND-TASK-KIND-001");
     let echo_probe = [
         "async fn ",
         "webhook_twenty_approval() { let _ = rec[\"status\"]; }\n",
@@ -591,10 +606,10 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
             "pub async fn flush_staged_crm_activities() { let _ = 1; }\n",
         ),
     ];
-    let s_r40_schema = collect_ag_pair(&r40_probes, "TWENTY-SCHEMA-PAYLOAD-BIJECTION-001");
-    let s_r40_med = collect_ag_pair(&r40_probes, "SECRETARY-CRM-SOLE-MEDIATOR-001");
-    let s_r40_echo = collect_ag_pair(&r40_probes, "TWENTY-WEBHOOK-ECHO-GUARD-001");
-    let s_r40_dedup = collect_ag_pair(&r40_probes, "CRM-REPORT-IDEMPOTENT-DEDUP-001");
+    let s_r40_schema = collect_ag_pair_static(&r40_probes, "TWENTY-SCHEMA-PAYLOAD-BIJECTION-001");
+    let s_r40_med = collect_ag_pair_static(&r40_probes, "SECRETARY-CRM-SOLE-MEDIATOR-001");
+    let s_r40_echo = collect_ag_pair_static(&r40_probes, "TWENTY-WEBHOOK-ECHO-GUARD-001");
+    let s_r40_dedup = collect_ag_pair_static(&r40_probes, "CRM-REPORT-IDEMPOTENT-DEDUP-001");
     for (ra, sa, rb, sb) in [
         (
             "MCP-ORIGIN-URL-PARSE-AND-JSONRPC-001",
@@ -644,6 +659,9 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
             });
         }
     }
+}
+
+fn check_overlap_batch_r42(conflicts: &mut Vec<RuleConflict>) {
     let r42_probes = [
         (
             "p_r42_apollo",
@@ -666,10 +684,10 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
             "if header :is \"X-Spam\" \"Yes\" { keep; }\n",
         ),
     ];
-    let s_r42_apollo = collect_ag_pair(&r42_probes, "APOLLO-ENRICH-WRITEBACK-001");
-    let s_r42_analytics = collect_ag_pair(&r42_probes, "LEAD-ANALYTICS-CLOSED-LOOP-001");
-    let s_r42_bandit = collect_ag_pair(&r42_probes, "BANDIT-CAUSAL-REWARD-PURITY-001");
-    let s_r42_mail = collect_ag_pair(&r42_probes, "MAIL-GARBAGE-TRASH-SIEVE-001");
+    let s_r42_apollo = collect_ag_pair_static(&r42_probes, "APOLLO-ENRICH-WRITEBACK-001");
+    let s_r42_analytics = collect_ag_pair_static(&r42_probes, "LEAD-ANALYTICS-CLOSED-LOOP-001");
+    let s_r42_bandit = collect_ag_pair_static(&r42_probes, "BANDIT-CAUSAL-REWARD-PURITY-001");
+    let s_r42_mail = collect_ag_pair_static(&r42_probes, "MAIL-GARBAGE-TRASH-SIEVE-001");
     for (ra, sa, rb, sb) in [
         (
             "APOLLO-ENRICH-WRITEBACK-001",
@@ -695,6 +713,9 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
             });
         }
     }
+}
+
+fn check_overlap_batch_r43(conflicts: &mut Vec<RuleConflict>) {
     let r43_probes = [
         (
             "p_r43_canary",
@@ -717,10 +738,10 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
             "pub async fn run_entity_research_sweep() { let _ = lease.embed_text(\"c\", \"x\").await; }\n",
         ),
     ];
-    let s_r43_canary = collect_ag_pair(&r43_probes, "CANARY-NO-SQLD-SELF-SUBSTITUTION-001");
-    let s_r43_sub = collect_ag_pair(&r43_probes, "SUBSTRATE-GRANDPA-FINALITY-LAG-001");
-    let s_r43_legacy = collect_ag_pair(&r43_probes, "NO-LEGACY-NODE-CRM-INTEGRATIONS-001");
-    let s_r43_res = collect_ag_pair(&r43_probes, "RESEARCH-NO-TAUTOLOGICAL-EMBED-001");
+    let s_r43_canary = collect_ag_pair_static(&r43_probes, "CANARY-NO-SQLD-SELF-SUBSTITUTION-001");
+    let s_r43_sub = collect_ag_pair_static(&r43_probes, "SUBSTRATE-GRANDPA-FINALITY-LAG-001");
+    let s_r43_legacy = collect_ag_pair_static(&r43_probes, "NO-LEGACY-NODE-CRM-INTEGRATIONS-001");
+    let s_r43_res = collect_ag_pair_static(&r43_probes, "RESEARCH-NO-TAUTOLOGICAL-EMBED-001");
     for (ra, sa, rb, sb) in [
         (
             "CANARY-NO-SQLD-SELF-SUBSTITUTION-001",
@@ -773,23 +794,23 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
             "const BLOCKED_RELAY_PREFIXES = ['10.', '192.168.', '[::'];\n",
         ),
     ];
-    let s_r130_comp = collect_ag_pair(
+    let s_r130_comp = collect_ag_pair_static(
         &r130_132_probes,
         "SELFHOST-COMPOSE-MULTISTAGE-AND-SQLD-AUTH-001",
     );
-    let s_r130_fp = collect_ag_pair(
+    let s_r130_fp = collect_ag_pair_static(
         &r130_132_probes,
         "FRESHPROTOCOL-USERDB-NAMESPACE-COLLISION-AND-BACKUP-001",
     );
-    let s_r132_ui = collect_ag_pair(
+    let s_r132_ui = collect_ag_pair_static(
         &r130_132_probes,
         "ZAPLIT-CONTROL-PLANE-TENANT-DOM-NOSTORE-AND-KEYRING-001",
     );
-    let s_r132_sw = collect_ag_pair(
+    let s_r132_sw = collect_ag_pair_static(
         &r130_132_probes,
         "TELEMETRY-ZAPLIT-FINALITY-AND-SELFHOST-SQLD-BOUNDS-001",
     );
-    let s_r132_dlq = collect_ag_pair(
+    let s_r132_dlq = collect_ag_pair_static(
         &r130_132_probes,
         "CLEAN-SEP-ZAPLIT-DLQ-IPV6-DOCKERFILE-VARIANT-AND-NO-N8N-MON-001",
     );
@@ -824,6 +845,9 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
             });
         }
     }
+}
+
+fn check_overlap_batch_r133(conflicts: &mut Vec<RuleConflict>) {
     let r133_probes = [
         (
             "p_r133_apollo",
@@ -846,19 +870,19 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
             "resource \"google_project_iam_member\" \"cloud_run_secret_accessor\" { role = \"roles/secretmanager.secretAccessor\" }\n",
         ),
     ];
-    let s_r133_apollo = collect_ag_pair(
+    let s_r133_apollo = collect_ag_pair_static(
         &r133_probes,
         "APOLLO-CREDIT-CAP-IMMEDIATE-TX-FAILCLOSED-001",
     );
-    let s_r133_dr = collect_ag_pair(
+    let s_r133_dr = collect_ag_pair_static(
         &r133_probes,
         "DR-ENCLAVE-STATE-BIJECTIVE-RESTORE-AND-SAFE-TAG-001",
     );
-    let s_r133_forms = collect_ag_pair(
+    let s_r133_forms = collect_ag_pair_static(
         &r133_probes,
         "CLEAN-SEP-ZAPLIT-FORMS-SSOT-AND-SAFE-JSON-001",
     );
-    let s_r133_iam = collect_ag_pair(
+    let s_r133_iam = collect_ag_pair_static(
         &r133_probes,
         "CLOUDRUN-PER-SECRET-IAM-HCL-VALID-AND-CI-SCRIPTS-001",
     );
@@ -887,6 +911,9 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
             });
         }
     }
+}
+
+fn check_overlap_batch_r135(conflicts: &mut Vec<RuleConflict>) {
     let r135_probes = [
         (
             "p_r135_prom",
@@ -909,19 +936,19 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
             "{\"scripts\":{\"build:css\":\"npx tailwindcss -i a -o b\"},\"devDependencies\":{\"tailwindcss\":\"^4.2.0\"}}\n",
         ),
     ];
-    let s_r135_prom = collect_ag_pair(
+    let s_r135_prom = collect_ag_pair_static(
         &r135_probes,
         "PROMOTER-SQLD-NO-LEX-OFFSET-AND-MULTI-ENTITY-NS-001",
     );
-    let s_r135_self = collect_ag_pair(
+    let s_r135_self = collect_ag_pair_static(
         &r135_probes,
         "SELFHOST-DOCKERFILE-LOCKED-NONROOT-AND-ENV-PARITY-001",
     );
-    let s_r135_norm = collect_ag_pair(
+    let s_r135_norm = collect_ag_pair_static(
         &r135_probes,
         "SQLD-ADMIN-BASIC-NORMALIZE-AND-FAILCLOSED-PROVISION-001",
     );
-    let s_r135_ui = collect_ag_pair(
+    let s_r135_ui = collect_ag_pair_static(
         &r135_probes,
         "CLEAN-SEP-ZAPLIT-ZERO-N8N-DASHBOARDS-AND-UI-POSTCSS-001",
     );
@@ -977,23 +1004,23 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
             "env:\n  SOVEREIGN_AGENT_FORM_URL: x\nrun: gcloud run deploy zaplit-org\n",
         ),
     ];
-    let s_w47_sqld = collect_ag_pair(
+    let s_w47_sqld = collect_ag_pair_static(
         &w47_r137_probes,
         "SQLD-CLI-ENABLE-NAMESPACES-FLAG-PARITY-001",
     );
-    let s_w47_sysd = collect_ag_pair(
+    let s_w47_sysd = collect_ag_pair_static(
         &w47_r137_probes,
         "SRV-SYSTEMD-VAULT-UNSEAL-REQUISITE-AND-NO-SHUTDOWN-CYCLE-001",
     );
-    let s_w47_dr = collect_ag_pair(
+    let s_w47_dr = collect_ag_pair_static(
         &w47_r137_probes,
         "DR-PROMOTER-MANIFEST-BEFORE-HYDRATE-AND-FAILCLOSED-PAGINATION-001",
     );
-    let s_r137_did = collect_ag_pair(
+    let s_r137_did = collect_ag_pair_static(
         &w47_r137_probes,
         "ENCLAVE-DID-SEED-ATOMIC-ZEROIZE-AND-APOLLO-CACHE-BEFORE-PATCH-001",
     );
-    let s_r137_zap = collect_ag_pair(
+    let s_r137_zap = collect_ag_pair_static(
         &w47_r137_probes,
         "ZAPLIT-CLOUDRUN-CANARY-SA-AND-UI-FORMS-SSOT-001",
     );
@@ -1055,23 +1082,23 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
             "pub fn split_sqld_namespace_url(u: &str) -> (String, Option<String>) { (u.to_string(), None) }\n",
         ),
     ];
-    let s_w48_sub = collect_ag_pair(
+    let s_w48_sub = collect_ag_pair_static(
         &w48_r138_probes,
         "SUBSTRATE-OBSERVER-FINALITY-AND-PEERS-VERIFY-001",
     );
-    let s_w48_wal = collect_ag_pair(
+    let s_w48_wal = collect_ag_pair_static(
         &w48_r138_probes,
         "SRV-WAL-STREAM-X-NAMESPACE-AND-PITR-TMPFS-MEMCG-001",
     );
-    let s_w48_ch = collect_ag_pair(
+    let s_w48_ch = collect_ag_pair_static(
         &w48_r138_probes,
         "CHASSIS-DR-SSD-BOOT-MOUNT-AND-KEYSLOT-VERIFY-001",
     );
-    let s_r138_ap = collect_ag_pair(
+    let s_r138_ap = collect_ag_pair_static(
         &w48_r138_probes,
         "APOLLO-SPLIT-FETCH-APPLY-AND-ZAPLIT-TF-LIFECYCLE-001",
     );
-    let s_r138_proto = collect_ag_pair(
+    let s_r138_proto = collect_ag_pair_static(
         &w48_r138_probes,
         "FOUNDATION-SYNC-CLEAN-WORKTREE-AND-PROTOCOL-NS-URL-001",
     );
@@ -1118,11 +1145,11 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
             "pub const URL: &str = \"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent\";\n",
         ),
     ];
-    let s_r139_fc = collect_ag_pair(
+    let s_r139_fc = collect_ag_pair_static(
         &w49_r139_probes,
         "FC-UI-MONOCHROME-AND-CONTROL-GEOMETRY-001",
     );
-    let s_r139_ag = collect_ag_pair(
+    let s_r139_ag = collect_ag_pair_static(
         &w49_r139_probes,
         "AI-GEMINI4-INTERACTIONS-AND-WORKTREE-GUARD-001",
     );
@@ -1139,8 +1166,6 @@ pub fn audit_rule_overlap_matrix() -> Vec<RuleConflict> {
                     .to_string(),
         });
     }
-    conflicts.extend(audit_all_rules_corpus_matrix());
-    conflicts
 }
 
 /// Sweeps a representative multi-pallet corpus across all active rules to detect

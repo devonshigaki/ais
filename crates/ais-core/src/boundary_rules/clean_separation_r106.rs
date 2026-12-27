@@ -118,6 +118,16 @@ const R106_RULES: &[R106Rule] = &[
         any_of: &["chain(page.modified", "extend(page.modified"],
         none_of: &["maybe_record_pilot_trust_ledger_conn(&shared_conn,vault,user_id,&page.added,"],
     },
+    R106Rule {
+        fn_name: "record_sync_ledger_and_state",
+        rule_code: "BIOSTAT-PENDING-NAN-AND-ENTROPY-COHERENCE-001",
+        severity: Severity::High,
+        message: "record_sync_ledger_and_state must forward page.modified alongside page.added into trust ledger recording",
+        when_any: &["maybe_record_pilot_trust_ledger_with_service"],
+        all_of: &["page.added"],
+        any_of: &["chain(page.modified", "extend(page.modified"],
+        none_of: &[],
+    },
 ];
 
 fn matches_r106_rule(c: &str, rule: &R106Rule) -> bool {

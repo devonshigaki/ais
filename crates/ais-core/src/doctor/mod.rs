@@ -110,12 +110,22 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
     root: &Path,
     pallets: &BTreeSet<PalletKind>,
 ) -> AisDoctorReport {
+    use rayon::prelude::*;
+
     let mut report = AisDoctorReport {
         active_pallets: pallets.iter().map(|p| p.id().to_string()).collect(),
         ..AisDoctorReport::default()
     };
 
-    for dtc in [
+    type ProbeFn<'a> = Box<dyn Fn() -> DiagnosticTroubleCode + Send + Sync + 'a>;
+    let mut probes: Vec<ProbeFn<'_>> = Vec::with_capacity(640);
+    macro_rules! push_probes {
+        ($($e:expr),* $(,)?) => {
+            $(probes.push(Box::new(move || $e));)*
+        };
+    }
+
+    push_probes![
         probes_core::check_dtc_001(),
         probes_core::check_dtc_002(),
         probes_core::check_dtc_003(),
@@ -395,12 +405,11 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext_v6::check_dtc_279(),
         probes_core_ext_v6::check_dtc_280(),
         probes_core_ext_v6::check_dtc_281(),
-    ] {
-        report.record(dtc);
-    }
+        probes_core_ext_v6::check_dtc_282(),
+    ];
 
     if pallets.contains(&PalletKind::SovereignSrv) {
-        for dtc in [
+        push_probes![
             pallet_sovereign_srv::check_dtc_srv_001(),
             pallet_sovereign_srv::check_dtc_srv_002(),
             pallet_sovereign_srv::check_dtc_srv_003(),
@@ -572,13 +581,12 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_sovereign_srv::check_dtc_srv_171(),
             pallet_sovereign_srv::check_dtc_srv_172(),
             pallet_sovereign_srv::check_dtc_srv_173(),
-        ] {
-            report.record(dtc);
-        }
+            pallet_sovereign_srv::check_dtc_srv_174(),
+        ];
     }
 
     if pallets.contains(&PalletKind::FreshCredit) {
-        for dtc in [
+        push_probes![
             pallet_freshcredit::check_dtc_fc_001(),
             pallet_freshcredit::check_dtc_fc_002(root),
             pallet_freshcredit::check_dtc_fc_003(),
@@ -677,13 +685,30 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_freshcredit::check_dtc_fc_096(root),
             pallet_freshcredit::check_dtc_fc_097(root),
             pallet_freshcredit::check_dtc_fc_098(root),
-        ] {
-            report.record(dtc);
-        }
+            pallet_freshcredit::check_dtc_fc_099(root),
+            pallet_freshcredit::check_dtc_fc_100(root),
+            pallet_freshcredit::check_dtc_fc_101(root),
+            pallet_freshcredit::check_dtc_fc_102(root),
+            pallet_freshcredit::check_dtc_fc_103(root),
+            pallet_freshcredit::check_dtc_fc_104(root),
+            pallet_freshcredit::check_dtc_fc_105(root),
+            pallet_freshcredit::check_dtc_fc_106(root),
+            pallet_freshcredit::check_dtc_fc_107(root),
+            pallet_freshcredit::check_dtc_fc_108(root),
+            pallet_freshcredit::check_dtc_fc_109(root),
+            pallet_freshcredit::check_dtc_fc_110(root),
+            pallet_freshcredit::check_dtc_fc_111(root),
+            pallet_freshcredit::check_dtc_fc_112(root),
+            pallet_freshcredit::check_dtc_fc_113(root),
+            pallet_freshcredit::check_dtc_fc_114(root),
+            pallet_freshcredit::check_dtc_fc_115(root),
+            pallet_freshcredit::check_dtc_fc_116(root),
+            pallet_freshcredit::check_dtc_fc_117(root),
+        ];
     }
 
     if pallets.contains(&PalletKind::Research) {
-        for dtc in [
+        push_probes![
             pallet_research::check_dtc_020(),
             pallet_research::check_dtc_021(),
             pallet_research::check_dtc_022(),
@@ -702,9 +727,12 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_research::check_dtc_035_cellgemma_residual_fdr_and_pde(),
             pallet_research::check_dtc_036_cellgemma_decoder_contract(),
             pallet_research::check_dtc_037_r139_ssot_totality_and_bio_license(),
-        ] {
-            report.record(dtc);
-        }
+        ];
+    }
+
+    let dtcs: Vec<DiagnosticTroubleCode> = probes.par_iter().map(|probe| probe()).collect();
+    for dtc in dtcs {
+        report.record(dtc);
     }
 
     report

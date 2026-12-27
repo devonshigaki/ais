@@ -76,6 +76,7 @@ fn check_data_request_settlement_gdpr_r172(
     if (ctx.norm.ends_with("db/data_requests.rs")
         || ctx.norm.contains("r172_fc/data_requests_db.rs"))
         && !prod.contains("expires_at >")
+        && !prod.contains("datetime(expires_at) >")
     {
         emit(
             ctx,

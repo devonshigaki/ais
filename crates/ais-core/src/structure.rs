@@ -133,27 +133,38 @@ pub struct StructureScanReport {
     pub findings: Vec<Finding>,
 }
 
-/// Find the true monorepo or workspace root by locating ais.yaml, Cargo.lock, .git, package.json, or pyproject.toml
+/// Find the true monorepo or workspace root by preferring ancestor `ais.yaml` / `.git` markers
+/// over nested sub-package `package.json` files (preventing stray `.ais`/`.freshcredit` caches).
 pub fn find_workspace_root(start: &Path) -> PathBuf {
-    let mut current = if start == Path::new(".") {
+    let base = if start == Path::new(".") {
         std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
     } else {
         start.to_path_buf()
     };
+    let mut current = base.clone();
     loop {
-        // Priority 1: explicitly configured ais.yaml
         if current.join("ais.yaml").exists() {
             return current;
         }
-        // Priority 2: Monorepo with Cargo.lock and apps/ or crates/
-        if current.join("Cargo.lock").exists()
-            && (current.join("apps").exists() || current.join("crates").exists())
+        if !current.pop() {
+            break;
+        }
+    }
+    let mut current = base.clone();
+    loop {
+        if current.join(".git").exists()
+            || (current.join("Cargo.lock").exists()
+                && (current.join("apps").exists() || current.join("crates").exists()))
         {
             return current;
         }
-        // Priority 3: standard repo root markers (.git, Cargo.toml, package.json)
-        if current.join(".git").exists()
-            || current.join("Cargo.lock").exists()
+        if !current.pop() {
+            break;
+        }
+    }
+    let mut current = base;
+    loop {
+        if current.join("Cargo.lock").exists()
             || current.join("package.json").exists()
             || current.join("pyproject.toml").exists()
         {

@@ -974,6 +974,78 @@ fn check_round10_ups_promoter(
     }
 }
 
+fn check_v14_srv_gpu_and_sablier(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    if rel_str.ends_with("crates/shigaki-srv/src/gpu_governor.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if !prod.contains("read_framed_http_request")
+            || !prod.contains("max_delta_5m_c")
+            || !prod.contains("vruntime_ms")
+            || prod.contains("max_delta_5m_c: 0.0")
+        {
+            findings.push(make_finding(
+                "GPU-SLOT-RENTAL-FAIRNESS-001",
+                Severity::Critical,
+                "gpu_governor.rs must enforce Content-Length TCP framing, live 5m delta-T ring buffer, and vruntime_ms multi-lane rental",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+        if prod.contains("self.ledger\n            .values()")
+            || prod.contains("self.ledger.values()")
+            || !prod.contains("active_lane_min_vruntime")
+        {
+            findings.push(make_finding(
+                "GPU-SFQ-WORK-CONSERVING-001",
+                Severity::Critical,
+                "gpu_governor.rs must compute SFQ min_vruntime strictly over active_tickets peers so idle tenants cannot starve active lanes",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+        if (prod.contains("TcpListener::bind") && !prod.contains("Semaphore"))
+            || (!prod.contains("MAX_LEDGER_TENANTS") && !prod.contains("is_valid_tenant"))
+        {
+            findings.push(make_finding(
+                "SRV-GOV-BOUNDED-001",
+                Severity::High,
+                "gpu_governor.rs must enforce Semaphore accept cap and bounded tenant ledger cardinality",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+        if !prod.contains("current_thermal_mode")
+            || !prod.contains("Option<[f64; 2]>")
+            || !prod.contains("is_valid_governor_tenant")
+        {
+            findings.push(make_finding(
+                "GOV-THERMAL-CLOSEDLOOP-001",
+                Severity::Critical,
+                "gpu_governor.rs must gate rent/lease/wake on current_thermal_mode, initialize Option<[f64; 2]> temps, and allowlist tenants",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+    if rel_str.ends_with("infra/k8s/11-agent-service.yaml")
+        && (content.contains("https://crm.freshcredit.org")
+            || content.contains("https://crm.freshcredit.xyz")
+            || !content.contains("SABLIER_URL"))
+    {
+        findings.push(make_finding(
+            "SABLIER-BLOCKING-WAKE-001",
+            Severity::Critical,
+            "11-agent-service.yaml must route cold entity CRMs via internal ClusterIPs + SABLIER_URL instead of Sablier dynamic HTML URLs",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+}
+
 fn check_v14_srv_mail_gpu_sablier_deploy(
     file: &Path,
     rel_str: &str,
@@ -999,35 +1071,7 @@ fn check_v14_srv_mail_gpu_sablier_deploy(
             ));
         }
     }
-    if rel_str.ends_with("crates/shigaki-srv/src/gpu_governor.rs") {
-        let prod = crate::ast::strip_cfg_test_blocks(content);
-        if !prod.contains("read_framed_http_request")
-            || !prod.contains("max_delta_5m_c")
-            || !prod.contains("vruntime_ms")
-            || prod.contains("max_delta_5m_c: 0.0")
-        {
-            findings.push(make_finding(
-                "GPU-SLOT-RENTAL-FAIRNESS-001",
-                Severity::Critical,
-                "gpu_governor.rs must enforce Content-Length TCP framing, live 5m delta-T ring buffer, and vruntime_ms multi-lane rental",
-                file.to_path_buf(),
-                1,
-            ));
-        }
-    }
-    if rel_str.ends_with("infra/k8s/11-agent-service.yaml")
-        && (content.contains("https://crm.freshcredit.org")
-            || content.contains("https://crm.freshcredit.xyz")
-            || !content.contains("SABLIER_URL"))
-    {
-        findings.push(make_finding(
-            "SABLIER-BLOCKING-WAKE-001",
-            Severity::Critical,
-            "11-agent-service.yaml must route cold entity CRMs via internal ClusterIPs + SABLIER_URL instead of Sablier dynamic HTML URLs",
-            file.to_path_buf(),
-            1,
-        ));
-    }
+    check_v14_srv_gpu_and_sablier(file, rel_str, content, findings);
     if rel_str.ends_with("crates/shigaki-srv/src/verify/hardware.rs")
         && (!content.contains("sovereign-gpu-governor")
             || !content.contains("sovereign-gpu-governor-cni-proxy.socket"))
@@ -1050,21 +1094,6 @@ fn check_v14_srv_mail_gpu_sablier_deploy(
             file.to_path_buf(),
             1,
         ));
-    }
-    if rel_str.ends_with("crates/shigaki-srv/src/gpu_governor.rs") {
-        let prod = crate::ast::strip_cfg_test_blocks(content);
-        if prod.contains("self.ledger\n            .values()")
-            || prod.contains("self.ledger.values()")
-            || !prod.contains("active_lane_min_vruntime")
-        {
-            findings.push(make_finding(
-                "GPU-SFQ-WORK-CONSERVING-001",
-                Severity::Critical,
-                "gpu_governor.rs must compute SFQ min_vruntime strictly over active_tickets peers so idle tenants cannot starve active lanes",
-                file.to_path_buf(),
-                1,
-            ));
-        }
     }
     if rel_str.ends_with("infra/systemd/sovereign-meet-transcriber.service")
         && (!content.contains("AGENT_GOVERNOR_URL")
@@ -1109,32 +1138,6 @@ fn check_v14_srv_mail_gpu_sablier_deploy(
                     1,
                 ));
             }
-        }
-    }
-    if rel_str.ends_with("crates/shigaki-srv/src/gpu_governor.rs") {
-        let prod = crate::ast::strip_cfg_test_blocks(content);
-        if (prod.contains("TcpListener::bind") && !prod.contains("Semaphore"))
-            || (!prod.contains("MAX_LEDGER_TENANTS") && !prod.contains("is_valid_tenant"))
-        {
-            findings.push(make_finding(
-                "SRV-GOV-BOUNDED-001",
-                Severity::High,
-                "gpu_governor.rs must enforce Semaphore accept cap and bounded tenant ledger cardinality",
-                file.to_path_buf(),
-                1,
-            ));
-        }
-        if !prod.contains("current_thermal_mode")
-            || !prod.contains("Option<[f64; 2]>")
-            || !prod.contains("is_valid_governor_tenant")
-        {
-            findings.push(make_finding(
-                "GOV-THERMAL-CLOSEDLOOP-001",
-                Severity::Critical,
-                "gpu_governor.rs must gate rent/lease/wake on current_thermal_mode, initialize Option<[f64; 2]> temps, and allowlist tenants",
-                file.to_path_buf(),
-                1,
-            ));
         }
     }
     if rel_str.ends_with("infra/k8s/dynamic-k8s.yml") {

@@ -7,9 +7,16 @@
 //! - Actionable, RICE-ranked Discovery Limitations (DISC-*) treating coverage blind spots as first-class debt
 
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant};
+
+type TrackedFilesCacheMap = HashMap<PathBuf, (Instant, Vec<PathBuf>)>;
+
+static TRACKED_FILES_CACHE: LazyLock<Mutex<TrackedFilesCacheMap>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum VerticalDepthLevel {
@@ -295,6 +302,22 @@ pub fn discover_manifests(root: &Path) -> Vec<ManifestMetadata> {
 /// Collects all tracked AND untracked non-ignored files using `git ls-files --cached --others --exclude-standard`
 /// (with fallback to recursive walkdir), filtering ignored vendor/build directories.
 pub fn collect_git_tracked_files(root: &Path) -> Vec<PathBuf> {
+    let canonical_root = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let root_lossy = canonical_root.to_string_lossy();
+    let skip_cache = cfg!(test)
+        || root_lossy.contains("/tmp")
+        || root_lossy.contains("/var/folders")
+        || root_lossy.contains("\\Temp\\");
+    if !skip_cache {
+        if let Ok(guard) = TRACKED_FILES_CACHE.lock() {
+            if let Some((cached_at, files)) = guard.get(&canonical_root) {
+                if cached_at.elapsed() < Duration::from_secs(2) {
+                    return files.clone();
+                }
+            }
+        }
+    }
+
     if let Ok(output) = crate::structure::clean_git_cmd()
         .args([
             "--no-pager",
@@ -325,6 +348,11 @@ pub fn collect_git_tracked_files(root: &Path) -> Vec<PathBuf> {
                 .collect();
             files.sort();
             files.dedup();
+            if !skip_cache {
+                if let Ok(mut guard) = TRACKED_FILES_CACHE.lock() {
+                    guard.insert(canonical_root, (Instant::now(), files.clone()));
+                }
+            }
             return files;
         }
     }
@@ -347,6 +375,11 @@ pub fn collect_git_tracked_files(root: &Path) -> Vec<PathBuf> {
             if let Ok(rel) = path.strip_prefix(root) {
                 files.push(rel.to_path_buf());
             }
+        }
+    }
+    if !skip_cache {
+        if let Ok(mut guard) = TRACKED_FILES_CACHE.lock() {
+            guard.insert(canonical_root, (Instant::now(), files.clone()));
         }
     }
     files

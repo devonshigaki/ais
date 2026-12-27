@@ -180,7 +180,7 @@ pub fn analyze_repo_flame_profile(
     report.source_path = folded_path.clone();
     let mut findings = Vec::new();
     for hs in &report.hotspots {
-        if hs.self_pct < min_self_pct {
+        if hs.self_pct < min_self_pct || hs.symbol.contains("[idle") {
             continue;
         }
         let sev = if hs.self_pct >= 15.0 {
@@ -263,6 +263,23 @@ main;tokio::runtime::worker;leaf_compute 10
         assert_eq!(findings.len(), 3);
         assert_eq!(findings[0].rule_code, "AIS-PERF-FLAME-001");
         assert_eq!(findings[0].severity, Severity::High);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn idle_sla_headroom_counts_in_denominator_without_emitting_finding() {
+        let dir = std::env::temp_dir().join(format!("ais_flame_idle_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join(".ais")).unwrap();
+        std::fs::write(
+            dir.join(".ais/flamegraph.folded"),
+            "xtask;crates/foo.rs:hot_fn 100\nxtask;[idle_sla_headroom] 999900\n",
+        )
+        .unwrap();
+        let (rep, findings) = analyze_repo_flame_profile(&dir, 3.0, 10);
+        let rep = rep.expect("report");
+        assert_eq!(rep.total_samples, 1_000_000);
+        assert!(findings.is_empty(), "idle headroom must never emit finding");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

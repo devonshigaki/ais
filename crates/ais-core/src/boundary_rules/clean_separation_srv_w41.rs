@@ -229,7 +229,9 @@ fn check_flipper_udev_domain_and_product_remove_w41(
             ));
             return;
         }
-        if t.contains("ACTION==\"remove\"") && t.contains("ssh-lock") {
+        if t.contains("ACTION==\"remove\"")
+            && (t.contains("ssh-lock") || t.contains("sovereign-flipper-lockdown@lock.service"))
+        {
             if t.contains("ENV{PRODUCT}==\"483/5740/*\"") {
                 has_product_5740 = true;
             }
@@ -238,7 +240,9 @@ fn check_flipper_udev_domain_and_product_remove_w41(
             }
         }
     }
-    if ctx.raw.contains("ssh-lock") && (!has_product_5740 || !has_product_5741) {
+    if (ctx.raw.contains("ssh-lock") || ctx.raw.contains("sovereign-flipper-lockdown@lock.service"))
+        && (!has_product_5740 || !has_product_5741)
+    {
         findings.push(make_finding(
             "RELIABILITY-DUAL-CLOUD-L4-UDEV-DOMAIN-SEP-AND-ETC-DAC-001",
             Severity::High,

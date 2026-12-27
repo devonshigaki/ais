@@ -149,7 +149,9 @@ fn check_mcp_shred_and_single_tx_dp_r114(
         for fn_body in
             extract_all_rust_fn_spans_with_1hop_helpers(prod, None, "authorize_cohort_members")
         {
-            if !fn_body.contains("is_user_vault_shredded") {
+            if !fn_body.contains("is_user_vault_shredded")
+                && !fn_body.contains("batch_check_shredded_vaults")
+            {
                 findings.push(make_finding(
                     "MCP-SHREDDED-VAULT-REJECT-AND-SINGLE-TX-DP-001",
                     Severity::Critical,
@@ -161,7 +163,9 @@ fn check_mcp_shred_and_single_tx_dp_r114(
             }
         }
     }
-    if prod.contains("canonical_cohort_count(") && prod.contains("run_dp_aggregate_and_noise") {
+    if (prod.contains("canonical_cohort_count(") || prod.contains("resolve_canonical_subjects("))
+        && prod.contains("run_dp_aggregate_and_noise")
+    {
         for fn_body in
             extract_all_rust_fn_spans_with_1hop_helpers(prod, None, "run_dp_aggregate_and_noise")
         {

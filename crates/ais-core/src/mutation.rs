@@ -221,8 +221,21 @@ fn collect_inline_test_corpus(content: &str) -> String {
 }
 
 fn extract_fn_header_name(line: &str) -> Option<String> {
-    let idx = line.find("fn ")?;
-    let rest = line[idx + 3..].trim_start();
+    let trimmed = line.trim_start();
+    let idx = trimmed.find("fn ")?;
+    let prefix = trimmed[..idx].trim_end();
+    if !prefix.is_empty() {
+        let valid_prefix = prefix.split_whitespace().all(|tok| {
+            matches!(
+                tok,
+                "pub" | "pub(crate)" | "pub(super)" | "async" | "const" | "unsafe" | "extern"
+            ) || (tok.starts_with('"') && tok.ends_with('"'))
+        });
+        if !valid_prefix {
+            return None;
+        }
+    }
+    let rest = trimmed[idx + 3..].trim_start();
     let name = rest
         .split(|c: char| !c.is_alphanumeric() && c != '_')
         .next()

@@ -250,50 +250,68 @@ fn check_srv_systemd_and_shm(
         }
     }
     if rel_str.starts_with("crates/shigaki-srv/src/") && rel_str.ends_with(".rs") {
-        let prod = crate::ast::strip_cfg_test_blocks(content);
-        for bad_shm in [
-            "/dev/shm/freshcredit_",
-            "/dev/shm/shigaki_k8s_fence.lock",
-            "/dev/shm/rc_backup_",
-        ] {
-            if prod.contains(bad_shm) {
-                findings.push(make_finding(
-                    "SEC-RUN-STATE-001",
-                    Severity::Critical,
-                    format!("{rel_str} stores root control-plane state or predictable backup in world-writable 1777 /dev/shm ({bad_shm}); use /run/shigaki-srv or mktemp"),
-                    file.to_path_buf(),
-                    1,
-                ));
-            }
-        }
-        if prod.contains(".prom.tmp") && prod.contains("fs::write(") {
+        check_srv_shm_and_atomic_writes(file, rel_str, content, findings);
+    }
+    check_ebpf_and_storage_alignment_tail(file, rel_str, content, findings);
+}
+
+fn check_srv_shm_and_atomic_writes(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    let prod = crate::ast::strip_cfg_test_blocks(content);
+    for bad_shm in [
+        "/dev/shm/freshcredit_",
+        "/dev/shm/shigaki_k8s_fence.lock",
+        "/dev/shm/rc_backup_",
+    ] {
+        if prod.contains(bad_shm) {
             findings.push(make_finding(
-                "PROM-ATOMIC-001",
-                Severity::Medium,
-                format!("{rel_str} writes .prom.tmp via raw fs::write instead of atomic_write_file(..., 0o644) (UMask=0077 hazard)"),
-                file.to_path_buf(),
-                1,
-            ));
-        }
-        let has_raw_dr_write = (prod.contains("DR_STATUS.json.tmp")
-            || prod.contains("MANIFEST.json.tmp")
-            || prod.contains(".gcs_pushed.tmp")
-            || prod.contains(".azure_pushed.tmp")
-            || prod.contains("with_extension(\"list.tmp\")")
-            || prod.contains("snap_dir.join(\"MANIFEST.json\")") && prod.contains("fs::write(")
-            || prod.contains("write_cached_ssh_session") && prod.contains("fs::write(&tmp"))
-            || (rel_str.ends_with("dr/helpers.rs") && prod.contains("fs::write(out_db"))
-            || (rel_str.ends_with("dr/crypto_io.rs") && prod.contains("fs::write(dest"));
-        if has_raw_dr_write {
-            findings.push(make_finding(
-                "FS-ATOMIC-005",
-                Severity::High,
-                format!("{rel_str} writes DR manifest/ledger/decrypted artifact via unsynced fs::write instead of timers::atomic_write_file"),
+                "SEC-RUN-STATE-001",
+                Severity::Critical,
+                format!("{rel_str} stores root control-plane state or predictable backup in world-writable 1777 /dev/shm ({bad_shm}); use /run/shigaki-srv or mktemp"),
                 file.to_path_buf(),
                 1,
             ));
         }
     }
+    if prod.contains(".prom.tmp") && prod.contains("fs::write(") {
+        findings.push(make_finding(
+            "PROM-ATOMIC-001",
+            Severity::Medium,
+            format!("{rel_str} writes .prom.tmp via raw fs::write instead of atomic_write_file(..., 0o644) (UMask=0077 hazard)"),
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    let has_raw_dr_write = (prod.contains("DR_STATUS.json.tmp")
+        || prod.contains("MANIFEST.json.tmp")
+        || prod.contains(".gcs_pushed.tmp")
+        || prod.contains(".azure_pushed.tmp")
+        || prod.contains("with_extension(\"list.tmp\")")
+        || prod.contains("snap_dir.join(\"MANIFEST.json\")") && prod.contains("fs::write(")
+        || prod.contains("write_cached_ssh_session") && prod.contains("fs::write(&tmp"))
+        || (rel_str.ends_with("dr/helpers.rs") && prod.contains("fs::write(out_db"))
+        || (rel_str.ends_with("dr/crypto_io.rs") && prod.contains("fs::write(dest"));
+    if has_raw_dr_write {
+        findings.push(make_finding(
+            "FS-ATOMIC-005",
+            Severity::High,
+            format!("{rel_str} writes DR manifest/ledger/decrypted artifact via unsynced fs::write instead of timers::atomic_write_file"),
+            file.to_path_buf(),
+            1,
+        ));
+    }
+}
+
+fn check_ebpf_and_storage_alignment_tail(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
     if (rel_str.ends_with("infra/systemd/psi-load-shedder.service")
         || rel_str.ends_with("infra/systemd/sovereign-epoch-heartbeat.service"))
         && (content.contains("ReadWritePaths=/dev/shm")
@@ -348,7 +366,7 @@ fn check_srv_systemd_and_shm(
     check_srv_capsule_and_closed_world(file, rel_str, content, findings);
 }
 
-fn check_srv_capsule_and_closed_world(
+fn check_srv_capsule_fs_rules(
     file: &Path,
     rel_str: &str,
     content: &str,
@@ -426,6 +444,52 @@ fn check_srv_capsule_and_closed_world(
             1,
         ));
     }
+}
+
+fn check_srv_closed_world_non_rust(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    let is_non_rust_code = matches!(
+        file.extension().and_then(|e| e.to_str()),
+        Some("sh" | "py" | "go" | "js" | "mjs" | "ts" | "tsx" | "jsx" | "php")
+    ) || (file.extension().is_none()
+        && content.trim_start().starts_with("#!"))
+        || rel_str.starts_with("infra/scripts/");
+    let allowed_non_rust = matches!(
+        rel_str,
+        "infra/cloudflare/failover-worker.js"
+            | "infra/cloudflare/failover-worker.test.mjs"
+            | "infra/gcp-libsql-standby/entrypoint.sh"
+            | "infra/meet/jibri/finalize.sh"
+            | "infra/mail/user-patches.sh"
+            | "infra/mail/roundcube/mta-sts.php"
+            | "infra/mail/roundcube/config/zz-freshcredit.inc.php"
+    );
+    let in_srv_tree = rel_str.starts_with("crates/")
+        || rel_str.starts_with("infra/")
+        || rel_str.starts_with("xtask/")
+        || !rel_str.contains('/');
+    if is_non_rust_code && in_srv_tree && !allowed_non_rust {
+        findings.push(make_finding(
+            "REPO-SEP-006",
+            Severity::High,
+            format!("Non-Rust file or host script outside closed-world edge/container allowlist: {rel_str}"),
+            file.to_path_buf(),
+            1,
+        ));
+    }
+}
+
+fn check_srv_capsule_and_closed_world(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
+    check_srv_capsule_fs_rules(file, rel_str, content, findings);
     if rel_str.ends_with("crates/shigaki-srv/src/ops/brevo.rs") {
         let prod = crate::ast::strip_cfg_test_blocks(content);
         if prod.contains("\"--api-key\"") || !prod.contains("Zeroizing") {
@@ -482,35 +546,7 @@ fn check_srv_capsule_and_closed_world(
             1,
         ));
     }
-    let is_non_rust_code = matches!(
-        file.extension().and_then(|e| e.to_str()),
-        Some("sh" | "py" | "go" | "js" | "mjs" | "ts" | "tsx" | "jsx" | "php")
-    ) || (file.extension().is_none()
-        && content.trim_start().starts_with("#!"))
-        || rel_str.starts_with("infra/scripts/");
-    let allowed_non_rust = matches!(
-        rel_str,
-        "infra/cloudflare/failover-worker.js"
-            | "infra/cloudflare/failover-worker.test.mjs"
-            | "infra/gcp-libsql-standby/entrypoint.sh"
-            | "infra/meet/jibri/finalize.sh"
-            | "infra/mail/user-patches.sh"
-            | "infra/mail/roundcube/mta-sts.php"
-            | "infra/mail/roundcube/config/zz-freshcredit.inc.php"
-    );
-    let in_srv_tree = rel_str.starts_with("crates/")
-        || rel_str.starts_with("infra/")
-        || rel_str.starts_with("xtask/")
-        || !rel_str.contains('/');
-    if is_non_rust_code && in_srv_tree && !allowed_non_rust {
-        findings.push(make_finding(
-            "REPO-SEP-006",
-            Severity::High,
-            format!("Non-Rust file or host script outside closed-world edge/container allowlist: {rel_str}"),
-            file.to_path_buf(),
-            1,
-        ));
-    }
+    check_srv_closed_world_non_rust(file, rel_str, content, findings);
     if rel_str.ends_with("crates/shigaki-srv/src/psi.rs") {
         let prod = crate::ast::strip_cfg_test_blocks(content);
         if (prod.contains("fn run_epoch_grace(") && !prod.contains("EPOCH_GRACE_PATH"))
@@ -885,6 +921,77 @@ fn check_srv_stonith_edge_verify_policy_diff(
     check_srv_nonroot_build_udev_and_probes(file, rel_str, content, findings);
 }
 
+fn check_srv_k8s_satellites_probes(file: &Path, content: &str, findings: &mut Vec<Finding>) {
+    for val in crate::boundary_rules::clean_separation::parse_yaml_docs(content) {
+        if val.get("kind").and_then(|v| v.as_str()) != Some("Deployment") {
+            continue;
+        }
+        let name = val
+            .get("metadata")
+            .and_then(|m| m.get("name"))
+            .and_then(|n| n.as_str())
+            .unwrap_or("");
+        let containers = val
+            .get("spec")
+            .and_then(|s| s.get("template"))
+            .and_then(|t| t.get("spec"))
+            .and_then(|s| s.get("containers"))
+            .and_then(|c| c.as_sequence())
+            .or_else(|| val.get("containers").and_then(|c| c.as_sequence()));
+        let Some(containers) = containers else {
+            continue;
+        };
+        if !check_srv_k8s_container_probes(file, name, containers, findings) {
+            return;
+        }
+    }
+}
+
+fn check_srv_k8s_container_probes(
+    file: &Path,
+    name: &str,
+    containers: &[serde_yaml::Value],
+    findings: &mut Vec<Finding>,
+) -> bool {
+    for ctr in containers {
+        if name.starts_with("cal-")
+            && ctr
+                .get("startupProbe")
+                .and_then(|p| p.get("httpGet"))
+                .and_then(|h| h.get("path"))
+                .and_then(|p| p.as_str())
+                == Some("/")
+        {
+            findings.push(make_finding(
+                "K8S-PROBE-TIMEOUT-EXPLICIT-001",
+                Severity::High,
+                "04-entity-satellites.yaml cal-* startupProbe must target /api/auth/csrf instead of multi-hop redirect /",
+                file.to_path_buf(),
+                1,
+            ));
+            break;
+        }
+        for probe in ["startupProbe", "readinessProbe"] {
+            if ctr
+                .get(probe)
+                .is_some_and(|p| p.get("timeoutSeconds").is_none())
+            {
+                findings.push(make_finding(
+                    "K8S-PROBE-TIMEOUT-EXPLICIT-001",
+                    Severity::High,
+                    format!(
+                        "04-entity-satellites.yaml {probe}: omits explicit timeoutSeconds (defaults to 1s under Kubelet)"
+                    ),
+                    file.to_path_buf(),
+                    1,
+                ));
+                return false;
+            }
+        }
+    }
+    true
+}
+
 fn check_srv_nonroot_build_udev_and_probes(
     file: &Path,
     rel_str: &str,
@@ -927,62 +1034,13 @@ fn check_srv_nonroot_build_udev_and_probes(
         ));
     }
     if rel_str.ends_with("infra/k8s/04-entity-satellites.yaml") {
-        for val in crate::boundary_rules::clean_separation::parse_yaml_docs(content) {
-            if val.get("kind").and_then(|v| v.as_str()) != Some("Deployment") {
-                continue;
-            }
-            let name = val
-                .get("metadata")
-                .and_then(|m| m.get("name"))
-                .and_then(|n| n.as_str())
-                .unwrap_or("");
-            let containers = val
-                .get("spec")
-                .and_then(|s| s.get("template"))
-                .and_then(|t| t.get("spec"))
-                .and_then(|s| s.get("containers"))
-                .and_then(|c| c.as_sequence())
-                .or_else(|| val.get("containers").and_then(|c| c.as_sequence()));
-            let Some(containers) = containers else {
-                continue;
-            };
-            for ctr in containers {
-                if name.starts_with("cal-")
-                    && ctr
-                        .get("startupProbe")
-                        .and_then(|p| p.get("httpGet"))
-                        .and_then(|h| h.get("path"))
-                        .and_then(|p| p.as_str())
-                        == Some("/")
-                {
-                    findings.push(make_finding(
-                        "K8S-PROBE-TIMEOUT-EXPLICIT-001",
-                        Severity::High,
-                        "04-entity-satellites.yaml cal-* startupProbe must target /api/auth/csrf instead of multi-hop redirect /",
-                        file.to_path_buf(),
-                        1,
-                    ));
-                    break;
-                }
-                for probe in ["startupProbe", "readinessProbe"] {
-                    if let Some(p) = ctr.get(probe) {
-                        if p.get("timeoutSeconds").is_none() {
-                            findings.push(make_finding(
-                                "K8S-PROBE-TIMEOUT-EXPLICIT-001",
-                                Severity::High,
-                                format!(
-                                    "04-entity-satellites.yaml {probe}: omits explicit timeoutSeconds (defaults to 1s under Kubelet)"
-                                ),
-                                file.to_path_buf(),
-                                1,
-                            ));
-                            return;
-                        }
-                    }
-                }
-            }
-        }
+        check_srv_k8s_satellites_probes(file, content, findings);
     }
+    check_srv_deploy_and_dr(file, rel_str, content, findings);
+    check_srv_ai_gsd_and_mail(file, rel_str, content, findings);
+}
+
+fn check_srv_deploy_and_dr(file: &Path, rel_str: &str, content: &str, findings: &mut Vec<Finding>) {
     if rel_str.ends_with("crates/shigaki-srv/src/ops/agent_deploy.rs")
         || rel_str.ends_with("crates/shigaki-srv/src/ops/beta_deploy.rs")
     {
@@ -1004,6 +1062,29 @@ fn check_srv_nonroot_build_udev_and_probes(
             ));
         }
     }
+    if rel_str.ends_with("crates/shigaki-srv/src/verify/security.rs") {
+        let prod = crate::ast::strip_cfg_test_blocks(content);
+        if prod.contains("fn check_live_repo_parity(")
+            && !prod.contains("check_dr_bare_git_heads")
+            && !prod.contains("rev-parse --verify HEAD")
+        {
+            findings.push(make_finding(
+                "SRV-DR-GIT-HEAD-VALID-001",
+                Severity::High,
+                "verify/security.rs check_live_repo_parity must validate HEAD commit resolution on every bare mirror under /mnt/dr_mirror/git/*.git",
+                file.to_path_buf(),
+                1,
+            ));
+        }
+    }
+}
+
+fn check_srv_ai_gsd_and_mail(
+    file: &Path,
+    rel_str: &str,
+    content: &str,
+    findings: &mut Vec<Finding>,
+) {
     if rel_str.ends_with("crates/shigaki-srv/src/ai_gsd.rs") {
         let prod = crate::ast::strip_cfg_test_blocks(content);
         if let Some(idx) = prod.find("fn run_db_sandbox(") {
@@ -1055,21 +1136,6 @@ fn check_srv_nonroot_build_udev_and_probes(
                 "MAIL-POSTFIX-ANVIL-PROXY-001",
                 Severity::High,
                 "verify/mail.rs must verify live Postfix anvil smtpd_client_auth_rate_limit on 10587/inet and 10465/inet",
-                file.to_path_buf(),
-                1,
-            ));
-        }
-    }
-    if rel_str.ends_with("crates/shigaki-srv/src/verify/security.rs") {
-        let prod = crate::ast::strip_cfg_test_blocks(content);
-        if prod.contains("fn check_live_repo_parity(")
-            && !prod.contains("check_dr_bare_git_heads")
-            && !prod.contains("rev-parse --verify HEAD")
-        {
-            findings.push(make_finding(
-                "SRV-DR-GIT-HEAD-VALID-001",
-                Severity::High,
-                "verify/security.rs check_live_repo_parity must validate HEAD commit resolution on every bare mirror under /mnt/dr_mirror/git/*.git",
                 file.to_path_buf(),
                 1,
             ));

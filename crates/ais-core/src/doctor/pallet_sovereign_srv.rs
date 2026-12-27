@@ -8430,3 +8430,54 @@ pub(super) fn check_dtc_srv_173() -> DiagnosticTroubleCode {
         "One or more Wave-107 boundary rules failed",
     )
 }
+
+pub(super) fn check_dtc_srv_174() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use std::collections::BTreeSet;
+    let srv = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let ag = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let rules_ok = [
+        (
+            "crates/shigaki-srv/src/dr/mod.rs",
+            "pub fn sync_sd_rpo_vault() { let _ = [\"-a\", \"--delete\"]; }\n",
+            &srv,
+            "DR-RSYNC-SECCOMP-NO-SGID-001",
+        ),
+        (
+            "xtask/src/flame_stress.rs",
+            "pub fn cmd_profile_flame() { let _ = Command::new(\"cargo\"); }\n",
+            &srv,
+            "AIS-FLAME-SLA-HEADROOM-DENOMINATOR-001",
+        ),
+        (
+            "crates/agent-core/src/cell_store.rs",
+            "pub fn prune_old_operational_logs() { let _ = 1; }\n",
+            &ag,
+            "AGENT-CELL-IMMEDIATE-TX-RETENTION-PARITY-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, pal, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, pal)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "DR-RSYNC-SECCOMP-NO-SGID-001",
+        "AIS-FLAME-SLA-HEADROOM-DENOMINATOR-001",
+        "AGENT-CELL-IMMEDIATE-TX-RETENTION-PARITY-001",
+        "DR-SQLD-METASTORE-PRESERVE-AND-ORPHAN-ISOLATION-001",
+        "SRV-VF-THERMAL-ZERO-SUBPROC-AND-HYSTERESIS-001",
+    ]
+    .iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-174",
+        "[sovereign-srv] Wave-108 Seccomp Rsync, SLA Flame Headroom, Immediate Retention & Tier Totality Watchman",
+        "Verifies all 3 Wave-108 boundary rules fire and all W107/W108 rules map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 3 Wave-108 rules and tier mappings verified",
+        "Wave-108 rule or tier mapping check failed",
+    )
+}

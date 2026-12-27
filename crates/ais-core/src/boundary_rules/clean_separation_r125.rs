@@ -86,10 +86,15 @@ fn check_shred_failclosed_r125(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mu
             None,
             "resolve_live_tenant_roots_and_shred_check",
         ) {
-            if fn_body.contains("is_user_vault_shredded")
+            if (fn_body.contains("is_user_vault_shredded")
+                || fn_body.contains("batch_check_shredded_vaults"))
                 && (fn_body.contains("Err(_) => {}")
                     || fn_body.contains("Err(_) => ()")
-                    || fn_body.matches("return Err(").count() < 2)
+                    || fn_body.contains(".unwrap_or_default()")
+                    || (!fn_body.contains("batch_check_shredded_vaults")
+                        && fn_body.matches("return Err(").count() < 2)
+                    || (fn_body.contains("batch_check_shredded_vaults")
+                        && !fn_body.contains(".map_err(")))
             {
                 findings.push(make_finding(
                     "DATAPLANE-SHRED-FAILCLOSED-AND-503-DISTINCTION-001",

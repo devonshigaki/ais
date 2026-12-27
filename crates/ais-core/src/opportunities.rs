@@ -1378,6 +1378,53 @@ pub fn scan_proactive_decomposition_opportunities(
     signals
 }
 
+fn is_multiline_stream_next_await(loop_body_lines: &[&str], offset: usize, trimmed: &str) -> bool {
+    if !trimmed.starts_with(".await") {
+        return false;
+    }
+    loop_body_lines[..offset]
+        .iter()
+        .rev()
+        .map(|l| l.trim())
+        .find(|l| !l.is_empty() && !l.starts_with("//"))
+        .is_some_and(|prev| {
+            prev.ends_with(".next()")
+                || prev.ends_with(".recv()")
+                || prev.ends_with(".next_line()")
+                || prev.ends_with(".read_event()")
+                || prev.ends_with(".join_next()")
+        })
+}
+
+fn find_waterfall_await_line(loop_body_lines: &[&str], open_idx: usize) -> Option<usize> {
+    for (offset, l_line) in loop_body_lines.iter().enumerate().skip(1) {
+        let trimmed = l_line.trim();
+        if trimmed.starts_with("//") {
+            continue;
+        }
+        if trimmed.contains(".next().await")
+            || trimmed.contains(".recv().await")
+            || trimmed.contains(".next_line().await")
+            || trimmed.contains(".read_event().await")
+            || trimmed.contains(".join_next().await")
+            || trimmed.contains("join_set.spawn(")
+            || trimmed.contains(".spawn(")
+            || trimmed.contains("tokio::spawn(")
+            || is_multiline_stream_next_await(loop_body_lines, offset, trimmed)
+        {
+            continue;
+        }
+        if (trimmed.contains(".await") || trimmed.contains("await "))
+            && !trimmed.contains("contains(\".await\")")
+            && !trimmed.contains("contains(\"await \")")
+            && !trimmed.contains("contains('.await')")
+        {
+            return Some(open_idx + offset + 1);
+        }
+    }
+    None
+}
+
 /// 10. Detect sequential async calls inside loop constructs (N+1 Waterfall)
 pub fn scan_async_waterfall_opportunities(index: &WorkspaceSourceIndex) -> Vec<OpportunitySignal> {
     let mut signals = Vec::new();
@@ -1568,40 +1615,7 @@ pub fn scan_async_waterfall_opportunities(index: &WorkspaceSourceIndex) -> Vec<O
                 if is_concurrent_join_closure {
                     continue;
                 }
-                let mut has_waterfall_await = false;
-                let mut await_line = open_idx + 1;
-
-                for (offset, l_line) in loop_body_lines.iter().enumerate().skip(1) {
-                    let trimmed = l_line.trim();
-                    if trimmed.starts_with("//") {
-                        continue;
-                    }
-
-                    // Exclude stream consumers, channel receivers, task joins, and background task spawns
-                    if trimmed.contains(".next().await")
-                        || trimmed.contains(".recv().await")
-                        || trimmed.contains(".next_line().await")
-                        || trimmed.contains(".read_event().await")
-                        || trimmed.contains(".join_next().await")
-                        || trimmed.contains("join_set.spawn(")
-                        || trimmed.contains(".spawn(")
-                        || trimmed.contains("tokio::spawn(")
-                    {
-                        continue;
-                    }
-
-                    if (trimmed.contains(".await") || trimmed.contains("await "))
-                        && !trimmed.contains("contains(\".await\")")
-                        && !trimmed.contains("contains(\"await \")")
-                        && !trimmed.contains("contains('.await')")
-                    {
-                        has_waterfall_await = true;
-                        await_line = open_idx + offset + 1;
-                        break;
-                    }
-                }
-
-                if has_waterfall_await {
+                if let Some(await_line) = find_waterfall_await_line(loop_body_lines, open_idx) {
                     signals.push(OpportunitySignal {
                         signal_code: "OPP-ASYNC-WATERFALL".to_string(),
                         category: OpportunityCategory::AsyncPerformance,

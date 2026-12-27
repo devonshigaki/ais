@@ -146,20 +146,22 @@ fn check_steward_canonical_dedup_and_short_iso_w36(
     findings: &mut Vec<Finding>,
 ) {
     if ctx.norm.ends_with("ops/alerts.rs") || ctx.norm.contains("relocated/w36/alerts.rs") {
-        for span in extract_all_rust_fn_spans(prod, None, "handle_alert_conn") {
-            let compact: String = span.chars().filter(|c| !c.is_whitespace()).collect();
-            if compact.contains("\"-o\",\"cat\"")
-                || (compact.contains("\"journalctl\"")
-                    && !compact.contains("summarize_journal_errors"))
-            {
-                findings.push(make_finding(
-                    "STEWARD-ALERT-CANONICAL-DEDUP-AND-SHORT-ISO-001",
-                    Severity::High,
-                    "ops/alerts.rs must run journalctl -o short-iso and deduplicate via steward::summarize_journal_errors",
-                    ctx.file.to_path_buf(),
-                    1,
-                ));
-                break;
+        for fn_name in ["handle_alert_conn", "collect_steward_triage_payload"] {
+            for span in extract_all_rust_fn_spans(prod, None, fn_name) {
+                let compact: String = span.chars().filter(|c| !c.is_whitespace()).collect();
+                if compact.contains("\"-o\",\"cat\"")
+                    || (compact.contains("\"journalctl\"")
+                        && !compact.contains("summarize_journal_errors"))
+                {
+                    findings.push(make_finding(
+                        "STEWARD-ALERT-CANONICAL-DEDUP-AND-SHORT-ISO-001",
+                        Severity::High,
+                        "ops/alerts.rs must run journalctl -o short-iso and deduplicate via steward::summarize_journal_errors",
+                        ctx.file.to_path_buf(),
+                        1,
+                    ));
+                    return;
+                }
             }
         }
     }

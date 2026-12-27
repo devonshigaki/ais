@@ -207,8 +207,9 @@ fn check_hotpath_uncached_ddl(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut
         return;
     }
     for (fn_name, body) in iter_rust_fn_spans(prod) {
-        let is_state_hotpath =
-            body.contains("state: &AppState") && body.contains("connect_shared_hardened");
+        let is_state_hotpath = body.contains("state: &AppState")
+            && (body.contains("connect_shared_hardened")
+                || body.contains("shared_conn: &libsql::Connection"));
         let calls_bare_ensure = [
             "ensure_sync_table(",
             "ensure_staged_oauth_schema(",

@@ -107,4 +107,19 @@ theorem anchored_file_rules_orthogonal_under_partial_fixtures (violated : Bool) 
 
 #print axioms anchored_file_rules_orthogonal_under_partial_fixtures
 
+-- Wave-108 Theorem: Pigeonhole 4-Bar Flame Requires Idle SLA Headroom Denominator
+theorem pigeonhole_four_bar_flame_requires_idle_headroom
+    (w1 w2 w3 w4 : Nat) (hSum : w1 + w2 + w3 + w4 = 100) :
+    max (max w1 w2) (max w3 w4) ≥ 25 := by
+  omega
+
+theorem idle_sla_headroom_prevents_false_p0_hotspot
+    (activeUs idleUs : Nat) (hActive : activeUs ≤ 1000) (hTotal : activeUs + idleUs = 1000000) :
+    (activeUs * 100) / (activeUs + idleUs) < 15 := by
+  rw [hTotal]
+  omega
+
+#print axioms pigeonhole_four_bar_flame_requires_idle_headroom
+#print axioms idle_sla_headroom_prevents_false_p0_hotspot
+
 end AisEngineSoundness
