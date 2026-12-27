@@ -1760,37 +1760,37 @@ fn build_backlog_assessments(root: &Path, limit: usize) -> Vec<ais_core::RiskAss
             1,
         ));
     }
+    let (_, flame_findings) = ais_core::analyze_repo_flame_profile(root, 3.0, 15);
+    findings.extend(flame_findings);
     let telemetry_jsonl = root.join(".ais/telemetry.jsonl");
     if telemetry_jsonl.is_file() {
         let rep = ingest_telemetry_file(&telemetry_jsonl);
         findings.extend(rep.findings);
-    } else {
-        findings.extend(collect_ratchet_regression_findings(root));
-        let opps = ais_core::opportunities::scan_all_workspace_opportunities(root);
-        for opp in opps.top_opportunities.iter().take(5) {
-            let sev = if opp.roi.priority_tier.contains("P1")
-                || opp.roi.priority_tier.contains("Immediate")
-            {
-                ais_core::Severity::High
-            } else if opp.roi.priority_tier.contains("P2") || opp.roi.priority_tier.contains("High")
-            {
-                ais_core::Severity::Medium
-            } else {
-                ais_core::Severity::Low
-            };
-            let mut f = Finding::new(
-                &opp.signal_code,
-                sev,
-                format!(
-                    "{} (ROCE={:.1}, gain={}): {}",
-                    opp.title, opp.roi.roce_score, opp.potential_gain, opp.deterministic_recipe
-                ),
-                opp.file.clone(),
-                opp.line.max(1),
-            );
-            f.hint = Some(opp.deterministic_recipe.clone());
-            findings.push(f);
-        }
+    }
+    findings.extend(collect_ratchet_regression_findings(root));
+    let opps = ais_core::opportunities::scan_all_workspace_opportunities(root);
+    for opp in opps.top_opportunities.iter().take(5) {
+        let sev = if opp.roi.priority_tier.contains("P1")
+            || opp.roi.priority_tier.contains("Immediate")
+        {
+            ais_core::Severity::High
+        } else if opp.roi.priority_tier.contains("P2") || opp.roi.priority_tier.contains("High") {
+            ais_core::Severity::Medium
+        } else {
+            ais_core::Severity::Low
+        };
+        let mut f = Finding::new(
+            &opp.signal_code,
+            sev,
+            format!(
+                "{} (ROCE={:.1}, gain={}): {}",
+                opp.title, opp.roi.roce_score, opp.potential_gain, opp.deterministic_recipe
+            ),
+            opp.file.clone(),
+            opp.line.max(1),
+        );
+        f.hint = Some(opp.deterministic_recipe.clone());
+        findings.push(f);
     }
     let discovery = ais_core::execute_codebase_discovery(root);
     for lim in discovery.limitations.iter().take(3) {

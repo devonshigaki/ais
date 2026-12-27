@@ -99,6 +99,7 @@ pub const ALL_OPPORTUNITY_CODES: &[&str] = &[
     "OPP-ARCH-CLONE",
     "OPP-ASYNC-PURE",
     "OPP-ASYNC-WATERFALL",
+    "OPP-BLOB-READ-UPLOAD",
     "OPP-CI-ARTIFACT",
     "OPP-COHESION-SPLIT",
     "OPP-COMPUTE-PUSHDOWN",
@@ -108,10 +109,13 @@ pub const ALL_OPPORTUNITY_CODES: &[&str] = &[
     "OPP-HTMX-PARTIAL",
     "OPP-MONOLITH-BLOB",
     "OPP-PERF-CACHE",
+    "OPP-PERF-LINE-ALLOC",
     "OPP-PRIM-FRAGMENT",
     "OPP-PROACTIVE-DECOMPOSE",
     "OPP-SCHEMA-DEDUP",
+    "OPP-SHM-UNBOUNDED-STAGE",
     "OPP-SQL-BATCH-CHUNK",
+    "OPP-SQLITE-PARTIAL-PARAM",
     "OPP-STATE-LIFECYCLE",
     "OPP-STYLE-CANON",
     "OPP-TX-SAVEPOINT-SYMMETRY",
@@ -1547,7 +1551,23 @@ pub fn scan_async_waterfall_opportunities(index: &WorkspaceSourceIndex) -> Vec<O
                     continue;
                 }
 
-                // Check strictly inside the loop body for sequential network/IO await
+                let pre_ctx_start = open_idx.saturating_sub(8);
+                let pre_ctx = lines[pre_ctx_start..=open_idx].join("\n");
+                let end_ctx = lines
+                    .get(end_idx..lines.len().min(end_idx + 8))
+                    .map(|s| s.join("\n"))
+                    .unwrap_or_default();
+                let is_concurrent_join_closure = (pre_ctx.contains("join_all(")
+                    || pre_ctx.contains("try_join_all(")
+                    || end_ctx.contains("join_all(")
+                    || end_ctx.contains("try_join_all(")
+                    || end_ctx.contains("buffer_unordered("))
+                    && (pre_ctx.contains(".map(")
+                        || pre_ctx.contains("let futs")
+                        || loop_text.contains("async move"));
+                if is_concurrent_join_closure {
+                    continue;
+                }
                 let mut has_waterfall_await = false;
                 let mut await_line = open_idx + 1;
 
@@ -2403,7 +2423,206 @@ pub fn scan_compute_pushdown_opportunities(index: &WorkspaceSourceIndex) -> Vec<
     signals
 }
 
-/// Comprehensive full-workspace opportunity scan aggregating all 21 proactive engines
+/// 22. Detect per-line heap allocations (from_utf8_lossy / to_ascii_uppercase) in dump/stream parsers
+pub fn scan_perf_line_alloc_opportunities(index: &WorkspaceSourceIndex) -> Vec<OpportunitySignal> {
+    let mut signals = Vec::new();
+    for file in &index.rust_files {
+        let p_str = file.rel_path.to_string_lossy();
+        if crate::provenance::is_test_or_mock_path(&file.path)
+            || p_str.contains("xtask/")
+            || p_str.contains("opportunities.rs")
+        {
+            continue;
+        }
+        let lines: Vec<&str> = file.clean_content.lines().collect();
+        for (idx, line) in lines.iter().enumerate() {
+            if !line.contains("from_utf8_lossy(") {
+                continue;
+            }
+            let win_end = lines.len().min(idx + 20);
+            let win_start = idx.saturating_sub(10);
+            let window = lines[win_start..win_end].join("\n");
+            let is_line_parser = window.contains("line_buf")
+                || window.contains("read_until(b'\\n'")
+                || window.contains("BufRead");
+            let has_case_alloc = window.contains("to_ascii_uppercase()")
+                || window.contains("to_uppercase()")
+                || window.contains("to_lowercase()");
+            if is_line_parser && has_case_alloc && !window.contains("in_copy_block") {
+                signals.push(OpportunitySignal {
+                    signal_code: "OPP-PERF-LINE-ALLOC".to_string(),
+                    category: OpportunityCategory::ComputeEfficiency,
+                    title: "Replace Per-Line UTF-8/Case Allocation with Zero-Alloc Byte Slice Matching".to_string(),
+                    file: file.rel_path.clone(),
+                    line: idx + 1,
+                    target_locations: vec![file.rel_path.clone()],
+                    potential_gain: "Eliminates per-line heap allocations and prevents corrupting COPY payload rows".to_string(),
+                    deterministic_recipe: "Track COPY block state (`in_copy_block: bool`) and match unindented ASCII DDL prefixes on `&[u8]`".to_string(),
+                    roi: OpportunityRoi {
+                        engineering_hours_saved: 2.5,
+                        loc_reduction_estimate: 6,
+                        blast_radius: 1,
+                        roce_score: 90.0,
+                        priority_tier: "Quick Win (Fix First)".to_string(),
+                    },
+                });
+            }
+        }
+    }
+    signals
+}
+
+/// 23. Detect unbounded /dev/shm staging or discarded verification errors in DR pipelines
+pub fn scan_shm_unbounded_stage_opportunities(
+    index: &WorkspaceSourceIndex,
+) -> Vec<OpportunitySignal> {
+    let mut signals = Vec::new();
+    for file in &index.rust_files {
+        let p_str = file.rel_path.to_string_lossy();
+        if crate::provenance::is_test_or_mock_path(&file.path)
+            || p_str.contains("xtask/")
+            || p_str.contains("opportunities.rs")
+        {
+            continue;
+        }
+        let lines: Vec<&str> = file.clean_content.lines().collect();
+        for (idx, line) in lines.iter().enumerate() {
+            let trimmed = line.trim();
+            if trimmed.starts_with("//") {
+                continue;
+            }
+            if trimmed.contains("let _ = verify_hourly_only()") {
+                signals.push(OpportunitySignal {
+                    signal_code: "OPP-SHM-UNBOUNDED-STAGE".to_string(),
+                    category: OpportunityCategory::StateLifecycleAsymmetry,
+                    title: "Propagate Discarded Hourly RPO Verification Error".to_string(),
+                    file: file.rel_path.clone(),
+                    line: idx + 1,
+                    target_locations: vec![file.rel_path.clone()],
+                    potential_gain:
+                        "Prevents certifying a backup manifest when hourly RPO verification fails"
+                            .to_string(),
+                    deterministic_recipe:
+                        "Replace `let _ = verify_hourly_only();` with `verify_hourly_only()?;`"
+                            .to_string(),
+                    roi: OpportunityRoi {
+                        engineering_hours_saved: 2.0,
+                        loc_reduction_estimate: 1,
+                        blast_radius: 1,
+                        roce_score: 95.0,
+                        priority_tier: "Quick Win (Fix First)".to_string(),
+                    },
+                });
+            }
+            if trimmed.contains(".verify.sql.gz") && trimmed.contains("stage.join(") {
+                let win_end = lines.len().min(idx + 12);
+                let window = lines[idx..win_end].join("\n");
+                if window.contains("vault_decrypt_file") && !window.contains("remove_file") {
+                    signals.push(OpportunitySignal {
+                        signal_code: "OPP-SHM-UNBOUNDED-STAGE".to_string(),
+                        category: OpportunityCategory::StateLifecycleAsymmetry,
+                        title: "Eagerly Decrypted Entity Archive Held in /dev/shm Stage".to_string(),
+                        file: file.rel_path.clone(),
+                        line: idx + 1,
+                        target_locations: vec![file.rel_path.clone()],
+                        potential_gain: "Lowers peak swapless cgroup v2 shmem footprint under dr.slice MemoryMax".to_string(),
+                        deterministic_recipe: "Decrypt each entity archive lazily before restore and remove immediately after ingest".to_string(),
+                        roi: OpportunityRoi {
+                            engineering_hours_saved: 2.5,
+                            loc_reduction_estimate: 4,
+                            blast_radius: 1,
+                            roce_score: 88.0,
+                            priority_tier: "Quick Win (Fix First)".to_string(),
+                        },
+                    });
+                }
+            }
+        }
+    }
+    signals
+}
+
+/// 24. Detect bound-parameter predicates against SQLite partial-indexed columns
+pub fn scan_sqlite_partial_param_opportunities(
+    index: &WorkspaceSourceIndex,
+) -> Vec<OpportunitySignal> {
+    let mut signals = Vec::new();
+    for file in &index.polyglot_files {
+        let p_str = file.rel_path.to_string_lossy();
+        if crate::provenance::is_test_or_mock_path(&file.path) || p_str.contains("opportunities.rs")
+        {
+            continue;
+        }
+        if !file.clean_content.contains("WHERE attempts <")
+            && !file.clean_content.contains("WHERE attempts >=")
+        {
+            continue;
+        }
+        for (idx, line) in file.clean_content.lines().enumerate() {
+            if line.contains("WHERE attempts < ?") || line.contains("WHERE attempts >= ?") {
+                signals.push(OpportunitySignal {
+                    signal_code: "OPP-SQLITE-PARTIAL-PARAM".to_string(),
+                    category: OpportunityCategory::DatabasePersistence,
+                    title: "Replace Bound Parameter in Partial-Index Predicate with Literal".to_string(),
+                    file: file.rel_path.clone(),
+                    line: idx + 1,
+                    target_locations: vec![file.rel_path.clone()],
+                    potential_gain: "Enables SQLite partial-index theorem prover at prepare() time, eliminating full table scans".to_string(),
+                    deterministic_recipe: "Inline the compile-time threshold constant instead of binding '?' in WHERE clause".to_string(),
+                    roi: OpportunityRoi {
+                        engineering_hours_saved: 2.0,
+                        loc_reduction_estimate: 1,
+                        blast_radius: 1,
+                        roce_score: 94.0,
+                        priority_tier: "Quick Win (Fix First)".to_string(),
+                    },
+                });
+            }
+        }
+    }
+    signals
+}
+
+/// 25. Detect whole-file fs::read() immediately feeding HTTP/GCS uploads
+pub fn scan_blob_read_upload_opportunities(index: &WorkspaceSourceIndex) -> Vec<OpportunitySignal> {
+    let mut signals = Vec::new();
+    for file in &index.rust_files {
+        let p_str = file.rel_path.to_string_lossy();
+        if crate::provenance::is_test_or_mock_path(&file.path) || p_str.contains("opportunities.rs")
+        {
+            continue;
+        }
+        let lines: Vec<&str> = file.clean_content.lines().collect();
+        for (idx, line) in lines.iter().enumerate() {
+            if line.contains("fs::read(") {
+                let win_end = lines.len().min(idx + 8);
+                let window = lines[idx..win_end].join("\n");
+                if window.contains("gcs_upload_bytes(") {
+                    signals.push(OpportunitySignal {
+                        signal_code: "OPP-BLOB-READ-UPLOAD".to_string(),
+                        category: OpportunityCategory::ComputeEfficiency,
+                        title: "Stream File Upload Instead of Buffering Whole Artifact with fs::read()".to_string(),
+                        file: file.rel_path.clone(),
+                        line: idx + 1,
+                        target_locations: vec![file.rel_path.clone()],
+                        potential_gain: "Reduces peak upload RAM from O(file_size) to O(64 KiB) inside 2Gi Cloud Run".to_string(),
+                        deterministic_recipe: "Use gcs_upload_file() backed by reqwest::Body::from(tokio::fs::File)".to_string(),
+                        roi: OpportunityRoi {
+                            engineering_hours_saved: 2.5,
+                            loc_reduction_estimate: 2,
+                            blast_radius: 1,
+                            roce_score: 92.0,
+                            priority_tier: "Quick Win (Fix First)".to_string(),
+                        },
+                    });
+                }
+            }
+        }
+    }
+    signals
+}
+
+/// Comprehensive full-workspace opportunity scan aggregating all 25 proactive engines
 pub fn scan_all_workspace_opportunities(root: &Path) -> OpportunityScanReport {
     let index = WorkspaceSourceIndex::build(root);
 
@@ -2446,6 +2665,10 @@ pub fn scan_all_workspace_opportunities(root: &Path) -> OpportunityScanReport {
     signals.extend(scan_tx_savepoint_symmetry_opportunities(&index));
     signals.extend(scan_upsert_lattice_opportunities(&index));
     signals.extend(scan_compute_pushdown_opportunities(&index));
+    signals.extend(scan_perf_line_alloc_opportunities(&index));
+    signals.extend(scan_shm_unbounded_stage_opportunities(&index));
+    signals.extend(scan_sqlite_partial_param_opportunities(&index));
+    signals.extend(scan_blob_read_upload_opportunities(&index));
 
     signals.sort_by(|a, b| {
         b.roi

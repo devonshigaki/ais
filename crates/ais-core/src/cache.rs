@@ -126,6 +126,12 @@ pub fn compute_engine_fingerprint(root: &Path) -> u64 {
     include_str!("cohesion.rs").hash(&mut hasher);
     include_str!("dedup.rs").hash(&mut hasher);
     include_str!("entity_isolation.rs").hash(&mut hasher);
+    include_str!("opportunities.rs").hash(&mut hasher);
+    include_str!("flame_profile.rs").hash(&mut hasher);
+    include_str!("boundary_rules/clean_separation_w103.rs").hash(&mut hasher);
+    include_str!("boundary_rules/clean_separation_w104.rs").hash(&mut hasher);
+    include_str!("boundary_rules/clean_separation_w105.rs").hash(&mut hasher);
+    include_str!("boundary_rules/clean_separation_w106.rs").hash(&mut hasher);
     if let Ok(manifest) = std::fs::read_to_string(root.join("ais.yaml")) {
         manifest.hash(&mut hasher);
     }

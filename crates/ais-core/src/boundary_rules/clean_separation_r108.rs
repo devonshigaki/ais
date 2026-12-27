@@ -20,7 +20,8 @@ pub(super) fn check_round108_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fi
             .raw
             .lines()
             .any(|l| l.trim() == "pollonly" && !l.trim_start().starts_with('#'));
-        if has_pollonly {
+        let is_cyberpower = ctx.raw.contains("0764");
+        if has_pollonly && !is_cyberpower {
             findings.push(make_finding(
                 "SRV-NUT-INTERRUPT-MODE-NO-POLLONLY-001",
                 Severity::High,
