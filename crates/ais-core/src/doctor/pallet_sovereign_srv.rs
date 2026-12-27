@@ -8693,3 +8693,69 @@ pub(super) fn check_dtc_srv_178() -> DiagnosticTroubleCode {
         "Wave-112 rule or tier mapping check failed",
     )
 }
+
+pub(super) fn check_dtc_srv_179() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use std::collections::BTreeSet;
+    let srv = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let rules_ok = [
+        (
+            "infra/host-configs/ufw-after-rules-docker-user.conf",
+            "-A DOCKER-USER -j DROP\n",
+            "NET-IOT-UNIDIRECTIONAL-AND-STONITH-ARP-SCOPE-001",
+        ),
+        (
+            "crates/shigaki-srv/src/stonith.rs",
+            "pub fn lookup_ip_by_mac_in_arp(a: &str, m: &str) -> Option<String> { None }\n",
+            "NET-IOT-UNIDIRECTIONAL-AND-STONITH-ARP-SCOPE-001",
+        ),
+        (
+            "infra/host-configs/99-shigaki-sovereign.conf",
+            "net.ipv4.tcp_fastopen = 0\n",
+            "NET-TFO-ORCONF-AND-BOOT-TCPMSS-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/host_ops.rs",
+            "pub fn ensure_wg_tcpmss_mangle_rules() { let _ = \"/sys/class/net/{iface}\"; }\n",
+            "NET-TFO-ORCONF-AND-BOOT-TCPMSS-001",
+        ),
+        (
+            "infra/systemd/k3s-kubelet-reserve.yaml",
+            "args: [\"--docker\"]\n",
+            "K3S-NATIVE-CONTAINERD-NO-CRI-DOCKERD-001",
+        ),
+        (
+            "crates/shigaki-srv/src/chassis_vault.rs",
+            "fn unwrap_k_edge_via_gate() {}\n",
+            "CHASSIS-UNLOCK-WAN-RECOVERY-AND-SYNC-FSCK-001",
+        ),
+        (
+            "infra/host-configs/fstab",
+            "/dev/mapper/state_lv_crypt /srv/samsung_raid0 ext4 noauto 0 2\n",
+            "CHASSIS-UNLOCK-WAN-RECOVERY-AND-SYNC-FSCK-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &srv)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "K3S-NATIVE-CONTAINERD-NO-CRI-DOCKERD-001",
+        "NET-IOT-UNIDIRECTIONAL-AND-STONITH-ARP-SCOPE-001",
+        "NET-TFO-ORCONF-AND-BOOT-TCPMSS-001",
+        "CHASSIS-UNLOCK-WAN-RECOVERY-AND-SYNC-FSCK-001",
+    ]
+    .iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-179",
+        "[sovereign-srv] Wave-113 Native-containerd, Unidirectional IoT MAC, TFO/OR-Conf TCPMSS & Blackout WAN Recovery Watchman",
+        "Verifies all 4 Wave-113 boundary rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 4 Wave-113 rules and tier mappings verified",
+        "Wave-113 rule or tier mapping check failed",
+    )
+}

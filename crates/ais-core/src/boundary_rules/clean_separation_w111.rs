@@ -36,13 +36,7 @@ pub(super) fn check_w111_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Findin
     }
 }
 
-fn emit(
-    ctx: &RoundScanCtx<'_>,
-    findings: &mut Vec<Finding>,
-    code: &str,
-    sev: Severity,
-    msg: &str,
-) {
+fn emit(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>, code: &str, sev: Severity, msg: &str) {
     findings.push(make_finding(code, sev, msg, ctx.file.to_path_buf(), 1));
 }
 

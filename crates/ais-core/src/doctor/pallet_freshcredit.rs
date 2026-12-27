@@ -7832,3 +7832,358 @@ pub(super) fn check_dtc_fc_117(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-210-FC invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_118(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-118", "[freshcredit] Round-211-FC");
+    }
+    let sr_rel = [
+        "apps/",
+        "product/scheduler/src/jobs/security_response/impls.rs",
+    ]
+    .concat();
+    let ss_rel = [
+        "apps/",
+        "product/scheduler/src/jobs/secret_exposure_scanner.rs",
+    ]
+    .concat();
+    let ak_rel = ["apps/", "product/scheduler/src/jobs/api_key_rotation.rs"].concat();
+    let st_rel = ["apps/", "product/scheduler/src/jobs/settlement_status.rs"].concat();
+    let cd_rel = ["apps/", "product/scheduler/src/jobs/compliance_digest.rs"].concat();
+    let pf_rel = ["apps/", "product/scheduler/src/jobs/plaid_freshness.rs"].concat();
+    let wr_rel = ["apps/", "product/scheduler/src/jobs/webhook_retry.rs"].concat();
+    let rr_rel = [
+        "apps/",
+        "product/scheduler/src/jobs/revery_scores_refresh.rs",
+    ]
+    .concat();
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                sr_rel.as_str(),
+                &[
+                    "datetime(?1, '-1 day')",
+                    "json_each(?1)",
+                    "in_app_notifications",
+                ],
+            ),
+            (ss_rel.as_str(), &["per_page=100", "in_app_notifications"]),
+            (
+                ak_rel.as_str(),
+                &["in_app_notifications", "resolved_user_id"],
+            ),
+            (
+                st_rel.as_str(),
+                &["strftime('%Y-%m-%dT%H:%M:%SZ'", "datetime(settlement_date)"],
+            ),
+            (
+                cd_rel.as_str(),
+                &["fetch_findings_digest_summary", "datetime(resolved_at)"],
+            ),
+            (
+                pf_rel.as_str(),
+                &["datetime(COALESCE(last_synced_at, created_at))"],
+            ),
+            (wr_rel.as_str(), &["json_each(?2)", "%Y-%m-%d %H:%M:%S"]),
+            (
+                rr_rel.as_str(),
+                &[
+                    "ORDER BY COALESCE(datetime(updated_at)",
+                    "batch_check_shredded_vaults",
+                    "RETURNING id",
+                    "chunks(4)",
+                ],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-118",
+        "[freshcredit] Round-211-FC Scheduler SARGable Datetime, json_each Batch, FK-Safe Notifications & Fair Revery Refresh",
+        "Verifies Round-211-FC invariants",
+        ok,
+        "Round-211-FC invariants verified",
+        "One or more Round-211-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_119(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-119", "[freshcredit] Round-212-FC");
+    }
+    let px_rel = [
+        "apps/",
+        "product/website/freshcredit-xyz/app/api/pulse/stream/route.ts",
+    ]
+    .concat();
+    let be_rel = [
+        "apps/",
+        "product/website/freshcredit-org/app/api/blocks/events/route.ts",
+    ]
+    .concat();
+    let sig_rel = ["apps/", "product/app/src/routes/p2p/signaling.rs"].concat();
+    let sw_rel = [
+        "apps/",
+        "product/native/ios/FreshCreditConnect/Capabilities/Books/BooksManager.swift",
+    ]
+    .concat();
+    let kt_rel = [
+        "apps/",
+        "product/native/android/app/src/main/java/com/freshcredit/connect/capabilities/books/BooksManager.kt",
+    ]
+    .concat();
+    let cs_rel = [
+        "apps/",
+        "product/website/shared/packages/calculator-ui/src/components/CalculatorSlider.tsx",
+    ]
+    .concat();
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                px_rel.as_str(),
+                &[
+                    "openBoundedSseStream",
+                    "clearTimeout(connectTimer)",
+                    "body?.cancel()",
+                ],
+            ),
+            (
+                be_rel.as_str(),
+                &[
+                    "openBoundedSseStream",
+                    "clearTimeout(connectTimer)",
+                    "body?.cancel()",
+                ],
+            ),
+            (
+                sig_rel.as_str(),
+                &[
+                    "guard.remove(session_id)",
+                    "if guard.len() >= MAX_ACTIVE_SIGNALING_NOTIFIERS",
+                ],
+            ),
+            (
+                sw_rel.as_str(),
+                &["trimIncompleteUtf8Suffix", "ReadabilityAccumulator"],
+            ),
+            (
+                kt_rel.as_str(),
+                &[
+                    "STREAM_CHUNK_BYTES",
+                    "trimIncompleteUtf8Suffix",
+                    "ReadabilityAccumulator",
+                ],
+            ),
+            (
+                cs_rel.as_str(),
+                &["const USD_CURRENCY_FORMATTER", "deriveSliderValidation"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-119",
+        "[freshcredit] Round-212-FC Disarmed SSE Timeouts, P2P Notify Hygiene, Mobile Books Streaming Parity & Low-CCN CalculatorSlider",
+        "Verifies Round-212-FC invariants",
+        ok,
+        "Round-212-FC invariants verified",
+        "One or more Round-212-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_120(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-120", "[freshcredit] Round-213-FC");
+    }
+    let lp_rel = ["apps/", "product/app/src/routes/logo_proxy.rs"].concat();
+    let sw_rel = ["apps/", "product/app/src/routes/account_switching.rs"].concat();
+    let cr_rel = [
+        "apps/",
+        "product/adapters/src/db/role_management/repo/rest/crud.rs",
+    ]
+    .concat();
+    let an_rel = ["apps/", "product/app/src/routes/analytics.rs"].concat();
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                lp_rel.as_str(),
+                &[
+                    "logo_http_client",
+                    "is_allowed_raster_content_type",
+                    "content-security-policy",
+                    "reqwest::Url::parse",
+                ],
+            ),
+            (
+                sw_rel.as_str(),
+                &[
+                    "format_active_role_cookie",
+                    "CACHE_CONTROL",
+                    "StatusCode::NOT_FOUND",
+                ],
+            ),
+            (cr_rel.as_str(), &["let _ = session_token;"]),
+            (
+                an_rel.as_str(),
+                &["OfferAnalyticsService::with_repository", "parse_date_param"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-120",
+        "[freshcredit] Round-213-FC Pooled Logo Proxy MIME/CSP, Fail-Closed Role Switch & Live Analytics Wiring",
+        "Verifies Round-213-FC invariants",
+        ok,
+        "Round-213-FC invariants verified",
+        "One or more Round-213-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_121(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-121", "[freshcredit] Round-214-FC");
+    }
+    let sc_rel = ["crates/", "adapters/sso/src/scim/types/storage.rs"].concat();
+    let sv_rel = ["crates/", "engine-ports/src/sql_validator/mod.rs"].concat();
+    let ip_rel = ["crates/", "adapters/http-client/src/ssrf_pinned.rs"].concat();
+    let ts_rel = ["apps/", "product/app/src/routes/turso_sync.rs"].concat();
+    let tr_rel = ["apps/", "product/adapters/src/db/tradeline/settlement.rs"].concat();
+    let vb_rel = ["apps/", "product/app/static/js/vault-backup.js"].concat();
+    let zk_rel = ["apps/", "product/app/static/js/vault-zk-codec.js"].concat();
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                sc_rel.as_str(),
+                &[
+                    "check_tenant_username_available",
+                    "dedup_and_cap_group_members",
+                    "match_user_scim_attr",
+                ],
+            ),
+            (sv_rel.as_str(), &["enum SqlScanMode", "step_sql_scan_mode"]),
+            (
+                ip_rel.as_str(),
+                &[
+                    "is_ipv6_transition_or_embedded",
+                    "is_ipv6_reserved_or_scoped",
+                ],
+            ),
+            (
+                ts_rel.as_str(),
+                &["format_single_hrana_arg", "n.is_finite()"],
+            ),
+            (tr_rel.as_str(), &["parse_offer_terms_row"]),
+            (vb_rel.as_str(), &["MAX_SEALED_B64_CHARS", "zeroizeBytes"]),
+            (zk_rel.as_str(), &["mapChunkedConcurrent(targetCols"]),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-121",
+        "[freshcredit] Round-214-FC SCIM RFC7644/O(M), SQL Comment DFA, SSRF v6/Hrana Hygiene & Outer-Zeroized Concurrent Vault JS",
+        "Verifies Round-214-FC invariants",
+        ok,
+        "Round-214-FC invariants verified",
+        "One or more Round-214-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_122(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-122", "[freshcredit] Round-215-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/api/src/webhooks/delivery/handlers.rs",
+                &["RetryPolicy::with_attempt", "MAX_PROVIDER_CONFIGS"],
+            ),
+            (
+                "apps/product/api/src/webhooks/retry.rs",
+                &[
+                    "clamp(0.0, self.max_delay_secs as f64)",
+                    "pub const fn with_attempt",
+                ],
+            ),
+            (
+                "apps/product/api/src/webhooks/storage/impls.rs",
+                &["MAX_ATTEMPTS_HISTORY"],
+            ),
+            (
+                "apps/product/api/src/services/stripe_connect_ownership.rs",
+                &["TransactionBehavior::Immediate", "UNION ALL"],
+            ),
+            (
+                "apps/product/api/src/routes/provider_models_workflows.rs",
+                &["MAX_WORKFLOW_NODES", "MAX_WORKFLOW_EDGES", "in_degree"],
+            ),
+            (
+                "apps/service/vote/src/state.rs",
+                &["self.data.votes.len() >= MAX_SESSIONS"],
+            ),
+            (
+                "apps/product/engine/src/usecases/governance/mod.rs",
+                &["Governance proposal concurrency cap reached"],
+            ),
+            (
+                "apps/product/app/src/services/security_events/handlers.rs",
+                &["MAX_FAILED_AUTH_WINDOW_ATTEMPTS", "!by_ip.contains_key(ip)"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-122",
+        "[freshcredit] Round-215-FC Webhook DLQ/Clamp, Stripe IMMEDIATE Tx, Exact Kahn DAG & Bounded Pressure Maps",
+        "Verifies Round-215-FC invariants",
+        ok,
+        "Round-215-FC invariants verified",
+        "One or more Round-215-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_123(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-123", "[freshcredit] Round-216-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/app/static/js/vault-zk-codec.js",
+                &["pushZkEnvelopePage", "advanceStreamPushCursor"],
+            ),
+            (
+                "apps/product/app/static/js/vault-backup.js",
+                &["readTableRowsKeyset", "BACKUP_ROWID_ALIAS", "buildBackupFetchOptions"],
+            ),
+            (
+                "apps/product/website/shared/packages/visualizers/src/mondrian-ledger.tsx",
+                &["hoveredIndexRef", "useContainerSize", "useMondrianGlContext"],
+            ),
+            (
+                "apps/product/native/ios/FreshCreditConnect/Capabilities/Finance/FinanceKitService.swift",
+                &["computeSpendingStability", "startOfDay(for: effectiveStart)"],
+            ),
+            (
+                "apps/product/website/freshcredit-com/app/api/newsletter-signup/route.ts",
+                &["parseNewsletterPayload", "persistNewsletterToCrm"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-123",
+        "[freshcredit] Round-216-FC ZK Tie-Break, Hybrid _rowid_ Keyset Backup, Canvas/FinanceKit & Route Decomposition",
+        "Verifies Round-216-FC invariants",
+        ok,
+        "Round-216-FC invariants verified",
+        "One or more Round-216-FC invariants missing",
+    )
+}

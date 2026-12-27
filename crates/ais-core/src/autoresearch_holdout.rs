@@ -2375,6 +2375,50 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-R210-FC-TEAM-STATS" => "PROVIDER-TEAM-STATS-SINGLE-QUERY-DISTINCT-R210-FC-003",
             "HOLD-R210-FC-AUDIT-LRU" => "AUDIT-TRACKER-LRU-AND-WEBHOOK-TERMINAL-EVICT-R210-FC-004",
             "HOLD-R210-FC-FINANCEKIT" => "IOS-FINANCEKIT-BOUNDED-WINDOW-AND-ASYNC-LET-R210-FC-005",
+            "HOLD-R211-FC-SCHED-DT" => "SCHEDULER-SARGABLE-DATETIME-AND-COALESCE-SYNC-R211-FC-001",
+            "HOLD-R211-FC-SCHED-IN" | "HOLD-R211-FC-TTL-ENV" => {
+                "SCHEDULER-JSON-EACH-FK-USERID-AND-ENV-TTL-R211-FC-002"
+            }
+            "HOLD-R211-FC-REVERY-FAIR" => {
+                "SCHEDULER-REVERY-FAIR-ROTATION-AND-BATCH-CUSTODY-R211-FC-003"
+            }
+            "HOLD-R212-FC-FTS-NOTIFY" => {
+                "SQLITE-FTS5-TRIGGER-IDEMPOTENCE-AND-BOUNDED-CACHE-R212-FC-001"
+            }
+            "HOLD-R212-FC-SSE-DISARM" => {
+                "WEB-SSE-CONNECT-TIMEOUT-DISARM-AND-BODY-CANCEL-R212-FC-002"
+            }
+            "HOLD-R212-FC-BOOKS-UTF8" => {
+                "MOBILE-AND-UI-BOUNDED-STREAM-UTF8-AND-CCN-PARITY-R212-FC-003"
+            }
+            "HOLD-R213-FC-LOGO-PROXY" => {
+                "LOGO-PROXY-POOLED-CLIENT-RASTER-MIME-AND-SVG-CSP-R213-FC-001"
+            }
+            "HOLD-R213-FC-ROLE-SWITCH" => {
+                "ROLE-SWITCH-FAILCLOSED-SECURE-COOKIE-AND-NO-TOKEN-LOG-R213-FC-002"
+            }
+            "HOLD-R213-FC-ANALYTICS" => {
+                "ANALYTICS-ROUTES-LIVE-REPO-AND-BOUNDED-CUSTOM-RANGE-R213-FC-003"
+            }
+            "HOLD-R214-FC-SCIM-RFC" => {
+                "SCIM-PUT-404-PATCH-UNIQUENESS-AND-BOUNDED-LINEAR-MEMBERS-R214-FC-001"
+            }
+            "HOLD-R214-FC-SQL-DFA" => "SQL-SPLITTER-COMMENT-DFA-AND-SSRF-V6-LOW-CCN-R214-FC-002",
+            "HOLD-R214-FC-VAULT-JS" => {
+                "VAULT-JS-OUTER-ZEROIZE-64MIB-CAP-AND-PARALLEL-COL-ZK-R214-FC-003"
+            }
+            "HOLD-R215-FC-WEBHOOK-DLQ" => "WEBHOOK-RETRY-SEED-JITTER-CLAMP-AND-BOUNDS-R215-FC-001",
+            "HOLD-R215-FC-STRIPE-DAG" => {
+                "STRIPE-CONNECT-IMMEDIATE-TX-AND-EXACT-KAHN-DAG-R215-FC-002"
+            }
+            "HOLD-R215-FC-PRESSURE" => {
+                "VOTE-OUTER-CAP-GOV-LOCK-CAP-AND-SEC-EVENTS-WINDOW-R215-FC-003"
+            }
+            "HOLD-R216-FC-KEYSET" => "VAULT-ZK-PK-TIEBREAK-AND-HYBRID-ROWID-KEYSET-R216-FC-001",
+            "HOLD-R216-FC-FINANCEKIT" => {
+                "MONDRIAN-HOVER-BAILOUT-AND-FINANCEKIT-EFFECTIVE-GRID-R216-FC-002"
+            }
+            "HOLD-R216-FC-NEWSLETTER" => "NEWSLETTER-DECOMPOSED-LOW-CCN-HANDLER-R216-FC-003",
             "HOLD-W70-AUTOCODE-ORDER" | "HOLD-W70-AGENT-ROUNDROBIN" => {
                 "AUTOCODE-TIER-P0-DOMINANCE-001"
             }
@@ -15975,5 +16019,24 @@ fn holdout_cases_batch_97(
         ("HOLD-R210-FC-TEAM-STATS", "relocated/r210_fc/teams_mod.rs", "async fn get_provider_stats_inner() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R210-FC-AUDIT-LRU", "relocated/r210_fc/audit_filters.rs", "struct AccessTracker {} fn f() { ips_map.keys().take(10); }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R210-FC-FINANCEKIT", "relocated/r210_fc/FinanceKitService.swift", "class FinanceKitService { func getSpendingPatterns() {} }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R211-FC-SCHED-DT", "relocated/r211_fc/scheduler_dt.rs", "fn q() { let s = \"WHERE created_at > ?\"; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R211-FC-SCHED-IN", "relocated/r211_fc/scheduler_in.rs", "fn q() { let s = \"WHERE ip_address IN ({placeholders})\"; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R211-FC-TTL-ENV", "relocated/r211_fc/ttl_job.rs", "fn run() { let _ = TtlCleanupConfig::default(); }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R211-FC-REVERY-FAIR", "relocated/r211_fc/revery_refresh.rs", "async fn query_verified_consumers() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R212-FC-FTS-NOTIFY", "relocated/r212_fc/signaling.rs", "fn session_notify_handle(session_id: &str) {}\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R212-FC-SSE-DISARM", "relocated/r212_fc/sse_route.ts", "export async function GET() { fetch('/x', { headers: { Accept: 'text/event-stream' }, signal: AbortSignal.timeout(5000) }); }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R212-FC-BOOKS-UTF8", "relocated/r212_fc/BooksManager.kt", "class BooksManager { fun computeReadabilityStreaming() {} }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R213-FC-LOGO-PROXY", "relocated/r213_fc/logo_proxy.rs", "async fn proxy_logo() { let _ = reqwest::get(\"x\"); }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R213-FC-ROLE-SWITCH", "relocated/r213_fc/account_switching.rs", "async fn finalize_role_switch() { info!(session_token = %params.session_token, \"x\"); }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R213-FC-ANALYTICS", "relocated/r213_fc/analytics.rs", "async fn conversion_funnel_dashboard() { let _ = OfferAnalyticsService::new(); }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R214-FC-SCIM-RFC", "relocated/r214_fc/scim_storage.rs", "impl ScimStorage for InMemoryScimStorage {}\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R214-FC-SQL-DFA", "relocated/r214_fc/sql_validator.rs", "pub fn split_statements_outside_quotes(sql: &str) -> Vec<&str> { vec![] }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R214-FC-VAULT-JS", "relocated/r214_fc/vault_backup.js", "async function unsealVaultBackupEnvelope() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R215-FC-WEBHOOK-DLQ", "relocated/r215_fc/webhook_handlers.rs", "async fn process_delivery() { let _ = RetryPolicy::new(cfg); }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R215-FC-STRIPE-DAG", "relocated/r215_fc/provider_workflows.rs", "fn validate_workflow_dag() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R215-FC-PRESSURE", "relocated/r215_fc/vote_state.rs", "pub fn upsert_vote_bounded(&mut self) {}\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R216-FC-KEYSET", "relocated/r216_fc/vault_backup.js", "async function readTableRows() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R216-FC-FINANCEKIT", "relocated/r216_fc/FinanceKitService.swift", "func getSpendingPatterns() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R216-FC-NEWSLETTER", "relocated/r216_fc/newsletter_route.ts", "crm.upsertPerson({}); crm.createNote('a', 'b');\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
     ]
 }

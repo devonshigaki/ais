@@ -288,8 +288,14 @@ mod clean_separation_r210_fc;
 mod clean_separation_r211_fc;
 #[path = "clean_separation_r212_fc.rs"]
 mod clean_separation_r212_fc;
+#[path = "clean_separation_r213_fc.rs"]
+mod clean_separation_r213_fc;
 #[path = "clean_separation_r214_fc.rs"]
 mod clean_separation_r214_fc;
+#[path = "clean_separation_r215_fc.rs"]
+mod clean_separation_r215_fc;
+#[path = "clean_separation_r216_fc.rs"]
+mod clean_separation_r216_fc;
 #[path = "clean_separation_r22.rs"]
 mod clean_separation_r22;
 #[path = "clean_separation_r23.rs"]
@@ -540,6 +546,8 @@ mod clean_separation_w110;
 mod clean_separation_w111;
 #[path = "clean_separation_w112.rs"]
 mod clean_separation_w112;
+#[path = "clean_separation_w113.rs"]
+mod clean_separation_w113;
 #[path = "clean_separation_w51.rs"]
 mod clean_separation_w51;
 #[path = "clean_separation_w52.rs"]
@@ -1053,7 +1061,10 @@ pub(super) fn check_all(
         clean_separation_r210_fc::check_round210_fc_rules(&ctx, findings);
         clean_separation_r211_fc::check_round211_fc_rules(&ctx, findings);
         clean_separation_r212_fc::check_round212_fc_rules(&ctx, findings);
+        clean_separation_r213_fc::check_round213_fc_rules(&ctx, findings);
         clean_separation_r214_fc::check_round214_fc_rules(&ctx, findings);
+        clean_separation_r215_fc::check_round215_fc_rules(&ctx, findings);
+        clean_separation_r216_fc::check_round216_fc_rules(&ctx, findings);
         clean_separation_srv_w18::check_srv_w18_rules(&ctx, findings);
         clean_separation_srv_w19::check_srv_w19_rules(&ctx, findings);
         clean_separation_srv_w20::check_srv_w20_rules(&ctx, findings);
@@ -1145,6 +1156,7 @@ pub(super) fn check_all(
         clean_separation_w110::check_w110_rules(&ctx, findings);
         clean_separation_w111::check_w111_rules(&ctx, findings);
         clean_separation_w112::check_w112_rules(&ctx, findings);
+        clean_separation_w113::check_w113_rules(&ctx, findings);
     }
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
