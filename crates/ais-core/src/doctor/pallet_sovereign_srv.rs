@@ -8593,3 +8593,59 @@ pub(super) fn check_dtc_srv_176() -> DiagnosticTroubleCode {
         "Wave-110 rule or tier mapping check failed",
     )
 }
+
+pub(super) fn check_dtc_srv_177() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use std::collections::BTreeSet;
+    let srv = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let ag = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let rules_ok = [
+        (
+            "crates/shigaki-srv/src/disk_healer.rs",
+            "fn run_disk_healer_tick() {}\n",
+            &srv,
+            "DISK-HEALER-WORKLOAD-PSI-AND-2TICK-HYSTERESIS-001",
+        ),
+        (
+            "crates/shigaki-srv/src/disk_healer.rs",
+            "fn prune_stale_docker_build_cache_and_images_if_idle() {}\n",
+            &srv,
+            "DISK-HEALER-HONEST-PRUNE-COUNT-AND-K3S-CTR-DEDUP-001",
+        ),
+        (
+            "infra/cloudflare/failover-worker.js",
+            "class SovereignEpochCoordinator {}\nfunction isSablierScannerProbe() {}\n",
+            &srv,
+            "EDGE-SABLIER-BOT-UA-AND-ACME-SAFE-DROP-001",
+        ),
+        (
+            "crates/agent-mcp/src/research_gov.rs",
+            "pub async fn fetch_usaspending_awards_with_base() {}\n",
+            &ag,
+            "AGENT-MCP-GOV-PUBLIC-CACHE-AND-RETRY-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, pal, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, pal)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "DISK-HEALER-WORKLOAD-PSI-AND-2TICK-HYSTERESIS-001",
+        "DISK-HEALER-HONEST-PRUNE-COUNT-AND-K3S-CTR-DEDUP-001",
+        "EDGE-SABLIER-BOT-UA-AND-ACME-SAFE-DROP-001",
+        "AGENT-MCP-GOV-PUBLIC-CACHE-AND-RETRY-001",
+    ]
+    .iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-177",
+        "[sovereign-srv] Wave-111 Workload-Scoped PSI, Honest Docker GC, Sablier Bot Shield & Gov Cache Watchman",
+        "Verifies all 4 Wave-111 boundary rules fire and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 4 Wave-111 rules and tier mappings verified",
+        "Wave-111 rule or tier mapping check failed",
+    )
+}

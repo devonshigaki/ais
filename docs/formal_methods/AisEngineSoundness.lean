@@ -144,4 +144,15 @@ theorem w110_invariants_gate_and_tier_soundness
 
 #print axioms w110_invariants_gate_and_tier_soundness
 
+-- Wave-111 Theorem: Conjunction Completeness of Wave-111 Invariants
+def w111Gate (psiOk gcOk botOk govOk : Bool) : Bool :=
+  psiOk && gcOk && botOk && govOk
+
+theorem w111_invariants_gate_and_tier_soundness
+    (a b c d : Bool) (hOk : w111Gate a b c d = true) :
+    a = true ∧ b = true ∧ c = true ∧ d = true := by
+  cases a <;> cases b <;> cases c <;> cases d <;> simp_all [w111Gate]
+
+#print axioms w111_invariants_gate_and_tier_soundness
+
 end AisEngineSoundness
