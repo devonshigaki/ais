@@ -11921,6 +11921,13 @@ fn collect_ent_probes_batch_6_part_67(
         ("EVADE-R210-FC-TEAM-STATS", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r210_fc/teams_mod.rs"), "async fn get_provider_stats_inner() {}\n", fc_pallets), "PROVIDER-TEAM-STATS-SINGLE-QUERY-DISTINCT-R210-FC-003"),
         ("EVADE-R210-FC-AUDIT-LRU", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r210_fc/audit_filters.rs"), "struct AccessTracker {} fn f() { ips_map.keys().take(10); }\n", fc_pallets), "AUDIT-TRACKER-LRU-AND-WEBHOOK-TERMINAL-EVICT-R210-FC-004"),
         ("EVADE-R210-FC-FINANCEKIT", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r210_fc/FinanceKitService.swift"), "class FinanceKitService { func getSpendingPatterns() {} }\n", fc_pallets), "IOS-FINANCEKIT-BOUNDED-WINDOW-AND-ASYNC-LET-R210-FC-005"),
+        ("EVADE-R211-FC-SCHED-DT", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r211_fc/scheduler_dt.rs"), "fn q() { let s = \"WHERE created_at > ?\"; }\n", fc_pallets), "SCHEDULER-SARGABLE-DATETIME-AND-COALESCE-SYNC-R211-FC-001"),
+        ("EVADE-R211-FC-SCHED-IN", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r211_fc/scheduler_in.rs"), "fn q() { let s = \"WHERE ip_address IN ({placeholders})\"; }\n", fc_pallets), "SCHEDULER-JSON-EACH-FK-USERID-AND-ENV-TTL-R211-FC-002"),
+        ("EVADE-R211-FC-TTL-ENV", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r211_fc/ttl_job.rs"), "fn run() { let _ = TtlCleanupConfig::default(); }\n", fc_pallets), "SCHEDULER-JSON-EACH-FK-USERID-AND-ENV-TTL-R211-FC-002"),
+        ("EVADE-R211-FC-REVERY-FAIR", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r211_fc/revery_refresh.rs"), "async fn query_verified_consumers() {}\n", fc_pallets), "SCHEDULER-REVERY-FAIR-ROTATION-AND-BATCH-CUSTODY-R211-FC-003"),
+        ("EVADE-R212-FC-FTS-NOTIFY", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r212_fc/signaling.rs"), "fn session_notify_handle(session_id: &str) {}\n", fc_pallets), "SQLITE-FTS5-TRIGGER-IDEMPOTENCE-AND-BOUNDED-CACHE-R212-FC-001"),
+        ("EVADE-R212-FC-SSE-DISARM", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r212_fc/sse_route.ts"), "export async function GET() { fetch('/x', { headers: { Accept: 'text/event-stream' }, signal: AbortSignal.timeout(5000) }); }\n", fc_pallets), "WEB-SSE-CONNECT-TIMEOUT-DISARM-AND-BODY-CANCEL-R212-FC-002"),
+        ("EVADE-R212-FC-BOOKS-UTF8", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/r212_fc/BooksManager.kt"), "class BooksManager { fun computeReadabilityStreaming() {} }\n", fc_pallets), "MOBILE-AND-UI-BOUNDED-STREAM-UTF8-AND-CCN-PARITY-R212-FC-003"),
         ("EVADE-W70-AUTOCODE-ORDER", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w70/sovereign-autocode.service"), "[Service]\nSlice=autocode.slice\nExecStart=/usr/local/bin/agent-loop autocode --portfolio /home/shigaki89/freshcredit,/home/shigaki89/research\n", srv_pallets), "AUTOCODE-TIER-P0-DOMINANCE-001"),
         ("EVADE-W70-GOV-NO-SWAP", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w70/gpu_governor.rs"), "async fn route_governor_request() { let _ = \"/v1/gpu/rent\"; }\n", srv_pallets), "GPU-SWAP-EPOCH-EXCLUSIVE-001"),
         ("EVADE-W70-COLD-NO-SMART", crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new("relocated/w70/cold_vault.rs"), "pub fn run_model_cold_vault() -> bool { true }\n", srv_pallets), "SRV-COLD-VAULT-SMART-QUOTA-001"),
@@ -19390,8 +19397,8 @@ mod tests {
             ),
             (
                 "crates/shigaki-srv/src/timers/wal_stream.rs",
-                "let clean_e = e.without_url();\n                    last_err = format!(\"GCS upload {object_name}: {clean_e}\");",
-                "last_err = format!(\"GCS upload {object_name}: {e}\");",
+                "Err(e) => last_err = format!(\"GCS upload {object_name}: {}\", e.without_url()),",
+                "Err(e) => last_err = format!(\"GCS upload {object_name}: {e}\"),",
                 "REQWEST-UNIVERSAL-SRV-WITHOUT-URL-001",
             ),
             (
@@ -19762,8 +19769,8 @@ mod tests {
             ),
             (
                 "crates/shigaki-srv/src/dr/rpo.rs",
-                "should_dump_sqld_rpo(&data_file, &meta_state, &state, rpo_dir, &stem)",
-                "shigaki_srv_common::shigv2::sqlite_file_meta_stamp(&data_file)",
+                "should_dump_sqld_rpo,",
+                "|_d, _m, _s, _r, _st| shigaki_srv_common::shigv2::sqlite_file_meta_stamp(_d),",
                 "SCALE-SQLD-ACTIVE-NS-CLOUDFLARED-GOMEMLIMIT-AND-SKMEM-001",
             ),
             (
@@ -20110,8 +20117,8 @@ mod tests {
             ),
             (
                 "crates/shigaki-srv/src/dr/rpo.rs",
-                "let tok = mint_core_sqld_jwt(ns, \"ro\")?;",
-                "let tok = fetch_turso_auth_token()?;",
+                "mint_core_sqld_jwt,",
+                "fetch_turso_auth_token,",
                 "DR-SQLD-PER-NAMESPACE-JWT-AND-FAILBACK-EXPORT-001",
             ),
             (

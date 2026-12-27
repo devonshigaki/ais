@@ -8530,3 +8530,66 @@ pub(super) fn check_dtc_srv_175() -> DiagnosticTroubleCode {
         "Wave-109 rule or tier mapping check failed",
     )
 }
+
+pub(super) fn check_dtc_srv_176() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use std::collections::BTreeSet;
+    let srv = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let ag = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let rules_ok = [
+        (
+            "crates/shigaki-srv/src/ops/host_ops.rs",
+            "pub fn program_vf_turbo_ratio_msr(max_ratio: u8) {}\n",
+            &srv,
+            "HW-VF-SCHMITT-DEADBAND-001",
+        ),
+        (
+            "crates/shigaki-srv/src/timers/wal_stream.rs",
+            "async fn ship_sqlite_stores() {}\n",
+            &srv,
+            "WAL-AGENT-TIERED-COOLDOWN-AND-RPO-6H-LIVENESS-001",
+        ),
+        (
+            "infra/systemd/k3s-kubelet-reserve.yaml",
+            "kubelet-arg:\n  - \"housekeeping-interval=60s\"\n",
+            &srv,
+            "K3S-SYSTEMD-CGROUP-AND-ENTITY-PG-CHECKPOINT-001",
+        ),
+        (
+            "infra/cloudflare/failover-worker.js",
+            "class SovereignEpochCoordinator {}\nfunction canServeCachedCoord() {}\n",
+            &srv,
+            "EDGE-COORD-CACHE-LOW-CCN-001",
+        ),
+        (
+            "crates/agent-core/src/cell_store.rs",
+            "impl OutboxStore { pub fn record_tool_health(&self) {} }\n",
+            &ag,
+            "AGENT-TOOL-HEALTH-NOOP-WRITE-GUARD-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, pal, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, pal)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "HW-VF-SCHMITT-DEADBAND-001",
+        "WAL-AGENT-TIERED-COOLDOWN-AND-RPO-6H-LIVENESS-001",
+        "K3S-SYSTEMD-CGROUP-AND-ENTITY-PG-CHECKPOINT-001",
+        "EDGE-COORD-CACHE-LOW-CCN-001",
+        "AGENT-TOOL-HEALTH-NOOP-WRITE-GUARD-001",
+    ]
+    .iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-176",
+        "[sovereign-srv] Wave-110 V/F Schmitt Deadband, Tiered Agent WAL Cooldown, K3s Cgroup/PG Parity & Tool-Health No-Op Guard Watchman",
+        "Verifies all 5 Wave-110 boundary rules fire and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 5 Wave-110 rules and tier mappings verified",
+        "Wave-110 rule or tier mapping check failed",
+    )
+}
