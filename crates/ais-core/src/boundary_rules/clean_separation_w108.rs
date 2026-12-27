@@ -12,12 +12,13 @@ pub(super) fn check_w108_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Findin
     if ctx.pallets.contains(&PalletKind::SovereignSrv) || ctx.pallets.contains(&PalletKind::Core) {
         if ctx.norm.ends_with("crates/shigaki-srv/src/dr/mod.rs")
             && prod.contains("fn sync_sd_rpo_vault")
-            && (!prod.contains("--chmod=D-s,F-s") || !prod.contains("run_rpo_mirror_rsync"))
+            && (!prod.contains("--chmod=Dg-s,Du-s,Fg-s,Fu-s")
+                || !prod.contains("run_rpo_mirror_rsync"))
         {
             findings.push(make_finding(
                 "DR-RSYNC-SECCOMP-NO-SGID-001",
                 Severity::High,
-                "Off-RAID rsync mirror loops in dr/mod.rs must use run_rpo_mirror_rsync with --chmod=D-s,F-s to avoid RestrictSUIDSGID=yes exit-23 skipped --delete GC",
+                "Off-RAID rsync mirror loops in dr/mod.rs must use run_rpo_mirror_rsync with --chmod=Dg-s,Du-s,Fg-s,Fu-s to avoid RestrictSUIDSGID=yes exit-23 skipped --delete GC",
                 ctx.file.to_path_buf(),
                 1,
             ));
