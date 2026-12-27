@@ -790,6 +790,21 @@ const SECURITY_RULE_PREFIXES_A: &[&str] = &[
     "SRV-UDEV-FLIPPER-LOCKDOWN-SERVICE-",
     "PROMOTER-COPY-STATEFUL-AND-STREAM-UPLOAD-",
     "DR-VERIFY-HOURLY-PROPAGATION-AND-SHM-CAP-",
+    "DR-RSYNC-",
+    "WAL-SQLD-EPHEMERAL-LEASE-",
+    "AGENT-MCP-NVD-SHARED-TTL-",
+    "EDGE-WS-UPGRADE-LOW-CCN-",
+    "AIS-PERF-FLAME-",
+    "AIS-FLAME-SLA-HEADROOM-",
+    "EDGE-DO-PARTIAL-INDEX-",
+    "EDGE-DO-SINGLEFLIGHT-",
+    "AGENT-SQLITE-WAL-",
+    "AGENT-SQLITE-RETENTION-",
+    "AGENT-SQLITE-WATERMARK-",
+    "AGENT-CELL-IMMEDIATE-TX-",
+    "SRV-VF-THERMAL-",
+    "SRV-POWERTUNE-",
+    "PROMOTER-COPY-STATEFUL-",
     "SRV-COLD-VAULT-",
     "MEDIA-SDAPI-",
     "AGENT-MCP-",
@@ -1375,34 +1390,6 @@ const DATA_INTEGRITY_PREFIXES: &[&str] = &[
     "INTEGRATION-KALSHI-",
     "INTEGRATION-OAUTH-REFRESH-",
     "INTEGRATION-WEARABLE-DOMAIN-",
-    "DR-VERIFY-",
-    "DR-FAILBACK-",
-    "DR-SQLD-",
-    "DR-RPO-",
-    "DR-RSYNC-",
-    "PROMOTER-PG-",
-    "PROMOTER-EMPTY-",
-    "SYSTEMD-RUNTIMEDIR-",
-    "SRV-WATCHDOG-",
-    "SRV-HARDWARE-",
-    "SRV-HEARTBEAT-",
-    "SRV-FLIPPER-",
-    "SRV-IVYBRIDGE-",
-    "SRV-DR-",
-    "SRV-UDEV-",
-    "SRV-HRANA-",
-    "EDGE-EPHEMERAL-",
-    "AIS-LAYER-CACHE-",
-    "AGENT-NO-VENDORED-",
-    "AGENT-MAC-DIRTY-",
-    "AGENT-PORTFOLIO-WIP-",
-    "AGENT-WORKTREE-SURFACE-",
-    "AGENT-AUTOCODE-",
-    "AGENT-CONVERGE-",
-    "AGENT-X-COOLDOWN-",
-    "AGENT-ISSUE-ID-",
-    "WAL-CANDIDATE-FIRST-",
-    "K8S-VAULT-LOOPBACK-",
 ];
 
 const PERFORMANCE_PREFIXES: &[&str] = &[
@@ -1462,17 +1449,6 @@ const PERFORMANCE_PREFIXES: &[&str] = &[
     "SRV-RTX3060-",
     "SRV-BURST-CACHE-RAM-",
     "AGENT-ROUTER-PROBE-CTX-",
-    "AIS-PERF-FLAME-",
-    "AIS-FLAME-SLA-HEADROOM-",
-    "EDGE-DO-PARTIAL-INDEX-",
-    "EDGE-DO-SINGLEFLIGHT-",
-    "AGENT-SQLITE-WAL-",
-    "AGENT-SQLITE-RETENTION-",
-    "AGENT-SQLITE-WATERMARK-",
-    "AGENT-CELL-IMMEDIATE-TX-",
-    "SRV-VF-THERMAL-",
-    "SRV-POWERTUNE-",
-    "PROMOTER-COPY-STATEFUL-",
 ];
 
 const SECURITY_EXTRA_PREFIXES: &[&str] = &[
@@ -2519,11 +2495,6 @@ mod tests {
         // Source-tree totality gate: zero production rule literals in ais-core/src may fall through
         // to ErgonomicConvenience.
         let rule_re = regex::Regex::new(r#""([A-Z][A-Z0-9]+(?:-[A-Z0-9]+)+-[0-9]{3})""#).unwrap();
-        let mod_manifest = std::fs::read_to_string(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/src/boundary_rules/clean_separation.rs"
-        ))
-        .unwrap_or_default();
         let mut unmapped = Vec::new();
         for entry in walkdir::WalkDir::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src"))
             .into_iter()
@@ -2537,13 +2508,6 @@ mod tests {
             if fname.contains("autoresearch")
                 || fname == "reconciler.rs"
                 || p.to_string_lossy().contains("doctor")
-            {
-                continue;
-            }
-            // Skip uncompiled/untracked WIP boundary_rules files not wired into clean_separation.rs.
-            if fname.starts_with("clean_separation_")
-                && fname != "clean_separation.rs"
-                && !mod_manifest.contains(fname)
             {
                 continue;
             }

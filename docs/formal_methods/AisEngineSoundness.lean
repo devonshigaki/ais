@@ -122,4 +122,15 @@ theorem idle_sla_headroom_prevents_false_p0_hotspot
 #print axioms pigeonhole_four_bar_flame_requires_idle_headroom
 #print axioms idle_sla_headroom_prevents_false_p0_hotspot
 
+-- Wave-109 Theorem: Conjunction Completeness of Wave-109 Invariants
+def w109Gate (leaseDigestOk nvdCacheOk wsLowCcnOk : Bool) : Bool :=
+  leaseDigestOk && nvdCacheOk && wsLowCcnOk
+
+theorem w109_invariants_gate_and_tier_soundness
+    (a b c : Bool) (hOk : w109Gate a b c = true) :
+    a = true ∧ b = true ∧ c = true := by
+  cases a <;> cases b <;> cases c <;> simp_all [w109Gate]
+
+#print axioms w109_invariants_gate_and_tier_soundness
+
 end AisEngineSoundness

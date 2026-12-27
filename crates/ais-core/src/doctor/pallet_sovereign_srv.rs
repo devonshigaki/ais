@@ -8481,3 +8481,52 @@ pub(super) fn check_dtc_srv_174() -> DiagnosticTroubleCode {
         "Wave-108 rule or tier mapping check failed",
     )
 }
+
+pub(super) fn check_dtc_srv_175() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use std::collections::BTreeSet;
+    let srv = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let ag = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let rules_ok = [
+        (
+            "crates/shigaki-srv/src/timers/wal_stream.rs",
+            "pub fn dump_sqld_namespace_filtered() {}\n",
+            &srv,
+            "WAL-SQLD-EPHEMERAL-LEASE-DIGEST-001",
+        ),
+        (
+            "infra/cloudflare/failover-worker.js",
+            "class SovereignEpochCoordinator {}\nasync function handleWebSocketUpgrade() {}\n",
+            &srv,
+            "EDGE-WS-UPGRADE-LOW-CCN-AND-ORIGIN-VERIFY-001",
+        ),
+        (
+            "crates/agent-mcp/src/billing_security.rs",
+            "pub async fn fetch_nvd_recent_cves_with_base() {}\n",
+            &ag,
+            "AGENT-MCP-NVD-SHARED-TTL-CACHE-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, pal, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, pal)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "WAL-SQLD-EPHEMERAL-LEASE-DIGEST-001",
+        "AGENT-MCP-NVD-SHARED-TTL-CACHE-001",
+        "EDGE-WS-UPGRADE-LOW-CCN-AND-ORIGIN-VERIFY-001",
+    ]
+    .iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-175",
+        "[sovereign-srv] Wave-109 sqld Lease Digest, Shared NVD TTL Cache & Low-CCN WS Upgrade Watchman",
+        "Verifies all 3 Wave-109 boundary rules fire and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 3 Wave-109 rules and tier mappings verified",
+        "Wave-109 rule or tier mapping check failed",
+    )
+}
