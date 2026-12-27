@@ -8759,3 +8759,64 @@ pub(super) fn check_dtc_srv_179() -> DiagnosticTroubleCode {
         "Wave-113 rule or tier mapping check failed",
     )
 }
+
+pub(super) fn check_dtc_srv_180() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use std::collections::BTreeSet;
+    let srv = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let rules_ok = [
+        (
+            "crates/shigaki-srv/src/psi.rs",
+            "pub async fn run_psi_shedder() { loop {} }\n",
+            "PSI-SHEDDER-POLLPRI-FLOOR-AND-DEDUP-001",
+        ),
+        (
+            "crates/shigaki-srv/src/chassis_vault.rs",
+            "fn is_same_mount_dev() -> bool { false }\n",
+            "PSI-SHEDDER-POLLPRI-FLOOR-AND-DEDUP-001",
+        ),
+        (
+            "crates/shigaki-srv/src/stonith.rs",
+            "pub fn probe_plug_status() {}\n",
+            "STONITH-PERIODIC-PROM-AND-CLOUD-MQTT-ORACLE-001",
+        ),
+        (
+            "crates/shigaki-srv/src/verify/telemetry.rs",
+            "pub fn evaluate_prom_textfile_freshness() {}\n",
+            "TELEMETRY-SYSTEMONE-4SLOT-STOICHIOMETRY-001",
+        ),
+        (
+            "crates/shigaki-srv/src/verify/security.rs",
+            "fn check_docker_user_firewall() {}\n",
+            "SELF-DEPLOY-HOSTCFG-AND-UFW-INPUT-IOT-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/host_ops.rs",
+            "pub fn run_self_deploy() -> bool { true }\n",
+            "SELF-DEPLOY-HOSTCFG-AND-UFW-INPUT-IOT-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &srv)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "PSI-SHEDDER-POLLPRI-FLOOR-AND-DEDUP-001",
+        "STONITH-PERIODIC-PROM-AND-CLOUD-MQTT-ORACLE-001",
+        "TELEMETRY-SYSTEMONE-4SLOT-STOICHIOMETRY-001",
+        "SELF-DEPLOY-HOSTCFG-AND-UFW-INPUT-IOT-001",
+    ]
+    .iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-180",
+        "[sovereign-srv] Wave-114 PSI POLLPRI Floor, STONITH Cloud-MQTT Oracle, 4-Slot SystemOne & Self-Deploy Host Config Watchman",
+        "Verifies all 4 Wave-114 boundary rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 4 Wave-114 rules and tier mappings verified",
+        "Wave-114 rule or tier mapping check failed",
+    )
+}

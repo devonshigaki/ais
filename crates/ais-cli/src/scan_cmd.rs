@@ -74,10 +74,33 @@ pub(crate) fn check_rustfmt(root: &Path, quiet: bool) -> bool {
     ok
 }
 
+fn prebuilt_xtask_is_fresh(root: &Path, bin: &Path) -> bool {
+    let Ok(bin_mtime) = std::fs::metadata(bin).and_then(|m| m.modified()) else {
+        return false;
+    };
+    let manifest = root.join("xtask/Cargo.toml");
+    if let Ok(m) = std::fs::metadata(&manifest).and_then(|m| m.modified()) {
+        if m > bin_mtime {
+            return false;
+        }
+    }
+    let src_dir = root.join("xtask/src");
+    if let Ok(entries) = std::fs::read_dir(&src_dir) {
+        for e in entries.flatten() {
+            if let Ok(m) = e.metadata().and_then(|m| m.modified()) {
+                if m > bin_mtime {
+                    return false;
+                }
+            }
+        }
+    }
+    true
+}
+
 pub(crate) fn run_xtask_cmd(root: &Path, args: &[&str]) -> bool {
     for rel in ["target/release/xtask", "target/debug/xtask"] {
         let bin = root.join(rel);
-        if bin.is_file() {
+        if bin.is_file() && prebuilt_xtask_is_fresh(root, &bin) {
             return Command::new(&bin)
                 .args(args)
                 .current_dir(root)

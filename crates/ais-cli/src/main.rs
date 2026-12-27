@@ -1228,24 +1228,38 @@ mod scan_cmd {
         println!("\n🔍 Running AIS Code Quality & Compliance Gates...");
     }
 
-    fn run_xtask_cmd(root: &Path, args: &[&str]) -> bool {
-        let prebuilt_rel = root.join("target/release/xtask");
-        let prebuilt_dbg = root.join("target/debug/xtask");
-        if prebuilt_rel.is_file() {
-            return Command::new(&prebuilt_rel)
-                .args(args)
-                .current_dir(root)
-                .status()
-                .map(|s| s.success())
-                .unwrap_or(false);
+    fn prebuilt_xtask_is_fresh(root: &Path, bin: &Path) -> bool {
+        let Ok(bin_mtime) = std::fs::metadata(bin).and_then(|m| m.modified()) else {
+            return false;
+        };
+        if let Ok(m) = std::fs::metadata(root.join("xtask/Cargo.toml")).and_then(|m| m.modified()) {
+            if m > bin_mtime {
+                return false;
+            }
         }
-        if prebuilt_dbg.is_file() {
-            return Command::new(&prebuilt_dbg)
-                .args(args)
-                .current_dir(root)
-                .status()
-                .map(|s| s.success())
-                .unwrap_or(false);
+        if let Ok(entries) = std::fs::read_dir(root.join("xtask/src")) {
+            for e in entries.flatten() {
+                if let Ok(m) = e.metadata().and_then(|m| m.modified()) {
+                    if m > bin_mtime {
+                        return false;
+                    }
+                }
+            }
+        }
+        true
+    }
+
+    fn run_xtask_cmd(root: &Path, args: &[&str]) -> bool {
+        for rel in ["target/release/xtask", "target/debug/xtask"] {
+            let bin = root.join(rel);
+            if bin.is_file() && prebuilt_xtask_is_fresh(root, &bin) {
+                return Command::new(&bin)
+                    .args(args)
+                    .current_dir(root)
+                    .status()
+                    .map(|s| s.success())
+                    .unwrap_or(false);
+            }
         }
         Command::new(resolve_cargo_bin())
             .arg("xtask")

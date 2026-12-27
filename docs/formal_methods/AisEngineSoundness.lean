@@ -166,4 +166,26 @@ theorem w112_invariants_gate_and_tier_soundness
 
 #print axioms w112_invariants_gate_and_tier_soundness
 
+-- Wave-113 Theorem: Conjunction Completeness of Wave-113 Invariants
+def w113Gate (containerdOk iotMacOk tfoOrconfOk wanRecoveryOk : Bool) : Bool :=
+  containerdOk && iotMacOk && tfoOrconfOk && wanRecoveryOk
+
+theorem w113_invariants_gate_and_tier_soundness
+    (a b c d : Bool) (hOk : w113Gate a b c d = true) :
+    a = true ∧ b = true ∧ c = true ∧ d = true := by
+  cases a <;> cases b <;> cases c <;> cases d <;> simp_all [w113Gate]
+
+#print axioms w113_invariants_gate_and_tier_soundness
+
+-- Wave-114 Theorem: Conjunction Completeness of Wave-114 Invariants
+def w114Gate (psiFloorOk stonithCloudOk sys1CancelOk hostCfgOk : Bool) : Bool :=
+  psiFloorOk && stonithCloudOk && sys1CancelOk && hostCfgOk
+
+theorem w114_invariants_gate_and_tier_soundness
+    (a b c d : Bool) (hOk : w114Gate a b c d = true) :
+    a = true ∧ b = true ∧ c = true ∧ d = true := by
+  cases a <;> cases b <;> cases c <;> cases d <;> simp_all [w114Gate]
+
+#print axioms w114_invariants_gate_and_tier_soundness
+
 end AisEngineSoundness
