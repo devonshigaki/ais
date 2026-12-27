@@ -2941,10 +2941,74 @@ fn run_converge_signals(root: &Path, json_mode: bool) -> ExitCode {
     run_converge_signals_inner(root, json_mode, false)
 }
 
-fn run_converge_signals_inner(root: &Path, json_mode: bool, quiet: bool) -> ExitCode {
-    use std::io::Write;
-    let mut emitted = Vec::<serde_json::Value>::new();
+fn collect_host_and_candidate_signals(
+    root: &Path,
+    ais_dir: &Path,
+    emitted: &mut Vec<serde_json::Value>,
+) {
+    let has_hw = root
+        .join("crates/shigaki-srv/src/hw_telemetry.rs")
+        .is_file();
+    if has_hw {
+        if let Ok(hw_raw) =
+            std::fs::read_to_string("/var/lib/shigaki-srv/hardware_live_report.json")
+        {
+            if let Ok(hw) = serde_json::from_str::<serde_json::Value>(&hw_raw) {
+                if hw["silicon"]["ups_on_asmedia_xhci"].as_bool() == Some(true) {
+                    emitted.push(serde_json::json!({"rule_code":"HOST-TELEMETRY-UPS-XCHI-001","severity":"HIGH","file":"crates/shigaki-srv/src/hw_telemetry.rs","line":329,"message":"USB HID UPS on ASMedia ASM1042 xHCI; move to Intel USB 2.0/3.0","hint":"Move UPS off 05:00.0/09:00.0"}));
+                }
+                if hw["dram_canary"]["flips_detected"].as_u64().unwrap_or(0) > 0 {
+                    emitted.push(serde_json::json!({"rule_code":"HOST-TELEMETRY-DRAM-ECC-001","severity":"CRITICAL","file":"crates/shigaki-srv/src/hw_telemetry.rs","line":88,"message":"Non-ECC DRAM canary bit flip","hint":"Run memtester"}));
+                }
+            }
+        }
+    }
+    if let Ok(cand_raw) = std::fs::read_to_string(ais_dir.join("rule_candidates.jsonl")) {
+        for line in cand_raw.lines().take(5) {
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(line.trim()) {
+                if let Some(hint) = v["rule_hint"].as_str().filter(|s| !s.trim().is_empty()) {
+                    emitted.push(serde_json::json!({
+                        "rule_code": "AIS-RULE-CANDIDATE-001",
+                        "severity": "MEDIUM",
+                        "file": v["target_file"].as_str().unwrap_or("ais.yaml"),
+                        "line": 1,
+                        "message": format!("Runtime/visual rule candidate: {hint}"),
+                        "hint": "Promote to crates/ais-core/src/boundary_rules with 0 workspace FPs + EVADE/HOLD probes"
+                    }));
+                }
+            }
+        }
+    }
+    if has_hw {
+        if let Ok(ebpf_raw) =
+            std::fs::read_to_string("/var/lib/prometheus/node-exporter/shigaki_ebpf.prom")
+        {
+            for line in ebpf_raw.lines() {
+                let t = line.trim();
+                let is_alert = t.starts_with("shigaki_ebpf_swap_out_alerts_total ")
+                    || t.starts_with("shigaki_systemd_slice_oom_kill_total{");
+                if is_alert
+                    && t.split_whitespace()
+                        .last()
+                        .and_then(|s| s.parse::<u64>().ok())
+                        .is_some_and(|v| v > 0)
+                {
+                    emitted.push(serde_json::json!({
+                        "rule_code": "GRAIL-CGROUP-PRESSURE-001",
+                        "severity": "HIGH",
+                        "file": "crates/shigaki-srv/src/ebpf_trace.rs",
+                        "line": 1,
+                        "message": format!("Grail/Prometheus eBPF pressure event active: {t}"),
+                        "hint": "Inspect cgroup memory limits and VmSwap residency"
+                    }));
+                    break;
+                }
+            }
+        }
+    }
+}
 
+fn collect_lean_convergence_signals(root: &Path, emitted: &mut Vec<serde_json::Value>) -> bool {
     let lean_dir = root.join("docs/formal_methods");
     let has_lake_pkg =
         lean_dir.join("lakefile.toml").is_file() || lean_dir.join("lakefile.lean").is_file();
@@ -2960,96 +3024,104 @@ fn run_converge_signals_inner(root: &Path, json_mode: bool, quiet: bool) -> Exit
         .stderr(std::process::Stdio::null())
         .status()
         .is_ok_and(|s| s.success());
-    if lean_available && lean_dir.is_dir() {
-        let mut any_sorry = false;
-        if let Ok(rd) = std::fs::read_dir(&lean_dir) {
-            let mut lean_files: Vec<PathBuf> = rd
-                .flatten()
-                .map(|e| e.path())
-                .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("lean"))
-                .collect();
-            lean_files.sort();
-            for p in &lean_files {
-                let rel = p
-                    .strip_prefix(root)
-                    .unwrap_or(p)
-                    .to_string_lossy()
-                    .into_owned();
-                let raw = std::fs::read_to_string(p).unwrap_or_default();
-                if lean_has_active_sorry(&raw) {
-                    any_sorry = true;
-                    emitted.push(serde_json::json!({
-                        "rule_code": "LEAN-KERNEL-001",
-                        "severity": "CRITICAL",
-                        "file": rel,
-                        "line": 1,
-                        "message": "Lean 4 proof file contains unfinished sorry placeholder",
-                        "hint": "Replace sorry with verified Lean 4 proof and check #print axioms"
-                    }));
-                    continue;
-                }
-                if !has_lake_pkg || !lake_available {
-                    if let Ok(out) = Command::new("timeout")
-                        .args(["-k", "5", "30", "lean"])
-                        .arg(p)
-                        .current_dir(root)
-                        .output()
-                        .or_else(|_| Command::new("lean").arg(p).current_dir(root).output())
-                    {
-                        if !out.status.success() {
-                            let err: String = String::from_utf8_lossy(&out.stderr)
-                                .chars()
-                                .take(240)
-                                .collect();
-                            emitted.push(serde_json::json!({
-                                "rule_code": "LEAN-KERNEL-001",
-                                "severity": "CRITICAL",
-                                "file": rel,
-                                "line": 1,
-                                "message": format!("Lean 4 kernel typecheck failed: {err}"),
-                                "hint": "Fix Lean 4 proof or theorem signature to match codebase invariants"
-                            }));
-                        }
+    if !lean_available || !lean_dir.is_dir() {
+        return false;
+    }
+    let mut any_sorry = false;
+    if let Ok(rd) = std::fs::read_dir(&lean_dir) {
+        let mut lean_files: Vec<PathBuf> = rd
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("lean"))
+            .collect();
+        lean_files.sort();
+        for p in &lean_files {
+            let rel = p
+                .strip_prefix(root)
+                .unwrap_or(p)
+                .to_string_lossy()
+                .into_owned();
+            let raw = std::fs::read_to_string(p).unwrap_or_default();
+            if lean_has_active_sorry(&raw) {
+                any_sorry = true;
+                emitted.push(serde_json::json!({
+                    "rule_code": "LEAN-KERNEL-001",
+                    "severity": "CRITICAL",
+                    "file": rel,
+                    "line": 1,
+                    "message": "Lean 4 proof file contains unfinished sorry placeholder",
+                    "hint": "Replace sorry with verified Lean 4 proof and check #print axioms"
+                }));
+                continue;
+            }
+            if !has_lake_pkg || !lake_available {
+                if let Ok(out) = Command::new("timeout")
+                    .args(["-k", "5", "30", "lean"])
+                    .arg(p)
+                    .current_dir(root)
+                    .output()
+                    .or_else(|_| Command::new("lean").arg(p).current_dir(root).output())
+                {
+                    if !out.status.success() {
+                        let err: String = String::from_utf8_lossy(&out.stderr)
+                            .chars()
+                            .take(240)
+                            .collect();
+                        emitted.push(serde_json::json!({
+                            "rule_code": "LEAN-KERNEL-001",
+                            "severity": "CRITICAL",
+                            "file": rel,
+                            "line": 1,
+                            "message": format!("Lean 4 kernel typecheck failed: {err}"),
+                            "hint": "Fix Lean 4 proof or theorem signature to match codebase invariants"
+                        }));
                     }
                 }
             }
         }
-        if has_lake_pkg && lake_available && !any_sorry {
-            let lake_manifest = if lean_dir.join("lakefile.toml").is_file() {
-                "docs/formal_methods/lakefile.toml"
-            } else {
-                "docs/formal_methods/lakefile.lean"
-            };
-            if let Ok(out) = Command::new("timeout")
-                .args(["-k", "5", "60", "lake", "build"])
-                .current_dir(&lean_dir)
-                .output()
-                .or_else(|_| {
-                    Command::new("lake")
-                        .arg("build")
-                        .current_dir(&lean_dir)
-                        .output()
-                })
-            {
-                if !out.status.success() {
-                    let err_raw = if out.stderr.is_empty() {
-                        &out.stdout
-                    } else {
-                        &out.stderr
-                    };
-                    let err: String = String::from_utf8_lossy(err_raw).chars().take(240).collect();
-                    emitted.push(serde_json::json!({
-                        "rule_code": "LEAN-KERNEL-001",
-                        "severity": "CRITICAL",
-                        "file": lake_manifest,
-                        "line": 1,
-                        "message": format!("Lean 4 Lake project build failed: {err}"),
-                        "hint": "Fix Lean 4 proofs/imports and verify `lake build` in docs/formal_methods"
-                    }));
-                }
+    }
+    if has_lake_pkg && lake_available && !any_sorry {
+        let lake_manifest = if lean_dir.join("lakefile.toml").is_file() {
+            "docs/formal_methods/lakefile.toml"
+        } else {
+            "docs/formal_methods/lakefile.lean"
+        };
+        if let Ok(out) = Command::new("timeout")
+            .args(["-k", "5", "60", "lake", "build"])
+            .current_dir(&lean_dir)
+            .output()
+            .or_else(|_| {
+                Command::new("lake")
+                    .arg("build")
+                    .current_dir(&lean_dir)
+                    .output()
+            })
+        {
+            if !out.status.success() {
+                let err_raw = if out.stderr.is_empty() {
+                    &out.stdout
+                } else {
+                    &out.stderr
+                };
+                let err: String = String::from_utf8_lossy(err_raw).chars().take(240).collect();
+                emitted.push(serde_json::json!({
+                    "rule_code": "LEAN-KERNEL-001",
+                    "severity": "CRITICAL",
+                    "file": lake_manifest,
+                    "line": 1,
+                    "message": format!("Lean 4 Lake project build failed: {err}"),
+                    "hint": "Fix Lean 4 proofs/imports and verify `lake build` in docs/formal_methods"
+                }));
             }
         }
     }
+    true
+}
+
+fn run_converge_signals_inner(root: &Path, json_mode: bool, quiet: bool) -> ExitCode {
+    use std::io::Write;
+    let mut emitted = Vec::<serde_json::Value>::new();
+    let lean_checked = collect_lean_convergence_signals(root, &mut emitted);
 
     let doc_report = ais_core::doctor::run_ais_doctor_diagnostics(root);
     for dtc in doc_report.dtcs.into_iter().filter(|d| d.tripped) {
@@ -3074,23 +3146,8 @@ fn run_converge_signals_inner(root: &Path, json_mode: bool, quiet: bool) -> Exit
         }));
     }
 
-    if root
-        .join("crates/shigaki-srv/src/hw_telemetry.rs")
-        .is_file()
-    {
-        if let Ok(hw_raw) =
-            std::fs::read_to_string("/var/lib/shigaki-srv/hardware_live_report.json")
-        {
-            if let Ok(hw) = serde_json::from_str::<serde_json::Value>(&hw_raw) {
-                if hw["silicon"]["ups_on_asmedia_xhci"].as_bool() == Some(true) {
-                    emitted.push(serde_json::json!({"rule_code":"HOST-TELEMETRY-UPS-XCHI-001","severity":"HIGH","file":"crates/shigaki-srv/src/hw_telemetry.rs","line":329,"message":"USB HID UPS on ASMedia ASM1042 xHCI; move to Intel USB 2.0/3.0","hint":"Move UPS off 05:00.0/09:00.0"}));
-                }
-                if hw["dram_canary"]["flips_detected"].as_u64().unwrap_or(0) > 0 {
-                    emitted.push(serde_json::json!({"rule_code":"HOST-TELEMETRY-DRAM-ECC-001","severity":"CRITICAL","file":"crates/shigaki-srv/src/hw_telemetry.rs","line":88,"message":"Non-ECC DRAM canary bit flip","hint":"Run memtester"}));
-                }
-            }
-        }
-    }
+    let ais_dir = root.join(".ais");
+    let _ = std::fs::create_dir_all(&ais_dir);
     let opps = ais_core::opportunities::scan_all_workspace_opportunities(root);
     for opp in opps
         .top_opportunities
@@ -3100,54 +3157,7 @@ fn run_converge_signals_inner(root: &Path, json_mode: bool, quiet: bool) -> Exit
     {
         emitted.push(serde_json::json!({"rule_code":opp.signal_code,"severity":"MEDIUM","file":opp.file,"line":opp.line.max(1),"message":format!("{} (ROCE={:.1}, gain={})", opp.title, opp.roi.roce_score, opp.potential_gain),"hint":opp.deterministic_recipe}));
     }
-    let ais_dir = root.join(".ais");
-    let _ = std::fs::create_dir_all(&ais_dir);
-    let cand_path = ais_dir.join("rule_candidates.jsonl");
-    if let Ok(cand_raw) = std::fs::read_to_string(&cand_path) {
-        for line in cand_raw.lines().take(5) {
-            if let Ok(v) = serde_json::from_str::<serde_json::Value>(line.trim()) {
-                if let Some(hint) = v["rule_hint"].as_str().filter(|s| !s.trim().is_empty()) {
-                    emitted.push(serde_json::json!({
-                        "rule_code": "AIS-RULE-CANDIDATE-001",
-                        "severity": "MEDIUM",
-                        "file": v["target_file"].as_str().unwrap_or("ais.yaml"),
-                        "line": 1,
-                        "message": format!("Runtime/visual rule candidate: {hint}"),
-                        "hint": "Promote to crates/ais-core/src/boundary_rules with 0 workspace FPs + EVADE/HOLD probes"
-                    }));
-                }
-            }
-        }
-    }
-    if root
-        .join("crates/shigaki-srv/src/hw_telemetry.rs")
-        .is_file()
-    {
-        if let Ok(ebpf_raw) =
-            std::fs::read_to_string("/var/lib/prometheus/node-exporter/shigaki_ebpf.prom")
-        {
-            for line in ebpf_raw.lines() {
-                let t = line.trim();
-                if t.starts_with("shigaki_ebpf_swap_out_alerts_total ")
-                    || t.starts_with("shigaki_systemd_slice_oom_kill_total{")
-                {
-                    if let Some(val_s) = t.split_whitespace().last() {
-                        if val_s.parse::<u64>().unwrap_or(0) > 0 {
-                            emitted.push(serde_json::json!({
-                                "rule_code": "GRAIL-CGROUP-PRESSURE-001",
-                                "severity": "HIGH",
-                                "file": "crates/shigaki-srv/src/ebpf_trace.rs",
-                                "line": 1,
-                                "message": format!("Grail/Prometheus eBPF pressure event active: {t}"),
-                                "hint": "Inspect cgroup memory limits and VmSwap residency"
-                            }));
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-    }
+    collect_host_and_candidate_signals(root, &ais_dir, &mut emitted);
     let telemetry_path = ais_dir.join("telemetry.jsonl");
     let prefixes = [
         "LEAN-KERNEL-",
@@ -3223,7 +3233,7 @@ fn run_converge_signals_inner(root: &Path, json_mode: bool, quiet: bool) -> Exit
             serde_json::to_string_pretty(&serde_json::json!({
                 "root": root,
                 "telemetry_path": telemetry_path,
-                "lean_checked": lean_available && lean_dir.is_dir(),
+                "lean_checked": lean_checked,
                 "emitted_count": emitted.len(),
                 "signals": emitted,
             }))

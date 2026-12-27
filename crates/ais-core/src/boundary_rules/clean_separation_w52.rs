@@ -69,7 +69,15 @@ pub(super) fn check_w52_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding
     if ctx.norm.ends_with("crates/ais-cli/src/main.rs")
         || ctx.norm.ends_with("/w52/ais_cli_main.rs")
     {
-        for s in extract_all_rust_fn_spans_with_1hop_helpers(prod, None, "run_converge_signals") {
+        for s in extract_all_rust_fn_spans_with_1hop_helpers(
+            prod,
+            None,
+            if prod.contains("fn run_converge_signals_inner") {
+                "run_converge_signals_inner"
+            } else {
+                "run_converge_signals"
+            },
+        ) {
             if s.contains("OpenOptions::new()") || !s.contains("lean_has_active_sorry") {
                 findings.push(make_finding("AIS-CONVERGE-DEDUP-IDEMPOTENT-001", Severity::High, "run_converge_signals must deduplicate atomically and strip Lean comments via lean_has_active_sorry", ctx.file.to_path_buf(), 1));
                 break;

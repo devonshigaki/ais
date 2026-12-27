@@ -2463,27 +2463,53 @@ pub fn scan_perf_line_alloc_opportunities(index: &WorkspaceSourceIndex) -> Vec<O
                 || window.contains("to_uppercase()")
                 || window.contains("to_lowercase()");
             if is_line_parser && has_case_alloc && !window.contains("in_copy_block") {
-                signals.push(OpportunitySignal {
-                    signal_code: "OPP-PERF-LINE-ALLOC".to_string(),
-                    category: OpportunityCategory::ComputeEfficiency,
-                    title: "Replace Per-Line UTF-8/Case Allocation with Zero-Alloc Byte Slice Matching".to_string(),
-                    file: file.rel_path.clone(),
-                    line: idx + 1,
-                    target_locations: vec![file.rel_path.clone()],
-                    potential_gain: "Eliminates per-line heap allocations and prevents corrupting COPY payload rows".to_string(),
-                    deterministic_recipe: "Track COPY block state (`in_copy_block: bool`) and match unindented ASCII DDL prefixes on `&[u8]`".to_string(),
-                    roi: OpportunityRoi {
-                        engineering_hours_saved: 2.5,
-                        loc_reduction_estimate: 6,
-                        blast_radius: 1,
-                        roce_score: 90.0,
-                        priority_tier: "Quick Win (Fix First)".to_string(),
-                    },
-                });
+                push_single_file_opp(
+                    &mut signals,
+                    "OPP-PERF-LINE-ALLOC",
+                    OpportunityCategory::ComputeEfficiency,
+                    "Replace Per-Line UTF-8/Case Allocation with Zero-Alloc Byte Slice Matching",
+                    &file.rel_path,
+                    idx + 1,
+                    "Eliminates per-line heap allocations and prevents corrupting COPY payload rows",
+                    "Track COPY block state (`in_copy_block: bool`) and match unindented ASCII DDL prefixes on `&[u8]`",
+                    (2.5, 6, 90.0),
+                );
             }
         }
     }
     signals
+}
+
+#[allow(clippy::too_many_arguments)]
+fn push_single_file_opp(
+    signals: &mut Vec<OpportunitySignal>,
+    signal_code: &str,
+    category: OpportunityCategory,
+    title: &str,
+    rel_path: &Path,
+    line: usize,
+    potential_gain: &str,
+    deterministic_recipe: &str,
+    (hours, loc, roce): (f64, usize, f64),
+) {
+    let owned = rel_path.to_path_buf();
+    signals.push(OpportunitySignal {
+        signal_code: signal_code.to_string(),
+        category,
+        title: title.to_string(),
+        target_locations: std::slice::from_ref(&owned).to_vec(),
+        file: owned,
+        line,
+        potential_gain: potential_gain.to_string(),
+        deterministic_recipe: deterministic_recipe.to_string(),
+        roi: OpportunityRoi {
+            engineering_hours_saved: hours,
+            loc_reduction_estimate: loc,
+            blast_radius: 1,
+            roce_score: roce,
+            priority_tier: "Quick Win (Fix First)".to_string(),
+        },
+    });
 }
 
 /// 23. Detect unbounded /dev/shm staging or discarded verification errors in DR pipelines
@@ -2506,49 +2532,33 @@ pub fn scan_shm_unbounded_stage_opportunities(
                 continue;
             }
             if trimmed.contains("let _ = verify_hourly_only()") {
-                signals.push(OpportunitySignal {
-                    signal_code: "OPP-SHM-UNBOUNDED-STAGE".to_string(),
-                    category: OpportunityCategory::StateLifecycleAsymmetry,
-                    title: "Propagate Discarded Hourly RPO Verification Error".to_string(),
-                    file: file.rel_path.clone(),
-                    line: idx + 1,
-                    target_locations: vec![file.rel_path.clone()],
-                    potential_gain:
-                        "Prevents certifying a backup manifest when hourly RPO verification fails"
-                            .to_string(),
-                    deterministic_recipe:
-                        "Replace `let _ = verify_hourly_only();` with `verify_hourly_only()?;`"
-                            .to_string(),
-                    roi: OpportunityRoi {
-                        engineering_hours_saved: 2.0,
-                        loc_reduction_estimate: 1,
-                        blast_radius: 1,
-                        roce_score: 95.0,
-                        priority_tier: "Quick Win (Fix First)".to_string(),
-                    },
-                });
+                push_single_file_opp(
+                    &mut signals,
+                    "OPP-SHM-UNBOUNDED-STAGE",
+                    OpportunityCategory::StateLifecycleAsymmetry,
+                    "Propagate Discarded Hourly RPO Verification Error",
+                    &file.rel_path,
+                    idx + 1,
+                    "Prevents certifying a backup manifest when hourly RPO verification fails",
+                    "Replace `let _ = verify_hourly_only();` with `verify_hourly_only()?;`",
+                    (2.0, 1, 95.0),
+                );
             }
             if trimmed.contains(".verify.sql.gz") && trimmed.contains("stage.join(") {
                 let win_end = lines.len().min(idx + 12);
                 let window = lines[idx..win_end].join("\n");
                 if window.contains("vault_decrypt_file") && !window.contains("remove_file") {
-                    signals.push(OpportunitySignal {
-                        signal_code: "OPP-SHM-UNBOUNDED-STAGE".to_string(),
-                        category: OpportunityCategory::StateLifecycleAsymmetry,
-                        title: "Eagerly Decrypted Entity Archive Held in /dev/shm Stage".to_string(),
-                        file: file.rel_path.clone(),
-                        line: idx + 1,
-                        target_locations: vec![file.rel_path.clone()],
-                        potential_gain: "Lowers peak swapless cgroup v2 shmem footprint under dr.slice MemoryMax".to_string(),
-                        deterministic_recipe: "Decrypt each entity archive lazily before restore and remove immediately after ingest".to_string(),
-                        roi: OpportunityRoi {
-                            engineering_hours_saved: 2.5,
-                            loc_reduction_estimate: 4,
-                            blast_radius: 1,
-                            roce_score: 88.0,
-                            priority_tier: "Quick Win (Fix First)".to_string(),
-                        },
-                    });
+                    push_single_file_opp(
+                        &mut signals,
+                        "OPP-SHM-UNBOUNDED-STAGE",
+                        OpportunityCategory::StateLifecycleAsymmetry,
+                        "Eagerly Decrypted Entity Archive Held in /dev/shm Stage",
+                        &file.rel_path,
+                        idx + 1,
+                        "Lowers peak swapless cgroup v2 shmem footprint under dr.slice MemoryMax",
+                        "Decrypt each entity archive lazily before restore and remove immediately after ingest",
+                        (2.5, 4, 88.0),
+                    );
                 }
             }
         }
@@ -2574,23 +2584,17 @@ pub fn scan_sqlite_partial_param_opportunities(
         }
         for (idx, line) in file.clean_content.lines().enumerate() {
             if line.contains("WHERE attempts < ?") || line.contains("WHERE attempts >= ?") {
-                signals.push(OpportunitySignal {
-                    signal_code: "OPP-SQLITE-PARTIAL-PARAM".to_string(),
-                    category: OpportunityCategory::DatabasePersistence,
-                    title: "Replace Bound Parameter in Partial-Index Predicate with Literal".to_string(),
-                    file: file.rel_path.clone(),
-                    line: idx + 1,
-                    target_locations: vec![file.rel_path.clone()],
-                    potential_gain: "Enables SQLite partial-index theorem prover at prepare() time, eliminating full table scans".to_string(),
-                    deterministic_recipe: "Inline the compile-time threshold constant instead of binding '?' in WHERE clause".to_string(),
-                    roi: OpportunityRoi {
-                        engineering_hours_saved: 2.0,
-                        loc_reduction_estimate: 1,
-                        blast_radius: 1,
-                        roce_score: 94.0,
-                        priority_tier: "Quick Win (Fix First)".to_string(),
-                    },
-                });
+                push_single_file_opp(
+                    &mut signals,
+                    "OPP-SQLITE-PARTIAL-PARAM",
+                    OpportunityCategory::DatabasePersistence,
+                    "Replace Bound Parameter in Partial-Index Predicate with Literal",
+                    &file.rel_path,
+                    idx + 1,
+                    "Enables SQLite partial-index theorem prover at prepare() time, eliminating full table scans",
+                    "Inline the compile-time threshold constant instead of binding '?' in WHERE clause",
+                    (2.0, 1, 94.0),
+                );
             }
         }
     }
@@ -2612,23 +2616,17 @@ pub fn scan_blob_read_upload_opportunities(index: &WorkspaceSourceIndex) -> Vec<
                 let win_end = lines.len().min(idx + 8);
                 let window = lines[idx..win_end].join("\n");
                 if window.contains("gcs_upload_bytes(") {
-                    signals.push(OpportunitySignal {
-                        signal_code: "OPP-BLOB-READ-UPLOAD".to_string(),
-                        category: OpportunityCategory::ComputeEfficiency,
-                        title: "Stream File Upload Instead of Buffering Whole Artifact with fs::read()".to_string(),
-                        file: file.rel_path.clone(),
-                        line: idx + 1,
-                        target_locations: vec![file.rel_path.clone()],
-                        potential_gain: "Reduces peak upload RAM from O(file_size) to O(64 KiB) inside 2Gi Cloud Run".to_string(),
-                        deterministic_recipe: "Use gcs_upload_file() backed by reqwest::Body::from(tokio::fs::File)".to_string(),
-                        roi: OpportunityRoi {
-                            engineering_hours_saved: 2.5,
-                            loc_reduction_estimate: 2,
-                            blast_radius: 1,
-                            roce_score: 92.0,
-                            priority_tier: "Quick Win (Fix First)".to_string(),
-                        },
-                    });
+                    push_single_file_opp(
+                        &mut signals,
+                        "OPP-BLOB-READ-UPLOAD",
+                        OpportunityCategory::ComputeEfficiency,
+                        "Stream File Upload Instead of Buffering Whole Artifact with fs::read()",
+                        &file.rel_path,
+                        idx + 1,
+                        "Reduces peak upload RAM from O(file_size) to O(64 KiB) inside 2Gi Cloud Run",
+                        "Use gcs_upload_file() backed by reqwest::Body::from(tokio::fs::File)",
+                        (2.5, 2, 92.0),
+                    );
                 }
             }
         }
