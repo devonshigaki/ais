@@ -96,4 +96,15 @@ theorem r162_all_invariants_required_for_pass :
   decide
 
 #print axioms r162_all_invariants_required_for_pass
+
+-- Wave-107 Theorem: Anchored File Rules Are Orthogonal Under Partial Fixtures
+def anchoredRuleFires (hasAnchor violated : Bool) : Bool :=
+  hasAnchor && violated
+
+theorem anchored_file_rules_orthogonal_under_partial_fixtures (violated : Bool) :
+    anchoredRuleFires false violated = false := by
+  cases violated <;> decide
+
+#print axioms anchored_file_rules_orthogonal_under_partial_fixtures
+
 end AisEngineSoundness

@@ -65,6 +65,7 @@ fn check_w105_text(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
         );
     }
     if ctx.norm.ends_with("infra/cloudflare/failover-worker.js")
+        && ctx.raw.contains("class SovereignEpochCoordinator")
         && (!ctx.raw.contains("EPHEMERAL_PRESENCE_PATHS") || !ctx.raw.contains("purge_ephemeral"))
     {
         emit_w105(

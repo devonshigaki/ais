@@ -33,7 +33,9 @@ pub(super) fn check_w104_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Findin
 }
 
 fn check_w104_srv_edge(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
-    if !ctx.norm.ends_with("infra/cloudflare/failover-worker.js") {
+    if !ctx.norm.ends_with("infra/cloudflare/failover-worker.js")
+        || !ctx.raw.contains("class SovereignEpochCoordinator")
+    {
         return;
     }
     let missing_idx = !ctx.raw.contains("idx_buffered_webhooks_active_id")

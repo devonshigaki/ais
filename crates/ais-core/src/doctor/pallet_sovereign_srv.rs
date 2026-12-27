@@ -8233,7 +8233,11 @@ pub(super) fn check_dtc_srv_167() -> DiagnosticTroubleCode {
 pub(super) fn check_dtc_srv_168() -> DiagnosticTroubleCode {
     let mut ok = true;
     let mut detail = String::from("mac_presence.json absent or untruncated");
-    let mp = Path::new("/run/shigaki-srv/mac_presence.json");
+    let mp = if Path::new("/run/shigaki-governor/mac_presence.json").is_file() {
+        Path::new("/run/shigaki-governor/mac_presence.json")
+    } else {
+        Path::new("/run/shigaki-srv/presence/mac_presence.json")
+    };
     if mp.is_file() {
         if let Ok(raw) = std::fs::read_to_string(mp) {
             if let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) {
@@ -8249,9 +8253,180 @@ pub(super) fn check_dtc_srv_168() -> DiagnosticTroubleCode {
     DiagnosticTroubleCode::from_pass(
         "DTC-SRV-168",
         "[sovereign-srv] Live MacBook Dirty-File Snapshot Completeness Watchman",
-        "Verifies /run/shigaki-srv/mac_presence.json has zero silently truncated dirty repos",
+        "Verifies /run/shigaki-governor/mac_presence.json has zero silently truncated dirty repos",
         ok,
         &detail,
         &detail,
+    )
+}
+
+pub(super) fn check_dtc_srv_169() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use std::collections::BTreeSet;
+    let srv = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let tp = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/systemd/dr.slice"),
+        "[Slice]\n",
+        &srv,
+    )
+    .iter()
+    .any(|f| f.rule_code == "DR-VERIFY-SINGLE-CLUSTER-SHM-AND-ORPHAN-GC-001");
+    let tn = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/systemd/dr.slice"),
+        "[Slice]\nMemoryMax=6G\nMemorySwapMax=0\n",
+        &srv,
+    )
+    .is_empty();
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-169",
+        "[sovereign-srv] Wave-103 DR Slice MemoryMax Watchman",
+        "Verifies DR-VERIFY-SINGLE-CLUSTER-SHM-AND-ORPHAN-GC-001 fires on unbounded dr.slice",
+        tp && tn,
+        "Wave-103 dr.slice guard verified",
+        "Wave-103 dr.slice guard failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_170() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use std::collections::BTreeSet;
+    let srv = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let bad = "class SovereignEpochCoordinator {}\nconst q = 'WHERE attempts < ?';\n";
+    let tp = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/cloudflare/failover-worker.js"),
+        bad,
+        &srv,
+    )
+    .iter()
+    .any(|f| f.rule_code == "EDGE-DO-PARTIAL-INDEX-LITERAL-001");
+    let tn = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/cloudflare/failover-worker.js"),
+        "const S = {\"crm.freshcredit.com\": \"https://crm-gcp-standby.freshcredit.com\"};\n",
+        &srv,
+    )
+    .is_empty();
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-170",
+        "[sovereign-srv] Wave-104 Anchored DO Partial Index Watchman",
+        "Verifies W104 Worker rule catches unindexed SovereignEpochCoordinator and ignores orthogonal fixtures",
+        tp && tn,
+        "Wave-104 anchored DO index guard verified",
+        "Wave-104 anchored DO index guard failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_171() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use std::collections::BTreeSet;
+    let srv = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let tp = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/systemd/99-hardware-watchdog.conf"),
+        "[Manager]\nRuntimeWatchdogSec=0\n",
+        &srv,
+    )
+    .iter()
+    .any(|f| f.rule_code == "SRV-WATCHDOG-UNBLACKLIST-AND-60S-CONF-001");
+    let tn = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("infra/systemd/99-hardware-watchdog.conf"),
+        "[Manager]\nRuntimeWatchdogSec=60s\n",
+        &srv,
+    )
+    .is_empty();
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-171",
+        "[sovereign-srv] Wave-105 Hardware Watchdog 60s Watchman",
+        "Verifies SRV-WATCHDOG-UNBLACKLIST-AND-60S-CONF-001 rejects disabled watchdog and accepts 60s",
+        tp && tn,
+        "Wave-105 60s hardware watchdog guard verified",
+        "Wave-105 60s hardware watchdog guard failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_172() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use std::collections::BTreeSet;
+    let srv = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let tp = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/dr/helpers.rs"),
+        "pub fn install_reconciled_sqld_namespaces() { let _ = \"data-wal\"; }\n",
+        &srv,
+    )
+    .iter()
+    .any(|f| f.rule_code == "DR-FAILBACK-SQLD-WALLOG-PURGE-001");
+    let tn = !crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/dr/helpers.rs"),
+        "pub fn install_reconciled_sqld_namespaces() { let _ = [\"wallog\", \"stats.json\"]; reset_sqld_metastore_wal_only(); }\n",
+        &srv,
+    )
+    .iter()
+    .any(|f| f.rule_code == "DR-FAILBACK-SQLD-WALLOG-PURGE-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-172",
+        "[sovereign-srv] Wave-106 Failback sqld wallog Purge Watchman",
+        "Verifies DR-FAILBACK-SQLD-WALLOG-PURGE-001 enforces stale wallog & stats.json purge",
+        tp && tn,
+        "Wave-106 sqld wallog purge guard verified",
+        "Wave-106 sqld wallog purge guard failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_173() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use std::collections::BTreeSet;
+    let srv = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let ag = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let ok = [
+        (
+            "infra/systemd/sovereign-gpu-governor.service",
+            "User=shigaki89\nRuntimeDirectory=shigaki-srv\n",
+            &srv,
+            "SYSTEMD-RUNTIMEDIR-NO-CROSS-UID-SHARE-001",
+        ),
+        (
+            "crates/shigaki-srv/src/dr/helpers.rs",
+            "pub fn install_reconciled_sqld_namespaces() { reset_sqld_metastore_for_fs_recovery(); }\n",
+            &srv,
+            "DR-SQLD-METASTORE-PRESERVE-AND-ORPHAN-ISOLATION-001",
+        ),
+        (
+            "crates/shigaki-srv/src/dr/rpo.rs",
+            "pub fn run_rpo_sync() { sync_rpo_sqld(); }\n",
+            &srv,
+            "DR-RPO-LOCAL-MIRROR-PARITY-ON-PARTIAL-ERR-001",
+        ),
+        (
+            "crates/shigaki-srv/src/daemon.rs",
+            "pub fn enforce_live_vf_thermal_ratchet() { clamp_turbo_ratio_msr(36); }\n",
+            &srv,
+            "SRV-VF-THERMAL-ZERO-SUBPROC-AND-HYSTERESIS-001",
+        ),
+        (
+            "crates/agent-core/src/cell_store.rs",
+            "pub fn prune_old_operational_logs() { let _ = 1; }\n",
+            &ag,
+            "AGENT-SQLITE-WATERMARK-AND-TRACE-RETENTION-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, pal, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, pal)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-173",
+        "[sovereign-srv] Wave-107 Metastore Preserve, Disjoint RuntimeDir, Thermal Hysteresis & Retention Watchman",
+        "Verifies all 5 Wave-107 boundary rules fire cleanly on regressions",
+        ok,
+        "All 5 Wave-107 boundary rules verified",
+        "One or more Wave-107 boundary rules failed",
     )
 }

@@ -160,11 +160,13 @@ fn check_srv_rust_w44(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Fin
             }
         }
         for span in extract_all_rust_fn_spans(prod, None, "install_reconciled_sqld_namespaces") {
-            if !span.contains("reset_sqld_metastore_for_fs_recovery") {
+            if !span.contains("reset_sqld_metastore_wal_only")
+                && !span.contains("reset_sqld_metastore_for_fs_recovery")
+            {
                 findings.push(make_finding(
                     "DR-FAILBACK-RECONCILE-ATTESTED-001",
                     Severity::Critical,
-                    "dr/helpers.rs::install_reconciled_sqld_namespaces must call reset_sqld_metastore_for_fs_recovery",
+                    "dr/helpers.rs::install_reconciled_sqld_namespaces must call reset_sqld_metastore_wal_only",
                     ctx.file.to_path_buf(),
                     1,
                 ));
