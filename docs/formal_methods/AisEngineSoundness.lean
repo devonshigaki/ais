@@ -155,4 +155,15 @@ theorem w111_invariants_gate_and_tier_soundness
 
 #print axioms w111_invariants_gate_and_tier_soundness
 
+-- Wave-112 Theorem: Conjunction Completeness of Wave-112 Invariants
+def w112Gate (stonithOk audioOk : Bool) : Bool :=
+  stonithOk && audioOk
+
+theorem w112_invariants_gate_and_tier_soundness
+    (a b : Bool) (hOk : w112Gate a b = true) :
+    a = true ∧ b = true := by
+  cases a <;> cases b <;> simp_all [w112Gate]
+
+#print axioms w112_invariants_gate_and_tier_soundness
+
 end AisEngineSoundness

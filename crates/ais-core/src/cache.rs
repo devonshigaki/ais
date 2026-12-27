@@ -137,6 +137,7 @@ pub fn compute_engine_fingerprint(root: &Path) -> u64 {
     include_str!("boundary_rules/clean_separation_w109.rs").hash(&mut hasher);
     include_str!("boundary_rules/clean_separation_w110.rs").hash(&mut hasher);
     include_str!("boundary_rules/clean_separation_w111.rs").hash(&mut hasher);
+    include_str!("boundary_rules/clean_separation_w112.rs").hash(&mut hasher);
     if let Ok(manifest) = std::fs::read_to_string(root.join("ais.yaml")) {
         manifest.hash(&mut hasher);
     }

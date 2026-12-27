@@ -8649,3 +8649,47 @@ pub(super) fn check_dtc_srv_177() -> DiagnosticTroubleCode {
         "Wave-111 rule or tier mapping check failed",
     )
 }
+
+pub(super) fn check_dtc_srv_178() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use std::collections::BTreeSet;
+    let srv = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let rules_ok = [
+        (
+            "crates/shigaki-srv/src/stonith.rs",
+            "pub const STONITH_PLUG_MAC: &str = \"\";\n",
+            "STONITH-DISJOINT-MAC-UUID-NO-SELF-OFF-001",
+        ),
+        (
+            "crates/shigaki-srv/src/audio.rs",
+            "pub fn speak_blocking() { let _ = \"/dev/snd/pcmC2D0p\"; }\n",
+            "AUDIO-DEFAULT-PCH-ASOUND-AND-YU4-UNITY-WAKE-001",
+        ),
+        (
+            "infra/host-configs/asound.conf",
+            "pcm.!default { type null }\n",
+            "AUDIO-DEFAULT-PCH-ASOUND-AND-YU4-UNITY-WAKE-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &srv)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "STONITH-DISJOINT-MAC-UUID-NO-SELF-OFF-001",
+        "AUDIO-DEFAULT-PCH-ASOUND-AND-YU4-UNITY-WAKE-001",
+    ]
+    .iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-178",
+        "[sovereign-srv] Wave-112 Disjoint STONITH/Speaker Smart-Plug Attestation & Default PCH Unity AUX Wake Watchman",
+        "Verifies both Wave-112 boundary rules fire and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "Both Wave-112 rules and tier mappings verified",
+        "Wave-112 rule or tier mapping check failed",
+    )
+}
