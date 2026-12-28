@@ -8187,3 +8187,141 @@ pub(super) fn check_dtc_fc_123(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-216-FC invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_124(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-124", "[freshcredit] Round-217-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/api/src/routes/plaid/link/exchange_token/handlers/core.rs",
+                &["tokio::join!", "no-store"],
+            ),
+            ("apps/product/app/src/routes/plaid/mod.rs", &["no-store"]),
+            (
+                "apps/product/app/src/routes/provider/actions/connect.rs",
+                &["-> Result<(), String>", "plaid_link_failed"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-124",
+        "[freshcredit] Round-217-FC Plaid Token Sealing, Fail-Closed Provider Link & 4-Way Waves",
+        "Verifies Round-217-FC invariants",
+        ok,
+        "Round-217-FC invariants verified",
+        "One or more Round-217-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_125(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-125", "[freshcredit] Round-218-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/adapters/src/db/audit_trail/repo.rs",
+                &["if limit <= 0", "safe_offset"],
+            ),
+            (
+                "apps/product/adapters/src/db/report_repo/repo.rs",
+                &["if limit <= 0", "safe_offset"],
+            ),
+            (
+                "apps/product/mcp/src/db/mod.rs",
+                &["if limit <= 0", "LIMIT 1000"],
+            ),
+            (
+                "apps/product/app/src/routes/verified_id/helpers.rs",
+                &["heal_profile_side_binding"],
+            ),
+            (
+                "crates/shared-wiring/src/vault_keys.rs",
+                &["encrypt_vault_credential_tokens_batch"],
+            ),
+            (
+                "apps/product/app/src/routes/staging/finalize.rs",
+                &["encrypt_vault_credential_tokens_batch"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-125",
+        "[freshcredit] Round-218-FC SQLite LIMIT/OFFSET Totality, Split-Lease Heal & Batch OAuth Subkey",
+        "Verifies Round-218-FC invariants",
+        ok,
+        "Round-218-FC invariants verified",
+        "One or more Round-218-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_126(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-126", "[freshcredit] Round-219-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/app/static/js/libsql-browser-opfs.js",
+                &["MAX_OFFLINE_SYNC_QUEUE", "enqueueOfflineSync"],
+            ),
+            (
+                "apps/product/app/static/js/libsql-browser-indexeddb.js",
+                &["MAX_OFFLINE_SYNC_QUEUE", "enqueueOfflineSync"],
+            ),
+            (
+                "apps/product/app/src/routes/sharing/envelope/mod.rs",
+                &["is_valid_base64_envelope"],
+            ),
+            (
+                "apps/product/app/src/routes/staging/universal_parsers.rs",
+                &["MAX_PARSED_ROWS", "MAX_LINE_CHARS"],
+            ),
+            (
+                "apps/product/app/src/routes/telemetry_proxy.rs",
+                &["has_blocked_percent_ctrl"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-126",
+        "[freshcredit] Round-219-FC Bounded SyncQueue, Zero-Alloc Base64, Streaming Parsers & Telemetry Guard",
+        "Verifies Round-219-FC invariants",
+        ok,
+        "Round-219-FC invariants verified",
+        "One or more Round-219-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_127(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-127", "[freshcredit] Round-220-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            ("apps/product/app/src/routes/provider/data/workflows.rs", &["seen_edges"]),
+            ("apps/service/crm/src/logic-functions/src/logic-functions/documenso-create-from-template.logic-function.ts", &["requestedDistribute === true", "distributeDocument: false"]),
+            ("apps/product/app/static/js/activity-sankey.js", &["buildLeftNodes", "sankeyBound"]),
+            ("apps/product/app/src/routes/consumer/reports/sources.rs", &["merge_vault_source_presence"]),
+            ("apps/product/website/freshcredit-com/app/api/provider-application/route.ts", &["persistProviderApplicationSinks"]),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-127",
+        "[freshcredit] Round-220-FC Linear Topo Layout, Draft-Only Documenso & Low-CCN Hotspots",
+        "Verifies Round-220-FC invariants",
+        ok,
+        "Round-220-FC invariants verified",
+        "One or more Round-220-FC invariants missing",
+    )
+}

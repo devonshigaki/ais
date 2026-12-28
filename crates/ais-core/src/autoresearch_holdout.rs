@@ -2419,6 +2419,18 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
                 "MONDRIAN-HOVER-BAILOUT-AND-FINANCEKIT-EFFECTIVE-GRID-R216-FC-002"
             }
             "HOLD-R216-FC-NEWSLETTER" => "NEWSLETTER-DECOMPOSED-LOW-CCN-HANDLER-R216-FC-003",
+            "HOLD-R217-FC-PLAID-TOK" => "PLAID-NO-ACCESS-TOKEN-RESPONSE-R217-FC-001",
+            "HOLD-R217-FC-PROV-FAIL" => "PLAID-PROVIDER-FAILCLOSED-NO-PROD-SEED-R217-FC-002",
+            "HOLD-R217-FC-PLAID-WAVE" => "PLAID-EXCHANGE-BOUNDED-4WAY-WAVES-R217-FC-003",
+            "HOLD-R218-FC-LIMIT" => "SQLITE-SIGNED-LIMIT-OFFSET-CLAMP-R218-FC-001",
+            "HOLD-R218-FC-VID-HEAL" => "VERIFIED-ID-SPLIT-LEASE-NO-EMAIL-LOG-R218-FC-002",
+            "HOLD-R218-FC-OAUTH-BATCH" => "VAULT-OAUTH-SINGLE-SUBKEY-BATCH-R218-FC-003",
+            "HOLD-R219-FC-SYNCQ" => "BROWSER-SYNC-QUEUE-BOUNDED-HONEST-RECONNECT-R219-FC-001",
+            "HOLD-R219-FC-PARSERS" => "SHARE-ZERO-ALLOC-BASE64-AND-BOUNDED-PARSERS-R219-FC-002",
+            "HOLD-R219-FC-TELEM" => "TELEMETRY-PROXY-PERCENT-CTRL-GUARD-R219-FC-003",
+            "HOLD-R220-FC-TOPO" => "WORKFLOW-LINEAR-ADJ-TOPO-LAYOUT-R220-FC-001",
+            "HOLD-R220-FC-DOCUMENSO" => "DOCUMENSO-DRAFT-POLICY-PII-SAFE-R220-FC-002",
+            "HOLD-R220-FC-SANKEY" => "HOTSPOT-LOW-CCN-SANKEY-AND-SOURCES-R220-FC-003",
             "HOLD-W70-AUTOCODE-ORDER" | "HOLD-W70-AGENT-ROUNDROBIN" => {
                 "AUTOCODE-TIER-P0-DOMINANCE-001"
             }
@@ -16038,5 +16050,17 @@ fn holdout_cases_batch_97(
         ("HOLD-R216-FC-KEYSET", "relocated/r216_fc/vault_backup.js", "async function readTableRows() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R216-FC-FINANCEKIT", "relocated/r216_fc/FinanceKitService.swift", "func getSpendingPatterns() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R216-FC-NEWSLETTER", "relocated/r216_fc/newsletter_route.ts", "crm.upsertPerson({}); crm.createNote('a', 'b');\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R217-FC-PLAID-TOK", "relocated/r217_fc/plaid_exchange.rs", "fn f(access_token: &str) { let _ = json!({ \"access_token\": access_token }); }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R217-FC-PROV-FAIL", "relocated/r217_fc/provider_connect.rs", "async fn handle_real_provider_plaid_link() { warn!(\"Marking connection anyway\"); }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R217-FC-PLAID-WAVE", "relocated/r217_fc/plaid_fanout.rs", "async fn fetch_microservice_products() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R218-FC-LIMIT", "relocated/r218_fc/paged_repo.rs", "async fn f(limit: i64) { let q = \"LIMIT ? OFFSET ?\"; let _ = limit as usize; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R218-FC-VID-HEAL", "relocated/r218_fc/verified_id_helpers.rs", "async fn heal_from_issuance_table() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R218-FC-OAUTH-BATCH", "relocated/r218_fc/finalize.rs", "async fn persist_vault_oauth_credentials_from_raw() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R219-FC-SYNCQ", "relocated/r219_fc/browser_sync.js", "function setupNetworkListeners() { syncQueue.push({}); }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R219-FC-PARSERS", "relocated/r219_fc/universal_parsers.rs", "pub fn parse_irs_transcript(raw: &str) -> Vec<()> { vec![] }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R219-FC-TELEM", "relocated/r219_fc/telemetry_proxy.rs", "fn is_safe_proxy_subpath(p: &str) -> bool { !p.is_empty() }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R220-FC-TOPO", "relocated/r220_fc/provider_workflows.rs", "fn compute_topological_levels() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R220-FC-DOCUMENSO", "relocated/r220_fc/documenso_create.ts", "name: 'documenso_create_from_template'; console.error('Documenso template/use error:', errText);\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R220-FC-SANKEY", "relocated/r220_fc/activity_sankey.js", "function renderSankeySVG(topo) {}\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
     ]
 }
