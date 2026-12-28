@@ -8820,3 +8820,48 @@ pub(super) fn check_dtc_srv_180() -> DiagnosticTroubleCode {
         "Wave-114 rule or tier mapping check failed",
     )
 }
+
+pub(super) fn check_dtc_srv_181() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use std::collections::BTreeSet;
+    let srv = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let rules_ok = [
+        (
+            "crates/shigaki-srv/src/stonith.rs",
+            "pub fn is_safe_host_speaker_wake_target() -> bool { true }\n",
+            "STONITH-NO-ROUTER-SELF-CUT-AND-5001-DIAG-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/host_ops.rs",
+            "fn sync_managed_host_configs() {}\n",
+            "IOT-4PACK-MAC-ISOLATION-AND-UFW-SYNC-001",
+        ),
+        (
+            "crates/shigaki-srv/src/verify/security.rs",
+            "fn check_live_repo_parity() {}\n",
+            "VERIFY-ASOUND-AND-FSTAB-REPO-PARITY-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &srv)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "IOT-4PACK-MAC-ISOLATION-AND-UFW-SYNC-001",
+        "STONITH-NO-ROUTER-SELF-CUT-AND-5001-DIAG-001",
+        "VERIFY-ASOUND-AND-FSTAB-REPO-PARITY-001",
+    ]
+    .iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-181",
+        "[sovereign-srv] Wave-115 4-Pack IoT MAC Isolation, Router Self-Cut Guard, 5001 Diag & asound Parity Watchman",
+        "Verifies all 3 Wave-115 boundary rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 3 Wave-115 rules and tier mappings verified",
+        "Wave-115 rule or tier mapping check failed",
+    )
+}

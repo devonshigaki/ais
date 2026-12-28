@@ -188,4 +188,15 @@ theorem w114_invariants_gate_and_tier_soundness
 
 #print axioms w114_invariants_gate_and_tier_soundness
 
+-- Wave-115 Theorem: Conjunction Completeness of Wave-115 Invariants
+def w115Gate (fourPackMacOk routerGuard5001Ok asoundParityOk : Bool) : Bool :=
+  fourPackMacOk && routerGuard5001Ok && asoundParityOk
+
+theorem w115_invariants_gate_and_tier_soundness
+    (a b c : Bool) (hOk : w115Gate a b c = true) :
+    a = true ∧ b = true ∧ c = true := by
+  cases a <;> cases b <;> cases c <;> simp_all [w115Gate]
+
+#print axioms w115_invariants_gate_and_tier_soundness
+
 end AisEngineSoundness

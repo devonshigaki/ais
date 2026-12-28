@@ -2,10 +2,11 @@ use super::{extract_all_rust_fn_spans, make_finding, RoundScanCtx};
 use crate::findings::{Finding, Severity};
 use crate::pallets::PalletKind;
 
-const MEROSS_MACS: [&str; 3] = [
+const MEROSS_MACS: [&str; 4] = [
     "c4:e7:ae:33:a0:b3",
     "c4:e7:ae:33:a0:ae",
     "c4:e7:ae:33:a5:bc",
+    "c4:e7:ae:33:96:fd",
 ];
 
 pub(super) fn check_w113_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
