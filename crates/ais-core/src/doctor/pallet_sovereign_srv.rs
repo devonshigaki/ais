@@ -8865,3 +8865,30 @@ pub(super) fn check_dtc_srv_181() -> DiagnosticTroubleCode {
         "Wave-115 rule or tier mapping check failed",
     )
 }
+
+pub(super) fn check_dtc_srv_182() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use std::collections::BTreeSet;
+    let srv = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let bad_src = "pub fn run_stonith_status_cli() -> bool { export_stonith_prom(); true }\n\
+                   fn push_plug_metric_i64() {}\n";
+    let rule_ok = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/shigaki-srv/src/stonith.rs"),
+        bad_src,
+        &srv,
+    )
+    .iter()
+    .any(|f| f.rule_code == "STONITH-FW7346-SEMVER-SINGLE-PASS-AND-OPENMETRICS-001");
+    let tier_ok = classify_rule_tier("STONITH-FW7346-SEMVER-SINGLE-PASS-AND-OPENMETRICS-001")
+        != RulePriorityTier::ErgonomicConvenience;
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-182",
+        "[sovereign-srv] Wave-116 Semver 7.3.46 Debug Gate, Single-Pass STONITH Prom & Non-Empty OpenMetrics Watchman",
+        "Verifies Wave-116 boundary rule fires under mutation and maps above ErgonomicConvenience",
+        rule_ok && tier_ok,
+        "Wave-116 rule and tier mapping verified",
+        "Wave-116 rule or tier mapping check failed",
+    )
+}

@@ -199,4 +199,15 @@ theorem w115_invariants_gate_and_tier_soundness
 
 #print axioms w115_invariants_gate_and_tier_soundness
 
+-- Wave-116 Theorem: Conjunction Completeness of Wave-116 Invariants
+def w116Gate (semverOk singlePassOk nonEmptyOmOk : Bool) : Bool :=
+  semverOk && singlePassOk && nonEmptyOmOk
+
+theorem w116_invariants_gate_and_tier_soundness
+    (a b c : Bool) (hOk : w116Gate a b c = true) :
+    a = true ∧ b = true ∧ c = true := by
+  cases a <;> cases b <;> cases c <;> simp_all [w116Gate]
+
+#print axioms w116_invariants_gate_and_tier_soundness
+
 end AisEngineSoundness
