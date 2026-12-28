@@ -210,4 +210,15 @@ theorem w116_invariants_gate_and_tier_soundness
 
 #print axioms w116_invariants_gate_and_tier_soundness
 
+-- Wave-117 Theorem: Conjunction Completeness of Wave-117 Invariants
+def w117Gate (aesAllowlistOk softGainOk bootWarmupOk : Bool) : Bool :=
+  aesAllowlistOk && softGainOk && bootWarmupOk
+
+theorem w117_invariants_gate_and_tier_soundness
+    (a b c : Bool) (hOk : w117Gate a b c = true) :
+    a = true ∧ b = true ∧ c = true := by
+  cases a <;> cases b <;> cases c <;> simp_all [w117Gate]
+
+#print axioms w117_invariants_gate_and_tier_soundness
+
 end AisEngineSoundness

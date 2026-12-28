@@ -8892,3 +8892,48 @@ pub(super) fn check_dtc_srv_182() -> DiagnosticTroubleCode {
         "Wave-116 rule or tier mapping check failed",
     )
 }
+
+pub(super) fn check_dtc_srv_183() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use std::collections::BTreeSet;
+    let srv = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let rules_ok = [
+        (
+            "crates/shigaki-srv/src/stonith.rs",
+            "pub fn set_allowlisted_plug_relay() {}\n",
+            "STONITH-AES256-LOCAL-CONTROL-ALLOWLIST-ONLY-001",
+        ),
+        (
+            "crates/shigaki-srv/src/audio.rs",
+            "pub fn speak_blocking() {}\n",
+            "AUDIO-UNITY-WAKE-WITH-SOFTWARE-GAIN-STAGE-001",
+        ),
+        (
+            "crates/shigaki-srv/src/verify/telemetry.rs",
+            "pub fn should_flag_systemone_cancels() -> bool { false }\n",
+            "TELEMETRY-BOOT-WARMUP-SYSTEMONE-CANCEL-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &srv)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "STONITH-AES256-LOCAL-CONTROL-ALLOWLIST-ONLY-001",
+        "AUDIO-UNITY-WAKE-WITH-SOFTWARE-GAIN-STAGE-001",
+        "TELEMETRY-BOOT-WARMUP-SYSTEMONE-CANCEL-001",
+    ]
+    .iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-183",
+        "[sovereign-srv] Wave-117 AES-256-CBC Local Plug Allowlist, Soft PCM Gain Chime & Boot-Warmup Cancel Watchman",
+        "Verifies all 3 Wave-117 boundary rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 3 Wave-117 rules and tier mappings verified",
+        "Wave-117 rule or tier mapping check failed",
+    )
+}
