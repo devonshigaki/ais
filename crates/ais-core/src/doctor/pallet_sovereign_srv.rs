@@ -9049,3 +9049,64 @@ pub(super) fn check_dtc_srv_185() -> DiagnosticTroubleCode {
         "Wave-119 rule or tier mapping check failed",
     )
 }
+
+pub(super) fn check_dtc_srv_186() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use std::collections::BTreeSet;
+    let both = BTreeSet::from([
+        PalletKind::Core,
+        PalletKind::SovereignSrv,
+        PalletKind::Agents,
+    ]);
+    let rules_ok = [
+        (
+            "crates/shigaki-srv/src/daemon.rs",
+            "fn build_gigabyte_blackwell_64b_sram_packet() { let _ = 0x13; }\n",
+            "GPU-RGB-BLACKWELL-0X75-64B-SRAM-NO-FLASH-001",
+        ),
+        (
+            "crates/shigaki-srv/src/daemon.rs",
+            "struct OfficeHueFollower {}\n",
+            "HUE-OFFICE-GROUP1-SCOPED-24X7-AMBIENT-SYNC-001",
+        ),
+        (
+            "infra/cloudflare/failover-worker.js",
+            "export class SovereignEpochCoordinator { getWebhookQueueCounts() { return this.sql.exec('SELECT COUNT(*) FROM buffered_webhooks'); } }\n",
+            "EDGE-DO-O1-COLD-WAKE-AND-WEBHOOK-COUNTS-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/pg_integrity.rs",
+            "pub fn build_twenty_cursor_index_sql() {}\n",
+            "POSTGRES-TWENTY-POSITION-AND-AGENT-REPORT-INDEX-001",
+        ),
+        (
+            "crates/agent-core/src/inference.rs",
+            "let systemone_gate: usize = 0; Semaphore::new(1);\n",
+            "AGT-SYSTEMONE-4SLOT-MCP-OPENWORLD-AND-DELEGATION-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &both)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "GPU-RGB-BLACKWELL-0X75-64B-SRAM-NO-FLASH-001",
+        "HUE-OFFICE-GROUP1-SCOPED-24X7-AMBIENT-SYNC-001",
+        "EDGE-DO-O1-COLD-WAKE-AND-WEBHOOK-COUNTS-001",
+        "POSTGRES-TWENTY-POSITION-AND-AGENT-REPORT-INDEX-001",
+        "AGT-SYSTEMONE-4SLOT-MCP-OPENWORLD-AND-DELEGATION-001",
+    ]
+    .iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-186",
+        "[sovereign-srv,agents] Wave-120/121 Blackwell 0x75 SRAM, Office Hue Group 1, DO O(1), PG Pos/AgentReport & 4-Slot SystemOne/MCP/Delegation Watchman",
+        "Verifies all 5 Wave-120/121 boundary rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 5 Wave-120/121 rules and tier mappings verified",
+        "Wave-120/121 rule or tier mapping check failed",
+    )
+}

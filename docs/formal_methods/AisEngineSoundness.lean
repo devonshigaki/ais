@@ -243,4 +243,15 @@ theorem w119_invariants_gate_and_tier_soundness
 
 #print axioms w119_invariants_gate_and_tier_soundness
 
+-- Wave-120/121 Theorem: Conjunction Completeness of Wave-120/121 Invariants
+def w120Gate (blackwell0x75Ok officeHueOk edgeDoO1Ok pgPosReportOk agtSys1McpDelegOk : Bool) : Bool :=
+  blackwell0x75Ok && officeHueOk && edgeDoO1Ok && pgPosReportOk && agtSys1McpDelegOk
+
+theorem w120_invariants_gate_and_tier_soundness
+    (a b c d e : Bool) (hOk : w120Gate a b c d e = true) :
+    a = true ∧ b = true ∧ c = true ∧ d = true ∧ e = true := by
+  cases a <;> cases b <;> cases c <;> cases d <;> cases e <;> simp_all [w120Gate]
+
+#print axioms w120_invariants_gate_and_tier_soundness
+
 end AisEngineSoundness

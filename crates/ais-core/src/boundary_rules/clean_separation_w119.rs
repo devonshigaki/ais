@@ -31,15 +31,14 @@ pub(super) fn check_w119_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Findin
         if prod.contains("fn xy_to_rgb_hex(")
             && (!prod.contains("project_xy_onto_srgb_gamut")
                 || !prod.contains("hs_to_rgb_hex")
-                || !prod.contains("select_live_hue_rgb_hex")
-                || !prod.contains("OFFICE_HUE_LIGHT_IDS"))
+                || !prod.contains("select_live_hue_rgb_hex"))
         {
             emit(
                 ctx,
                 findings,
                 "COLORIMETRY-HUE-MAXNORM-NO-PINK-SHIFT-001",
                 Severity::Medium,
-                "daemon.rs must project CIE 1931 xy onto sRGB gamut, support hs mode, and follow strictly Office Hue lights",
+                "daemon.rs must project CIE 1931 xy onto sRGB gamut, support hs mode, and fall back across active Hue lights",
             );
         }
         if prod.contains("fn build_gigabyte_fusion2_zone_sram_packets(")
