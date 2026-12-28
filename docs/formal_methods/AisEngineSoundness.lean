@@ -265,4 +265,15 @@ theorem w122_invariants_gate_and_tier_soundness
 
 #print axioms w122_invariants_gate_and_tier_soundness
 
+-- Wave-123 Theorem: Conjunction Completeness of Wave-123 Invariants
+def w123Gate (gzipOk routerCompOk gqlProjOk batchEmbedOk sablierReentrantOk : Bool) : Bool :=
+  gzipOk && routerCompOk && gqlProjOk && batchEmbedOk && sablierReentrantOk
+
+theorem w123_invariants_gate_and_tier_soundness
+    (a b c d e : Bool) (hOk : w123Gate a b c d e = true) :
+    a = true ∧ b = true ∧ c = true ∧ d = true ∧ e = true := by
+  cases a <;> cases b <;> cases c <;> cases d <;> cases e <;> simp_all [w123Gate]
+
+#print axioms w123_invariants_gate_and_tier_soundness
+
 end AisEngineSoundness

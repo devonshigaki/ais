@@ -1783,7 +1783,7 @@ fn build_backlog_assessments(root: &Path, limit: usize) -> Vec<ais_core::RiskAss
     }
     findings.extend(collect_ratchet_regression_findings(root));
     let opps = ais_core::opportunities::scan_all_workspace_opportunities(root);
-    for opp in opps.top_opportunities.iter().take(5) {
+    for opp in opps.top_opportunities.iter().take(12) {
         let sev = if opp.roi.priority_tier.contains("P1")
             || opp.roi.priority_tier.contains("Immediate")
         {

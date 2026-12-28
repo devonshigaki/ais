@@ -8811,3 +8811,154 @@ pub(super) fn check_dtc_fc_140(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-236-FC invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_141(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-141", "[freshcredit] Round-241-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/app/src/routes/consumer/dsar.rs",
+                &[
+                    "ensure_dsar_vault_active",
+                    "peek_user_vault_shredded_cache",
+                    "SERVICE_UNAVAILABLE",
+                ],
+            ),
+            (
+                "apps/product/app/src/services/push_sender.rs",
+                &["ensure_push_vault_active", "peek_user_vault_shredded_cache"],
+            ),
+            (
+                "apps/product/app/src/services/report_persistence/snapshot.rs",
+                &["peek_user_vault_shredded_cache"],
+            ),
+            (
+                "apps/product/app/src/services/settlement_flywheel.rs",
+                &["peek_user_vault_shredded_cache"],
+            ),
+            (
+                "apps/product/api/src/routes/embed/handlers.rs",
+                &["peek_user_vault_shredded_cache", "SERVICE_UNAVAILABLE"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-141",
+        "[freshcredit] Round-241-FC Fail-Closed Pre-Pool Shred Gates & Embed 503 Overload Semantics",
+        "Verifies Round-241-FC invariants",
+        ok,
+        "Round-241-FC invariants verified",
+        "One or more Round-241-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_142(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-142", "[freshcredit] Round-242-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/app/src/routes/database_token.rs",
+                &["peek_user_vault_shredded_cache", "drop(conn);"],
+            ),
+            (
+                "apps/product/app/src/routes/agent/vault_search.rs",
+                &[
+                    "peek_user_vault_shredded_cache",
+                    "resolve_user_gemini_service",
+                ],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-142",
+        "[freshcredit] Round-242-FC Non-Reentrant database_token & Split-Lease vault_search",
+        "Verifies Round-242-FC invariants",
+        ok,
+        "Round-242-FC invariants verified",
+        "One or more Round-242-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_143(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-143", "[freshcredit] Round-243-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/adapters/src/db/audit_trail/crud.rs",
+                &["immutable hash-chained ledger; deletes are prohibited"],
+            ),
+            (
+                "apps/product/adapters/src/db/payment_methods/repo/mod.rs",
+                &["WHERE id = ? AND user_id = ?", "drop(conn);"],
+            ),
+            (
+                "apps/product/adapters/src/db/compliance/crud.rs",
+                &[".clamp(1, 1_000)"],
+            ),
+            (
+                "apps/product/adapters/src/db/ip/crud.rs",
+                &[".clamp(1, 1_000)"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-143",
+        "[freshcredit] Round-243-FC Immutable audit_trails, PM BOLA Fix & Universal CrudRepository Clamps",
+        "Verifies Round-243-FC invariants",
+        ok,
+        "Round-243-FC invariants verified",
+        "One or more Round-243-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_144(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-144", "[freshcredit] Round-244-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/adapters/src/db/sso/user_link.rs",
+                &["json_each(?1)"],
+            ),
+            (
+                "apps/product/adapters/src/db/scores/repo.rs",
+                &["json_each(?1)"],
+            ),
+            (
+                "apps/product/app/src/services/vault_retrieval.rs",
+                &["json_each(?1)"],
+            ),
+            (
+                "apps/product/adapters/src/healthkit/parser/impls/parsing.rs",
+                &["DEFAULT_MAX_HEALTHKIT_RECORDS"],
+            ),
+            (
+                "apps/product/app/src/routes/settings/handlers/api_keys/helpers.rs",
+                &["verify_api_key_hash_async", "spawn_blocking"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-144",
+        "[freshcredit] Round-244-FC Static json_each Queries, Bounded HealthKitParser & Async bcrypt",
+        "Verifies Round-244-FC invariants",
+        ok,
+        "Round-244-FC invariants verified",
+        "One or more Round-244-FC invariants missing",
+    )
+}

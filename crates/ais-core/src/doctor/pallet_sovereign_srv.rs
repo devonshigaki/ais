@@ -9165,3 +9165,64 @@ pub(super) fn check_dtc_srv_187() -> DiagnosticTroubleCode {
         "Wave-122 rule or tier mapping check failed",
     )
 }
+
+pub(super) fn check_dtc_srv_188() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use std::collections::BTreeSet;
+    let both = BTreeSet::from([
+        PalletKind::Core,
+        PalletKind::SovereignSrv,
+        PalletKind::Agents,
+    ]);
+    let rules_ok = [
+        (
+            "agents/Cargo.toml",
+            "reqwest = { version = \"0.12\", default-features = false, features = [\"json\"] }\n",
+            "PERF-REQWEST-WIRE-COMPRESSION-ENABLED-001",
+        ),
+        (
+            "crates/agent-service/src/lib.rs",
+            "pub fn build_router() { Router::new(); }\n",
+            "PERF-HTTP-ROUTER-COMPRESSION-SSE-VIDEO-SAFE-001",
+        ),
+        (
+            "crates/agent-mcp/src/crm_analytics.rs",
+            "pub async fn fetch_twenty_cursor_page() {}\n",
+            "PERF-TWENTY-GRAPHQL-ADAPTIVE-PROJECTION-001",
+        ),
+        (
+            "crates/agent-mcp/src/satellites.rs",
+            "pub async fn hybrid_rag_search() {}\n",
+            "PERF-EMBEDDINGS-SINGLE-BATCH-NO-NPLUS1-001",
+        ),
+        (
+            "crates/shigaki-srv/src/gpu_governor.rs",
+            "async fn handle_sablier_wake() {}\n",
+            "SRV-SABLIER-REENTRANT-WAKE-AND-POST-FLUSH-STAMP-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &both)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "PERF-REQWEST-WIRE-COMPRESSION-ENABLED-001",
+        "PERF-HTTP-ROUTER-COMPRESSION-SSE-VIDEO-SAFE-001",
+        "PERF-TWENTY-GRAPHQL-ADAPTIVE-PROJECTION-001",
+        "PERF-EMBEDDINGS-SINGLE-BATCH-NO-NPLUS1-001",
+        "SRV-SABLIER-REENTRANT-WAKE-AND-POST-FLUSH-STAMP-001",
+    ]
+    .iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-188",
+        "[sovereign-srv,agents] Wave-123 Wire Compression, GraphQL Projection, Batched Embeddings & Re-Entrant Sablier Watchman",
+        "Verifies all 5 Wave-123 boundary rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 5 Wave-123 rules and tier mappings verified",
+        "Wave-123 rule or tier mapping check failed",
+    )
+}

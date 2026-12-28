@@ -720,6 +720,17 @@ pub fn build_daemon_router(state: DaemonState) -> Router {
         )
         .layer(axum::extract::DefaultBodyLimit::max(MAX_DAEMON_BODY_BYTES))
         .layer(RequestBodyLimitLayer::new(MAX_DAEMON_BODY_BYTES))
+        .layer(
+            tower_http::compression::CompressionLayer::new().compress_when(
+                tower_http::compression::predicate::Predicate::and(
+                    tower_http::compression::predicate::Predicate::and(
+                        tower_http::compression::predicate::DefaultPredicate::new(),
+                        tower_http::compression::predicate::SizeAbove::new(256),
+                    ),
+                    tower_http::compression::predicate::NotForContentType::const_new("video/"),
+                ),
+            ),
+        )
         .layer(cors)
         .layer(middleware::from_fn(loopback_guard_middleware))
         .with_state(state)

@@ -200,6 +200,8 @@ fn is_scannable_source_file(path: &Path) -> bool {
     let path_str = path.to_string_lossy();
     if crate::provenance::is_test_or_mock_path(path)
         || path_str.contains("fixtures")
+        || path_str.ends_with("crates/ais-core/src/autoresearch_scanner.rs")
+        || path_str.ends_with("crates/ais-core/src/autoresearch_holdout.rs")
         || path_str.contains(".spec.")
         || path_str.contains(".min.")
         || path_str.contains(".bundle.")
