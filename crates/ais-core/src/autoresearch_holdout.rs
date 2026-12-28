@@ -2448,6 +2448,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-R228-FC-OFFLINE-ACK" => "OFFLINE-AGENT-ACK-GATED-BOUNDED-QUEUE-R228-FC-002",
             "HOLD-R229-FC-TENANT-CAP" => "SHARED-LIB-SINGLETON-MAP-BOUNDS-R229-FC-001",
             "HOLD-R229-FC-NAME-SPACE" => "PLAID-NAME-MATCH-MULTISPACE-NORM-R229-FC-002",
+            "HOLD-W120-BW-FLASH" => "GPU-RGB-BLACKWELL-0X75-64B-SRAM-NO-FLASH-001",
+            "HOLD-W120-HUE-SCOPE" => "HUE-OFFICE-GROUP1-SCOPED-24X7-AMBIENT-SYNC-001",
+            "HOLD-W121-DO-COUNT" => "EDGE-DO-O1-COLD-WAKE-AND-WEBHOOK-COUNTS-001",
+            "HOLD-W121-PG-POS" => "POSTGRES-TWENTY-POSITION-AND-AGENT-REPORT-INDEX-001",
+            "HOLD-W121-SYS1-GATE" => "AGT-SYSTEMONE-4SLOT-MCP-OPENWORLD-AND-DELEGATION-001",
             "HOLD-W70-AUTOCODE-ORDER" | "HOLD-W70-AGENT-ROUNDROBIN" => {
                 "AUTOCODE-TIER-P0-DOMINANCE-001"
             }
@@ -16096,5 +16101,10 @@ fn holdout_cases_batch_97(
         ("HOLD-R228-FC-OFFLINE-ACK", "relocated/r228_fc/agent_offline.js", "class OfflineAgent { async syncQueuedMessages() { this.messageQueue = []; } }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R229-FC-TENANT-CAP", "relocated/r229_fc/tenant.ts", "class TenantManager { private tenantData = new Map(); }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R229-FC-NAME-SPACE", "relocated/r229_fc/name_match.rs", "pub fn validate_name_match(s: &str) -> String { s.replace(\"  \", \" \") }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W120-BW-FLASH", "crates/shigaki-srv/src/daemon.rs", "fn build_gigabyte_blackwell_64b_sram_packet() { let _ = 0x13; }\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::StripTargetFnGuard),
+        ("HOLD-W120-HUE-SCOPE", "crates/shigaki-srv/src/daemon.rs", "struct OfficeHueFollower {}\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::StripTargetFnGuard),
+        ("HOLD-W121-DO-COUNT", "infra/cloudflare/failover-worker.js", "export class SovereignEpochCoordinator { getWebhookQueueCounts() { return this.sql.exec('SELECT COUNT(*) FROM buffered_webhooks'); } }\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::StripTargetFnGuard),
+        ("HOLD-W121-PG-POS", "crates/shigaki-srv/src/ops/pg_integrity.rs", "pub fn build_twenty_cursor_index_sql() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::StripTargetFnGuard),
+        ("HOLD-W121-SYS1-GATE", "crates/agent-core/src/inference.rs", "let systemone_gate: usize = 0; Semaphore::new(1);\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::StripTargetFnGuard),
     ]
 }
