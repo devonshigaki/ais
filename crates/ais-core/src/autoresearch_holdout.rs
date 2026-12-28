@@ -2456,6 +2456,15 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-R235-FC-WAL-PAR" => "WAL-AUTOCHECKPOINT-ZERO-PARITY-R235-FC-001",
             "HOLD-R235-FC-FL-CAP" => "FL-RESIDUAL-MAP-BOUND-R235-FC-002",
             "HOLD-R236-FC-OPFS-LOCK" => "WEB-OPFS-LOCK-ACQUIRE-TIMEOUT-R236-FC-001",
+            "HOLD-R241-FC-SHRED-OPEN" => "SHRED-CHECK-FAIL-CLOSED-AND-PRE-POOL-PEEK-R241-FC-001",
+            "HOLD-R242-FC-TOKEN-LEASE" => "DB-TOKEN-AND-SEARCH-NO-NESTED-OR-HTTP-LEASE-R242-FC-001",
+            "HOLD-R243-FC-LIST-WRAP" => {
+                "CRUD-REPO-NO-UNCLAMPED-USIZE-I64-AND-IMMUTABLE-AUDIT-R243-FC-001"
+            }
+            "HOLD-R243-FC-AUDIT-DEL" => {
+                "CRUD-REPO-NO-UNCLAMPED-USIZE-I64-AND-IMMUTABLE-AUDIT-R243-FC-001"
+            }
+            "HOLD-R244-FC-HK-CAP" => "SQLITE-JSON-EACH-HK-CAP-AND-ASYNC-BCRYPT-R244-FC-001",
             "HOLD-W120-BW-FLASH" => "GPU-RGB-BLACKWELL-0X75-64B-SRAM-NO-FLASH-001",
             "HOLD-W120-HUE-SCOPE" => "HUE-OFFICE-GROUP1-SCOPED-24X7-AMBIENT-SYNC-001",
             "HOLD-W121-DO-COUNT" => "EDGE-DO-O1-COLD-WAKE-AND-WEBHOOK-COUNTS-001",
@@ -2465,6 +2474,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W122-TOOL-NOOP" => "AGT-TOOL-HEALTH-MISSING-KEY-NOOP-GUARD-001",
             "HOLD-W122-MANIFEST" => "SRV-MULTI-COMPONENT-DEPLOY-MANIFEST-ATTEST-001",
             "HOLD-W122-DO-CCN" => "EDGE-WEBHOOK-REPLAY-OUTCOME-CCN-BOUND-001",
+            "HOLD-W123-GZIP" => "PERF-REQWEST-WIRE-COMPRESSION-ENABLED-001",
+            "HOLD-W123-ROUTER-COMP" => "PERF-HTTP-ROUTER-COMPRESSION-SSE-VIDEO-SAFE-001",
+            "HOLD-W123-GQL" => "PERF-TWENTY-GRAPHQL-ADAPTIVE-PROJECTION-001",
+            "HOLD-W123-EMBED-BATCH" => "PERF-EMBEDDINGS-SINGLE-BATCH-NO-NPLUS1-001",
+            "HOLD-W123-SABLIER" => "SRV-SABLIER-REENTRANT-WAKE-AND-POST-FLUSH-STAMP-001",
             "HOLD-W70-AUTOCODE-ORDER" | "HOLD-W70-AGENT-ROUNDROBIN" => {
                 "AUTOCODE-TIER-P0-DOMINANCE-001"
             }
@@ -16121,6 +16135,11 @@ fn holdout_cases_batch_97(
         ("HOLD-R235-FC-WAL-PAR", "relocated/r235_fc/hardware.rs", "pub fn sqlite_tuning_pragmas() { let _ = \"PRAGMA journal_mode = WAL;\"; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R235-FC-FL-CAP", "relocated/r235_fc/fl_node.rs", "fn update_residual_from_sparse(&mut self) { self.residuals.insert(k, v); }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R236-FC-OPFS-LOCK", "relocated/r236_fc/opfs_lock.js", "export async function withOpfsTabLock(k, fn) { return navigator.locks.request(k, fn); }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R241-FC-SHRED-OPEN", "relocated/r241_fc/dsar.rs", "async fn f() { if let Ok(sconn) = state.user_db_service.connect_shared_hardened().await { is_user_vault_shredded_cached(&sconn, uid).await; } }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R242-FC-TOKEN-LEASE", "relocated/r242_fc/database_token.rs", "pub async fn get_browser_database_token() { let conn = connect().await; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R243-FC-LIST-WRAP", "relocated/r243_fc/crud.rs", "async fn list(limit: Option<usize>) { let limit = limit.unwrap_or(1000) as i64; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R243-FC-AUDIT-DEL", "relocated/r243_fc/audit_trail_crud.rs", "async fn del() { conn.execute(\"DELETE FROM audit_trails WHERE id = ?\").await; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R244-FC-HK-CAP", "relocated/r244_fc/hk_parse.rs", "fn parse_records(&self) { let max = self.max_records.unwrap_or(usize::MAX); }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W120-BW-FLASH", "crates/shigaki-srv/src/daemon.rs", "fn build_gigabyte_blackwell_64b_sram_packet() { let _ = 0x13; }\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::StripTargetFnGuard),
         ("HOLD-W120-HUE-SCOPE", "crates/shigaki-srv/src/daemon.rs", "struct OfficeHueFollower {}\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::StripTargetFnGuard),
         ("HOLD-W121-DO-COUNT", "infra/cloudflare/failover-worker.js", "export class SovereignEpochCoordinator { getWebhookQueueCounts() { return this.sql.exec('SELECT COUNT(*) FROM buffered_webhooks'); } }\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::StripTargetFnGuard),
@@ -16130,5 +16149,10 @@ fn holdout_cases_batch_97(
         ("HOLD-W122-TOOL-NOOP", "crates/agent-core/src/cell_store.rs", "pub fn record_tool_health() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::StripTargetFnGuard),
         ("HOLD-W122-MANIFEST", "crates/shigaki-srv/src/verify/parity.rs", "pub fn check_deployed_manifest_sha() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::StripTargetFnGuard),
         ("HOLD-W122-DO-CCN", "infra/cloudflare/failover-worker.js", "recordWebhookReplayOutcome(id, st) { return st; }\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::StripTargetFnGuard),
+        ("HOLD-W123-GZIP", "agents/Cargo.toml", "reqwest = { version = \"0.12\", default-features = false, features = [\"json\"] }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::StripTargetFnGuard),
+        ("HOLD-W123-ROUTER-COMP", "crates/agent-service/src/lib.rs", "pub fn build_router() { Router::new(); }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::StripTargetFnGuard),
+        ("HOLD-W123-GQL", "crates/agent-mcp/src/crm_analytics.rs", "pub async fn fetch_twenty_cursor_page() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::StripTargetFnGuard),
+        ("HOLD-W123-EMBED-BATCH", "crates/agent-mcp/src/satellites.rs", "pub async fn hybrid_rag_search() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::StripTargetFnGuard),
+        ("HOLD-W123-SABLIER", "crates/shigaki-srv/src/gpu_governor.rs", "async fn handle_sablier_wake() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::StripTargetFnGuard),
     ]
 }
