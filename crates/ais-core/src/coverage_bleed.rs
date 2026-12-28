@@ -1883,7 +1883,7 @@ fn is_scoped_owner_or_row_key(table_name: &str, owner: &str, pk: &str, where_cla
         || sql_clause_mentions_column(where_clause, "tenant_id");
     if matches!(
         table_name,
-        "deletion_requests" | "in_app_notifications" | "notifications"
+        "deletion_requests" | "in_app_notifications" | "notifications" | "scores"
     ) {
         return has_tenant_or_user;
     }
