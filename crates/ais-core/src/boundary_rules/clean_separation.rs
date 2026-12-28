@@ -324,6 +324,16 @@ mod clean_separation_r228_fc;
 mod clean_separation_r229_fc;
 #[path = "clean_separation_r23.rs"]
 mod clean_separation_r23;
+#[path = "clean_separation_r231_fc.rs"]
+mod clean_separation_r231_fc;
+#[path = "clean_separation_r232_fc.rs"]
+mod clean_separation_r232_fc;
+#[path = "clean_separation_r233_fc.rs"]
+mod clean_separation_r233_fc;
+#[path = "clean_separation_r235_fc.rs"]
+mod clean_separation_r235_fc;
+#[path = "clean_separation_r236_fc.rs"]
+mod clean_separation_r236_fc;
 #[path = "clean_separation_r24.rs"]
 mod clean_separation_r24;
 #[path = "clean_separation_r25.rs"]
@@ -586,6 +596,8 @@ mod clean_separation_w118;
 mod clean_separation_w119;
 #[path = "clean_separation_w120.rs"]
 mod clean_separation_w120;
+#[path = "clean_separation_w122.rs"]
+mod clean_separation_w122;
 #[path = "clean_separation_w51.rs"]
 mod clean_separation_w51;
 #[path = "clean_separation_w52.rs"]
@@ -1115,6 +1127,11 @@ pub(super) fn check_all(
         clean_separation_r227_fc::check_round227_fc_rules(&ctx, findings);
         clean_separation_r228_fc::check_round228_fc_rules(&ctx, findings);
         clean_separation_r229_fc::check_round229_fc_rules(&ctx, findings);
+        clean_separation_r231_fc::check_round231_fc_rules(&ctx, findings);
+        clean_separation_r232_fc::check_round232_fc_rules(&ctx, findings);
+        clean_separation_r233_fc::check_round233_fc_rules(&ctx, findings);
+        clean_separation_r235_fc::check_round235_fc_rules(&ctx, findings);
+        clean_separation_r236_fc::check_round236_fc_rules(&ctx, findings);
         clean_separation_srv_w18::check_srv_w18_rules(&ctx, findings);
         clean_separation_srv_w19::check_srv_w19_rules(&ctx, findings);
         clean_separation_srv_w20::check_srv_w20_rules(&ctx, findings);
@@ -1214,6 +1231,7 @@ pub(super) fn check_all(
         clean_separation_w118::check_w118_rules(&ctx, findings);
         clean_separation_w119::check_w119_rules(&ctx, findings);
         clean_separation_w120::check_w120_rules(&ctx, findings);
+        clean_separation_w122::check_w122_rules(&ctx, findings);
     }
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {

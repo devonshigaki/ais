@@ -33,8 +33,16 @@ fn check_edge_worker_r97(ctx: &RoundScanCtx<'_>, js_clean: &str, findings: &mut 
             }
         }
     }
+    let table_handles_terminal_4xx = js_clean
+        .find("TERMINAL_WEBHOOK_CLIENT_STATUSES")
+        .and_then(|i| js_clean.get(i..i.saturating_add(160)))
+        .is_some_and(|s| {
+            s.contains("404") && s.contains("410") && !s.contains("401") && !s.contains("403")
+        });
     for span in extract_all_js_fn_spans(js_clean, "recordWebhookReplayOutcome") {
-        let handles_terminal_4xx = span.contains("404") && span.contains("410");
+        let uses_table =
+            span.contains("TERMINAL_WEBHOOK_CLIENT_STATUSES") && table_handles_terminal_4xx;
+        let handles_terminal_4xx = uses_table || (span.contains("404") && span.contains("410"));
         let drops_auth_drift = span.contains("401") || span.contains("403");
         if !handles_terminal_4xx || drops_auth_drift {
             findings.push(make_finding(

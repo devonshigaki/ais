@@ -254,4 +254,15 @@ theorem w120_invariants_gate_and_tier_soundness
 
 #print axioms w120_invariants_gate_and_tier_soundness
 
+-- Wave-122 Theorem: Conjunction Completeness of Wave-122 Invariants
+def w122Gate (coldEnclaveEodOk toolHealthNoopOk multiManifestOk doCcnBoundOk : Bool) : Bool :=
+  coldEnclaveEodOk && toolHealthNoopOk && multiManifestOk && doCcnBoundOk
+
+theorem w122_invariants_gate_and_tier_soundness
+    (a b c d : Bool) (hOk : w122Gate a b c d = true) :
+    a = true ∧ b = true ∧ c = true ∧ d = true := by
+  cases a <;> cases b <;> cases c <;> cases d <;> simp_all [w122Gate]
+
+#print axioms w122_invariants_gate_and_tier_soundness
+
 end AisEngineSoundness

@@ -9110,3 +9110,58 @@ pub(super) fn check_dtc_srv_186() -> DiagnosticTroubleCode {
         "Wave-120/121 rule or tier mapping check failed",
     )
 }
+
+pub(super) fn check_dtc_srv_187() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use std::collections::BTreeSet;
+    let both = BTreeSet::from([
+        PalletKind::Core,
+        PalletKind::SovereignSrv,
+        PalletKind::Agents,
+    ]);
+    let rules_ok = [
+        (
+            "crates/agent-service/src/scheduler.rs",
+            "fn should_wake_crm_for_entity() {}\n",
+            "AGT-COLD-ENCLAVE-EOD-AND-COALESCED-SABLIER-001",
+        ),
+        (
+            "crates/agent-core/src/cell_store.rs",
+            "pub fn record_tool_health() {}\n",
+            "AGT-TOOL-HEALTH-MISSING-KEY-NOOP-GUARD-001",
+        ),
+        (
+            "crates/shigaki-srv/src/verify/parity.rs",
+            "pub fn check_deployed_manifest_sha() {}\n",
+            "SRV-MULTI-COMPONENT-DEPLOY-MANIFEST-ATTEST-001",
+        ),
+        (
+            "infra/cloudflare/failover-worker.js",
+            "recordWebhookReplayOutcome(id, st) { return st; }\n",
+            "EDGE-WEBHOOK-REPLAY-OUTCOME-CCN-BOUND-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &both)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "AGT-COLD-ENCLAVE-EOD-AND-COALESCED-SABLIER-001",
+        "AGT-TOOL-HEALTH-MISSING-KEY-NOOP-GUARD-001",
+        "SRV-MULTI-COMPONENT-DEPLOY-MANIFEST-ATTEST-001",
+        "EDGE-WEBHOOK-REPLAY-OUTCOME-CCN-BOUND-001",
+    ]
+    .iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-187",
+        "[sovereign-srv,agents] Wave-122 Cold-Enclave EOD/Coalesced Sablier, Tool-Health No-Op Guard, Multi-Component Manifest Attest & DO CCN Bound",
+        "Verifies all 4 Wave-122 boundary rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 4 Wave-122 rules and tier mappings verified",
+        "Wave-122 rule or tier mapping check failed",
+    )
+}
