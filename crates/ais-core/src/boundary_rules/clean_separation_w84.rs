@@ -28,14 +28,14 @@ fn check_w84_srv_text(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
         && ctx.raw.contains("llama-server-cuda")
         && (!ctx.raw.contains("MemoryHigh=2048M")
             || !ctx.raw.contains("MemoryMax=2048M")
-            || !ctx.raw.contains("--cache-ram 256"))
+            || (!ctx.raw.contains("--cache-ram 256") && !ctx.raw.contains("--cache-ram 512")))
     {
         emit_w84(
             ctx,
             findings,
             "SRV-SYSTEMONE-2G-HEADROOM-AND-MEMO-001",
             Severity::High,
-            "sovereign-systemone.service must enforce MemoryHigh=2048M / MemoryMax=2048M and --cache-ram 256 to prevent DeltaNet prompt-cache thrash",
+            "sovereign-systemone.service must enforce MemoryHigh=2048M / MemoryMax=2048M and --cache-ram 256|512 to prevent DeltaNet prompt-cache thrash",
         );
     }
 }

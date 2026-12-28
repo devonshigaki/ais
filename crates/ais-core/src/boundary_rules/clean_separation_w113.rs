@@ -41,7 +41,7 @@ fn check_w113_configs(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
             findings,
             "NET-IOT-UNIDIRECTIONAL-AND-STONITH-ARP-SCOPE-001",
             Severity::Critical,
-            "DOCKER-USER must drop NEW,INVALID from all 3 Meross smart-plug MACs",
+            "DOCKER-USER must drop NEW,INVALID from all 4 Meross smart-plug MACs",
         );
     }
     if ctx

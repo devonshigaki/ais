@@ -133,7 +133,14 @@ fn check_gpu_governor_smi_watchdog_w29(
     prod: &str,
     findings: &mut Vec<Finding>,
 ) {
-    for span in extract_all_rust_fn_spans(prod, None, "run_gpu_governor") {
+    for span in extract_all_rust_fn_spans(prod, None, "run_gpu_governor")
+        .into_iter()
+        .chain(extract_all_rust_fn_spans(
+            prod,
+            None,
+            "poll_nvidia_smi_sample",
+        ))
+    {
         if span.contains("nvidia-smi")
             && (!span.contains("timeout(")
                 || !span.contains("kill_on_drop(true)")

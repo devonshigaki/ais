@@ -1881,7 +1881,10 @@ fn is_scoped_owner_or_row_key(table_name: &str, owner: &str, pk: &str, where_cla
     let has_tenant_or_user = sql_clause_mentions_column(where_clause, owner)
         || sql_clause_mentions_column(where_clause, "user_id")
         || sql_clause_mentions_column(where_clause, "tenant_id");
-    if table_name == "deletion_requests" {
+    if matches!(
+        table_name,
+        "deletion_requests" | "in_app_notifications" | "notifications"
+    ) {
         return has_tenant_or_user;
     }
     let table_unique_key = match table_name {

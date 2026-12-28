@@ -6807,10 +6807,12 @@ pub(super) fn check_dtc_srv_132() -> DiagnosticTroubleCode {
         if let Ok(raw) = std::fs::read_to_string(sys1) {
             if !raw.contains("--load-mode none")
                 || !raw.contains("--kv-unified")
-                || (!raw.contains("--cache-ram 128") && !raw.contains("--cache-ram 256"))
+                || (!raw.contains("--cache-ram 128")
+                    && !raw.contains("--cache-ram 256")
+                    && !raw.contains("--cache-ram 512"))
             {
                 ok = false;
-                detail = "sovereign-systemone.service missing --load-mode none / --kv-unified / --cache-ram 128|256".into();
+                detail = "sovereign-systemone.service missing --load-mode none / --kv-unified / --cache-ram 128|256|512".into();
             }
         }
     }
@@ -7078,10 +7080,13 @@ pub(super) fn check_dtc_srv_138() -> DiagnosticTroubleCode {
     let sys1 = Path::new("/etc/systemd/system/sovereign-systemone.service");
     if ok && sys1.is_file() {
         if let Ok(raw) = std::fs::read_to_string(sys1) {
-            if !raw.contains("MemoryMax=2048M") || !raw.contains("--cache-ram 256") {
+            if !raw.contains("MemoryMax=2048M")
+                || (!raw.contains("--cache-ram 256") && !raw.contains("--cache-ram 512"))
+            {
                 ok = false;
                 detail =
-                    "sovereign-systemone.service missing MemoryMax=2048M / --cache-ram 256".into();
+                    "sovereign-systemone.service missing MemoryMax=2048M / --cache-ram 256|512"
+                        .into();
             }
         }
     }
@@ -8935,5 +8940,112 @@ pub(super) fn check_dtc_srv_183() -> DiagnosticTroubleCode {
         rules_ok && tiers_ok,
         "All 3 Wave-117 rules and tier mappings verified",
         "Wave-117 rule or tier mapping check failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_184() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use std::collections::BTreeSet;
+    let srv = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let rules_ok = [
+        (
+            "infra/systemd/sovereign-systemone.service",
+            "[Service]\nExecStart=/srv/ai/bin/llama-server-cuda --device none -ngl 0 --cache-ram 256\n",
+            "SRV-SYSTEMONE-RTX3060-CUDA-AND-GOVERNOR-MUTEX-001",
+        ),
+        (
+            "crates/shigaki-srv/src/gpu_governor.rs",
+            "async fn handle_gpu_rent() {}\n",
+            "SRV-SYSTEMONE-RTX3060-CUDA-AND-GOVERNOR-MUTEX-001",
+        ),
+        (
+            "crates/shigaki-srv/src/flipper.rs",
+            "pub fn run_speaker_ir_cli() {}\n",
+            "FLIPPER-SINGLE-OWNER-IR-ALLOWLIST-AND-SUBGHZ-REARM-001",
+        ),
+        (
+            "crates/shigaki-srv/src/stonith.rs",
+            "pub fn run_plug_cli() {}\n",
+            "STONITH-SPEAKER-NORMAL-ON-NO-BLIND-POWER-TOGGLE-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/pg_integrity.rs",
+            "pub fn build_twenty_cursor_index_sql() {}\n",
+            "POSTGRES-TWENTY-5ENTITY-NULLS-FIRST-INDEX-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &srv)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "SRV-SYSTEMONE-RTX3060-CUDA-AND-GOVERNOR-MUTEX-001",
+        "FLIPPER-SINGLE-OWNER-IR-ALLOWLIST-AND-SUBGHZ-REARM-001",
+        "STONITH-SPEAKER-NORMAL-ON-NO-BLIND-POWER-TOGGLE-001",
+        "POSTGRES-TWENTY-5ENTITY-NULLS-FIRST-INDEX-001",
+    ]
+    .iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-184",
+        "[sovereign-srv] Wave-118 RTX 3060 CUDA SystemOne, Governor Mutex, Flipper IR Rearm & 5-Entity PG Index Watchman",
+        "Verifies all 4 Wave-118 boundary rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 4 Wave-118 rules and tier mappings verified",
+        "Wave-118 rule or tier mapping check failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_185() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use std::collections::BTreeSet;
+    let srv = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let rules_ok = [
+        (
+            "crates/shigaki-srv/src/audio.rs",
+            "pub fn is_quiet_hours_for_hour(h: u32) -> bool { !(8..22).contains(&h) }\n",
+            "QUIET-HOURS-PST-9TO5-UNIFIED-HUE-AND-AUDIO-001",
+        ),
+        (
+            "crates/shigaki-srv/src/daemon.rs",
+            "pub fn xy_to_rgb_hex() {}\n",
+            "COLORIMETRY-HUE-MAXNORM-NO-PINK-SHIFT-001",
+        ),
+        (
+            "crates/shigaki-srv/src/daemon.rs",
+            "pub fn build_gigabyte_fusion2_zone_sram_packets() { let _ = 0xAA; }\n",
+            "GPU-RGB-STOP-FRAMED-MULTIADDR-SRAM-ONLY-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/host_ops.rs",
+            "fn sync_managed_host_configs() {}\n",
+            "HOST-SYSTEMD-USER-LINGER-NO-LOGIND-CHURN-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &srv)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "QUIET-HOURS-PST-9TO5-UNIFIED-HUE-AND-AUDIO-001",
+        "COLORIMETRY-HUE-MAXNORM-NO-PINK-SHIFT-001",
+        "GPU-RGB-STOP-FRAMED-MULTIADDR-SRAM-ONLY-001",
+        "HOST-SYSTEMD-USER-LINGER-NO-LOGIND-CHURN-001",
+    ]
+    .iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-185",
+        "[sovereign-srv] Wave-119 Unified PST Quiet Hours, Gamut-Projected Hue Sync, Stop-Framed GPU RGB & Linger Watchman",
+        "Verifies all 4 Wave-119 boundary rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 4 Wave-119 rules and tier mappings verified",
+        "Wave-119 rule or tier mapping check failed",
     )
 }

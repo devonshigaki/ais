@@ -33,6 +33,7 @@ fn check_web_sse_and_ui_r212(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>
         || ctx.norm.contains("r212_fc/sse_route.ts");
     if is_sse_route
         && ctx.raw.contains("text/event-stream")
+        && !ctx.raw.contains("@freshcredit/shared-lib/sse-stream")
         && (ctx.raw.contains("AbortSignal.timeout(")
             || !ctx.raw.contains("clearTimeout(")
             || !ctx.raw.contains("body?.cancel()"))

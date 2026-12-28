@@ -7944,14 +7944,14 @@ pub(super) fn check_dtc_fc_119(root: &Path) -> DiagnosticTroubleCode {
         &[
             (
                 px_rel.as_str(),
-                &[
-                    "openBoundedSseStream",
-                    "clearTimeout(connectTimer)",
-                    "body?.cancel()",
-                ],
+                &["openBoundedSseStream", "@freshcredit/shared-lib/sse-stream"],
             ),
             (
                 be_rel.as_str(),
+                &["openBoundedSseStream", "@freshcredit/shared-lib/sse-stream"],
+            ),
+            (
+                "apps/product/website/shared/packages/shared-lib/src/sse-stream.ts",
                 &[
                     "openBoundedSseStream",
                     "clearTimeout(connectTimer)",
@@ -8323,5 +8323,312 @@ pub(super) fn check_dtc_fc_127(root: &Path) -> DiagnosticTroubleCode {
         ok,
         "Round-220-FC invariants verified",
         "One or more Round-220-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_128(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-128", "[freshcredit] Round-221-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/adapters/src/db/notifications/rest.rs",
+                &["WHERE id = ?1 AND user_id = ?2"],
+            ),
+            (
+                "apps/product/adapters/src/db/notifications/mod.rs",
+                &["idx_in_app_notifications_user_unread"],
+            ),
+            (
+                "apps/product/app/src/routes/consumer/pay/validation.rs",
+                &["load_all_allocations_conn", "resync tenant credit ledger"],
+            ),
+            (
+                "apps/product/app/src/wiring_legacy/state/ucp.rs",
+                &["stripe_processor: Option<Arc<dyn engine_ports::payment::StripeProcessor>>"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-128",
+        "[freshcredit] Round-221-FC Notification IDOR Scoping, Checkout Rollback Resync & UCP Stripe Wiring",
+        "Verifies Round-221-FC invariants",
+        ok,
+        "Round-221-FC invariants verified",
+        "One or more Round-221-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_129(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-129", "[freshcredit] Round-222-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/adapters/src/db/payments/repo.rs",
+                &["if limit <= 0", "safe_limit"],
+            ),
+            (
+                "apps/product/adapters/src/db/users/rest.rs",
+                &["drop(conn);", "if limit <= 0"],
+            ),
+            (
+                "apps/product/adapters/src/db/pool/impls.rs",
+                &["execute_batch("],
+            ),
+            (
+                "apps/product/adapters/src/db/tickets/search.rs",
+                &["ESCAPE '\\\\'"],
+            ),
+            (
+                "apps/product/adapters/src/db/disputes/repo/impls.rs",
+                &["LIMIT 1000", "ESCAPE '\\\\'"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-129",
+        "[freshcredit] Round-222-FC SQLite Pagination Totality, Pool Deadlock Fix & Batched PRAGMAs",
+        "Verifies Round-222-FC invariants",
+        ok,
+        "Round-222-FC invariants verified",
+        "One or more Round-222-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_130(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-130", "[freshcredit] Round-223-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/adapters/src/google/client/mod.rs",
+                &[".chunks(4)"],
+            ),
+            (
+                "apps/product/adapters/src/coinbase/client.rs",
+                &[".chunks(4)"],
+            ),
+            ("apps/product/api/src/routes/account.rs", &[".chunks(4)"]),
+            (
+                "apps/product/api/src/services/user_vault.rs",
+                &[".chunks(4)"],
+            ),
+            (
+                "crates/agent/orchestrator/src/confirmation/manager.rs",
+                &["MAX_PENDING_CONFIRMATIONS", "CONFIRMATION_GC_INTERVAL_SECS"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-130",
+        "[freshcredit] Round-223-FC Bounded 4-Way HTTP Waves & ConfirmationManager Hard Cap/GC Throttle",
+        "Verifies Round-223-FC invariants",
+        ok,
+        "Round-223-FC invariants verified",
+        "One or more Round-223-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_131(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-131", "[freshcredit] Round-224-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/app/static/js/libsql-browser-opfs.js",
+                &["const syncResult = await syncToCloud();"],
+            ),
+            (
+                "apps/product/app/static/js/libsql-browser-indexeddb.js",
+                &["const syncResult = await syncToCloud();"],
+            ),
+            (
+                "apps/product/website/shared/packages/shared-lib/src/sse-stream.ts",
+                &[
+                    "export async function openBoundedSseStream",
+                    "createBoundedSyntheticSseStream",
+                ],
+            ),
+            (
+                "apps/product/website/freshcredit-org/app/api/blocks/events/route.ts",
+                &["@freshcredit/shared-lib/sse-stream"],
+            ),
+            (
+                "apps/product/website/freshcredit-xyz/app/api/pulse/stream/route.ts",
+                &["@freshcredit/shared-lib/sse-stream"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-131",
+        "[freshcredit] Round-224-FC Honest Browser Background Sync & Shared Bounded SSE Streams",
+        "Verifies Round-224-FC invariants",
+        ok,
+        "Round-224-FC invariants verified",
+        "One or more Round-224-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_132(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-132", "[freshcredit] Round-226-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "crates/engine-ports/src/workflow/mod.rs",
+                &["async fn list_all(&self) -> Result<Vec<Workflow>>;"],
+            ),
+            (
+                "apps/product/adapters/src/db/workflows/impls/core.rs",
+                &[
+                    "is_schema_initialized",
+                    "ORDER BY updated_at DESC LIMIT 1000",
+                ],
+            ),
+            (
+                "apps/product/engine/src/usecases/workflow_trigger/impls/mod.rs",
+                &["get_active_workflows().await", ".chunks(4)"],
+            ),
+            (
+                "apps/product/engine/src/usecases/blockchain/impls.rs",
+                &[".chunks(4)"],
+            ),
+            (
+                "apps/product/engine/src/usecases/models/scoring.rs",
+                &["tokio::try_join!"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-132",
+        "[freshcredit] Round-226-FC Workflow Port Totality, Memoized Run DDL & Engine 4-Way Waves",
+        "Verifies Round-226-FC invariants",
+        ok,
+        "Round-226-FC invariants verified",
+        "One or more Round-226-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_133(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-133", "[freshcredit] Round-227-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/app/src/services/account_deletion.rs",
+                &["drop(shared_conn);", ".chunks(4)"],
+            ),
+            (
+                "apps/product/app/src/services/credential_vault.rs",
+                &[".chunks(4)"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-133",
+        "[freshcredit] Round-227-FC Split-Lease GDPR Erasure & 4-Way Revocation Waves",
+        "Verifies Round-227-FC invariants",
+        ok,
+        "Round-227-FC invariants verified",
+        "One or more Round-227-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_134(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-134", "[freshcredit] Round-228-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/app/static/js/libsql-browser-opfs.js",
+                &["fetchWithDisarmedTimeout", "mapChunkedConcurrent"],
+            ),
+            (
+                "apps/product/app/static/js/libsql-browser-indexeddb.js",
+                &["fetchWithDisarmedTimeout"],
+            ),
+            (
+                "apps/product/app/static/js/agent-offline.js",
+                &["MAX_OFFLINE_MESSAGE_QUEUE", "ackPromises"],
+            ),
+            (
+                "apps/product/app/static/js/ai-chat.js",
+                &["if (!response.ok) return false;", "ack(delivery)"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-134",
+        "[freshcredit] Round-228-FC Disarmed Cloud Fetch Timeouts, Concurrent Unseal & Ack-Gated OfflineAgent",
+        "Verifies Round-228-FC invariants",
+        ok,
+        "Round-228-FC invariants verified",
+        "One or more Round-228-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_135(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-135", "[freshcredit] Round-229-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/website/shared/packages/shared-lib/src/tenant.ts",
+                &["MAX_TRACKED_TENANTS", "MAX_KEYS_PER_TENANT"],
+            ),
+            (
+                "apps/product/website/shared/packages/shared-lib/src/rbac.ts",
+                &["MAX_TRACKED_RBAC_USERS"],
+            ),
+            (
+                "apps/product/app/src/routes/settings/handlers/profile/validation/plaid.rs",
+                &["split_whitespace"],
+            ),
+            (
+                "apps/product/website/freshcredit-org/app/api/blocks/events/route.ts",
+                &["isAllowedExplorerOrigin"],
+            ),
+            (
+                "apps/product/app/src/routes/consumer/pay/bolt.rs",
+                &["compute_bolt_fee_bps"],
+            ),
+            (
+                "apps/product/app/src/routes/consumer/google_weather.rs",
+                &["stage_open_meteo_fallback"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-135",
+        "[freshcredit] Round-229-FC Bounded Shared-Lib Singletons, Multi-Space Name Match & Low-CCN Hotspots",
+        "Verifies Round-229-FC invariants",
+        ok,
+        "Round-229-FC invariants verified",
+        "One or more Round-229-FC invariants missing",
     )
 }

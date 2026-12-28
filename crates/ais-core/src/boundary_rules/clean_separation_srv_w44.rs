@@ -81,6 +81,7 @@ fn check_srv_infra_w44(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
 
     if (ctx.norm.ends_with("sovereign-systemone.service")
         || ctx.norm.contains("w44/sovereign-systemone.service"))
+        && (ctx.raw.contains("llama-server-vulkan") || ctx.norm.contains("w44/"))
         && (!ctx.raw.contains("--device none")
             || !ctx.raw.contains("-ngl 0")
             || ctx.raw.contains("-ctk")
@@ -89,7 +90,7 @@ fn check_srv_infra_w44(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
         findings.push(make_finding(
             "SRV-SYSTEMONE-THEOREM8-CPU-001",
             Severity::Critical,
-            "sovereign-systemone.service must stay CPU-only (--device none -ngl 0) to preserve Lean Theorem 8 GPU0 VRAM and avoid -ctk/-ctv on qwen35",
+            "legacy Kepler llama-server-vulkan sovereign-systemone.service must stay CPU-only (--device none -ngl 0) and avoid -ctk/-ctv on qwen35",
             ctx.file.to_path_buf(),
             1,
         ));

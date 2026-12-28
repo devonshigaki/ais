@@ -221,4 +221,26 @@ theorem w117_invariants_gate_and_tier_soundness
 
 #print axioms w117_invariants_gate_and_tier_soundness
 
+-- Wave-118 Theorem: Conjunction Completeness of Wave-118 Invariants
+def w118Gate (rtxSystemOneMutexOk flipperIrRearmOk speakerNormalOnOk pgNullsFirstOk : Bool) : Bool :=
+  rtxSystemOneMutexOk && flipperIrRearmOk && speakerNormalOnOk && pgNullsFirstOk
+
+theorem w118_invariants_gate_and_tier_soundness
+    (a b c d : Bool) (hOk : w118Gate a b c d = true) :
+    a = true ∧ b = true ∧ c = true ∧ d = true := by
+  cases a <;> cases b <;> cases c <;> cases d <;> simp_all [w118Gate]
+
+#print axioms w118_invariants_gate_and_tier_soundness
+
+-- Wave-119 Theorem: Conjunction Completeness of Wave-119 Invariants
+def w119Gate (pstQuietOk colorimetryOk stopFramedRgbOk lingerOk : Bool) : Bool :=
+  pstQuietOk && colorimetryOk && stopFramedRgbOk && lingerOk
+
+theorem w119_invariants_gate_and_tier_soundness
+    (a b c d : Bool) (hOk : w119Gate a b c d = true) :
+    a = true ∧ b = true ∧ c = true ∧ d = true := by
+  cases a <;> cases b <;> cases c <;> cases d <;> simp_all [w119Gate]
+
+#print axioms w119_invariants_gate_and_tier_soundness
+
 end AisEngineSoundness
