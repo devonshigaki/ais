@@ -2465,6 +2465,29 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
                 "CRUD-REPO-NO-UNCLAMPED-USIZE-I64-AND-IMMUTABLE-AUDIT-R243-FC-001"
             }
             "HOLD-R244-FC-HK-CAP" => "SQLITE-JSON-EACH-HK-CAP-AND-ASYNC-BCRYPT-R244-FC-001",
+            "HOLD-R251-FC-REWARDS-DDL" => "SQL-HOTPATH-DDL-AND-REAPER-R251-FC-001",
+            "HOLD-R252-FC-VEC-PARAM" => "VEC-FINITE-PARAM-AND-SCOPED-FETCH-R252-FC-001",
+            "HOLD-R253-FC-PM-TX" => "PM-IMMEDIATE-TX-AND-DELETE-BOLA-R253-FC-001",
+            "HOLD-R254-FC-DYN-IN" => "SQL-NO-DYNAMIC-IN-PLACEHOLDERS-GLOBAL-001",
+            "HOLD-R254-FC-LIST-CLAMP" => "CRUD-LIST-LIMIT-CLAMP-GLOBAL-001",
+            "HOLD-R261-FC-ADMIN-LIST" => "ADMIN-BOOTSTRAP-NO-TRUNCATED-LIST-R261-FC-001",
+            "HOLD-R262-FC-PAGE-CAST" => "PAGINATION-SATURATING-AND-CLAMPED-GLOBAL-R262-FC-001",
+            "HOLD-R263-FC-API-COMP" => "HTTP-ROUTER-COMPRESSION-SSE-VIDEO-SAFE-FC-R263-FC-001",
+            "HOLD-R264-FC-TL-SILENT" => "TRADELINE-NO-SILENT-UPDATE-AND-PARSER-CCN-R264-FC-001",
+            "HOLD-R271-FC-POOL-MUTEX" => "POOL-STATE-SYNC-MUTEX-INLINE-DROP-R271-FC-001",
+            "HOLD-R271-FC-REENTRANT" => "POOL-NO-REENTRANT-CONN-HOLD-GLOBAL-R271-FC-001",
+            "HOLD-R272-FC-STAGING-ROWID" => "STAGING-RETURNING-ID-AND-POOLED-LEASE-R272-FC-001",
+            "HOLD-R273-FC-PRIMARY-TX" => "SQL-EXCLUSIVE-FLAG-IMMEDIATE-TX-GLOBAL-R273-FC-001",
+            "HOLD-R274-FC-METRICS-CARD" => {
+                "METRICS-MATCHED-PATH-CARDINALITY-AND-TIER1-ADMISSION-R274-FC-001"
+            }
+            "HOLD-R274-FC-MCP-COMP" => "HTTP-MCP-COMPRESSION-AND-SHUTDOWN-JOIN-R274-FC-002",
+            "HOLD-R281-FC-SESSION-SINGLE" | "HOLD-R281-FC-UNPOOLED-ADAPTER" => {
+                "POOL-HOTPATH-AND-SESSION-LEASE-R281-FC-001"
+            }
+            "HOLD-R282-FC-LAST-ROWID" => "SQL-RETURNING-ID-GLOBAL-R282-FC-001",
+            "HOLD-R283-FC-VOTE-OVERWRITE" => "GOVERNANCE-VOTE-OWNER-AND-LEDGER-R283-FC-001",
+            "HOLD-R284-FC-APP-RAW-URI" => "METRICS-MATCHED-PATH-UNIVERSAL-R284-FC-001",
             "HOLD-W120-BW-FLASH" => "GPU-RGB-BLACKWELL-0X75-64B-SRAM-NO-FLASH-001",
             "HOLD-W120-HUE-SCOPE" => "HUE-OFFICE-GROUP1-SCOPED-24X7-AMBIENT-SYNC-001",
             "HOLD-W121-DO-COUNT" => "EDGE-DO-O1-COLD-WAKE-AND-WEBHOOK-COUNTS-001",
@@ -16154,5 +16177,25 @@ fn holdout_cases_batch_97(
         ("HOLD-W123-GQL", "crates/agent-mcp/src/crm_analytics.rs", "pub async fn fetch_twenty_cursor_page() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::StripTargetFnGuard),
         ("HOLD-W123-EMBED-BATCH", "crates/agent-mcp/src/satellites.rs", "pub async fn hybrid_rag_search() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::StripTargetFnGuard),
         ("HOLD-W123-SABLIER", "crates/shigaki-srv/src/gpu_governor.rs", "async fn handle_sablier_wake() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::StripTargetFnGuard),
+        ("HOLD-R251-FC-REWARDS-DDL", "relocated/r251_fc/rewards.rs", "pub async fn get_points_balance() { ensure_schema(db).await; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R252-FC-VEC-PARAM", "relocated/r252_fc/vault_retrieval.rs", "pub async fn run_vector_leg_with_embedding(e: &[f32]) { let _ = format!(\"vector32('[{}]')\", \"\"); }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R253-FC-PM-TX", "relocated/r253_fc/payment_methods.rs", "async fn u() { conn.execute(\"UPDATE user_payment_methods SET is_default = 0 WHERE user_id = ?1\", ()).await; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R254-FC-DYN-IN", "relocated/r254_fc/repo.rs", "fn f() { let s = format!(\"WHERE id IN ({placeholders})\"); }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R254-FC-LIST-CLAMP", "relocated/r254_fc/crud.rs", "impl CrudRepository<X> for R { async fn list(&self, limit: Option<usize>) { let l = limit.unwrap_or(100) as i64; let q = \"SELECT * FROM t LIMIT ?\"; } }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R261-FC-ADMIN-LIST", "relocated/r261_fc/provider_completion.rs", "async fn f() { state.user_profile_repo.list(None).await; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R262-FC-PAGE-CAST", "relocated/r262_fc/paginated.rs", "impl PaginatedRepository<X> for R { async fn list_paginated(&self, pagination: Pagination) { let l = pagination.limit() as i64; } }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R263-FC-API-COMP", "relocated/r263_fc/http_main.rs", "fn apply_api_middleware_stack(r: Router) -> Router { r }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R264-FC-TL-SILENT", "relocated/r264_fc/tradeline_crud.rs", "async fn u() { conn.execute(\"UPDATE accounts SET x = 1 WHERE id = ? AND user_id = ?\", ()).await?; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R271-FC-POOL-MUTEX", "relocated/r271_fc/pool_mod.rs", "pub struct ConnectionPool { pub(crate) state: Mutex<PoolState> }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R271-FC-REENTRANT", "relocated/r271_fc/repo.rs", "async fn create_engagement(&self) { let conn = self.executor.acquire_connection().await?; self.find_by_id(&id).await?; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R272-FC-STAGING-ROWID", "relocated/r272_fc/staging/plaid.rs", "async fn s(&self) { let id = self.last_insert_rowid().await; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R273-FC-PRIMARY-TX", "relocated/r273_fc/prefs.rs", "async fn u() { conn.execute(\"UPDATE consumer_preferences SET is_primary = 0 WHERE consumer_id = ?\", ()).await; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R274-FC-METRICS-CARD", "relocated/r274_fc/metrics.rs", "pub async fn track_http_metrics(req: Request, next: Next) { let p = req.uri().path(); }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R274-FC-MCP-COMP", "relocated/r274_fc/mcp_main.rs", "fn build_router() -> Router { Router::new() }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R281-FC-SESSION-SINGLE", "relocated/r281_fc/session.rs", "async fn c() { let s = LibSqlSessionStorage::new(Arc::new(conn)); }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R281-FC-UNPOOLED-ADAPTER", "relocated/r281_fc/hot_adapter.rs", "async fn c(db: &Database) { shared_wiring::connect_hardened(db).await; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R282-FC-LAST-ROWID", "relocated/r282_fc/repo.rs", "async fn ins(conn: &Connection) { let id = conn.last_insert_rowid(); }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R283-FC-VOTE-OVERWRITE", "relocated/r283_fc/vote.rs", "const Q: &str = \"INSERT INTO governance_votes VALUES (1) ON CONFLICT(id) DO UPDATE SET vote = excluded.vote\";\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R284-FC-APP-RAW-URI", "relocated/r284_fc/metrics.rs", "async fn m(req: Request) { metrics::record_http_request(\"GET\", req.uri().path(), 200, 0.1); }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
     ]
 }
