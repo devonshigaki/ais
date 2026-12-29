@@ -2519,6 +2519,11 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W137-NOFILE" => "SRV-SYSTEMD-AI-NOFILE-65536-W137-002",
             "HOLD-W137-LEASE" => "AGENT-BENCH-RENEWABLE-FAILCLOSED-LEASE-W137-003",
             "HOLD-W137-NVME-SPEC" => "SRV-STOCK-SPECS-NVME-9100-BIFURCATION-W137-004",
+            "HOLD-W138-SYSFS" => "SRV-SYSFS-DIRECT-WRITE-NO-TEMP-RENAME-W138-001",
+            "HOLD-W138-ARCHIVE" => "SRV-ARCHIVE-FAILOVER-RELIABILITY-BIJECTION-W138-002",
+            "HOLD-W138-PTQ1" => "SRV-MODEL-NO-CPU-FALLBACK-PTQ1-FTYPE-W138-003",
+            "HOLD-W138-GOMAX" => "SRV-GO-K8S-GOMAXPROCS-CFS-ALIGN-W138-004",
+            "HOLD-W138-BENCH" => "SRV-CAPACITY-BENCH-CLI-PARITY-W138-005",
             "HOLD-W120-BW-FLASH" => "GPU-RGB-BLACKWELL-0X75-64B-SRAM-NO-FLASH-001",
             "HOLD-W120-HUE-SCOPE" => "HUE-OFFICE-GROUP1-SCOPED-24X7-AMBIENT-SYNC-001",
             "HOLD-W121-DO-COUNT" => "EDGE-DO-O1-COLD-WAKE-AND-WEBHOOK-COUNTS-001",
@@ -16253,5 +16258,10 @@ fn holdout_cases_batch_97(
         ("HOLD-W137-NOFILE", "infra/systemd/sovereign-gpu-governor.service", "[Service]\nMemoryMax=128M\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
         ("HOLD-W137-LEASE", "crates/agent-loop/src/bench.rs", "fn f() { println!(\"proceeding without Governor epoch lease\"); }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
         ("HOLD-W137-NVME-SPEC", "infra/hardware/stock_specs.json", "{\"gpus\":[{\"pcie_expected_width\": 16}]}\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W138-SYSFS", "crates/shigaki-srv/src/disk_healer.rs", "fn retire_non_rotational_archive_hdd() { atomic_write_file(\"/sys/block/sdg/device/state\", b\"offline\"); }\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W138-ARCHIVE", "crates/shigaki-srv/src/hw_reliability.rs", "fn query_single_drive_smart() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W138-PTQ1", "infra/tuning/models.ini", "[b]\nmodel = Ternary-PTQ1_0.gguf\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W138-GOMAX", "infra/k8s/10-sovereign-drive.yaml", "image: owncloud/ocis\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W138-BENCH", "crates/shigaki-srv/src/main.rs", "fn d() { let _ = \"stress-test\"; }\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
     ]
 }
