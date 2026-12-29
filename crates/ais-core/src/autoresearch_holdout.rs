@@ -2488,6 +2488,37 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-R282-FC-LAST-ROWID" => "SQL-RETURNING-ID-GLOBAL-R282-FC-001",
             "HOLD-R283-FC-VOTE-OVERWRITE" => "GOVERNANCE-VOTE-OWNER-AND-LEDGER-R283-FC-001",
             "HOLD-R284-FC-APP-RAW-URI" => "METRICS-MATCHED-PATH-UNIVERSAL-R284-FC-001",
+            "HOLD-R291-FC-COST-TRUNC" => "COST-LEDGER-SQL-AGG-NO-OLDEST-TRUNCATION-R291-FC-001",
+            "HOLD-R292-FC-HTTP-CHURN" => "HTTP-ADAPTER-SINGLETON-POOL-AND-1RTT-JTI-R292-FC-001",
+            "HOLD-R293-FC-PROOF-IDX" => "SCHEMA-PROOF-DATAPLANE-LEASE-INDEXES-R293-FC-001",
+            "HOLD-R294-FC-SIGNCOUNT" => {
+                "ATTEST-SIGNCOUNT-MONOTONIC-AND-SATELLITE-PANIC-R294-FC-001"
+            }
+            "HOLD-R301-FC-PROM-CARD" => "PROMETHEUS-BOUNDED-CARDINALITY-AND-UPKEEP-R301-FC-001",
+            "HOLD-R302-FC-SQLITE-MASTER" => "SQL-NO-SQLITE-MASTER-AND-AUTH-GC-LIMIT-R302-FC-001",
+            "HOLD-R303-FC-HTTP-POOL" => "HTTP-SINGLETON-AND-CRYPTO-RPC-DECOUPLED-R303-FC-001",
+            "HOLD-R304-FC-ANCHOR-OVERWRITE" => {
+                "FINOPS-AUTH-ATTRIBUTION-AND-WRITE-ONCE-ANCHOR-R304-FC-001"
+            }
+            "HOLD-R311-FC-MCP-INTENTS" => "DUAL-ALIAS-PAYMENT-AND-SCOPED-AUTH-R311-FC-001",
+            "HOLD-R312-FC-SIGINT-ONLY" => "SIGTERM-DRAIN-AND-NONBLOCKING-PERSIST-R312-FC-001",
+            "HOLD-R313-FC-UNTRIMMED-EMAIL" => "ZERO-SCAN-ROWVALUE-TRIM-AND-TTL-R313-FC-001",
+            "HOLD-R314-FC-IDEM-EXEMPT" => "CLEAN-MIGRATION-CARDINALITY-POOL-HTTP-R314-FC-001",
+            "HOLD-R321-FC-POLLER-NO-TIMEOUT" => "ARC-POLLER-TIMEOUT-AND-1RTT-SYNC-R321-FC-001",
+            "HOLD-R322-FC-RUNTIME-SHADOWED" => "NO-RUNTIME-SHADOWED-BTREE-INDEX-R322-FC-001",
+            "HOLD-R323-FC-ALIAS-LOOP" => "MIGRATION-056-AND-BATCH-ALIAS-CLAIM-R323-FC-001",
+            "HOLD-W134-MULTI-TENANT-UPSERT" => "PROTO-MULTI-TENANT-UPSERT-W134-006",
+            "HOLD-W135-C04-CEILING" => "AUTOCODE-TASK-BUDGET-INCLUSIVE-CEILING-W135-001",
+            "HOLD-W136-NO-ABLITERATED" => "MODEL-PROVENANCE-NO-ABLITERATED-AGENT-W136-001",
+            "HOLD-W136-WHISPER-LOCK" => {
+                "SRV-WHISPER-PROXY-HTTP-FRAMING-AND-LOCKFREE-SPAWN-W136-002"
+            }
+            "HOLD-W136-IOPRIO-SEP" => "SRV-BURST-AND-DR-IOPRIO-SEPARATION-W136-003",
+            "HOLD-W136-ORACLE-SCRUB" => "AGENT-ORACLE-FAILCLOSED-TIMEOUT-AND-ENV-SCRUB-W136-005",
+            "HOLD-W137-PSI-ISO" => "SRV-PSI-MMAP-ISOLATION-SSOT-W137-001",
+            "HOLD-W137-NOFILE" => "SRV-SYSTEMD-AI-NOFILE-65536-W137-002",
+            "HOLD-W137-LEASE" => "AGENT-BENCH-RENEWABLE-FAILCLOSED-LEASE-W137-003",
+            "HOLD-W137-NVME-SPEC" => "SRV-STOCK-SPECS-NVME-9100-BIFURCATION-W137-004",
             "HOLD-W120-BW-FLASH" => "GPU-RGB-BLACKWELL-0X75-64B-SRAM-NO-FLASH-001",
             "HOLD-W120-HUE-SCOPE" => "HUE-OFFICE-GROUP1-SCOPED-24X7-AMBIENT-SYNC-001",
             "HOLD-W121-DO-COUNT" => "EDGE-DO-O1-COLD-WAKE-AND-WEBHOOK-COUNTS-001",
@@ -16197,5 +16228,30 @@ fn holdout_cases_batch_97(
         ("HOLD-R282-FC-LAST-ROWID", "relocated/r282_fc/repo.rs", "async fn ins(conn: &Connection) { let id = conn.last_insert_rowid(); }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R283-FC-VOTE-OVERWRITE", "relocated/r283_fc/vote.rs", "const Q: &str = \"INSERT INTO governance_votes VALUES (1) ON CONFLICT(id) DO UPDATE SET vote = excluded.vote\";\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R284-FC-APP-RAW-URI", "relocated/r284_fc/metrics.rs", "async fn m(req: Request) { metrics::record_http_request(\"GET\", req.uri().path(), 200, 0.1); }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R291-FC-COST-TRUNC", "relocated/r291_fc/cost_repo.rs", "const Q: &str = \"SELECT * FROM usage_cost_ledger WHERE user_did = ? ORDER BY created_at ASC\";\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R292-FC-HTTP-CHURN", "relocated/r292_fc/adapter.rs", "pub fn new() { let c = net_adapter::build(Default::default()); }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R293-FC-PROOF-IDX", "relocated/r293_fc/unified_schema.sql", "CREATE TABLE blockchain_proofs (id TEXT PRIMARY KEY);\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R294-FC-SIGNCOUNT", "relocated/r294_fc/embed.rs", "async fn u() { conn.execute(\"UPDATE device_attestation_keys SET sign_count = ?1 WHERE key_id = ?2\", ()).await; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R301-FC-PROM-CARD", "relocated/r301_fc/metrics.rs", "pub fn rec(p: &str) { metrics::counter!(\"x\", \"provider_id\" => p.to_string()).increment(1); }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R302-FC-SQLITE-MASTER", "relocated/r302_fc/replay_repo.rs", "async fn t(c: &Connection) { c.query(\"SELECT 1 FROM sqlite_master WHERE name='x'\", ()).await; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R303-FC-HTTP-POOL", "relocated/r303_fc/http_adapter.rs", "pub fn mk() { let _ = Client::builder().build(); }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R304-FC-ANCHOR-OVERWRITE", "relocated/r304_fc/share_access_port.rs", "async fn u() { conn.execute(\"UPDATE share_access_log SET blockchain_hash = ?1 WHERE id = ?2\", ()).await; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R311-FC-MCP-INTENTS", "relocated/r311_fc/mcp_x402.rs", "async fn resolve_owned_payment_nullifiers_tx() { /* only crypto_payments */ }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R312-FC-SIGINT-ONLY", "relocated/r312_fc/bin_main.rs", "#[tokio::main] async fn main() { let _ = tokio::signal::ctrl_c().await; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R313-FC-UNTRIMMED-EMAIL", "relocated/r313_fc/apikey_revoke.rs", "const Q: &str = \"SELECT id FROM api_keys WHERE LOWER(user_email) = LOWER(?1)\";\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R314-FC-IDEM-EXEMPT", "relocated/r314_fc/schema_evo.rs", "fn c(sql: &str) { if sql == \"DELETE FROM idempotency_records WHERE created_at < ?\" { continue; } }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R321-FC-POLLER-NO-TIMEOUT", "relocated/r321_fc/poller.rs", "async fn p() { let _ = provider.get_logs(&filter).await; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R322-FC-RUNTIME-SHADOWED", "relocated/r322_fc/runtime_ddl.rs", "const S: &str = \"CREATE INDEX IF NOT EXISTS idx_sso_sessions_token ON sso_sessions (session_token)\";\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R323-FC-ALIAS-LOOP", "relocated/r323_fc/data_requests.rs", "async fn claim_payment_aliases_tx() { for a in aliases { tx.execute(\"INSERT\", ()).await; } }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W134-MULTI-TENANT-UPSERT", "crates/libsql-local/src/operations/financial.rs", "fn f() { let _ = \"INSERT OR REPLACE INTO accounts (id) VALUES (1)\"; }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W135-C04-CEILING", "bench_c04.rs", "pub fn check_turn_budget(max_task_usd: f64, spent_usd: f64) -> Result<(), String> { if spent_usd > max_task_usd { return Err(\"x\".into()); } Ok(()) }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W136-NO-ABLITERATED", "infra/tuning/models.ini", "[qwen4-35b-a3b]\nmodel = abliterated.gguf\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W136-WHISPER-LOCK", "crates/shigaki-srv/src/ops/whisper_proxy.rs", "fn handle_client() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W136-IOPRIO-SEP", "infra/systemd/wal-stream-push.service", "[Service]\nType=oneshot\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W136-ORACLE-SCRUB", "crates/agent-loop/src/bench.rs", "fn run_rustc_lib_check() { let _ = Err::<(),()>(()); }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W137-PSI-ISO", "crates/shigaki-srv/src/gpu_governor.rs", "fn read_governor_mem_psi_and_avail() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W137-NOFILE", "infra/systemd/sovereign-gpu-governor.service", "[Service]\nMemoryMax=128M\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W137-LEASE", "crates/agent-loop/src/bench.rs", "fn f() { println!(\"proceeding without Governor epoch lease\"); }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W137-NVME-SPEC", "infra/hardware/stock_specs.json", "{\"gpus\":[{\"pcie_expected_width\": 16}]}\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
     ]
 }
