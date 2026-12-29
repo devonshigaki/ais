@@ -18,7 +18,7 @@ pub(super) fn check_round331_fc_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec
     if (ctx.norm.ends_with("routes/reports/helpers.rs")
         || ctx.norm.contains("r331_fc/reports_helpers.rs"))
         && (!prod.contains("let is_owner = report.user_id == user_id;")
-            || !prod.contains("recipient_email"))
+            || !(prod.contains("recipient_email") || prod.contains("is_report_shared_with_email")))
     {
         findings.push(make_finding(
             "REPORT-SHARED-ACCESS-OWNER-AND-RECIPIENT-BOLA-R331-FC-001",

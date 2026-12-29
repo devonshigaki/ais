@@ -9974,3 +9974,63 @@ pub(super) fn check_dtc_srv_200() -> DiagnosticTroubleCode {
         "One or more Wave-137 rules or tier mappings failed",
     )
 }
+
+pub(super) fn check_dtc_srv_201() -> DiagnosticTroubleCode {
+    let all = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let rules_ok = [
+        (
+            "crates/shigaki-srv/src/disk_healer.rs",
+            "fn retire_non_rotational_archive_hdd() { atomic_write_file(\"/sys/block/sdg/device/state\", b\"offline\"); }\n",
+            "SRV-SYSFS-DIRECT-WRITE-NO-TEMP-RENAME-W138-001",
+        ),
+        (
+            "crates/shigaki-srv/src/hw_reliability.rs",
+            "fn query_single_drive_smart() {}\n",
+            "SRV-ARCHIVE-FAILOVER-RELIABILITY-BIJECTION-W138-002",
+        ),
+        (
+            "infra/tuning/models.ini",
+            "[b]\nmodel = Ternary-PTQ1_0.gguf\n",
+            "SRV-MODEL-NO-CPU-FALLBACK-PTQ1-FTYPE-W138-003",
+        ),
+        (
+            "infra/k8s/10-sovereign-drive.yaml",
+            "image: owncloud/ocis\n",
+            "SRV-GO-K8S-GOMAXPROCS-CFS-ALIGN-W138-004",
+        ),
+        (
+            "crates/shigaki-srv/src/main.rs",
+            "fn d() { let _ = \"stress-test\"; }\n",
+            "SRV-CAPACITY-BENCH-CLI-PARITY-W138-005",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &all)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "SRV-SYSFS-DIRECT-WRITE-NO-TEMP-RENAME-W138-001",
+        "SRV-ARCHIVE-FAILOVER-RELIABILITY-BIJECTION-W138-002",
+        "SRV-MODEL-NO-CPU-FALLBACK-PTQ1-FTYPE-W138-003",
+        "SRV-GO-K8S-GOMAXPROCS-CFS-ALIGN-W138-004",
+        "SRV-CAPACITY-BENCH-CLI-PARITY-W138-005",
+    ]
+    .iter()
+    .all(|r| {
+        crate::reconciler::classify_rule_tier(r)
+            != crate::reconciler::RulePriorityTier::ErgonomicConvenience
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-201",
+        "[core,srv] Wave-138 sysfs Direct Write, SSD Archive Failover, No PTQ1_0, GOMAXPROCS=2 & bench-capacity CLI",
+        "Verifies all 5 Wave-138 rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 5 Wave-138 rules and tier mappings verified",
+        "One or more Wave-138 rules or tier mappings failed",
+    )
+}

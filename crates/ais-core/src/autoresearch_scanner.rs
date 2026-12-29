@@ -565,7 +565,7 @@ fn eval_clean_corpus() -> (usize, usize) {
         ),
         (
             "infra/systemd/sovereign-systemone.service",
-            "[Service]\nExecStart=/srv/ai/bin/llama-server-vulkan -m /srv/samsung_raid0/ai/models/Kev-0.8B-Q8_0.gguf --host 127.0.0.1 --port 8095 --device none -ngl 0\nMemoryMax=1536M\nMemorySwapMax=0\nNoNewPrivileges=yes\nProtectHome=yes\nProtectSystem=strict\nIPAddressAllow=127.0.0.1/32\nIPAddressDeny=any\n",
+            "[Service]\nExecStart=/srv/ai/bin/llama-server-vulkan -m /srv/samsung_raid0/ai/models/Kev-0.8B-Q8_0.gguf --host 127.0.0.1 --port 8095 --device none -ngl 0\nMemoryMax=1536M\nMemorySwapMax=0\nLimitNOFILE=65536\nNoNewPrivileges=yes\nProtectHome=yes\nProtectSystem=strict\nIPAddressAllow=127.0.0.1/32\nIPAddressDeny=any\n",
             &all_pallets,
         ),
         (
