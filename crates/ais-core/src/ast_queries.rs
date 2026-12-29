@@ -1350,13 +1350,80 @@ fn scan_select_cancellation_safety(
     }
 }
 
-fn scan_ast_plaintext_secret_fields(
-    file: &Path,
-    eval_content: &str,
-    tree: &tree_sitter::Tree,
-    is_canary: bool,
-    violations: &mut Vec<ScmQueryViolation>,
-) {
+struct StructFieldMatch<'a> {
+    struct_node: tree_sitter::Node<'a>,
+    struct_name: &'a str,
+    field_name: &'a str,
+    field_type: &'a str,
+    field_node: tree_sitter::Node<'a>,
+}
+
+fn struct_derives_debug(struct_node: tree_sitter::Node<'_>, src: &[u8]) -> bool {
+    let mut prev = struct_node.prev_sibling();
+    while let Some(sib) = prev {
+        match sib.kind() {
+            "attribute_item" => {
+                let attr_txt = sib.utf8_text(src).unwrap_or("");
+                if attr_txt.contains("derive") && attr_txt.contains("Debug") {
+                    return true;
+                }
+            }
+            "line_comment" | "block_comment" => {}
+            _ => break,
+        }
+        prev = sib.prev_sibling();
+    }
+    false
+}
+
+fn extract_struct_field_match<'a>(
+    query: &tree_sitter::Query,
+    m: &tree_sitter::QueryMatch<'_, 'a>,
+    src: &'a [u8],
+) -> Option<StructFieldMatch<'a>> {
+    let mut struct_node = None;
+    let mut struct_name = "";
+    let mut field_name = "";
+    let mut field_type = "";
+    let mut field_node = None;
+    for cap in m.captures {
+        let cname = query.capture_names()[cap.index as usize];
+        let txt = cap.node.utf8_text(src).unwrap_or("");
+        match cname {
+            "struct_def" => struct_node = Some(cap.node),
+            "struct_name" => struct_name = txt,
+            "field_name" => field_name = txt,
+            "field_type" => field_type = txt,
+            "field_decl" => field_node = Some(cap.node),
+            _ => {}
+        }
+    }
+    let (Some(struct_node), Some(field_node)) = (struct_node, field_node) else {
+        return None;
+    };
+    Some(StructFieldMatch {
+        struct_node,
+        struct_name,
+        field_name,
+        field_type,
+        field_node,
+    })
+}
+
+fn is_plaintext_unexempt_field(
+    field_node: tree_sitter::Node<'_>,
+    field_type: &str,
+    src: &[u8],
+) -> bool {
+    let field_txt = field_node.utf8_text(src).unwrap_or("");
+    if field_txt.contains("SEC-012-EXEMPT") || field_txt.contains("SecretString") {
+        return false;
+    }
+    let normalized_ty: String = field_type.chars().filter(|c| !c.is_whitespace()).collect();
+    normalized_ty == "String" || normalized_ty == "Option<String>"
+}
+
+fn is_sensitive_secret_field(struct_name: &str, field_name: &str, is_canary: bool) -> bool {
     const UNIVERSAL_SECRET_FIELDS: &[&str] = &[
         "private_key",
         "entity_secret_hex",
@@ -1383,90 +1450,67 @@ fn scan_ast_plaintext_secret_fields(
         "Delivery",
         "Settings",
     ];
+    const SECRET_FIELD_SUFFIXES: &[&str] = &[
+        "_secret",
+        "_api_key",
+        "_auth_token",
+        "_private_key",
+        "_static_token",
+    ];
+    if UNIVERSAL_SECRET_FIELDS.contains(&field_name)
+        || SECRET_FIELD_SUFFIXES
+            .iter()
+            .any(|s| field_name.ends_with(s))
+    {
+        return true;
+    }
+    let is_sensitive_struct =
+        is_canary || SENSITIVE_SUFFIXES.iter().any(|s| struct_name.ends_with(s));
+    is_sensitive_struct && CONFIG_SECRET_FIELDS.contains(&field_name)
+}
 
-    if let Some(query) = STRUCT_ITEM_QUERY.as_ref() {
-        let mut cursor = tree_sitter::QueryCursor::new();
-        let mut seen = std::collections::HashSet::new();
-        for m in cursor.matches(query, tree.root_node(), eval_content.as_bytes()) {
-            let mut struct_node = None;
-            let mut struct_name = "";
-            let mut field_name = "";
-            let mut field_type = "";
-            let mut field_node = None;
+fn is_exposed_secret_field(matched: &StructFieldMatch<'_>, src: &[u8], is_canary: bool) -> bool {
+    struct_derives_debug(matched.struct_node, src)
+        && is_plaintext_unexempt_field(matched.field_node, matched.field_type, src)
+        && is_sensitive_secret_field(matched.struct_name, matched.field_name, is_canary)
+}
 
-            for cap in m.captures {
-                let cname = query.capture_names()[cap.index as usize];
-                let txt = cap.node.utf8_text(eval_content.as_bytes()).unwrap_or("");
-                match cname {
-                    "struct_def" => struct_node = Some(cap.node),
-                    "struct_name" => struct_name = txt,
-                    "field_name" => field_name = txt,
-                    "field_type" => field_type = txt,
-                    "field_decl" => field_node = Some(cap.node),
-                    _ => {}
-                }
-            }
-
-            let (Some(snode), Some(fnode)) = (struct_node, field_node) else {
-                continue;
-            };
-
-            let mut has_debug = false;
-            let mut prev = snode.prev_sibling();
-            while let Some(sib) = prev {
-                if sib.kind() == "attribute_item" {
-                    let attr_txt = sib.utf8_text(eval_content.as_bytes()).unwrap_or("");
-                    if attr_txt.contains("derive") && attr_txt.contains("Debug") {
-                        has_debug = true;
-                    }
-                    prev = sib.prev_sibling();
-                } else if sib.kind() == "line_comment" || sib.kind() == "block_comment" {
-                    prev = sib.prev_sibling();
-                } else {
-                    break;
-                }
-            }
-            if !has_debug {
-                continue;
-            }
-
-            let field_txt = fnode.utf8_text(eval_content.as_bytes()).unwrap_or("");
-            if field_txt.contains("SEC-012-EXEMPT") || field_txt.contains("SecretString") {
-                continue;
-            }
-
-            let normalized_ty: String = field_type.chars().filter(|c| !c.is_whitespace()).collect();
-            let is_plain_string = normalized_ty == "String" || normalized_ty == "Option<String>";
-            if !is_plain_string {
-                continue;
-            }
-
-            let is_sensitive_struct =
-                is_canary || SENSITIVE_SUFFIXES.iter().any(|s| struct_name.ends_with(s));
-            let has_secret_suffix = field_name.ends_with("_secret")
-                || field_name.ends_with("_api_key")
-                || field_name.ends_with("_auth_token")
-                || field_name.ends_with("_private_key")
-                || field_name.ends_with("_static_token");
-            let is_secret_field = UNIVERSAL_SECRET_FIELDS.contains(&field_name)
-                || has_secret_suffix
-                || (is_sensitive_struct && CONFIG_SECRET_FIELDS.contains(&field_name));
-            if !is_secret_field {
-                continue;
-            }
-
-            let line = fnode.start_position().row + 1;
-            if seen.insert((struct_name.to_string(), field_name.to_string(), line)) {
-                violations.push(ScmQueryViolation {
-                    rule_code: "AST-SECRET-EXPOSURE-001",
-                    severity: Severity::Critical,
-                    description: format!(
-                        "Struct '{struct_name}' derives Debug with plaintext String credential field '{field_name}' (CWE-532); wrap field in SecretString or implement redacted Debug"
-                    ),
-                    file_path: file.to_path_buf(),
-                    line,
-                });
-            }
+fn scan_ast_plaintext_secret_fields(
+    file: &Path,
+    eval_content: &str,
+    tree: &tree_sitter::Tree,
+    is_canary: bool,
+    violations: &mut Vec<ScmQueryViolation>,
+) {
+    let Some(query) = STRUCT_ITEM_QUERY.as_ref() else {
+        return;
+    };
+    let src = eval_content.as_bytes();
+    let mut cursor = tree_sitter::QueryCursor::new();
+    let mut seen = std::collections::HashSet::new();
+    for m in cursor.matches(query, tree.root_node(), src) {
+        let Some(matched) = extract_struct_field_match(query, &m, src) else {
+            continue;
+        };
+        if !is_exposed_secret_field(&matched, src, is_canary) {
+            continue;
+        }
+        let line = matched.field_node.start_position().row + 1;
+        if seen.insert((
+            matched.struct_name.to_string(),
+            matched.field_name.to_string(),
+            line,
+        )) {
+            violations.push(ScmQueryViolation {
+                rule_code: "AST-SECRET-EXPOSURE-001",
+                severity: Severity::Critical,
+                description: format!(
+                    "Struct '{}' derives Debug with plaintext String credential field '{}' (CWE-532); wrap field in SecretString or implement redacted Debug",
+                    matched.struct_name, matched.field_name
+                ),
+                file_path: file.to_path_buf(),
+                line,
+            });
         }
     }
 }
@@ -2045,5 +2089,71 @@ mod tests {
         assert!(!vg
             .iter()
             .any(|x| x.rule_code == "REQWEST-ERR-NO-URL-LEAK-001"));
+    }
+
+    #[test]
+    fn test_ast_secret_exposure_universal_and_suffix_rules() {
+        let code = r#"
+            #[derive(Clone, Debug)]
+            pub struct WalletSnapshot {
+                pub private_key: String,
+                pub entity_secret_hex: Option<String>,
+                pub signing_secret: String,
+                pub seed_phrase: String,
+                pub mnemonic: String,
+                pub azure_static_token: Option < String >,
+                pub partner_api_key: String,
+                pub webhook_auth_token: String,
+                pub service_private_key: String,
+                pub custom_secret: String,
+                pub public_label: String,
+            }
+        "#;
+        let violations = scan_rust_declarative_queries(Path::new("src/wallet.rs"), code);
+        let secret_hits: Vec<_> = violations
+            .iter()
+            .filter(|v| v.rule_code == "AST-SECRET-EXPOSURE-001")
+            .collect();
+        assert_eq!(secret_hits.len(), 10);
+        assert!(secret_hits
+            .iter()
+            .all(|v| !v.description.contains("public_label")));
+    }
+
+    #[test]
+    fn test_ast_secret_exposure_config_exemptions_and_non_debug() {
+        let code = r#"
+            /// Doc comment between derive and struct
+            #[derive(Debug)]
+            #[allow(dead_code)]
+            pub struct OAuthConfig {
+                pub client_secret: String,
+                pub api_key: SecretString,
+                pub /* SEC-012-EXEMPT */ password: String,
+                pub auth_token: Option<String>,
+            }
+            #[derive(Debug)]
+            pub struct PlainSummary {
+                pub password: String,
+                pub secret: String,
+            }
+            #[derive(Clone)]
+            pub struct RedactedClient {
+                pub client_secret: String,
+                pub private_key: String,
+            }
+        "#;
+        let violations = scan_rust_declarative_queries(Path::new("src/oauth.rs"), code);
+        let secret_hits: Vec<_> = violations
+            .iter()
+            .filter(|v| v.rule_code == "AST-SECRET-EXPOSURE-001")
+            .collect();
+        assert_eq!(secret_hits.len(), 2);
+        assert!(secret_hits
+            .iter()
+            .any(|v| v.description.contains("client_secret")));
+        assert!(secret_hits
+            .iter()
+            .any(|v| v.description.contains("auth_token")));
     }
 }
