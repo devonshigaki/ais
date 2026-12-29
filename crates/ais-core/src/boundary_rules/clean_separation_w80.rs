@@ -98,6 +98,7 @@ fn check_w80_srv_rust(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Fin
     if (ctx.norm.ends_with("crates/shigaki-srv/src/ops/host_ops.rs")
         || ctx.norm.ends_with("/w80/host_ops.rs"))
         && prod.contains("MODELS_RTX3060_INI")
+        && !prod.contains("include_str!(\"../../../../infra/tuning/models.ini\")")
         && (!prod.contains("cache-ram = 1024")
             || !prod.contains("cache-reuse = 256")
             || !prod.contains("\"\\\"qwen4\\\"\""))

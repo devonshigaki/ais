@@ -95,6 +95,7 @@ fn check_srv_round147(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Fin
 
     if (ctx.norm.ends_with("shigaki-srv/src/ops/host_ops.rs")
         || ctx.norm.contains("r147/host_ops.rs"))
+        && !prod.contains("include_str!(\"../../../../infra/tuning/models.ini\")")
         && (prod.contains("moe-cache-cpu-share = 0.25")
             || (prod.contains("MODELS_RTX3060_INI") && !prod.contains("moe-cache-cpu-share = 0.0")))
     {

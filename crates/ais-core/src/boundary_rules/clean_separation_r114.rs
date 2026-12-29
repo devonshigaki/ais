@@ -163,13 +163,16 @@ fn check_mcp_shred_and_single_tx_dp_r114(
             }
         }
     }
-    if (prod.contains("canonical_cohort_count(") || prod.contains("resolve_canonical_subjects("))
+    if (prod.contains("canonical_cohort_count(")
+        || prod.contains("resolve_canonical_subjects(")
+        || prod.contains("load_authorized_dp_inputs("))
         && prod.contains("run_dp_aggregate_and_noise")
     {
         for fn_body in
             extract_all_rust_fn_spans_with_1hop_helpers(prod, None, "run_dp_aggregate_and_noise")
         {
-            if fn_body.contains("reserve_privacy_budget_no_query_increment_with_preflight")
+            if (fn_body.contains("reserve_privacy_budget_no_query_increment_with_preflight")
+                || fn_body.contains("reserve_privacy_budget("))
                 && !fn_body.contains("dp_budget_serialization_lock")
                 && !fn_body.contains("tokio::sync::Mutex")
             {

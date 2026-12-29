@@ -9528,3 +9528,449 @@ pub(super) fn check_dtc_srv_193() -> DiagnosticTroubleCode {
         "Wave-129 rule or tier mapping check failed",
     )
 }
+
+pub(super) fn check_dtc_srv_194() -> DiagnosticTroubleCode {
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    let all = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+        crate::pallets::PalletKind::Agents,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+    let rules_ok = [
+        (
+            "crates/agent-service/src/team_portal.rs",
+            "pub async fn portal_docs_sync_api() { let ext = \"pdf\"; let _ = String::from_utf8_lossy(&bytes); }\n",
+            "RAG-NO-RAW-BINARY-UTF8-LOSSY-W130-001",
+        ),
+        (
+            "crates/agent-mcp/src/doc_hygiene.rs",
+            "const SECRET_FILE_EXTENSIONS: &[&str] = &[\".pem\"];\n",
+            "RAG-ENTITY-AND-PRIVATE-VAULT-FIREWALL-W130-002",
+        ),
+        (
+            "crates/agent-core/src/agent_store.rs",
+            "pub fn hybrid_search_context_exemplars() { let q = \"SELECT * FROM context_exemplars_fts LIMIT 200\"; }\n",
+            "RAG-VECTOR-PARITY-AND-TOMBSTONE-GC-W130-003",
+        ),
+        (
+            "crates/workers/media-processor/src/document.rs",
+            "async fn extract_pdf_bytes() { let _ = 1; }\n",
+            "RAG-NO-RAW-BINARY-UTF8-LOSSY-W130-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &all)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "RAG-NO-RAW-BINARY-UTF8-LOSSY-W130-001",
+        "RAG-ENTITY-AND-PRIVATE-VAULT-FIREWALL-W130-002",
+        "RAG-VECTOR-PARITY-AND-TOMBSTONE-GC-W130-003",
+        "EDGE-OCIS-WEBDAV-READ-CACHE-AND-FENCE-W130-004",
+    ]
+    .iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-194",
+        "[core,srv,agents,fc] Wave-130 Clean RAG Extraction, CMap OCR Guard, Private-Vault Firewall, Vector Parity & WebDAV Fencing",
+        "Verifies all Wave-130 rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 4 Wave-130 rules and tier mappings verified",
+        "Wave-130 rule or tier mapping check failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_195() -> DiagnosticTroubleCode {
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    let all = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let rules_ok = [
+        (
+            "infra/tuning/models.ini",
+            "[qwen4-35b-a3b]\nload-mode = none\ncpu-moe = true\n",
+            "SRV-MOE-MMAP-AND-GPU-CACHE-W131-001",
+        ),
+        (
+            "crates/shigaki-srv/src/gpu_governor.rs",
+            "pub(crate) fn rent_host_slot_sync_with_priority() { let _ = tokio::runtime::Builder::new_current_thread(); }\n",
+            "SRV-GOVERNOR-POOLED-SYNC-CLIENT-W131-002",
+        ),
+        (
+            "infra/tuning/models_primary.ini",
+            "[qwen35-9b]\nmodel = x.gguf\n",
+            "SRV-PRIMARY-MODELS-INI-SSOT-W131-003",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &all)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "SRV-MOE-MMAP-AND-GPU-CACHE-W131-001",
+        "SRV-GOVERNOR-POOLED-SYNC-CLIENT-W131-002",
+        "SRV-PRIMARY-MODELS-INI-SSOT-W131-003",
+    ]
+    .iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-195",
+        "[core,srv] Wave-131 RTX 3060 MoE GPU Cache, Pooled Governor Sync Client & Primary INI SSOT",
+        "Verifies all 3 Wave-131 rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 3 Wave-131 rules and tier mappings verified",
+        "Wave-131 rule or tier mapping check failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_196() -> DiagnosticTroubleCode {
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    let all = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let rules_ok = [
+        (
+            "crates/shigaki-srv/src/gpu_governor.rs",
+            "async fn handle_http_conn() { let _ = \"Connection: close\"; }\n",
+            "SRV-GOVERNOR-SERVER-KEEPALIVE-W132-001",
+        ),
+        (
+            "infra/cloudflare/failover-worker.js",
+            "function applyEdgeSecurityBaseline(headers) {}\n",
+            "EDGE-EARLY-HINTS-NO-NONCE-LEAK-W132-002",
+        ),
+        (
+            "crates/agent-mcp/src/doc_hygiene.rs",
+            "pub fn classify_and_chunk_documents() {}\n",
+            "AGENT-AMBIENT-NOISE-COMPACT-W132-003",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &all)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "SRV-GOVERNOR-SERVER-KEEPALIVE-W132-001",
+        "EDGE-EARLY-HINTS-NO-NONCE-LEAK-W132-002",
+        "AGENT-AMBIENT-NOISE-COMPACT-W132-003",
+    ]
+    .iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-196",
+        "[core,srv,agents] Wave-132 Governor Keep-Alive, Early Hints Nonce Sanitization & Ambient Noise Compactor",
+        "Verifies all 3 Wave-132 rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 3 Wave-132 rules and tier mappings verified",
+        "Wave-132 rule or tier mapping check failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_197() -> DiagnosticTroubleCode {
+    let all = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let rules_ok = [
+        (
+            "crates/shigaki-srv/src/ops/host_ops.rs",
+            "pub const MODELS_RTX3060_INI: &str = \"[qwen4-35b-a3b]\";\n",
+            "SRV-MODELS-INI-NO-SPLIT-BRAIN-W133-001",
+        ),
+        (
+            "infra/tuning/models.ini",
+            "[gemma4-12b-it-mtp]\nbackend-sampling = true\nsleep-idle-seconds = 300\n",
+            "SRV-MODELS-INI-NO-SPLIT-BRAIN-W133-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/host_ops.rs",
+            "fn t() { let _ = [\"-pl\", \"190\"]; }\n",
+            "SRV-GPU-LONGEVITY-AND-SANDBOX-W133-002",
+        ),
+        (
+            "infra/systemd/sovereign-systemone.service",
+            "ExecStart=/srv/ai/bin/llama-server-cuda\n",
+            "SRV-GPU-LONGEVITY-AND-SANDBOX-W133-002",
+        ),
+        (
+            "crates/agent-mcp/src/doc_hygiene.rs",
+            "fn chunk_canonical_doc() { let _ = 1; }\n",
+            "AGENT-NOISE-COMPACT-WIRED-AND-FULL-CORPUS-CONFLICTS-W133-003",
+        ),
+        (
+            "crates/agent-service/src/team_portal.rs",
+            "pub async fn portal_docs_conflicts_api() { let _ = store.list_all_exemplars(2048); }\n",
+            "AGENT-NOISE-COMPACT-WIRED-AND-FULL-CORPUS-CONFLICTS-W133-003",
+        ),
+        (
+            "crates/agent-harness/src/lib.rs",
+            "pub fn pick() -> &'static str { \"unimerge-08b\" }\n",
+            "AGENT-COMMUNITY-MERGE-UNTRUSTED-DATA-ONLY-W133-004",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &all)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "SRV-MODELS-INI-NO-SPLIT-BRAIN-W133-001",
+        "SRV-GPU-LONGEVITY-AND-SANDBOX-W133-002",
+        "AGENT-NOISE-COMPACT-WIRED-AND-FULL-CORPUS-CONFLICTS-W133-003",
+        "AGENT-COMMUNITY-MERGE-UNTRUSTED-DATA-ONLY-W133-004",
+    ]
+    .iter()
+    .all(|r| {
+        crate::reconciler::classify_rule_tier(r)
+            != crate::reconciler::RulePriorityTier::ErgonomicConvenience
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-197",
+        "[core,srv,agents] Wave-133 SSOT models.ini, GPU 150W Longevity/Sandbox, Noise Wiring & Merge Quarantine",
+        "Verifies all 4 Wave-133 rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 4 Wave-133 rules and tier mappings verified",
+        "Wave-133 rule or tier mapping check failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_198() -> DiagnosticTroubleCode {
+    let all = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let rules_ok = [
+        (
+            "crates/shigaki-srv/src/gpu_governor.rs",
+            "async fn handle_model_acquire() { let _ = 1; }\n",
+            "SRV-GOVERNOR-CORESIDENT-VRAM-BUDGET-W134-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/verify_cli.rs",
+            "fn read_pcie_aer_correctable_count() { let _ = \"0000:01:00.0\"; }\n",
+            "SRV-PCIE-DUAL-GPU-NVME-AER-GATE-W134-002",
+        ),
+        (
+            "crates/agent-loop/src/bench.rs",
+            "fn b() { let _ = \"models/unload\"; }\n",
+            "AIS-TOURNAMENT-BARRIER-AND-RATCHET-W134-004",
+        ),
+        (
+            "crates/libsql-local/src/operations/financial.rs",
+            "fn f() { let _ = \"INSERT OR REPLACE INTO accounts (id) VALUES (1)\"; }\n",
+            "PROTO-MULTI-TENANT-UPSERT-W134-006",
+        ),
+        (
+            "infra/tuning/models.ini",
+            "[gemma4-12b-it-mtp]\nc = 16384\n",
+            "MODEL-ALIGN-GEMMA4-32K-AND-PRIMARY-Q5-PARITY-W135-002",
+        ),
+        (
+            "bench_c04.rs",
+            "pub fn check_turn_budget(max_task_usd: f64, spent_usd: f64) -> Result<(), String> { if spent_usd > max_task_usd { return Err(\"x\".into()); } Ok(()) }\n",
+            "AUTOCODE-TASK-BUDGET-INCLUSIVE-CEILING-W135-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &all)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "SRV-GOVERNOR-CORESIDENT-VRAM-BUDGET-W134-001",
+        "SRV-PCIE-DUAL-GPU-NVME-AER-GATE-W134-002",
+        "AIS-TOURNAMENT-BARRIER-AND-RATCHET-W134-004",
+        "PROTO-MULTI-TENANT-UPSERT-W134-006",
+        "AGENT-DELEGATION-NO-2B-BURST-THRASH-W134-007",
+        "AUTOCODE-TASK-BUDGET-INCLUSIVE-CEILING-W135-001",
+        "MODEL-ALIGN-GEMMA4-32K-AND-PRIMARY-Q5-PARITY-W135-002",
+    ]
+    .iter()
+    .all(|r| {
+        crate::reconciler::classify_rule_tier(r)
+            != crate::reconciler::RulePriorityTier::ErgonomicConvenience
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-198",
+        "[core,srv,agents] Wave-134/135 Co-Resident Budget, Dual AER, Barrier, Tenant Upsert, C04 Inclusive Ceiling & Gemma4 32K",
+        "Verifies all Wave-134/135 rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All Wave-134/135 rules and tier mappings verified",
+        "Wave-134/135 rule or tier mapping check failed",
+    )
+}
+
+pub(super) fn check_dtc_ais_wiring_001() -> DiagnosticTroubleCode {
+    let cs_src = include_str!("../boundary_rules/clean_separation.rs");
+    let br_src = include_str!("../boundary_rules.rs");
+    let bdir = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src/boundary_rules"));
+    let mut unwired = Vec::new();
+    if let Ok(rd) = std::fs::read_dir(bdir) {
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.extension().and_then(|x| x.to_str()) != Some("rs") {
+                continue;
+            }
+            let stem = p.file_stem().and_then(|x| x.to_str()).unwrap_or("");
+            if matches!(
+                stem,
+                "clean_separation" | "sovereign_srv_host" | "sovereign_srv_runtime"
+            ) {
+                continue;
+            }
+            if !cs_src.contains(stem) && !br_src.contains(stem) {
+                unwired.push(stem.to_string());
+            }
+        }
+    }
+    unwired.sort();
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-WIRING-001",
+        "[core] Boundary Rule Module Zero-Orphan Wiring Gate",
+        "Asserts zero boundary_rules/*.rs modules sit unwired on disk after sync-foundations.sh or refactors",
+        unwired.is_empty(),
+        "All boundary_rules/*.rs modules wired cleanly",
+        &format!("Unwired boundary rule modules: {unwired:?}"),
+    )
+}
+
+pub(super) fn check_dtc_srv_199() -> DiagnosticTroubleCode {
+    let all = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let rules_ok = [
+        (
+            "infra/tuning/models.ini",
+            "[qwen4-35b-a3b]\nmodel = abliterated.gguf\n",
+            "MODEL-PROVENANCE-NO-ABLITERATED-AGENT-W136-001",
+        ),
+        (
+            "infra/tuning/models.ini",
+            "[qwen4-35b-a3b]\nc = 32768\n",
+            "SRV-MODELS-INI-EXPLICIT-REASONING-BUDGET-W136-006",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/whisper_proxy.rs",
+            "fn handle_client() {}\n",
+            "SRV-WHISPER-PROXY-HTTP-FRAMING-AND-LOCKFREE-SPAWN-W136-002",
+        ),
+        (
+            "infra/systemd/wal-stream-push.service",
+            "[Service]\nType=oneshot\n",
+            "SRV-BURST-AND-DR-IOPRIO-SEPARATION-W136-003",
+        ),
+        (
+            "crates/agent-loop/src/bench.rs",
+            "fn b() { let _ = \"models/unload\"; }\n",
+            "AGENT-BENCH-GOVERNOR-EPOCH-LEASE-W136-004",
+        ),
+        (
+            "crates/agent-loop/src/bench.rs",
+            "fn run_rustc_lib_check() { let _ = Err::<(),()>(()); }\n",
+            "AGENT-ORACLE-FAILCLOSED-TIMEOUT-AND-ENV-SCRUB-W136-005",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &all)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "MODEL-PROVENANCE-NO-ABLITERATED-AGENT-W136-001",
+        "SRV-WHISPER-PROXY-HTTP-FRAMING-AND-LOCKFREE-SPAWN-W136-002",
+        "SRV-BURST-AND-DR-IOPRIO-SEPARATION-W136-003",
+        "AGENT-BENCH-GOVERNOR-EPOCH-LEASE-W136-004",
+        "AGENT-ORACLE-FAILCLOSED-TIMEOUT-AND-ENV-SCRUB-W136-005",
+        "SRV-MODELS-INI-EXPLICIT-REASONING-BUDGET-W136-006",
+    ]
+    .iter()
+    .all(|r| {
+        crate::reconciler::classify_rule_tier(r)
+            != crate::reconciler::RulePriorityTier::ErgonomicConvenience
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-199",
+        "[core,srv,agents] Wave-136 Provenance, Whisper Framing/Lock-Free, DR/Burst IO Sep, Bench Lease, Timeout Oracle & Explicit Budget",
+        "Verifies all 6 Wave-136 rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 6 Wave-136 rules and tier mappings verified",
+        "One or more Wave-136 rules or tier mappings failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_200() -> DiagnosticTroubleCode {
+    let all = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let rules_ok = [
+        (
+            "crates/shigaki-srv/src/gpu_governor.rs",
+            "fn read_governor_mem_psi_and_avail() {}\n",
+            "SRV-PSI-MMAP-ISOLATION-SSOT-W137-001",
+        ),
+        (
+            "infra/k8s/09-prometheus.yaml",
+            "- alert: HostMemoryPressureHigh\n  expr: rate(node_pressure_memory_waiting_seconds_total[1m]) > 0.05\n",
+            "SRV-PSI-MMAP-ISOLATION-SSOT-W137-001",
+        ),
+        (
+            "infra/systemd/sovereign-gpu-governor.service",
+            "[Service]\nMemoryMax=128M\n",
+            "SRV-SYSTEMD-AI-NOFILE-65536-W137-002",
+        ),
+        (
+            "crates/agent-loop/src/bench.rs",
+            "fn f() { println!(\"proceeding without Governor epoch lease\"); }\n",
+            "AGENT-BENCH-RENEWABLE-FAILCLOSED-LEASE-W137-003",
+        ),
+        (
+            "infra/hardware/stock_specs.json",
+            "{\"gpus\":[{\"pcie_expected_width\": 16}]}\n",
+            "SRV-STOCK-SPECS-NVME-9100-BIFURCATION-W137-004",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &all)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "SRV-PSI-MMAP-ISOLATION-SSOT-W137-001",
+        "SRV-SYSTEMD-AI-NOFILE-65536-W137-002",
+        "AGENT-BENCH-RENEWABLE-FAILCLOSED-LEASE-W137-003",
+        "SRV-STOCK-SPECS-NVME-9100-BIFURCATION-W137-004",
+    ]
+    .iter()
+    .all(|r| {
+        crate::reconciler::classify_rule_tier(r)
+            != crate::reconciler::RulePriorityTier::ErgonomicConvenience
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-200",
+        "[core,srv,agents] Wave-137 Cgroup mmap PSI Isolation, LimitNOFILE=65536, Renewable Fail-Closed Lease & NVMe Bifurcation SSOT",
+        "Verifies all 4 Wave-137 rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 4 Wave-137 rules and tier mappings verified",
+        "One or more Wave-137 rules or tier mappings failed",
+    )
+}

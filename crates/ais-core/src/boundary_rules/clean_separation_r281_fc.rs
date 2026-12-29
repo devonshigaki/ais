@@ -41,7 +41,8 @@ pub(super) fn check_round281_fc_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec
             1,
         ));
     }
-    if (ctx.norm.ends_with("usecases/cost_attribution.rs")
+    if (ctx.norm.ends_with("usecases/cost_attribution_db.rs")
+        || ctx.norm.ends_with("usecases/cost_attribution.rs")
         || ctx.norm.contains("r281_fc/cost_attr.rs"))
         && prod.contains("pub trait CostDbProvider")
         && !prod.contains("PooledCostDb")

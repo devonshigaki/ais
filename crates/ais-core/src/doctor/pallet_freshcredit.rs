@@ -8910,7 +8910,7 @@ pub(super) fn check_dtc_fc_143(root: &Path) -> DiagnosticTroubleCode {
             ),
             (
                 "apps/product/adapters/src/db/compliance/crud.rs",
-                &[".clamp(1, 1_000)"],
+                &["unscoped compliance_scans list is disabled"],
             ),
             (
                 "apps/product/adapters/src/db/ip/crud.rs",
@@ -9440,7 +9440,7 @@ pub(super) fn check_dtc_fc_157(root: &Path) -> DiagnosticTroubleCode {
                 &["PooledLibSqlSessionStorage::from_database"],
             ),
             (
-                "apps/product/engine/src/usecases/cost_attribution.rs",
+                "apps/product/engine/src/usecases/cost_attribution_db.rs",
                 &["PooledCostDb", "connect_hardened_arc"],
             ),
             (
@@ -9564,5 +9564,580 @@ pub(super) fn check_dtc_fc_160(root: &Path) -> DiagnosticTroubleCode {
         ok,
         "Round-284-FC invariants verified",
         "One or more Round-284-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_161(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-161", "[freshcredit] Round-291-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/engine/src/repositories/cost_attribution.rs",
+                &[
+                    "idx_usage_cost_ledger_user_created",
+                    "query_user_cost_aggregates",
+                    "unixepoch(created_at",
+                ],
+            ),
+            (
+                "apps/product/engine/src/usecases/cost_attribution.rs",
+                &["query_user_cost_aggregates", "cached_active_cost_users"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-161",
+        "[freshcredit] Round-291-FC Exact SQL Cost Attribution & TTL Active-User Cache",
+        "Verifies Round-291-FC invariants",
+        ok,
+        "Round-291-FC invariants verified",
+        "One or more Round-291-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_162(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-162", "[freshcredit] Round-292-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "crates/adapters/entra/src/lib.rs",
+                &["OnceLock<reqwest::Client>"],
+            ),
+            (
+                "crates/adapters/entra/src/auth.rs",
+                &["OnceLock<reqwest::Client>"],
+            ),
+            (
+                "crates/adapters/plaid/src/core/mod.rs",
+                &["build_default(\"plaid\")"],
+            ),
+            (
+                "crates/adapters/posthog/src/client/impls.rs",
+                &["OnceLock<reqwest::Client>"],
+            ),
+            (
+                "apps/product/engine/src/repositories/data_plane_policy.rs",
+                &["ON CONFLICT(jti_key) DO UPDATE SET", "LIMIT 256"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-162",
+        "[freshcredit] Round-292-FC Singleton HTTP Adapter Pools & 1-RTT Atomic JTI CAS",
+        "Verifies Round-292-FC invariants",
+        ok,
+        "Round-292-FC invariants verified",
+        "One or more Round-292-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_163(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-163", "[freshcredit] Round-293-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[(
+            "migrations/unified_schema.sql",
+            &[
+                "idx_blockchain_proofs_user_created",
+                "idx_dp_blockchain_anchors_target_created",
+                "idx_dp_webhook_outbox_status_created",
+                "idx_job_leases_expires_at",
+            ],
+        )],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-163",
+        "[freshcredit] Round-293-FC Migration 053 Composite Proof/Data-Plane/Lease Indexes",
+        "Verifies Round-293-FC invariants",
+        ok,
+        "Round-293-FC invariants verified",
+        "One or more Round-293-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_164(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-164", "[freshcredit] Round-294-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/api/src/services/embed.rs",
+                &["sign_count < ?1"],
+            ),
+            (
+                "apps/product/adapters/src/db/compliance/paginated.rs",
+                &["unscoped compliance_scans list_paginated is disabled"],
+            ),
+            ("apps/service/vote/src/lib.rs", &["CatchPanicLayer"]),
+            (
+                "apps/product/scheduler/src/main.rs",
+                &["CatchPanicLayer", "/livez", "/ready"],
+            ),
+            (
+                "apps/product/blockchain/src/rpc/mod.rs",
+                &["CatchPanicLayer"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-164",
+        "[freshcredit] Round-294-FC Monotonic Attestation sign_count, Compliance BOLA & Satellite CatchPanicLayer",
+        "Verifies Round-294-FC invariants",
+        ok,
+        "Round-294-FC invariants verified",
+        "One or more Round-294-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_165(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-165", "[freshcredit] Round-301-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "packages/telemetry/src/metrics.rs",
+                &[
+                    "handle.run_upkeep()",
+                    "webhook_inbound_events_total",
+                    "normalize_auth_failure_reason",
+                    "run_upkeep_now",
+                ],
+            ),
+            (
+                "apps/product/app/src/main.rs",
+                &["platform_telemetry::metrics::init"],
+            ),
+            (
+                "apps/product/app/src/routes/router/protected/internal.rs",
+                &["/internal/metrics/prometheus"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-165",
+        "[freshcredit] Round-301-FC Prometheus Upkeep Drain, Bounded Label Cardinality & Web Metrics Init",
+        "Verifies Round-301-FC telemetry invariants",
+        ok,
+        "Round-301-FC telemetry invariants verified",
+        "One or more Round-301-FC telemetry invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_166(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-166", "[freshcredit] Round-302-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "migrations/versioned/054_r302_operational_tables_and_hotpath_indexes.up.sql",
+                &[
+                    "idx_consumed_receipts_canonical_id",
+                    "idx_crypto_payment_intents_tx_hash_uniq",
+                    "idx_share_access_log_share_accessed",
+                    "idx_agent_confirmations_user_status",
+                ],
+            ),
+            (
+                "apps/product/adapters/src/db/data_requests.rs",
+                &[
+                    "query_exists_ignore_missing_table",
+                    "CASE WHEN instr(replay_key, ':') > 0",
+                ],
+            ),
+            (
+                "apps/product/adapters/src/db/payment_gateway/consumed_receipt.rs",
+                &["query_exists_ignore_missing_table"],
+            ),
+            (
+                "crates/adapters/sso/src/oidc/provider/impls/state.rs",
+                &["LIMIT 128"],
+            ),
+            ("crates/adapters/sso/src/saml/request.rs", &["LIMIT 128"]),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-166",
+        "[freshcredit] Round-302-FC Migration 054 Operational Indexes, Zero-sqlite_master Replay & Bounded Auth GC",
+        "Verifies Round-302-FC schema and GC invariants",
+        ok,
+        "Round-302-FC schema and GC invariants verified",
+        "One or more Round-302-FC schema and GC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_167(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-167", "[freshcredit] Round-303-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "crates/adapters/entra/src/kms_signer.rs",
+                &["OnceLock", "\"kty\": \"EC\""],
+            ),
+            (
+                "crates/adapters/sso/src/oidc/provider/impls/core.rs",
+                &["OnceLock"],
+            ),
+            (
+                "crates/services/notifications/unified/src/service/providers.rs",
+                &["shared_notification_http_client", "connect_timeout"],
+            ),
+            (
+                "apps/product/api/src/services/crypto_payments.rs",
+                &[
+                    "status = 'submitting'",
+                    "mark_crypto_payment_intent_confirmed_by_tx_hash",
+                ],
+            ),
+            (
+                "apps/product/api/src/routes/payments/handlers/core/api.rs",
+                &["mark_crypto_payment_intent_confirmed_by_tx_hash"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-167",
+        "[freshcredit] Round-303-FC Singleton HTTP Pools, RFC 7517 KMS JWKS & Non-Blocking Crypto Settlement",
+        "Verifies Round-303-FC invariants",
+        ok,
+        "Round-303-FC invariants verified",
+        "One or more Round-303-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_168(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-168", "[freshcredit] Round-304-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/app/src/routes/chatbot/ai.rs",
+                &["resolve_gemini_cost_attribution_subject"],
+            ),
+            (
+                "apps/product/adapters/src/db/share_access_log/port.rs",
+                &["blockchain_hash IS NULL"],
+            ),
+            (
+                "apps/product/app/src/services/settlement_flywheel.rs",
+                &[
+                    "staged_oauth_row_id",
+                    "WHERE staged_oauth_payloads.user_id = excluded.user_id",
+                ],
+            ),
+            (
+                "apps/product/adapters/src/wallet/impls/repository.rs",
+                &["unscoped wallet list is disabled"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-168",
+        "[freshcredit] Round-304-FC Auth-Bound FinOps Attribution, Write-Once Anchor & OAuth Collision Closure",
+        "Verifies Round-304-FC invariants",
+        ok,
+        "Round-304-FC invariants verified",
+        "One or more Round-304-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_169(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-169", "[freshcredit] Round-311-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/mcp/src/db/x402.rs",
+                &["FROM crypto_payment_intents", "LOWER(tx_hash) = LOWER(?1)"],
+            ),
+            (
+                "apps/product/adapters/src/db/data_requests.rs",
+                &["resolve_settled_payment_aliases_for_payer"],
+            ),
+            (
+                "apps/product/mcp/src/auth.rs",
+                &["find_api_key_by_hash_cached"],
+            ),
+            (
+                "apps/product/app/src/routes/turso_sync.rs",
+                &["peek_server_pilot_cloud_opt_in_cache"],
+            ),
+            (
+                "apps/product/mcp/src/tools/dataplane.rs",
+                &["reserve_privacy_budget_no_query_increment_and_resolve_canonical_subjects"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-169",
+        "[freshcredit] Round-311-FC Dual-Alias Payment Non-Replayability, Per-Db MCP Auth LRU & Pre-Pool Pilot Sync Cache",
+        "Verifies Round-311-FC invariants",
+        ok,
+        "Round-311-FC invariants verified",
+        "One or more Round-311-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_170(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-170", "[freshcredit] Round-312-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            ("apps/product/mcp/src/main.rs", &["SignalKind::terminate"]),
+            ("apps/service/vote/src/main.rs", &["SignalKind::terminate"]),
+            (
+                "apps/product/engine/src/main.rs",
+                &["SignalKind::terminate"],
+            ),
+            (
+                "apps/service/media-gateway/src/main.rs",
+                &["SignalKind::terminate", "acquire_many("],
+            ),
+            (
+                "apps/service/meet/auth-rs/src/main.rs",
+                &["SignalKind::terminate", "acquire_many("],
+            ),
+            (
+                "apps/service/meet/transcriber-rs/src/main.rs",
+                &["SignalKind::terminate"],
+            ),
+            (
+                "apps/service/vote/src/state.rs",
+                &["take_save_snapshot", "flush_snapshot_async"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-170",
+        "[freshcredit] Round-312-FC Universal POSIX SIGTERM + Semaphore Drain & Non-Blocking Vote Persistence",
+        "Verifies Round-312-FC invariants",
+        ok,
+        "Round-312-FC invariants verified",
+        "One or more Round-312-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_171(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-171", "[freshcredit] Round-313-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/adapters/src/db/correlation/generate/mod.rs",
+                &["WHERE (user_id, title) IN ("],
+            ),
+            (
+                "apps/product/adapters/src/db/sso/scim/storage/impls/revocation.rs",
+                &["lower(trim(user_email)) = lower(trim(?1))"],
+            ),
+            (
+                "apps/product/adapters/src/db/users/mod.rs",
+                &["lower(trim(user_email)) = lower(trim(?1))"],
+            ),
+            (
+                "crates/workers/ttl_cleanup/src/operations.rs",
+                &["status IN ('in_flight', 'completed') AND created_at < ?"],
+            ),
+            (
+                "apps/product/app/src/services/provider_settlement.rs",
+                &["UNION ALL"],
+            ),
+            (
+                "apps/product/adapters/src/db/provider_dashboard/payments.rs",
+                &["payments_no_failure_reason"],
+            ),
+            (
+                "migrations/unified_schema.sql",
+                &[
+                    "idx_consumed_receipts_lower_replay_key",
+                    "idx_crypto_payment_intents_lower_tx_hash",
+                    "idx_payments_provider_account_created",
+                ],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-171",
+        "[freshcredit] Round-313-FC Zero-SCAN Row-Value/Expression/TTL SQL & Migration 055 Watchman",
+        "Verifies Round-313-FC invariants",
+        ok,
+        "Round-313-FC invariants verified",
+        "One or more Round-313-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_172(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-172", "[freshcredit] Round-314-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "xtask/src/compliance/schema_evolution.rs",
+                &["verify_no_blind_partial_lower_indexes"],
+            ),
+            (
+                "migrations/versioned/055_r313_mcp_provider_and_replay_hotpath_indexes.up.sql",
+                &[
+                    "idx_consumed_receipts_lower_replay_key",
+                    "idx_crypto_payments_lower_tx_hash",
+                    "idx_sessions_user_last_activity",
+                    "idx_audit_events_user_created",
+                ],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-172",
+        "[freshcredit] Round-314-FC Partial-Expression Blindness Verifier & Migration 055 Convergence Watchman",
+        "Verifies Round-314-FC invariants",
+        ok,
+        "Round-314-FC invariants verified",
+        "One or more Round-314-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_173(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-173", "[freshcredit] Round-321-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "crates/arc-poller/src/config.rs",
+                &["pub rpc_timeout: Duration", "ARC_RPC_TIMEOUT_SECS"],
+            ),
+            (
+                "crates/arc-poller/src/poller.rs",
+                &["tokio::time::timeout("],
+            ),
+            (
+                "apps/product/app/src/services/sync/operations.rs",
+                &["connect_hardened_arc(&db)"],
+            ),
+            (
+                "apps/product/app/static/js/circle-wallet.js",
+                &["_pollInFlight"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-173",
+        "[freshcredit] Round-321-FC Bounded ArcEventPoller Timeout, Pooled 1-RTT Sync & Non-Reentrant Wallet Poll",
+        "Verifies Round-321-FC invariants",
+        ok,
+        "Round-321-FC invariants verified",
+        "One or more Round-321-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_174(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-174", "[freshcredit] Round-322-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "xtask/src/compliance/schema_evolution.rs",
+                &["verify_no_runtime_shadowed_btree_indexes"],
+            ),
+            (
+                "apps/product/adapters/src/db/data_requests.rs",
+                &["is_payment_ref_consumed_batch", "json_each(?1)"],
+            ),
+            (
+                "apps/product/adapters/src/auth/turso_session.rs",
+                &["idx_auth_sessions_user_last_activity"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-174",
+        "[freshcredit] Round-322-FC Zero Runtime Shadowed Indexes & Batched json_each Alias Claim",
+        "Verifies Round-322-FC invariants",
+        ok,
+        "Round-322-FC invariants verified",
+        "One or more Round-322-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_175(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-175", "[freshcredit] Round-323-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "migrations/versioned/056_r322_outbox_sync_and_zero_temp_btree_indexes.up.sql",
+                &[
+                    "idx_auth_sessions_user_last_activity",
+                    "idx_user_payment_methods_user_created",
+                    "idx_bridge_transfers_user_created",
+                    "idx_gateway_sessions_user_created",
+                    "idx_reports_user_created",
+                    "idx_offers_user_created",
+                ],
+            ),
+            (
+                "migrations/unified_schema.sql",
+                &[
+                    "idx_outbox_unpublished_created_lease",
+                    "idx_outbox_published_at",
+                    "idx_in_app_notifications_user_unread",
+                    "idx_device_attestation_keys_pk",
+                ],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-175",
+        "[freshcredit] Round-323-FC Migration 056 Operational Indexes & Zero-TEMP-B-TREE Sort Catalog",
+        "Verifies Round-323-FC invariants",
+        ok,
+        "Round-323-FC invariants verified",
+        "One or more Round-323-FC invariants missing",
     )
 }

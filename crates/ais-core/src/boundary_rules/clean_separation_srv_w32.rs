@@ -149,12 +149,14 @@ fn check_crypto_http_server_zeroize_w32(
     }
     for fn_name in [
         "read_framed_http_request_with_budget",
+        "handle_http_conn",
         "read_http_alert_request_with_budget",
     ] {
         for span in extract_all_rust_fn_spans(prod, None, fn_name) {
             let handles_auth = span.contains("validate_http_request_framing_strict")
                 || span.contains("x-governor-token")
-                || span.contains("authorization");
+                || span.contains("authorization")
+                || span.contains("read_framed_http_request_from_buf");
             if handles_auth
                 && (!span.contains("Zeroizing::new(Vec::with_capacity")
                     || !span.contains("Zeroizing<String>"))

@@ -52,7 +52,7 @@ fn check_imap_literal_framing_r37(
     findings: &mut Vec<Finding>,
 ) {
     for fn_name in ["read_imap_tagged_frames", "read_imap_tagged_response"] {
-        for fn_body in extract_all_rust_fn_spans(prod, None, fn_name) {
+        for fn_body in super::extract_all_rust_fn_spans_with_1hop_helpers(prod, None, fn_name) {
             if fn_body.contains("read_until") && !fn_body.contains("read_exact") {
                 findings.push(make_finding(
                     "IMAP-LITERAL-FRAMING-001",

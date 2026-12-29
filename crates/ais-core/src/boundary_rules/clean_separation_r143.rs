@@ -66,6 +66,7 @@ pub(super) fn check_round143_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fi
     if is_srv
         && (ctx.norm.ends_with("shigaki-srv/src/ops/host_ops.rs")
             || ctx.norm.contains("r143/host_ops.rs"))
+        && !prod.contains("include_str!(\"../../../../infra/tuning/models.ini\")")
         && (!prod.contains("--no-mmap")
             || !prod.contains("no-mmap = true")
             || !prod.contains("no-mmproj = true"))

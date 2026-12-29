@@ -127,6 +127,7 @@ fn check_srv_round146(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Fin
     if (ctx.norm.ends_with("shigaki-srv/src/ops/host_ops.rs")
         || ctx.norm.contains("r146/host_ops.rs"))
         && prod.contains("fn run_rtx3060_cutover")
+        && !prod.contains("include_str!(\"../../../../infra/tuning/models.ini\")")
         && (!prod.contains("[qwen4-35b-a3b]")
             || !prod.contains("per_layer_token_embd=CPU")
             || !prod.contains("lazy-mode = on")

@@ -331,4 +331,186 @@ theorem w129_invariants_gate_and_tier_soundness
 
 #print axioms w129_invariants_gate_and_tier_soundness
 
+-- Wave-130 Theorem: RAG Hygiene, Tombstone Supersession, CMap Entropy Fallback & WebDAV Read/Write Partition
+def w130Gate (noRawBinaryOk privateVaultFirewallOk vectorParityTombstoneOk webdavFenceOk : Bool) : Bool :=
+  noRawBinaryOk && privateVaultFirewallOk && vectorParityTombstoneOk && webdavFenceOk
+
+theorem w130_invariants_gate_and_tier_soundness
+    (a b c d : Bool) (hOk : w130Gate a b c d = true) :
+    a = true ∧ b = true ∧ c = true ∧ d = true := by
+  cases a <;> cases b <;> cases c <;> cases d <;> simp_all [w130Gate]
+
+def needsOcrFallback (textLen alnumPct : Nat) : Bool :=
+  textLen < 4000 || (textLen ≥ 128 && alnumPct < 40)
+
+theorem cmap_entropy_triggers_ocr_on_corrupted_long_pdf (len alnumPct : Nat)
+    (hLen : len ≥ 128) (hBad : alnumPct < 40) :
+    needsOcrFallback len alnumPct = true := by
+  unfold needsOcrFallback
+  simp [hLen, hBad]
+
+def webdavCacheable (isDriveHost isReadVerb : Bool) : Bool :=
+  isDriveHost && isReadVerb
+
+theorem webdav_mutation_never_cached (isDriveHost : Bool) :
+    webdavCacheable isDriveHost false = false := by
+  simp [webdavCacheable]
+
+def authorityPrecedes (tierA tierB : Nat) : Bool :=
+  tierA ≤ tierB
+
+theorem tier1_code_precedes_tier4_prose :
+    authorityPrecedes 1 4 = true ∧ authorityPrecedes 4 1 = false := by
+  decide
+
+#print axioms w130_invariants_gate_and_tier_soundness
+#print axioms cmap_entropy_triggers_ocr_on_corrupted_long_pdf
+#print axioms webdav_mutation_never_cached
+#print axioms tier1_code_precedes_tier4_prose
+
+-- Wave-131 Theorem: MoE GPU Cache, Pooled Governor Sync Client & Primary SSOT Soundness
+def w131Gate (moeMmapCacheOk pooledGovClientOk primaryIniSsotOk : Bool) : Bool :=
+  moeMmapCacheOk && pooledGovClientOk && primaryIniSsotOk
+
+theorem w131_invariants_gate_and_tier_soundness
+    (a b c : Bool) (hOk : w131Gate a b c = true) :
+    a = true ∧ b = true ∧ c = true := by
+  cases a <;> cases b <;> cases c <;> simp_all [w131Gate]
+
+def moeConfigSafe (usesMmap hasExplicitCache hasCpuShare : Bool) (cacheMiB : Nat) : Bool :=
+  usesMmap && hasExplicitCache && hasCpuShare && (cacheMiB ≥ 1024) && (cacheMiB ≤ 5632)
+
+theorem pinned_none_moe_rejected_by_safety_gate (hasCache hasShare : Bool) (cacheMiB : Nat) :
+    moeConfigSafe false hasCache hasShare cacheMiB = false := by
+  simp [moeConfigSafe]
+
+#print axioms w131_invariants_gate_and_tier_soundness
+#print axioms pinned_none_moe_rejected_by_safety_gate
+
+-- Wave-132 Theorem: Keep-Alive, Early Hints Nonce Strip & Ambient Noise Compactor Gate Soundness
+def w132Gate (keepAliveOk earlyHintsNonceStripOk noiseCompactOk : Bool) : Bool :=
+  keepAliveOk && earlyHintsNonceStripOk && noiseCompactOk
+
+theorem w132_invariants_gate_and_tier_soundness
+    (a b c : Bool) (hOk : w132Gate a b c = true) :
+    a = true ∧ b = true ∧ c = true := by
+  cases a <;> cases b <;> cases c <;> simp_all [w132Gate]
+
+def earlyHintsSafeToCache (hasDynamicNonce : Bool) : Bool :=
+  !hasDynamicNonce
+
+theorem early_hints_with_nonce_rejected :
+    earlyHintsSafeToCache true = false ∧ earlyHintsSafeToCache false = true := by
+  decide
+
+#print axioms w132_invariants_gate_and_tier_soundness
+#print axioms early_hints_with_nonce_rejected
+
+-- Wave-133 Theorem: SSOT models.ini, GPU Longevity/Sandbox, Noise Wiring & Merge Quarantine
+def w133Gate (modelsSsotOk gpuLongevityOk noiseAndScanOk mergeQuarantineOk : Bool) : Bool :=
+  modelsSsotOk && gpuLongevityOk && noiseAndScanOk && mergeQuarantineOk
+
+theorem w133_invariants_gate_and_tier_soundness
+    (a b c d : Bool) (hOk : w133Gate a b c d = true) :
+    a = true ∧ b = true ∧ c = true ∧ d = true := by
+  cases a <;> cases b <;> cases c <;> cases d <;> simp_all [w133Gate]
+
+def communityMergeMayExecuteTools (isCommunityMultiDonorMerge : Bool) : Bool :=
+  !isCommunityMultiDonorMerge
+
+theorem community_merge_denied_tool_privileges :
+    communityMergeMayExecuteTools true = false ∧ communityMergeMayExecuteTools false = true := by
+  decide
+
+#print axioms w133_invariants_gate_and_tier_soundness
+#print axioms community_merge_denied_tool_privileges
+
+-- Wave-134 Theorem: Tri-Plane Model-Hardware-Application Alignment & Rule Polarity Soundness
+def triPlaneAligned (vramOk ctxOk timeoutOk thinkingJsonOk trustOk : Bool) : Bool :=
+  vramOk && ctxOk && timeoutOk && thinkingJsonOk && trustOk
+
+theorem tri_plane_alignment_requires_all_five_planes
+    (a b c d e : Bool) (h : triPlaneAligned a b c d e = true) :
+    a = true ∧ b = true ∧ c = true ∧ d = true ∧ e = true := by
+  cases a <;> cases b <;> cases c <;> cases d <;> cases e <;> simp_all [triPlaneAligned]
+
+def ruleSetPolarityFree (mustContainClash : Bool) (unmappedTierCount : Nat) : Bool :=
+  !mustContainClash && (unmappedTierCount == 0)
+
+theorem rule_polarity_clash_rejected (unmapped : Nat) :
+    ruleSetPolarityFree true unmapped = false := by
+  simp [ruleSetPolarityFree]
+
+-- Multiplicative compounding: higher pass rate AND lower turn latency strictly dominate single-factor gains
+theorem factorial_ais_and_hw_speedup_compounds_superlinearly
+    (p0 p1 t0 t1 : Nat)
+    (hp : p1 > p0) (ht : t1 < t0) (ht0 : t0 > 0) (_ht1 : t1 > 0) (hp0 : p0 > 0) :
+    p1 * t0 > p0 * t1 ∧ p1 * t0 > p0 * t0 ∧ p1 * t0 > p1 * t1 := by
+  refine ⟨?_, ?_, ?_⟩
+  · have h1 : p1 * t0 > p0 * t0 := Nat.mul_lt_mul_of_pos_right hp ht0
+    have h2 : p0 * t0 > p0 * t1 := Nat.mul_lt_mul_of_pos_left ht hp0
+    omega
+  · exact Nat.mul_lt_mul_of_pos_right hp ht0
+  · exact Nat.mul_lt_mul_of_pos_left ht (by omega)
+
+-- Wave-135: Backlog alignment completeness & unwired module exclusion
+def backlogCleanAndAligned (unwiredMods unmappedTiers hwModelGaps : Nat) : Bool :=
+  (unwiredMods == 0) && (unmappedTiers == 0) && (hwModelGaps == 0)
+
+theorem backlog_alignment_completeness_iff_zero_hw_model_gap (a b c : Nat) :
+    backlogCleanAndAligned a b c = true ↔ (a = 0 ∧ b = 0 ∧ c = 0) := by
+  simp [backlogCleanAndAligned, and_assoc]
+
+#print axioms tri_plane_alignment_requires_all_five_planes
+#print axioms rule_polarity_clash_rejected
+#print axioms factorial_ais_and_hw_speedup_compounds_superlinearly
+#print axioms backlog_alignment_completeness_iff_zero_hw_model_gap
+
+-- Wave-136 Theorem: Provenance quarantine, fail-closed timeout oracle & env scrub
+def w136Gate
+    (noAbliteratedOk whisperHardenedOk ioSepOk benchLeaseOk oracleScrubTimeoutOk explicitBudgetOk : Bool) : Bool :=
+  noAbliteratedOk && whisperHardenedOk && ioSepOk && benchLeaseOk && oracleScrubTimeoutOk && explicitBudgetOk
+
+theorem w136_invariants_gate_and_tier_soundness
+    (a b c d e f : Bool) (h : w136Gate a b c d e f = true) :
+    a = true ∧ b = true ∧ c = true ∧ d = true ∧ e = true ∧ f = true := by
+  cases a <;> cases b <;> cases c <;> cases d <;> cases e <;> cases f <;> simp_all [w136Gate]
+
+def oracleVerdict (spawnOk timedOut assertionsPassed : Bool) : Bool :=
+  spawnOk && !timedOut && assertionsPassed
+
+theorem untrusted_oracle_failclosed_on_spawn_or_timeout (timedOut assertionsPassed : Bool) :
+    oracleVerdict false timedOut assertionsPassed = false ∧
+    oracleVerdict true true assertionsPassed = false := by
+  cases timedOut <;> cases assertionsPassed <;> decide
+
+def agentMayRunModel (isAbliterated isVerifiedOrg : Bool) : Bool :=
+  !isAbliterated && isVerifiedOrg
+
+theorem abliterated_weights_denied_agent_execution (verified : Bool) :
+    agentMayRunModel true verified = false := by
+  simp [agentMayRunModel]
+
+#print axioms w136_invariants_gate_and_tier_soundness
+#print axioms untrusted_oracle_failclosed_on_spawn_or_timeout
+#print axioms abliterated_weights_denied_agent_execution
+
+-- Wave-137 Theorem: Cgroup mmap PSI isolation & renewable fail-closed epoch lease
+def w137Gate (psiIsoOk nofile65536Ok renewableLeaseOk nvmeBifurcationOk : Bool) : Bool :=
+  psiIsoOk && nofile65536Ok && renewableLeaseOk && nvmeBifurcationOk
+
+theorem w137_invariants_gate_and_tier_soundness
+    (a b c d : Bool) (h : w137Gate a b c d = true) :
+    a = true ∧ b = true ∧ c = true ∧ d = true := by
+  cases a <;> cases b <;> cases c <;> cases d <;> simp_all [w137Gate]
+
+def benchMayProceed (leaseGranted : Bool) : Bool := leaseGranted
+
+theorem bench_failclosed_without_governor_lease :
+    benchMayProceed false = false ∧ benchMayProceed true = true := by
+  decide
+
+#print axioms w137_invariants_gate_and_tier_soundness
+#print axioms bench_failclosed_without_governor_lease
+
 end AisEngineSoundness

@@ -1827,6 +1827,8 @@ fn build_backlog_assessments(root: &Path, limit: usize) -> Vec<ais_core::RiskAss
         findings.push(f);
     }
 
+    let mut seen_backlog_keys = std::collections::HashSet::new();
+    findings.retain(|f| seen_backlog_keys.insert((f.rule_code.clone(), f.file.clone(), f.line)));
     let onto_meta = ais_core::ontology::load_published_rice_metadata_index(root);
     let raw_assessments: Vec<_> = findings
         .iter()

@@ -51,6 +51,14 @@ pub const CANONICAL_OWNER_COLUMNS: &[&str] = &[
     "delegator_id",
     "rater_id",
     "triggered_by",
+    "user_did",
+    "subject_did",
+    "azure_id",
+    "actor_id",
+    "partner_id",
+    "requester_id",
+    "owner_did",
+    "caller_did",
 ];
 
 impl SchemaCatalog {
@@ -611,6 +619,43 @@ fn scan_sql_upsert_bleed_file(
             };
             let snippet = &raw_snippet[..stmt_end];
             let snippet_upper = safe_slice(&upper, actual_pos, stmt_end);
+
+            if snippet_upper.starts_with("INSERT OR REPLACE INTO")
+                && !snippet_upper.contains("ON CONFLICT")
+            {
+                if let Some((table_name, pk, detected_owners)) =
+                    resolve_upsert_target(snippet, catalog)
+                {
+                    let pk_is_owner = detected_owners.iter().any(|o| o == &pk);
+                    let strict_tbl = is_strict_delete_owner_table(&table_name);
+                    if strict_tbl && !pk_is_owner {
+                        total_scanned += 1;
+                        let prefix_start = actual_pos.saturating_sub(200);
+                        let snippet_with_prefix = safe_slice(
+                            &content,
+                            prefix_start,
+                            (actual_pos - prefix_start) + stmt_end,
+                        );
+                        let is_exempt = snippet_with_prefix.contains("SQL-UPSERT-TENANT-EXEMPT")
+                            || snippet_with_prefix.contains("compliance:ignore")
+                            || snippet_with_prefix.contains("local-first:vault-writer");
+                        if !is_exempt {
+                            let line_no = content[..actual_pos].lines().count();
+                            let first_owner = &detected_owners[0];
+                            findings.push(ConstructCoverageFinding {
+                                rule_code: "SQL-UPSERT-TENANT-AUTO".to_string(),
+                                file_path: rel_path.to_path_buf(),
+                                line_number: line_no,
+                                table_name: table_name.clone(),
+                                construct_type: "INSERT OR REPLACE".to_string(),
+                                description: format!(
+                                    "Strict multi-tenant table '{table_name}' with non-owner PK '{pk}' uses 'INSERT OR REPLACE INTO' without owner guard (use ON CONFLICT DO UPDATE ... WHERE {table_name}.{first_owner} = excluded.{first_owner})"
+                                ),
+                            });
+                        }
+                    }
+                }
+            }
 
             if snippet_upper.contains("ON CONFLICT") && snippet_upper.contains("DO UPDATE SET") {
                 if let Some((table_name, pk, detected_owners)) =
@@ -1918,6 +1963,15 @@ fn is_strict_delete_owner_table(table_name: &str) -> bool {
             | "governance_delegations"
             | "governance_treasury_transactions"
             | "compliance_scans"
+            | "crypto_payment_intents"
+            | "data_requests"
+            | "approved_credit_sections"
+            | "revery_report_staging"
+            | "revery_score_history"
+            | "revery_alerts"
+            | "ip_events"
+            | "ip_assets"
+            | "staged_oauth_payloads"
     )
 }
 
