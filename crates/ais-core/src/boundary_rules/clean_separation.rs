@@ -346,12 +346,44 @@ mod clean_separation_r243_fc;
 mod clean_separation_r244_fc;
 #[path = "clean_separation_r25.rs"]
 mod clean_separation_r25;
+#[path = "clean_separation_r251_fc.rs"]
+mod clean_separation_r251_fc;
+#[path = "clean_separation_r252_fc.rs"]
+mod clean_separation_r252_fc;
+#[path = "clean_separation_r253_fc.rs"]
+mod clean_separation_r253_fc;
+#[path = "clean_separation_r254_fc.rs"]
+mod clean_separation_r254_fc;
 #[path = "clean_separation_r26.rs"]
 mod clean_separation_r26;
+#[path = "clean_separation_r261_fc.rs"]
+mod clean_separation_r261_fc;
+#[path = "clean_separation_r262_fc.rs"]
+mod clean_separation_r262_fc;
+#[path = "clean_separation_r263_fc.rs"]
+mod clean_separation_r263_fc;
+#[path = "clean_separation_r264_fc.rs"]
+mod clean_separation_r264_fc;
 #[path = "clean_separation_r27.rs"]
 mod clean_separation_r27;
+#[path = "clean_separation_r271_fc.rs"]
+mod clean_separation_r271_fc;
+#[path = "clean_separation_r272_fc.rs"]
+mod clean_separation_r272_fc;
+#[path = "clean_separation_r273_fc.rs"]
+mod clean_separation_r273_fc;
+#[path = "clean_separation_r274_fc.rs"]
+mod clean_separation_r274_fc;
 #[path = "clean_separation_r28.rs"]
 mod clean_separation_r28;
+#[path = "clean_separation_r281_fc.rs"]
+mod clean_separation_r281_fc;
+#[path = "clean_separation_r282_fc.rs"]
+mod clean_separation_r282_fc;
+#[path = "clean_separation_r283_fc.rs"]
+mod clean_separation_r283_fc;
+#[path = "clean_separation_r284_fc.rs"]
+mod clean_separation_r284_fc;
 #[path = "clean_separation_r29.rs"]
 mod clean_separation_r29;
 #[path = "clean_separation_r30.rs"]
@@ -608,6 +640,16 @@ mod clean_separation_w120;
 mod clean_separation_w122;
 #[path = "clean_separation_w123.rs"]
 mod clean_separation_w123;
+#[path = "clean_separation_w125.rs"]
+mod clean_separation_w125;
+#[path = "clean_separation_w126.rs"]
+mod clean_separation_w126;
+#[path = "clean_separation_w127.rs"]
+mod clean_separation_w127;
+#[path = "clean_separation_w128.rs"]
+mod clean_separation_w128;
+#[path = "clean_separation_w129.rs"]
+mod clean_separation_w129;
 #[path = "clean_separation_w51.rs"]
 mod clean_separation_w51;
 #[path = "clean_separation_w52.rs"]
@@ -1146,6 +1188,22 @@ pub(super) fn check_all(
         clean_separation_r242_fc::check_round242_fc_rules(&ctx, findings);
         clean_separation_r243_fc::check_round243_fc_rules(&ctx, findings);
         clean_separation_r244_fc::check_round244_fc_rules(&ctx, findings);
+        clean_separation_r251_fc::check_round251_fc_rules(&ctx, findings);
+        clean_separation_r252_fc::check_round252_fc_rules(&ctx, findings);
+        clean_separation_r253_fc::check_round253_fc_rules(&ctx, findings);
+        clean_separation_r254_fc::check_round254_fc_rules(&ctx, findings);
+        clean_separation_r261_fc::check_round261_fc_rules(&ctx, findings);
+        clean_separation_r262_fc::check_round262_fc_rules(&ctx, findings);
+        clean_separation_r263_fc::check_round263_fc_rules(&ctx, findings);
+        clean_separation_r264_fc::check_round264_fc_rules(&ctx, findings);
+        clean_separation_r271_fc::check_round271_fc_rules(&ctx, findings);
+        clean_separation_r272_fc::check_round272_fc_rules(&ctx, findings);
+        clean_separation_r273_fc::check_round273_fc_rules(&ctx, findings);
+        clean_separation_r274_fc::check_round274_fc_rules(&ctx, findings);
+        clean_separation_r281_fc::check_round281_fc_rules(&ctx, findings);
+        clean_separation_r282_fc::check_round282_fc_rules(&ctx, findings);
+        clean_separation_r283_fc::check_round283_fc_rules(&ctx, findings);
+        clean_separation_r284_fc::check_round284_fc_rules(&ctx, findings);
         clean_separation_srv_w18::check_srv_w18_rules(&ctx, findings);
         clean_separation_srv_w19::check_srv_w19_rules(&ctx, findings);
         clean_separation_srv_w20::check_srv_w20_rules(&ctx, findings);
@@ -1247,6 +1305,11 @@ pub(super) fn check_all(
         clean_separation_w120::check_w120_rules(&ctx, findings);
         clean_separation_w122::check_w122_rules(&ctx, findings);
         clean_separation_w123::check_w123_rules(&ctx, findings);
+        clean_separation_w125::check_w125_rules(&ctx, findings);
+        clean_separation_w126::check_w126_rules(&ctx, findings);
+        clean_separation_w127::check_w127_rules(&ctx, findings);
+        clean_separation_w128::check_w128_rules(&ctx, findings);
+        clean_separation_w129::check_w129_rules(&ctx, findings);
     }
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {

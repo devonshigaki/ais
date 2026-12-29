@@ -20,10 +20,7 @@ pub(super) fn check_w123_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Findin
 }
 
 fn check_w123_cargo_gzip(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
-    let is_target_manifest = ctx.norm.ends_with("agents/Cargo.toml")
-        || ctx.norm.ends_with("crates/shigaki-srv/Cargo.toml")
-        || ctx.norm.ends_with("ais/Cargo.toml")
-        || (ctx.norm == "Cargo.toml" && ctx.raw.contains("ais-core"));
+    let is_target_manifest = ctx.norm == "Cargo.toml" || ctx.norm.ends_with("/Cargo.toml");
     if !is_target_manifest {
         return;
     }
@@ -32,13 +29,14 @@ fn check_w123_cargo_gzip(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
         if t.starts_with("reqwest")
             && t.contains("default-features = false")
             && !t.contains("\"gzip\"")
+            && !t.contains("\"zstd\"")
         {
             emit(
                 ctx,
                 findings,
                 "PERF-REQWEST-WIRE-COMPRESSION-ENABLED-001",
                 Severity::High,
-                "reqwest with default-features = false must enable \"gzip\" wire compression",
+                "reqwest with default-features = false must enable \"gzip\" (or \"zstd\") wire compression",
             );
             break;
         }

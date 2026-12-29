@@ -596,6 +596,11 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_sovereign_srv::check_dtc_srv_186(),
             pallet_sovereign_srv::check_dtc_srv_187(),
             pallet_sovereign_srv::check_dtc_srv_188(),
+            pallet_sovereign_srv::check_dtc_srv_189(),
+            pallet_sovereign_srv::check_dtc_srv_190(),
+            pallet_sovereign_srv::check_dtc_srv_191(),
+            pallet_sovereign_srv::check_dtc_srv_192(),
+            pallet_sovereign_srv::check_dtc_srv_193(),
         ];
     }
 
@@ -745,6 +750,22 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_freshcredit::check_dtc_fc_142(root),
             pallet_freshcredit::check_dtc_fc_143(root),
             pallet_freshcredit::check_dtc_fc_144(root),
+            pallet_freshcredit::check_dtc_fc_145(root),
+            pallet_freshcredit::check_dtc_fc_146(root),
+            pallet_freshcredit::check_dtc_fc_147(root),
+            pallet_freshcredit::check_dtc_fc_148(root),
+            pallet_freshcredit::check_dtc_fc_149(root),
+            pallet_freshcredit::check_dtc_fc_150(root),
+            pallet_freshcredit::check_dtc_fc_151(root),
+            pallet_freshcredit::check_dtc_fc_152(root),
+            pallet_freshcredit::check_dtc_fc_153(root),
+            pallet_freshcredit::check_dtc_fc_154(root),
+            pallet_freshcredit::check_dtc_fc_155(root),
+            pallet_freshcredit::check_dtc_fc_156(root),
+            pallet_freshcredit::check_dtc_fc_157(root),
+            pallet_freshcredit::check_dtc_fc_158(root),
+            pallet_freshcredit::check_dtc_fc_159(root),
+            pallet_freshcredit::check_dtc_fc_160(root),
         ];
     }
 

@@ -2672,8 +2672,15 @@ pub fn scan_http_wire_compression_opportunities(
         if crate::provenance::is_test_or_mock_path(&file.path) {
             continue;
         }
-        if file.clean_content.contains("axum::serve(")
-            && file.clean_content.contains("Router::new()")
+        let is_router_root = file.clean_content.contains("Router::new()")
+            && (file.clean_content.contains("axum::serve(")
+                || file.clean_content.contains("fn build_router(")
+                || file.clean_content.contains("fn create_router(")
+                || file.clean_content.contains("fn create_app(")
+                || file
+                    .clean_content
+                    .contains("fn apply_api_middleware_stack("));
+        if is_router_root
             && !file.clean_content.contains("CompressionLayer")
             && seen.insert(file.rel_path.to_string_lossy().to_string())
         {

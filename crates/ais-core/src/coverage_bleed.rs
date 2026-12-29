@@ -47,6 +47,10 @@ pub const CANONICAL_OWNER_COLUMNS: &[&str] = &[
     "participant_id",
     "entity",
     "legal_entity",
+    "voter_id",
+    "delegator_id",
+    "rater_id",
+    "triggered_by",
 ];
 
 impl SchemaCatalog {
@@ -1021,7 +1025,7 @@ pub fn scan_sql_delete_bleed(
                         } else {
                             in_quote_where
                         };
-                        let ok = is_scoped_owner_or_row_key(&table_name, owner, pk, where_clause)
+                        let ok = is_scoped_delete_where(&table_name, owner, pk, where_clause)
                             || is_ttl_or_system;
                         (true, ok)
                     } else if let Some(w_pos) = forward_upper.find(" WHERE ") {
@@ -1034,7 +1038,7 @@ pub fn scan_sql_delete_bleed(
                         } else {
                             in_quote_where
                         };
-                        let ok = is_scoped_owner_or_row_key(&table_name, owner, pk, where_clause)
+                        let ok = is_scoped_delete_where(&table_name, owner, pk, where_clause)
                             || is_ttl_or_system;
                         (true, ok)
                     } else {
@@ -1875,6 +1879,56 @@ fn sql_clause_mentions_column(clause: &str, col: &str) -> bool {
         start = idx + needle.len();
     }
     false
+}
+
+fn is_strict_delete_owner_table(table_name: &str) -> bool {
+    matches!(
+        table_name,
+        "deletion_requests"
+            | "in_app_notifications"
+            | "notifications"
+            | "scores"
+            | "user_payment_methods"
+            | "payments"
+            | "crypto_payments"
+            | "identity_verification"
+            | "scoring_models"
+            | "generated_reports"
+            | "tickets"
+            | "webhook_events"
+            | "user_offer_engagements"
+            | "consumer_preferences"
+            | "webauthn_credentials"
+            | "workflows"
+            | "disputes"
+            | "accounts"
+            | "correlation_insights"
+            | "report_shares"
+            | "provider_teams"
+            | "kilt_dids"
+            | "provider_offers"
+            | "payment_intents"
+            | "payment_receipts"
+            | "transaction_intents"
+            | "bridge_transfers"
+            | "gateway_sessions"
+            | "share_access_log"
+            | "governance_votes"
+            | "governance_proposals"
+            | "governance_delegations"
+            | "governance_treasury_transactions"
+            | "compliance_scans"
+    )
+}
+
+fn is_scoped_delete_where(table_name: &str, owner: &str, pk: &str, where_clause: &str) -> bool {
+    if is_strict_delete_owner_table(table_name) {
+        return sql_clause_mentions_column(where_clause, owner)
+            || sql_clause_mentions_column(where_clause, "user_id")
+            || sql_clause_mentions_column(where_clause, "tenant_id")
+            || sql_clause_mentions_column(where_clause, "provider_id");
+    }
+    is_scoped_owner_or_row_key(table_name, owner, pk, where_clause)
 }
 
 fn is_scoped_owner_or_row_key(table_name: &str, owner: &str, pk: &str, where_clause: &str) -> bool {

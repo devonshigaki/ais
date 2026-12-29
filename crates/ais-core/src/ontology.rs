@@ -273,6 +273,13 @@ pub fn ensure_default_ontology_seeded(root: &Path) {
                 description: "SHA-256 manifest-attested simulation findings for content grounding.".into(),
                 pallet_kind: "research".into(),
             },
+            DomainRecord {
+                id: "finops-gov".into(),
+                tag_key: "finops-gov".into(),
+                subtitle: "Tokenomics, Credits & Governance".into(),
+                description: "Multi-cloud credit burn corridor, staggered hedging, and Value x Yield counterweights.".into(),
+                pallet_kind: "services".into(),
+            },
         ];
         if let Ok(txt) = serde_json::to_string_pretty(&domains) {
             let _ = std::io::Write::write_all(&mut f, txt.as_bytes());
@@ -294,6 +301,41 @@ pub fn ensure_default_ontology_seeded(root: &Path) {
     if added || !pages_path.exists() {
         let _ = write_jsonl_atomic(&pages_path, &existing);
     }
+}
+
+/// Validates that every built-in `GOVERNED_PAGE` belongs to a registered domain and
+/// has non-empty `linked_assets` pointing to real `file://` paths when `repo_root` is provided.
+#[must_use]
+pub fn validate_builtin_ontology_freshness(repo_root: Option<&Path>) -> Vec<String> {
+    let valid_domains: HashSet<&str> = [
+        "eng-ais",
+        "eng-product",
+        "eng-services",
+        "telemetry-ops",
+        "research-distilled",
+        "finops-gov",
+    ]
+    .into_iter()
+    .collect();
+    let now = unix_now();
+    let mut pages = default_builtin_pages(now);
+    pages.extend(extra_builtin_pages(now));
+    let mut issues = Vec::new();
+    for p in pages {
+        if !valid_domains.contains(p.domain.as_str()) {
+            issues.push(format!("{}: unregistered domain '{}'", p.name, p.domain));
+        }
+        if let Some(root) = repo_root {
+            for link in &p.linked_assets {
+                if let Some(rel) = link.asset_id.strip_prefix("file://") {
+                    if !root.join(rel).exists() {
+                        issues.push(format!("{}: stale asset '{rel}'", p.name));
+                    }
+                }
+            }
+        }
+    }
+    issues
 }
 
 fn default_builtin_pages(now: u64) -> Vec<PageRecord> {
@@ -378,7 +420,7 @@ fn extra_builtin_pages(now: u64) -> Vec<PageRecord> {
             domain: "eng-product".into(),
             title: "Twenty CRM Partial Indexes, Dashboard Hash Stability & Redis AOF".into(),
             description: "Keep semantic_dashboard_snapshot_sha256 invariant to CPU/RSS counters and Redis AOF non-blocking".into(),
-            content: "Twenty CRM custom objects (_blogDraft, _socialPost, person) use cursor pagination where deletedAt IS NULL. semantic_dashboard_snapshot_sha256 strips '- Updated:' and '- Resources (' lines, upsert_web_vitals_in_crm runs only on fresh_ps_val, maintain_twenty_timeline_activity prunes >90d rows, and satellite-redis sets --appendfsync no.".into(),
+            content: "Twenty CRM custom objects (_blogDraft, _socialPost, person) use cursor pagination where deletedAt IS NULL, adaptive Extended->Core projected POST /graphql with /rest/ fallback, and batched phone-reveal lookups. semantic_dashboard_snapshot_sha256 strips '- Updated:' and '- Resources (' lines; maintain_twenty_timeline_activity cascade-prunes stale >30d idle agentChatThread rows and expires machine-telemetry diffs after 7d; satellite-redis sets --appendfsync no.".into(),
             state: PageState::Published,
             page_type: PageType::Relationship,
             synonyms: vec!["semantic_dashboard_snapshot_sha256".into(), "fresh_ps_val".into(), "blogDraft".into(), "timelineActivity".into(), "satellite-redis".into(), "appendfsync".into()],

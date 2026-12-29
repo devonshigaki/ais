@@ -9226,3 +9226,305 @@ pub(super) fn check_dtc_srv_188() -> DiagnosticTroubleCode {
         "Wave-123 rule or tier mapping check failed",
     )
 }
+
+pub(super) fn check_dtc_srv_189() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use std::collections::BTreeSet;
+    let all = BTreeSet::from([
+        PalletKind::Core,
+        PalletKind::SovereignSrv,
+        PalletKind::Agents,
+        PalletKind::FreshCredit,
+    ]);
+    let rules_ok = [
+        (
+            "apps/product/api/src/main.rs",
+            "fn apply_api_middleware_stack() { Router::new(); }\n",
+            "PERF-AXUM-ROUTER-COMPRESSION-UNIVERSAL-001",
+        ),
+        (
+            "apps/product/app/src/main.rs",
+            "fn apply_app_middleware_stack() { CompressionLayer::new(); }\n",
+            "SEC-HTTP-BREACH-COOKIE-HTML-GUARD-001",
+        ),
+        (
+            "crates/agent-roles/src/lead_single.rs",
+            "fn f() { store.upsert_apollo_cache(&ApolloCacheEntry { raw_json: aval.to_string() }); }\n",
+            "AGT-APOLLO-CACHE-PROJECTED-JSON-001",
+        ),
+        (
+            "crates/agent-harness/src/lib.rs",
+            "pub struct StepJournal { conn: i32 } impl StepJournal { fn open() { let _ = \"PRAGMA synchronous=FULL;\"; } }\n",
+            "AGT-STEP-JOURNAL-WAL-NORMAL-001",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/pg_integrity.rs",
+            "fn maintain_twenty_timeline_activity() {}\n",
+            "SRV-PG-CHAT-CASCADE-AND-TELEMETRY-TTL-001",
+        ),
+        (
+            "infra/k8s/dynamic-k8s.yml",
+            "http:\n  middlewares:\n    edge-limits:\n      chain: {}\n",
+            "SRV-TRAEFIK-DYNAMIC-COMPRESS-SAFE-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &all)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "PERF-AXUM-ROUTER-COMPRESSION-UNIVERSAL-001",
+        "SEC-HTTP-BREACH-COOKIE-HTML-GUARD-001",
+        "AGT-APOLLO-CACHE-PROJECTED-JSON-001",
+        "AGT-STEP-JOURNAL-WAL-NORMAL-001",
+        "SRV-PG-CHAT-CASCADE-AND-TELEMETRY-TTL-001",
+        "SRV-TRAEFIK-DYNAMIC-COMPRESS-SAFE-001",
+    ]
+    .iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-189",
+        "[core,sovereign-srv,agents] Wave-125 Universal Wire Compression, BREACH Guard, Apollo Projection, StepJournal WAL & PG Retention Watchman",
+        "Verifies all 6 Wave-125 boundary rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 6 Wave-125 rules and tier mappings verified",
+        "Wave-125 rule or tier mapping check failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_190() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use std::collections::BTreeSet;
+    let all = BTreeSet::from([
+        PalletKind::Core,
+        PalletKind::SovereignSrv,
+        PalletKind::Agents,
+    ]);
+    let rules_ok = [
+        (
+            "crates/agent-core/src/inference.rs",
+            "impl X { async fn dispatch_cloud_credit_pools_concurrently() {} async fn try_frontier_direct_stream_for() {} }\n",
+            "PERF-CLOUD-CREDIT-STAGGERED-HEDGE-001",
+        ),
+        (
+            "crates/agent-loop/src/gemini.rs",
+            "fn open() { let _ = \"CREATE TABLE IF NOT EXISTS gemini_spend (id INT);\"; }\n",
+            "PERF-GEMINI-SPEND-INDEXED-001",
+        ),
+        (
+            "crates/agent-core/src/agent_store.rs",
+            "pub struct AgentStore { x: i32 } impl AgentStore { fn open() { let _ = \"PRAGMA synchronous=FULL;\"; } }\n",
+            "AGT-AGENT-STORE-WAL-NORMAL-001",
+        ),
+        (
+            "crates/agent-core/src/finops.rs",
+            "pub struct AgentEconomicsReport { pub tasks_resolved: u64 }\n",
+            "FINOPS-YIELD-QUALITY-COUNTERWEIGHT-001",
+        ),
+        (
+            "crates/ais-core/src/ontology.rs",
+            "pub fn ensure_default_ontology_seeded() {}\n",
+            "ONTOLOGY-DOMAIN-AND-ASSET-FRESHNESS-001",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &all)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "PERF-CLOUD-CREDIT-STAGGERED-HEDGE-001",
+        "PERF-GEMINI-SPEND-INDEXED-001",
+        "AGT-AGENT-STORE-WAL-NORMAL-001",
+        "FINOPS-YIELD-QUALITY-COUNTERWEIGHT-001",
+        "ONTOLOGY-DOMAIN-AND-ASSET-FRESHNESS-001",
+    ]
+    .iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+    let ont_ok = crate::ontology::validate_builtin_ontology_freshness(None).is_empty();
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-190",
+        "[core,agents] Wave-126 Staggered Cloud Hedge, Indexed BudgetLedger, AgentStore WAL, Yield Counterweight & Ontology Freshness Watchman",
+        "Verifies all 5 Wave-126 rules fire under mutation, map above ErgonomicConvenience, and built-in Ontology domains are registered",
+        rules_ok && tiers_ok && ont_ok,
+        "All 5 Wave-126 rules, tier mappings, and ontology domain checks verified",
+        "Wave-126 rule, tier mapping, or ontology domain check failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_191() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use std::collections::BTreeSet;
+    let all = BTreeSet::from([
+        PalletKind::Core,
+        PalletKind::SovereignSrv,
+        PalletKind::Agents,
+    ]);
+    let rules_ok = [
+        (
+            "crates/agent-mcp/src/crm_analytics.rs",
+            "fn x_bearer_digest(b: &str) -> String { b.to_string() }\npub async fn fetch_x_recent_search(b: &str) { let _ = b; }\n",
+            "AGENT-X-BEARER-PERCENT-CANONICALIZE-W127-001",
+        ),
+        (
+            "infra/k8s/dynamic-k8s.yml",
+            "    edge-meet-limits:\n      chain:\n        middlewares:\n          - \"edge-ratelimit\"\n",
+            "TRAEFIK-MEET-AND-API-BREACH-SAFE-COMPRESS-W127-002",
+        ),
+        (
+            "crates/shigaki-srv/src/cgroups.rs",
+            "pub fn reclaim_kubepods_file_cache_in(max_b: u64, cur_b: u64) { let _ = (max_b * 50, cur_b); }\n",
+            "SRV-KUBEPODS-SOFT-RECLAIM-AND-SWAPLESS-W127-003",
+        ),
+        (
+            "infra/cloudflare/failover-worker.js",
+            "async function drainBufferedWebhooksBatch() { return \"LIMIT 20\"; }\n",
+            "CF-PAID-FAST-WEBHOOK-DRAIN-AND-OBSERVABILITY-W127-004",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &all)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "AGENT-X-BEARER-PERCENT-CANONICALIZE-W127-001",
+        "TRAEFIK-MEET-AND-API-BREACH-SAFE-COMPRESS-W127-002",
+        "SRV-KUBEPODS-SOFT-RECLAIM-AND-SWAPLESS-W127-003",
+        "CF-PAID-FAST-WEBHOOK-DRAIN-AND-OBSERVABILITY-W127-004",
+    ]
+    .iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-191",
+        "[core,srv,agents] Wave-127 X Bearer %2B/%3D Canonicalization, Meet/API BREACH-Safe Compression, Swapless Kubepods Soft-Reclaim & Paid Cloudflare Fast Webhook Drain",
+        "Verifies all 4 Wave-127 rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 4 Wave-127 rules and tier mappings verified",
+        "Wave-127 rule or tier mapping check failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_192() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use std::collections::BTreeSet;
+    let all = BTreeSet::from([
+        PalletKind::Core,
+        PalletKind::SovereignSrv,
+        PalletKind::Agents,
+    ]);
+    let rules_ok = [
+        (
+            "infra/meet/meet-nginx.conf",
+            "limit_req_zone $binary_remote_addr zone=login:10m rate=10r/m;\n",
+            "MEET-NGINX-POST-ONLY-REALIP-RATELIMIT-AND-BREACH-W128-001",
+        ),
+        (
+            "crates/agent-loop/src/autocode.rs",
+            "pub struct AutocodeRunawayPolicy { x: u64 }\n",
+            "AUTOCODE-FRONTIER-SWITCH-RICE-RUNAWAY-AND-SSRF-DOCS-W128-002",
+        ),
+        (
+            "infra/k8s/10-sovereign-drive.yaml",
+            "kind: Deployment\nmetadata:\n  name: sovereign-drive\n",
+            "OCIS-INIT-NONLOOPBACK-AND-DOC-HYGIENE-SUPERSESSION-W128-003",
+        ),
+        (
+            "crates/agent-service/src/team_portal.js",
+            "el.innerHTML = userInput;\n",
+            "TEAM-PORTAL-ENTITY-ISOLATED-MONOCHROME-NO-INNERHTML-W128-004",
+        ),
+        (
+            "crates/shigaki-srv/src/ops/pg_integrity.rs",
+            "pub fn documenso_background_job_maintenance_sql() -> &'static str { \"COMPLETED\" }\n",
+            "PG-DOCUMENSO-STALE-JOB-PRUNE-W128-005",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &all)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "MEET-NGINX-POST-ONLY-REALIP-RATELIMIT-AND-BREACH-W128-001",
+        "AUTOCODE-FRONTIER-SWITCH-RICE-RUNAWAY-AND-SSRF-DOCS-W128-002",
+        "OCIS-INIT-NONLOOPBACK-AND-DOC-HYGIENE-SUPERSESSION-W128-003",
+        "TEAM-PORTAL-ENTITY-ISOLATED-MONOCHROME-NO-INNERHTML-W128-004",
+        "PG-DOCUMENSO-STALE-JOB-PRUNE-W128-005",
+    ]
+    .iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-192",
+        "[core,srv,agents] Wave-128 Meet POST-Only RateLimit, Frontier/RICE Runaway, oCIS Init/Doc Hygiene, Team Portal Isolation & Documenso Job Retention",
+        "Verifies all 5 Wave-128 rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 5 Wave-128 rules and tier mappings verified",
+        "Wave-128 rule or tier mapping check failed",
+    )
+}
+
+pub(super) fn check_dtc_srv_193() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use std::collections::BTreeSet;
+    let all = BTreeSet::from([
+        PalletKind::Core,
+        PalletKind::SovereignSrv,
+        PalletKind::Agents,
+        PalletKind::FreshCredit,
+    ]);
+    let rules_ok = [
+        (
+            "crates/workers/media-processor/src/lib.rs",
+            "pub struct MediaProcessorConfig { x: i32 }\n",
+            "MEDIA-GATEWAY-DOC-CONSENSUS-OCR-AND-ENV-PARITY-W129-001",
+        ),
+        (
+            "crates/agent-mcp/src/doc_hygiene.rs",
+            "const SECRET_FILE_EXTENSIONS: &[&str] = &[\".env\"];\n",
+            "CUSTODY-PLANE-ZERO-RAG-BLEED-W129-002",
+        ),
+        (
+            "infra/tuning/models.ini",
+            "[gemma4-12b-vision]\nload-mode = none\n",
+            "SRV-MEDIA-VLM-MMAP-AND-CNI-PORTS-W129-003",
+        ),
+        (
+            "crates/shigaki-srv/src/cf.rs",
+            "async fn run_cf_deploy_worker_async() { let _ = parse_wrangler_crons(\"\"); }\n",
+            "CF-DEPLOY-WORKER-ROUTES-SSOT-SYNC-W129-004",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &all)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "MEDIA-GATEWAY-DOC-CONSENSUS-OCR-AND-ENV-PARITY-W129-001",
+        "CUSTODY-PLANE-ZERO-RAG-BLEED-W129-002",
+        "SRV-MEDIA-VLM-MMAP-AND-CNI-PORTS-W129-003",
+        "CF-DEPLOY-WORKER-ROUTES-SSOT-SYNC-W129-004",
+    ]
+    .iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-193",
+        "[core,srv,agents,fc] Wave-129 Media-Gateway Document Consensus OCR, Custody-Plane RAG Isolation, VLM mmap/CNI Ports & Cloudflare Route Sync",
+        "Verifies all 4 Wave-129 rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 4 Wave-129 rules and tier mappings verified",
+        "Wave-129 rule or tier mapping check failed",
+    )
+}

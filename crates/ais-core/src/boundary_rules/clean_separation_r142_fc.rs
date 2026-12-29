@@ -106,7 +106,11 @@ fn check_platform_and_media_shared_db_r142_fc(
         || ctx.norm.contains("r142_fc/session.rs"))
         && extract_all_rust_fn_spans(prod, None, "create_session_storage")
             .into_iter()
-            .any(|b| b.contains("_shared_db:") || !b.contains("connect_hardened(&shared_db)"))
+            .any(|b| {
+                b.contains("_shared_db:")
+                    || (!b.contains("connect_hardened(&shared_db)")
+                        && !b.contains("PooledLibSqlSessionStorage::from_database(shared_db"))
+            })
     {
         emit(
             ctx,
