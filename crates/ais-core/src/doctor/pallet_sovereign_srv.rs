@@ -10197,3 +10197,64 @@ pub(super) fn check_dtc_srv_204() -> DiagnosticTroubleCode {
         "One or more Wave-141 rules or tier mappings failed",
     )
 }
+
+pub(super) fn check_dtc_srv_205() -> DiagnosticTroubleCode {
+    let all = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+        crate::pallets::PalletKind::SovereignSrv,
+    ]);
+    let rules_ok = [
+        (
+            "crates/agent-service/src/ai_gateway.rs",
+            "async fn run_streaming_ai_chat() { let external_tools = 1; let _ = \"Runtime Model Identity\"; }\n",
+            "AGT-GATEWAY-CLIENT-TOOL-ALLOWLIST-W142-001",
+        ),
+        (
+            "crates/agent-core/src/inference.rs",
+            "struct HeavyInferenceLease { gate: usize }\n",
+            "AGT-VRAM-RWLOCK-AND-STICKY-STREAM-W142-002",
+        ),
+        (
+            "crates/agent-roles/src/lead_single.rs",
+            "async fn run_deep_person_company_dossier_pass() { lease.chat_json_schema_for(entity, GovernorRole::Lead, true, None); }\n",
+            "AGT-DOSSIER-RESIDENT-AND-AUTOCODE-SPIN-GUARD-W142-003",
+        ),
+        (
+            "crates/ais-core/src/router.rs",
+            "pub fn route_model() -> &'static str { \"gemini-4-hydrogen\" }\n",
+            "AIS-CARBON-ONLY-ROUTER-W142-004",
+        ),
+        (
+            "infra/k8s/04-satellites.yaml",
+            "name: freshcredit-crm\n              memory: 2Gi\n",
+            "SRV-CRM-3GI-AND-ROUTER-126-W142-005",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &all)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "AGT-GATEWAY-CLIENT-TOOL-ALLOWLIST-W142-001",
+        "AGT-VRAM-RWLOCK-AND-STICKY-STREAM-W142-002",
+        "AGT-DOSSIER-RESIDENT-AND-AUTOCODE-SPIN-GUARD-W142-003",
+        "AIS-CARBON-ONLY-ROUTER-W142-004",
+        "SRV-CRM-3GI-AND-ROUTER-126-W142-005",
+    ]
+    .iter()
+    .all(|r| {
+        crate::reconciler::classify_rule_tier(r)
+            != crate::reconciler::RulePriorityTier::ErgonomicConvenience
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-205",
+        "[core,agents,sovereign_srv] Wave-142 Client-Tool Allowlist, VRAM RwLock, Resident Dossier, Carbon Router & CRM 3Gi/BodyUsed",
+        "Verifies all 5 Wave-142 rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 5 Wave-142 rules and tier mappings verified",
+        "One or more Wave-142 rules or tier mappings failed",
+    )
+}

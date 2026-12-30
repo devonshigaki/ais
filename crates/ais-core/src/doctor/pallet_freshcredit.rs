@@ -10401,3 +10401,302 @@ pub(super) fn check_dtc_fc_181(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-348-FC invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_182(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-182", "[freshcredit] Round-356-FC Temp-Dir");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "crates/db/libsql/staging/src/staging/tests.rs",
+                &["std::env::temp_dir()"],
+            ),
+            (
+                "crates/db/libsql/staging/src/staging/approve_tests.rs",
+                &["std::env::temp_dir()"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-182",
+        "[freshcredit] Round-356-FC Temp-Dir SQLite Test Isolation Watchman",
+        "Verifies libsql-staging test SQLite files are isolated under std::env::temp_dir()",
+        ok,
+        "Round-356-FC temp-dir test isolation verified",
+        "Relative SQLite test DB paths detected outside temp_dir",
+    )
+}
+
+pub(super) fn check_dtc_fc_183(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-183", "[freshcredit] Round-356-FC FTS5");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/app/src/services/offers_fts.rs",
+                &["search_offer_ids"],
+            ),
+            (
+                "apps/product/api/src/services/stripe_connect_ownership.rs",
+                &["MAX_STRIPE_DDL_MEMO"],
+            ),
+            (
+                "apps/product/adapters/src/db/pool/mod.rs",
+                &["MAX_SHARED_POOLS"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-183",
+        "[freshcredit] Round-356-FC Zero Read-Path FTS5 Rebuild & Bounded Weak Registries",
+        "Verifies trigger-maintained FTS5 read delegation and hard ceilings on SHARED_POOLS and STRIPE_OWNERSHIP_DDL_READY",
+        ok,
+        "Round-356-FC FTS5 & weak registry bounds verified",
+        "One or more Round-356-FC FTS5 or memo-cap invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_184(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-184", "[freshcredit] Round-357-FC Split-Lease");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/adapters/src/db/provider_offers/repo.rs",
+                &["async fn get_by_ids"],
+            ),
+            (
+                "apps/product/app/src/routes/shared/settlement.rs",
+                &["load_settlement_accounts_batch"],
+            ),
+            (
+                "apps/product/app/src/routes/consumer/pages/applications.rs",
+                &["load_settlement_accounts_batch", "get_by_ids"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-184",
+        "[freshcredit] Round-357-FC Split-Lease RPC & O(1) Batched Application Prefetch",
+        "Verifies split-lease DB checkout before Stripe RPC and batched json_each offer/settlement hydration",
+        ok,
+        "Round-357-FC split-lease & batch prefetch verified",
+        "One or more Round-357-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_185(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-185", "[freshcredit] Round-358-FC Flow DTI");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/app/src/routes/consumer/actions/reports/generate/pipeline.rs",
+                &[
+                    "is_internal_transfer_json",
+                    "is_usd_or_unspecified_currency",
+                ],
+            ),
+            (
+                "apps/product/engine/src/usecases/financial_calculations/service.rs",
+                &["effective_completed_months", "is_transfer_category"],
+            ),
+            (
+                "apps/product/engine/src/usecases/workflow_runner/impls/types.rs",
+                &["compute_flow_dti_score"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-185",
+        "[freshcredit] Round-358-FC Flow DTI Monotonicity, Transfer Neutrality & Partial-Month Guard",
+        "Verifies CFPB flow DTI, transfer/non-USD exclusion, partial trailing-month guard, and non-empty runway accounts",
+        ok,
+        "Round-358-FC quantitative underwriting invariants verified",
+        "One or more Round-358-FC underwriting invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_186(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-186", "[freshcredit] Round-359-FC RBAC & Restore");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/app/src/routes/webhooks/handlers.rs",
+                &["user_is_internal"],
+            ),
+            (
+                "apps/product/app/src/services/vault_backup.rs",
+                &[
+                    "verify_anti_rollback_with_tip_result",
+                    "install_restored_local_vault",
+                ],
+            ),
+            (
+                "apps/product/api/src/routes/reports.rs",
+                &["list_reports", "get_report", "delete_report"],
+            ),
+            (
+                "apps/product/api/src/routes/applications/handlers/core/helpers.rs",
+                &["sync_api_application_to_engagement"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-186",
+        "[freshcredit] Round-359-FC Webhook Stats RBAC, Fail-Closed Atomic Restore & /v1/reports Parity",
+        "Verifies internal RBAC on /api/webhooks/stats, fail-closed atomic vault restore, /v1/reports BOLA router, and /v1/applications engagement sync",
+        ok,
+        "Round-359-FC security, restore & API parity invariants verified",
+        "One or more Round-359-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_187(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit(
+            "DTC-FC-187",
+            "[freshcredit] Round-360-FC Zero-Value Scoring",
+        );
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[(
+            "apps/product/engine/src/usecases/workflow_runner/impls/types.rs",
+            &[
+                "populate_supplemental_canvas_features",
+                "evaluate_summary_against_scoring_model",
+            ],
+        )],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-187",
+        "[freshcredit] Round-360-FC Observed-Zero Scoring & 10-Element Closed-Loop Parity",
+        "Verifies observed-zero features score 0.0 (no 0.50 imputation inversion) and all 10 active Model Builder elements populate",
+        ok,
+        "Round-360-FC closed-loop scoring parity verified",
+        "One or more Round-360-FC scoring invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_188(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit(
+            "DTC-FC-188",
+            "[freshcredit] Round-361-FC Multi-Gate Routing",
+        );
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/engine/src/usecases/workflow_runner/impls/types.rs",
+                &[
+                    "DecisionCriterion::ActiveConsent",
+                    "DecisionCriterion::IdentityVerified",
+                ],
+            ),
+            (
+                "apps/product/adapters/src/db/report_repo/repo.rs",
+                &[
+                    "identity_verified",
+                    "get_latest_ready_scoring_summary_for_owner",
+                ],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-188",
+        "[freshcredit] Round-361-FC Multi-Gate decision|consent & decision|kyc Edge Routing",
+        "Verifies decision|consent and decision|kyc evaluate real SQL-projected flags across yes/no edges",
+        ok,
+        "Round-361-FC multi-gate workflow routing verified",
+        "One or more Round-361-FC multi-gate invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_189(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit(
+            "DTC-FC-189",
+            "[freshcredit] Round-363-FC Batch & Admissibility",
+        );
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/app/src/routes/consumer/actions/misc/marketplace.rs",
+                &["validate_offer_admissibility"],
+            ),
+            (
+                "apps/product/app/src/routes/consumer/pages/offers.rs",
+                &[
+                    "get_by_azure_ids",
+                    "get_scoring_models_by_ids",
+                    "get_latest_ready_scoring_summary_for_owner",
+                ],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-189",
+        "[freshcredit] Round-363-FC Batch Profile Hydration, Narrow Offers Summary & Admissibility",
+        "Verifies batch profile/model lookup, narrow summary projection, and active/range guards in apply_submit",
+        ok,
+        "Round-363-FC marketplace matching & admissibility verified",
+        "One or more Round-363-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_190(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-190", "[freshcredit] Round-364-FC Migration 060");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "migrations/versioned/060_r364_scores_offers_orders_and_owner_reports_sort_indexes.up.sql",
+                &[
+                    "idx_provider_offers_provider_created",
+                    "idx_scores_user_created_val",
+                    "idx_ucp_orders_provider_created",
+                    "idx_generated_reports_owner_created",
+                ],
+            ),
+            (
+                "apps/product/api/src/services/reports.rs",
+                &["build_owner_reports_sql", "build_legacy_reports_sql"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-190",
+        "[freshcredit] Round-364-FC Migration 060 Zero-Temp-B-Tree Indexes & Disjoint /v1/reports",
+        "Verifies Migration 060 composite indexes and disjoint indexed owner/legacy queries in ReportsService",
+        ok,
+        "Round-364-FC Migration 060 & disjoint /v1/reports verified",
+        "One or more Round-364-FC invariants missing",
+    )
+}

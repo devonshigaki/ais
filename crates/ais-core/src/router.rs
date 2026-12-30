@@ -23,9 +23,9 @@ pub fn route_model(rule: &str, ccn: usize, crs: f32) -> (&'static str, ModelTier
         || ccn > 5
         || crs >= 60.0
     {
-        ("gemini-4-hydrogen", ModelTier::BalancedPrecision)
+        ("gemini-4-carbon", ModelTier::BalancedPrecision)
     } else {
-        ("gemini-4-hydrogen", ModelTier::FastLowCost)
+        ("gemini-4-carbon", ModelTier::FastLowCost)
     }
 }
 

@@ -651,15 +651,8 @@ pub(crate) fn collect_host_and_opp_signals(root: &Path, emitted: &mut Vec<serde_
             }
         }
     }
-    let opps = ais_core::opportunities::scan_all_workspace_opportunities(root);
-    for opp in opps
-        .top_opportunities
-        .iter()
-        .filter(|o| o.roi.roce_score >= 50.0)
-        .take(3)
-    {
-        emitted.push(serde_json::json!({"rule_code":opp.signal_code,"severity":"MEDIUM","file":opp.file,"line":opp.line.max(1),"message":format!("{} (ROCE={:.1}, gain={})", opp.title, opp.roi.roce_score, opp.potential_gain),"hint":opp.deterministic_recipe}));
-    }
+    // Static OPP-* findings are derived live from WorkspaceSourceIndex in build_backlog_assessments();
+    // never persist them into .ais/telemetry.jsonl where they become unsolvable zombies under --verify-resolved.
     let ais_dir = root.join(".ais");
     if let Ok(cand_raw) = std::fs::read_to_string(ais_dir.join("rule_candidates.jsonl")) {
         for line in cand_raw.lines().take(5) {

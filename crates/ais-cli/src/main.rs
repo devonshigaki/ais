@@ -1779,7 +1779,13 @@ fn build_backlog_assessments(root: &Path, limit: usize) -> Vec<ais_core::RiskAss
     let telemetry_jsonl = root.join(".ais/telemetry.jsonl");
     if telemetry_jsonl.is_file() {
         let rep = ingest_telemetry_file(&telemetry_jsonl);
-        findings.extend(rep.findings);
+        // Never allow stale/static OPP-* or METRIC-* lines persisted in .ais/telemetry.jsonl
+        // to shadow live WorkspaceSourceIndex scans or survive sandbox --verify-resolved.
+        findings.extend(
+            rep.findings.into_iter().filter(|f| {
+                !f.rule_code.starts_with("OPP-") && !f.rule_code.starts_with("METRIC-")
+            }),
+        );
     }
     findings.extend(collect_ratchet_regression_findings(root));
     let opps = ais_core::opportunities::scan_all_workspace_opportunities(root);
