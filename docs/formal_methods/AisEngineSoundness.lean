@@ -611,4 +611,16 @@ theorem w143_invariants_gate_soundness
 #print axioms sqld_admin_auth_host_soundness
 #print axioms w143_invariants_gate_soundness
 
+-- Wave-145 Theorem: Multi-Profile DID-Edge + Zstd Blind Backup + Polkadot/JAM + Oaths + Signed Preview
+def w145Gate
+    (macDisjointOk zstdBeforeAeadOk threeProfileJamOk oathGateOk draftTrashRotateOk blogPreviewOk driveAnalyticsOk : Bool) : Bool :=
+  macDisjointOk && zstdBeforeAeadOk && threeProfileJamOk && oathGateOk && draftTrashRotateOk && blogPreviewOk && driveAnalyticsOk
+
+theorem w145_invariants_gate_soundness
+    (a b c d e f g : Bool) (h : w145Gate a b c d e f g = true) :
+    a = true ∧ b = true ∧ c = true ∧ d = true ∧ e = true ∧ f = true ∧ g = true := by
+  cases a <;> cases b <;> cases c <;> cases d <;> cases e <;> cases f <;> cases g <;> simp_all [w145Gate]
+
+#print axioms w145_invariants_gate_soundness
+
 end AisEngineSoundness
