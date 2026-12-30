@@ -553,4 +553,15 @@ theorem w140_invariants_gate_and_tier_soundness
 
 #print axioms w140_invariants_gate_and_tier_soundness
 
+-- Wave-141 Theorem: User-turn preservation, zero SSE tool leak, signed Drive download & dossier fallthrough
+def w141Gate (keepUserOk noSseLeakOk driveSandboxOk dossierFallthroughOk : Bool) : Bool :=
+  keepUserOk && noSseLeakOk && driveSandboxOk && dossierFallthroughOk
+
+theorem w141_invariants_gate_and_tier_soundness
+    (a b c d : Bool) (h : w141Gate a b c d = true) :
+    a = true ∧ b = true ∧ c = true ∧ d = true := by
+  cases a <;> cases b <;> cases c <;> cases d <;> simp_all [w141Gate]
+
+#print axioms w141_invariants_gate_and_tier_soundness
+
 end AisEngineSoundness

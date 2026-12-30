@@ -2514,6 +2514,13 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-R343-FC-OFFER-ANALYTICS-SCAN" => {
                 "LEASED-WORKFLOW-RUNNER-ARC-POOL-AND-M058-R343-FC-001"
             }
+            "HOLD-R346-FC-SCORE-SCALE" => "WORKFLOW-DECISION-SCORE-CONTRACT-AND-3SCALE-R346-FC-001",
+            "HOLD-R347-FC-REPORT-REPO-DDL" => {
+                "REPORT-REPO-MEMOIZED-DDL-AND-ZERO-SCAN-SUMMARIES-R347-FC-001"
+            }
+            "HOLD-R348-FC-PENDING-DUP" => {
+                "PLAID-PENDING-POSTED-DEDUP-AND-RETROACTIVE-CONSENT-R348-FC-001"
+            }
             "HOLD-W134-MULTI-TENANT-UPSERT" => "PROTO-MULTI-TENANT-UPSERT-W134-006",
             "HOLD-W135-C04-CEILING" => "AUTOCODE-TASK-BUDGET-INCLUSIVE-CEILING-W135-001",
             "HOLD-W136-NO-ABLITERATED" => "MODEL-PROVENANCE-NO-ABLITERATED-AGENT-W136-001",
@@ -2535,6 +2542,10 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W140-DOSSIER" => "AGT-LEAD-PASS2-DEEP-DOSSIER-W140-002",
             "HOLD-W140-COLDSDR" => "AGT-MAIL-COLD-SDR-NO-FALSE-P1-W140-003",
             "HOLD-W140-VERIFY-FC" => "AGT-AUTOCODE-FAILCLOSED-STILL-OPEN-W140-004",
+            "HOLD-W141-USER-TURN" => "AGT-COMPACT-PRESERVES-USER-TURN-W141-001",
+            "HOLD-W141-SSE-LEAK" => "AGT-GATEWAY-NO-INTERNAL-TOOL-LEAK-W141-002",
+            "HOLD-W141-DRIVE-DL" => "AGT-DRIVE-SIGNED-DOWNLOAD-SANDBOX-W141-003",
+            "HOLD-W141-DOSSIER-FT" => "AGT-LEAD-EMPTY-BATCH-DOSSIER-FALLTHROUGH-W141-004",
             "HOLD-W120-BW-FLASH" => "GPU-RGB-BLACKWELL-0X75-64B-SRAM-NO-FLASH-001",
             "HOLD-W120-HUE-SCOPE" => "HUE-OFFICE-GROUP1-SCOPED-24X7-AMBIENT-SYNC-001",
             "HOLD-W121-DO-COUNT" => "EDGE-DO-O1-COLD-WAKE-AND-WEBHOOK-COUNTS-001",
@@ -16262,6 +16273,9 @@ fn holdout_cases_batch_97(
         ("HOLD-R336-FC-OFFERS-DETAIL-BOLA", "relocated/r336_fc/offers_detail.rs", "async fn load_real_detail_offer() { let _ = repo.get_by_id(id).await; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R340-FC-CONSUMER-SHARING", "relocated/r340_fc/consumer_settings.rs", "fn apply_privacy_form() { let _ = 1; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R343-FC-OFFER-ANALYTICS-SCAN", "relocated/r343_fc/offer_analytics.rs", "const Q: &str = \"LEFT JOIN provider_offers po ON (oa.offer_id = po.id OR oa.offer_id = ('offer-' || po.id))\";\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R346-FC-SCORE-SCALE", "relocated/r346_fc/workflow_types.rs", "fn evaluate_report_against_model() { if threshold_value > 1.0 { return Some(300.0); } None }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R347-FC-REPORT-REPO-DDL", "relocated/r347_fc/report_repo.rs", "async fn ensure_tables(&self) -> Result<()> { Ok(()) }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R348-FC-PENDING-DUP", "relocated/r348_fc/pipeline.rs", "fn build_report_financial_summary() { let _ = 1; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W134-MULTI-TENANT-UPSERT", "crates/libsql-local/src/operations/financial.rs", "fn f() { let _ = \"INSERT OR REPLACE INTO accounts (id) VALUES (1)\"; }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
         ("HOLD-W135-C04-CEILING", "bench_c04.rs", "pub fn check_turn_budget(max_task_usd: f64, spent_usd: f64) -> Result<(), String> { if spent_usd > max_task_usd { return Err(\"x\".into()); } Ok(()) }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
         ("HOLD-W136-NO-ABLITERATED", "infra/tuning/models.ini", "[qwen4-35b-a3b]\nmodel = abliterated.gguf\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
@@ -16281,5 +16295,9 @@ fn holdout_cases_batch_97(
         ("HOLD-W140-DOSSIER", "crates/agent-roles/src/lead_single.rs", "async fn enrich_qualified_unenriched_batch() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
         ("HOLD-W140-COLDSDR", "crates/agent-roles/src/support.rs", "async fn run_entity_eod_email_audit() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
         ("HOLD-W140-VERIFY-FC", "crates/agent-loop/src/autocode.rs", "fn f(w100_target_still_open: bool) { let _ = w100_target_still_open; }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W141-USER-TURN", "crates/agent-core/src/inference.rs", "fn compact_openai_messages_for_slot() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W141-SSE-LEAK", "crates/agent-service/src/ai_gateway.rs", "async fn run_streaming_ai_chat() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W141-DRIVE-DL", "crates/agent-service/src/ai_gateway.rs", "async fn ai_drive_download() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W141-DOSSIER-FT", "crates/agent-roles/src/lead_single.rs", "async fn enrich_qualified_unenriched_batch() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
     ]
 }

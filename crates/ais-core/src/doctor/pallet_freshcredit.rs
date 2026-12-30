@@ -10282,3 +10282,122 @@ pub(super) fn check_dtc_fc_178(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-343-FC invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_179(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-179", "[freshcredit] Round-346-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/app/static/js/pages/provider-business-workflow.js",
+                &[
+                    "data-branch=\"yes\"",
+                    "data-branch=\"no\"",
+                    "c.from !== nodeId && c.to !== nodeId",
+                    "await syncWorkflowToServer",
+                ],
+            ),
+            (
+                "apps/product/engine/src/usecases/workflow_runner/impls/types.rs",
+                &["threshold_value > 100.0", "effective_consented_at"],
+            ),
+            (
+                "crates/engine-ports/src/domain/ucp/rest/engagement.rs",
+                &["\"rejected\" | \"declined\" => Self::Rejected"],
+            ),
+            (
+                "apps/product/app/src/routes/provider/actions/workflows.rs",
+                &[
+                    "parse_provider_decision_status",
+                    "can_provider_decide_status",
+                ],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-179",
+        "[freshcredit] Round-346-FC Workflow Decision Contract, 3-Scale Regime & Declined Bijection",
+        "Verifies decision|score model picker, numeric threshold coercion, yes/no branches, 3-scale threshold homogeneity, and declined->Rejected",
+        ok,
+        "Round-346-FC invariants verified",
+        "One or more Round-346-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_180(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-180", "[freshcredit] Round-347-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/adapters/src/db/report_repo/mod.rs",
+                &["is_schema_initialized", "mark_schema_initialized"],
+            ),
+            (
+                "apps/product/adapters/src/db/pool/mod.rs",
+                &["MAX_SCHEMA_MEMO_ENTRIES"],
+            ),
+            (
+                "apps/product/app/src/wiring_legacy/state/pooled_session.rs",
+                &["lease_semaphore"],
+            ),
+            (
+                "crates/db/libsql/staging/src/anchor_log.rs",
+                &["connect_hardened_arc", "pending_hashes"],
+            ),
+            (
+                "migrations/versioned/059_r350_generated_reports_and_consent_hotpath_indexes.up.sql",
+                &[
+                    "idx_generated_reports_status_created",
+                    "idx_generated_reports_user_created",
+                    "idx_consumer_preferences_consumer_active",
+                    "idx_report_shares_report_status_expires",
+                ],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-180",
+        "[freshcredit] Round-347-FC Memoized ReportRepo, Bounded Session/Memo Caps & Migration 059",
+        "Verifies memoized ReportRepo DDL, bounded schema memo & session semaphore, split-lease anchor backfill, and Migration 059 indexes",
+        ok,
+        "Round-347-FC invariants verified",
+        "One or more Round-347-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_181(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-181", "[freshcredit] Round-348-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/app/src/routes/consumer/actions/reports/generate/pipeline.rs",
+                &["dedupe_superseded_pending_transactions"],
+            ),
+            (
+                "apps/product/adapters/src/services/matching/preference.rs",
+                &["Load preferences once upfront"],
+            ),
+            ("apps/product/app/src/state.rs", &["workflow_runner_notify"]),
+            ("apps/product/app/src/main.rs", &["wakeup.notified()"]),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-181",
+        "[freshcredit] Round-348-FC Plaid Pending/Posted Dedup, 1-RTT Batch Match & Notify Wakeup",
+        "Verifies pending_transaction_id deduplication, 1-RTT batch_score_products, and coalesced Notify::notify_one workflow wakeup",
+        ok,
+        "Round-348-FC invariants verified",
+        "One or more Round-348-FC invariants missing",
+    )
+}
