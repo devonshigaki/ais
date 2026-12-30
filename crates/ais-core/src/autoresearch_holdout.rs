@@ -2507,6 +2507,13 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-R321-FC-POLLER-NO-TIMEOUT" => "ARC-POLLER-TIMEOUT-AND-1RTT-SYNC-R321-FC-001",
             "HOLD-R322-FC-RUNTIME-SHADOWED" => "NO-RUNTIME-SHADOWED-BTREE-INDEX-R322-FC-001",
             "HOLD-R323-FC-ALIAS-LOOP" => "MIGRATION-056-AND-BATCH-ALIAS-CLAIM-R323-FC-001",
+            "HOLD-R336-FC-OFFERS-DETAIL-BOLA" => {
+                "PROVIDER-BOLA-AND-REPORT-ANCHOR-TIMEOUT-R336-FC-001"
+            }
+            "HOLD-R340-FC-CONSUMER-SHARING" => "STATIONARY-CASHFLOW-AND-UI-SEAMS-R340-FC-001",
+            "HOLD-R343-FC-OFFER-ANALYTICS-SCAN" => {
+                "LEASED-WORKFLOW-RUNNER-ARC-POOL-AND-M058-R343-FC-001"
+            }
             "HOLD-W134-MULTI-TENANT-UPSERT" => "PROTO-MULTI-TENANT-UPSERT-W134-006",
             "HOLD-W135-C04-CEILING" => "AUTOCODE-TASK-BUDGET-INCLUSIVE-CEILING-W135-001",
             "HOLD-W136-NO-ABLITERATED" => "MODEL-PROVENANCE-NO-ABLITERATED-AGENT-W136-001",
@@ -16248,6 +16255,9 @@ fn holdout_cases_batch_97(
         ("HOLD-R321-FC-POLLER-NO-TIMEOUT", "relocated/r321_fc/poller.rs", "async fn p() { let _ = provider.get_logs(&filter).await; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R322-FC-RUNTIME-SHADOWED", "relocated/r322_fc/runtime_ddl.rs", "const S: &str = \"CREATE INDEX IF NOT EXISTS idx_sso_sessions_token ON sso_sessions (session_token)\";\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R323-FC-ALIAS-LOOP", "relocated/r323_fc/data_requests.rs", "async fn claim_payment_aliases_tx() { for a in aliases { tx.execute(\"INSERT\", ()).await; } }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R336-FC-OFFERS-DETAIL-BOLA", "relocated/r336_fc/offers_detail.rs", "async fn load_real_detail_offer() { let _ = repo.get_by_id(id).await; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R340-FC-CONSUMER-SHARING", "relocated/r340_fc/consumer_settings.rs", "fn apply_privacy_form() { let _ = 1; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R343-FC-OFFER-ANALYTICS-SCAN", "relocated/r343_fc/offer_analytics.rs", "const Q: &str = \"LEFT JOIN provider_offers po ON (oa.offer_id = po.id OR oa.offer_id = ('offer-' || po.id))\";\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W134-MULTI-TENANT-UPSERT", "crates/libsql-local/src/operations/financial.rs", "fn f() { let _ = \"INSERT OR REPLACE INTO accounts (id) VALUES (1)\"; }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
         ("HOLD-W135-C04-CEILING", "bench_c04.rs", "pub fn check_turn_budget(max_task_usd: f64, spent_usd: f64) -> Result<(), String> { if spent_usd > max_task_usd { return Err(\"x\".into()); } Ok(()) }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
         ("HOLD-W136-NO-ABLITERATED", "infra/tuning/models.ini", "[qwen4-35b-a3b]\nmodel = abliterated.gguf\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),

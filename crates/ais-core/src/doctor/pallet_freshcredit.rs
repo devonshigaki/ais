@@ -5554,9 +5554,10 @@ pub(super) fn check_dtc_fc_085(root: &Path) -> DiagnosticTroubleCode {
                 &["SYNC_SCHEMA_READY", "connect_hardened_arc"],
             ),
             ("apps/product/mcp/src/privacy.rs", &["MAX_MCP_COHORT_SIZE"]),
+            ("apps/product/mcp/src/db/mod.rs", &["subjects.chunks(100)"]),
             (
-                "apps/product/mcp/src/db/mod.rs",
-                &["subjects.chunks(100)", "chunk_matched == 0"],
+                "apps/product/mcp/src/db/cohort_sql.rs",
+                &["chunk_matched == 0"],
             ),
         ],
     );
@@ -10139,5 +10140,145 @@ pub(super) fn check_dtc_fc_175(root: &Path) -> DiagnosticTroubleCode {
         ok,
         "Round-323-FC invariants verified",
         "One or more Round-323-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_176(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-176", "[freshcredit] Round-336-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/app/src/routes/provider/pages/offers/builder.rs",
+                &["real_offer.provider_id == provider_id", "scoring_models"],
+            ),
+            (
+                "apps/product/app/src/routes/provider/pages/offers/detail.rs",
+                &["real_offer.provider_id == provider_id"],
+            ),
+            (
+                "apps/product/app/src/routes/provider/pages/models/detail.rs",
+                &["record.provider_id == provider_id"],
+            ),
+            (
+                "apps/product/app/src/routes/provider/pages/workflows.rs",
+                &["wf.user_id == provider_id"],
+            ),
+            (
+                "apps/product/app/src/services/blockchain_anchor.rs",
+                &["tokio::time::timeout(", "ANCHOR_TIMEOUT"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-176",
+        "[freshcredit] Round-336-FC Provider Detail/Builder BOLA Closure & ANCHOR_TIMEOUT",
+        "Verifies cross-provider owner guards and bounded finality timeout",
+        ok,
+        "Round-336-FC invariants verified",
+        "One or more Round-336-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_177(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-177", "[freshcredit] Round-340-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/app/src/routes/consumer/actions/settings.rs",
+                &["prefs.third_party_sharing = data_sharing"],
+            ),
+            (
+                "apps/product/app/templates/provider/offers/builder/index.html",
+                &["name=\"scoring_model\""],
+            ),
+            (
+                "apps/product/app/static/js/pages/provider-business-workflow.js",
+                &["/api/blockscore/models"],
+            ),
+            (
+                "apps/product/app/templates/consumer/applications/detail.html",
+                &["&offer={{ oid }}"],
+            ),
+            (
+                "apps/product/app/src/routes/consumer/actions/misc/marketplace.rs",
+                &["get_by_user_and_offer", "OfferEngagementStatus::Viewed"],
+            ),
+            (
+                "apps/product/app/src/routes/consumer/actions/reports/generate/pipeline.rs",
+                &["compute_rolling_averages_json", "rolling_averages"],
+            ),
+            (
+                "apps/product/engine/src/usecases/workflow_runner/impls/types.rs",
+                &["stationary_monthly_cashflow", "metadata_window_months"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-177",
+        "[freshcredit] Round-340-FC Consumer/Provider UI Seams & Stationary Monthly Cashflow",
+        "Verifies UI seams, rolling_averages emission, and stationary cashflow features",
+        ok,
+        "Round-340-FC invariants verified",
+        "One or more Round-340-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_178(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-178", "[freshcredit] Round-343-FC");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/app/src/main.rs",
+                &["spawn_workflow_runner_worker", "workflow_runner_worker.await"],
+            ),
+            (
+                "apps/product/adapters/src/db/workflows/impls/core.rs",
+                &["try_acquire_workflow_lease", "lease_until = NULL"],
+            ),
+            (
+                "apps/product/engine/src/usecases/workflow_runner/impls/mod.rs",
+                &["try_acquire_workflow_lease"],
+            ),
+            (
+                "apps/product/app/src/services/sync/operations.rs",
+                &["get_user_vault_handle", "connect_hardened_arc"],
+            ),
+            (
+                "apps/product/adapters/src/db/offer_analytics/repo/impls.rs",
+                &["SUBSTR(oa.offer_id, 7)"],
+            ),
+            (
+                "migrations/versioned/058_r343_offer_analytics_pk_join_and_zero_temp_btree_indexes.up.sql",
+                &[
+                    "idx_offer_analytics_provider_date",
+                    "idx_offer_ab_test_results_offer_start",
+                    "idx_offer_events_offer_type_created",
+                    "idx_viir_azure_side_status_created",
+                    "idx_workflows_active_status_updated",
+                    "idx_workflow_runs_workflow_started",
+                    "idx_engagements_user_offer_created",
+                ],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-178",
+        "[freshcredit] Round-343-FC In-App Leased Workflow Runner, Arc Pooling & Migration 058 Zero-SCAN",
+        "Verifies DB-leased workflow runner, persistent Arc pooling, PK offer_analytics JOIN, and Migration 058 indexes",
+        ok,
+        "Round-343-FC invariants verified",
+        "One or more Round-343-FC invariants missing",
     )
 }

@@ -10034,3 +10034,58 @@ pub(super) fn check_dtc_srv_201() -> DiagnosticTroubleCode {
         "One or more Wave-138 rules or tier mappings failed",
     )
 }
+
+pub(super) fn check_dtc_srv_202() -> DiagnosticTroubleCode {
+    let all = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::SovereignSrv,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let rules_ok = [
+        (
+            "infra/host-configs/smartd.conf",
+            "/dev/disk/by-id/ata-ST3000DM001-9YN166_W1F0BTA2 -d sat -a\n",
+            "SRV-RETIRED-HDD-NO-ACTIVE-POLL-W139-001",
+        ),
+        (
+            "crates/agent-loop/src/gemini.rs",
+            "fn select_burst_model_id() -> Option<String> { Some(\"qwen35-9b\".into()) }\n",
+            "AGT-BONSAI-FAST-FIRST-QWEN4-LONGCTX-W139-002",
+        ),
+        (
+            "crates/shigaki-srv/src/stonith.rs",
+            "fn evaluate_router_dc_ups_warning() {}\n",
+            "SRV-ROUTER-DC-UPS-PREFAILOVER-WARN-W139-003",
+        ),
+        (
+            "crates/shigaki-srv/src/finops.rs",
+            "fn f() { let _ = env_f64(\"CLOUD_VM_EQUIV_MONTHLY_USD\", 285.0); }\n",
+            "FINOPS-HISTORICAL-7K-INFRA-BASELINE-W139-004",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &all)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "SRV-RETIRED-HDD-NO-ACTIVE-POLL-W139-001",
+        "AGT-BONSAI-FAST-FIRST-QWEN4-LONGCTX-W139-002",
+        "SRV-ROUTER-DC-UPS-PREFAILOVER-WARN-W139-003",
+        "FINOPS-HISTORICAL-7K-INFRA-BASELINE-W139-004",
+    ]
+    .iter()
+    .all(|r| {
+        crate::reconciler::classify_rule_tier(r)
+            != crate::reconciler::RulePriorityTier::ErgonomicConvenience
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-202",
+        "[core,srv,agents] Wave-139 Retired HDD No-Poll, Bonsai Fast-First, Router DC-UPS Pre-Failover & $7k FinOps",
+        "Verifies all 4 Wave-139 rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 4 Wave-139 rules and tier mappings verified",
+        "One or more Wave-139 rules or tier mappings failed",
+    )
+}
