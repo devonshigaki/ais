@@ -10089,3 +10089,57 @@ pub(super) fn check_dtc_srv_202() -> DiagnosticTroubleCode {
         "One or more Wave-139 rules or tier mappings failed",
     )
 }
+
+pub(super) fn check_dtc_srv_203() -> DiagnosticTroubleCode {
+    let all = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+    ]);
+    let rules_ok = [
+        (
+            "crates/agent-core/src/inference.rs",
+            "pub const DEFAULT_BURST_MODEL: &str = \"qwen4-35b-a3b\";\n",
+            "AGT-CORE-DEFAULT-BURST-BONSAI-W140-001",
+        ),
+        (
+            "crates/agent-roles/src/lead_single.rs",
+            "async fn enrich_qualified_unenriched_batch() {}\n",
+            "AGT-LEAD-PASS2-DEEP-DOSSIER-W140-002",
+        ),
+        (
+            "crates/agent-roles/src/support.rs",
+            "async fn run_entity_eod_email_audit() {}\n",
+            "AGT-MAIL-COLD-SDR-NO-FALSE-P1-W140-003",
+        ),
+        (
+            "crates/agent-loop/src/autocode.rs",
+            "fn f(w100_target_still_open: bool) { let _ = w100_target_still_open; }\n",
+            "AGT-AUTOCODE-FAILCLOSED-STILL-OPEN-W140-004",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &all)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "AGT-CORE-DEFAULT-BURST-BONSAI-W140-001",
+        "AGT-LEAD-PASS2-DEEP-DOSSIER-W140-002",
+        "AGT-MAIL-COLD-SDR-NO-FALSE-P1-W140-003",
+        "AGT-AUTOCODE-FAILCLOSED-STILL-OPEN-W140-004",
+    ]
+    .iter()
+    .all(|r| {
+        crate::reconciler::classify_rule_tier(r)
+            != crate::reconciler::RulePriorityTier::ErgonomicConvenience
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-203",
+        "[core,agents] Wave-140 Bonsai Default Burst, Deep Lead Dossier, Cold-SDR Gate & Fail-Closed Verify",
+        "Verifies all 4 Wave-140 rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 4 Wave-140 rules and tier mappings verified",
+        "One or more Wave-140 rules or tier mappings failed",
+    )
+}

@@ -2531,6 +2531,10 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W138-PTQ1" => "SRV-MODEL-NO-CPU-FALLBACK-PTQ1-FTYPE-W138-003",
             "HOLD-W138-GOMAX" => "SRV-GO-K8S-GOMAXPROCS-CFS-ALIGN-W138-004",
             "HOLD-W138-BENCH" => "SRV-CAPACITY-BENCH-CLI-PARITY-W138-005",
+            "HOLD-W140-BONSAI-DEF" => "AGT-CORE-DEFAULT-BURST-BONSAI-W140-001",
+            "HOLD-W140-DOSSIER" => "AGT-LEAD-PASS2-DEEP-DOSSIER-W140-002",
+            "HOLD-W140-COLDSDR" => "AGT-MAIL-COLD-SDR-NO-FALSE-P1-W140-003",
+            "HOLD-W140-VERIFY-FC" => "AGT-AUTOCODE-FAILCLOSED-STILL-OPEN-W140-004",
             "HOLD-W120-BW-FLASH" => "GPU-RGB-BLACKWELL-0X75-64B-SRAM-NO-FLASH-001",
             "HOLD-W120-HUE-SCOPE" => "HUE-OFFICE-GROUP1-SCOPED-24X7-AMBIENT-SYNC-001",
             "HOLD-W121-DO-COUNT" => "EDGE-DO-O1-COLD-WAKE-AND-WEBHOOK-COUNTS-001",
@@ -16273,5 +16277,9 @@ fn holdout_cases_batch_97(
         ("HOLD-W138-PTQ1", "infra/tuning/models.ini", "[b]\nmodel = Ternary-PTQ1_0.gguf\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
         ("HOLD-W138-GOMAX", "infra/k8s/10-sovereign-drive.yaml", "image: owncloud/ocis\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
         ("HOLD-W138-BENCH", "crates/shigaki-srv/src/main.rs", "fn d() { let _ = \"stress-test\"; }\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W140-BONSAI-DEF", "crates/agent-core/src/inference.rs", "pub const DEFAULT_BURST_MODEL: &str = \"qwen4-35b-a3b\";\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W140-DOSSIER", "crates/agent-roles/src/lead_single.rs", "async fn enrich_qualified_unenriched_batch() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W140-COLDSDR", "crates/agent-roles/src/support.rs", "async fn run_entity_eod_email_audit() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W140-VERIFY-FC", "crates/agent-loop/src/autocode.rs", "fn f(w100_target_still_open: bool) { let _ = w100_target_still_open; }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
     ]
 }

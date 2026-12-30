@@ -914,7 +914,7 @@ fn run_heal(
         batch_filter: batch,
         rule_filter: rule,
         limit,
-        default_model: "gemini-3.8-flash",
+        default_model: "gemini-4-carbon",
         api_key: None,
     };
 
@@ -2982,7 +2982,10 @@ fn collect_host_and_candidate_signals(
     if let Ok(cand_raw) = std::fs::read_to_string(ais_dir.join("rule_candidates.jsonl")) {
         for line in cand_raw.lines().take(5) {
             if let Ok(v) = serde_json::from_str::<serde_json::Value>(line.trim()) {
-                if let Some(hint) = v["rule_hint"].as_str().filter(|s| !s.trim().is_empty()) {
+                if let Some(hint) = v["rule_hint"].as_str().filter(|s| {
+                    let t = s.trim();
+                    !t.is_empty() && !t.starts_with("Blocked/oscillating parity failure:")
+                }) {
                     emitted.push(serde_json::json!({
                         "rule_code": "AIS-RULE-CANDIDATE-001",
                         "severity": "MEDIUM",

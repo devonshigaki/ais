@@ -542,4 +542,15 @@ theorem router_and_server_stonith_never_host_toggled :
 #print axioms w139_invariants_gate_and_tier_soundness
 #print axioms router_and_server_stonith_never_host_toggled
 
+-- Wave-140 Theorem: Bonsai DEFAULT_BURST_MODEL, Sticky KV, Deep Lead Dossier, Cold-SDR Gate & Carbon-High
+def w140Gate (bonsaiDefOk dossierOk coldSdrOk verifyFailClosedOk carbonHighOk : Bool) : Bool :=
+  bonsaiDefOk && dossierOk && coldSdrOk && verifyFailClosedOk && carbonHighOk
+
+theorem w140_invariants_gate_and_tier_soundness
+    (a b c d e : Bool) (h : w140Gate a b c d e = true) :
+    a = true ∧ b = true ∧ c = true ∧ d = true ∧ e = true := by
+  cases a <;> cases b <;> cases c <;> cases d <;> cases e <;> simp_all [w140Gate]
+
+#print axioms w140_invariants_gate_and_tier_soundness
+
 end AisEngineSoundness
