@@ -2521,6 +2521,15 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-R348-FC-PENDING-DUP" => {
                 "PLAID-PENDING-POSTED-DEDUP-AND-RETROACTIVE-CONSENT-R348-FC-001"
             }
+            "HOLD-R356-FC-TEMPDIR-LEAK" => "TEST-SQLITE-TEMPDIR-ISOLATION-R356-FC-001",
+            "HOLD-R356-FC-FTS-REBUILD" => "NO-READ-PATH-FTS5-REBUILD-OR-UNMEMOIZED-DDL-R356-FC-002",
+            "HOLD-R357-FC-SPLIT-LEASE" => "SPLIT-LEASE-BEFORE-EXTERNAL-RPC-R357-FC-001",
+            "HOLD-R358-FC-EMPTY-ACCOUNTS" => {
+                "FLOW-DTI-TRANSFER-NEUTRAL-AND-RUNWAY-ACCOUNTS-R358-FC-001"
+            }
+            "HOLD-R359-FC-WEBHOOK-RBAC" => {
+                "WEBHOOK-STATS-INTERNAL-RBAC-AND-FAILCLOSED-RESTORE-R359-FC-001"
+            }
             "HOLD-W134-MULTI-TENANT-UPSERT" => "PROTO-MULTI-TENANT-UPSERT-W134-006",
             "HOLD-W135-C04-CEILING" => "AUTOCODE-TASK-BUDGET-INCLUSIVE-CEILING-W135-001",
             "HOLD-W136-NO-ABLITERATED" => "MODEL-PROVENANCE-NO-ABLITERATED-AGENT-W136-001",
@@ -2671,6 +2680,18 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
                 "SRV-VF-COOLER-42X-ADMISSION-AND-MCE-GUARD-001"
             }
             "HOLD-W88-BENCH-NO-CANARY" => "AGENT-BENCH-GEMINI-PAID-CANARY-AND-SANITIZE-001",
+            "HOLD-R360-FC-ZERO-INVERSION" => "ZERO-VALUE-PRIOR-INVERSION-GUARD-R360-FC-001",
+            "HOLD-R361-FC-MULTI-GATE" => "MULTI-GATE-DECISION-ROUTING-R361-FC-001",
+            "HOLD-R363-FC-ADMISSIBILITY" => {
+                "BATCH-PROFILE-HYDRATION-AND-OFFER-ADMISSIBILITY-R363-FC-001"
+            }
+            "HOLD-R364-FC-REPORTS-OR" => "DISJOINT-INDEXED-REPORTS-LIST-R364-FC-001",
+            "HOLD-W143-STILL-OPEN-QUAR" => "AGT-AUTOCODE-TERMINAL-QUARANTINE-CLOSURE-W143-001",
+            "HOLD-W143-SQLD-ORG-DEFAULT" => "FC-SQLD-INTERNAL-HOST-AUTH-BOUNDARY-W143-003",
+            "HOLD-W143-HRANA-IDLE-25S" => "FC-HRANA-IDLE-TTL-LT-SQLD-10S-W143-004",
+            "HOLD-W143-ROOT-NOTFOUND" => "WEB-ROOT-NOTFOUND-NO-NEXT-INTL-CONTEXT-W143-005",
+            "HOLD-W143-CAL-MEMO" => "AGT-CAL-SINGLE-CONTAINER-MEMO-W143-006",
+            "HOLD-W143-WARM-PREEMPT" => "AGT-BURST-PREEMPTIBLE-WARM-LEASE-W143-007",
             _ => "",
         };
         let _ = op;
@@ -16276,6 +16297,15 @@ fn holdout_cases_batch_97(
         ("HOLD-R346-FC-SCORE-SCALE", "relocated/r346_fc/workflow_types.rs", "fn evaluate_report_against_model() { if threshold_value > 1.0 { return Some(300.0); } None }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R347-FC-REPORT-REPO-DDL", "relocated/r347_fc/report_repo.rs", "async fn ensure_tables(&self) -> Result<()> { Ok(()) }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R348-FC-PENDING-DUP", "relocated/r348_fc/pipeline.rs", "fn build_report_financial_summary() { let _ = 1; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R356-FC-TEMPDIR-LEAK", "relocated/r356_fc/staging_uri.rs", "let url = \"file:test_staging_leak.db\";\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R356-FC-FTS-REBUILD", "relocated/r356_fc/offers_fts.rs", "pub async fn fts_offer_ids(state: &AppState, query: &str) { let _ = match_offer_ids(&conn, query).await; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R357-FC-SPLIT-LEASE", "relocated/r357_fc/stripe_handlers.rs", "async fn h() { let conn = pool.get_connection().await?; verify_provider_account_access(&conn).await?; svc.get_provider_payout_info().await; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R358-FC-EMPTY-ACCOUNTS", "relocated/r358_fc/pipeline.rs", "fn build_report_financial_summary() { let _ = compute_rolling_averages_json(&[], &tx); }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R359-FC-WEBHOOK-RBAC", "relocated/r359_fc/webhook_handlers.rs", "pub async fn get_webhook_stats(State(state): State<AppState>) { let _ = state; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R360-FC-ZERO-INVERSION", "relocated/r360_fc/workflow_types.rs", "fn populate_cashflow_canvas_features() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R361-FC-MULTI-GATE", "relocated/r361_fc/workflow_types.rs", "fn evaluate_decisions() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R363-FC-ADMISSIBILITY", "relocated/r363_fc/marketplace.rs", "pub async fn apply_submit() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R364-FC-REPORTS-OR", "relocated/r364_fc/reports.rs", "pub async fn list_for_user() { let _ = \"WHERE owner_user_id = ?1 OR (owner_user_id IS NULL AND user_id = ?2)\"; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W134-MULTI-TENANT-UPSERT", "crates/libsql-local/src/operations/financial.rs", "fn f() { let _ = \"INSERT OR REPLACE INTO accounts (id) VALUES (1)\"; }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
         ("HOLD-W135-C04-CEILING", "bench_c04.rs", "pub fn check_turn_budget(max_task_usd: f64, spent_usd: f64) -> Result<(), String> { if spent_usd > max_task_usd { return Err(\"x\".into()); } Ok(()) }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
         ("HOLD-W136-NO-ABLITERATED", "infra/tuning/models.ini", "[qwen4-35b-a3b]\nmodel = abliterated.gguf\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
@@ -16299,5 +16329,11 @@ fn holdout_cases_batch_97(
         ("HOLD-W141-SSE-LEAK", "crates/agent-service/src/ai_gateway.rs", "async fn run_streaming_ai_chat() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
         ("HOLD-W141-DRIVE-DL", "crates/agent-service/src/ai_gateway.rs", "async fn ai_drive_download() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
         ("HOLD-W141-DOSSIER-FT", "crates/agent-roles/src/lead_single.rs", "async fn enrich_qualified_unenriched_batch() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W143-STILL-OPEN-QUAR", "crates/agent-loop/src/autocode.rs", "fn f() { let _ = \"FAIL-CLOSED BEFORE CARBON AUDIT\"; }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W143-SQLD-ORG-DEFAULT", "crates/adapters/sqld-adapter/src/lib.rs", "pub fn is_internal_sqld_endpoint(org: &str, api_base: &str) -> bool { org == \"default\" || api_base.contains(\":8081\") }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W143-HRANA-IDLE-25S", "apps/product/adapters/src/db/pool/mod.rs", "pub const DEFAULT_IDLE_TIMEOUT: Duration = Duration::from_secs(25);\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W143-ROOT-NOTFOUND", "apps/product/website/freshcredit-org/app/not-found.tsx", "import { Link } from \"@/lib/navigation\"\nexport default function NotFound() { return null }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W143-CAL-MEMO", "crates/agent-roles/src/lead.rs", "async fn fetch_cal_upcoming_bookings() { let _ = \"/api/v2/bookings\"; }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W143-WARM-PREEMPT", "crates/agent-core/src/inference.rs", "pub const WARM_BURST_IDLE_TTL_SECS: u64 = 90;\npub async fn acquire_fast_slot(&self) { let _ = 1; }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
     ]
 }
