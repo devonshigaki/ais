@@ -2686,6 +2686,13 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
                 "BATCH-PROFILE-HYDRATION-AND-OFFER-ADMISSIBILITY-R363-FC-001"
             }
             "HOLD-R364-FC-REPORTS-OR" => "DISJOINT-INDEXED-REPORTS-LIST-R364-FC-001",
+            "HOLD-R366-FC-CONSENT-BLEED" => {
+                "PROVIDER-SCOPED-CONSENT-AND-PRIVATE-SHARE-ISOLATION-R366-FC-001"
+            }
+            "HOLD-R367-FC-UNSCOPED-LIST" => "NO-UNSCOPED-CRUD-LIST-IN-TENANT-ROUTES-R367-FC-001",
+            "HOLD-R368-FC-FAKE-700" => "NO-FABRICATED-APPLICANT-SCORE-FALLBACK-R368-FC-001",
+            "HOLD-R369-FC-BLOB-LIST" => "NO-REPORT-LIST-FULL-BLOB-OR-INSERT-REREAD-R369-FC-001",
+            "HOLD-R370-FC-PROFILE-FANOUT" => "NO-BUFFER-UNORDERED-PROFILE-FANOUT-R370-FC-001",
             "HOLD-W143-STILL-OPEN-QUAR" => "AGT-AUTOCODE-TERMINAL-QUARANTINE-CLOSURE-W143-001",
             "HOLD-W143-SQLD-ORG-DEFAULT" => "FC-SQLD-INTERNAL-HOST-AUTH-BOUNDARY-W143-003",
             "HOLD-W143-HRANA-IDLE-25S" => "FC-HRANA-IDLE-TTL-LT-SQLD-10S-W143-004",
@@ -16329,6 +16336,11 @@ fn holdout_cases_batch_97(
         ("HOLD-W141-SSE-LEAK", "crates/agent-service/src/ai_gateway.rs", "async fn run_streaming_ai_chat() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
         ("HOLD-W141-DRIVE-DL", "crates/agent-service/src/ai_gateway.rs", "async fn ai_drive_download() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
         ("HOLD-W141-DOSSIER-FT", "crates/agent-roles/src/lead_single.rs", "async fn enrich_qualified_unenriched_batch() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-R366-FC-CONSENT-BLEED", "relocated/r366_fc/report_repo.rs", "const SCORING_SUMMARIES_SQL: &str = \"SELECT 1 FROM report_shares rs\";\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R367-FC-UNSCOPED-LIST", "relocated/r367_fc/provider_route.rs", "async fn load() { let _ = state.offer_analytics_repo.list(None).await; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R368-FC-FAKE-700", "relocated/r368_fc/provider_apps.rs", "fn f(score: Option<i32>) -> i32 { score.unwrap_or(700) }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R369-FC-BLOB-LIST", "relocated/r369_fc/reports_list.rs", "async fn load_reports() { let _ = state.report_service.get_user_reports(1, 0, 50).await; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R370-FC-PROFILE-FANOUT", "relocated/r370_fc/routes.rs", "async fn f() { s.map(|id| state.user_profile_repo.get_by_id(&id)).buffer_unordered(20).await; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W143-STILL-OPEN-QUAR", "crates/agent-loop/src/autocode.rs", "fn f() { let _ = \"FAIL-CLOSED BEFORE CARBON AUDIT\"; }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
         ("HOLD-W143-SQLD-ORG-DEFAULT", "crates/adapters/sqld-adapter/src/lib.rs", "pub fn is_internal_sqld_endpoint(org: &str, api_base: &str) -> bool { org == \"default\" || api_base.contains(\":8081\") }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
         ("HOLD-W143-HRANA-IDLE-25S", "apps/product/adapters/src/db/pool/mod.rs", "pub const DEFAULT_IDLE_TIMEOUT: Duration = Duration::from_secs(25);\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
