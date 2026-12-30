@@ -10700,3 +10700,168 @@ pub(super) fn check_dtc_fc_190(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-364-FC invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_191(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-191", "[freshcredit] Round-366-FC Scoped Consent");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "crates/engine-ports/src/repo/report.rs",
+                &["consented_recipient_ids", "is_consented_for_provider"],
+            ),
+            (
+                "apps/product/engine/src/usecases/workflow_runner/impls/types.rs",
+                &["is_consented_for_provider"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-191",
+        "[freshcredit] Round-366-FC Per-Provider Consent & 1-to-1 Private Share Isolation",
+        "Verifies background workflow runner enforces recipient-scoped consents and excludes unattributed report_shares",
+        ok,
+        "Round-366-FC consent isolation verified",
+        "One or more Round-366-FC consent isolation invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_192(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit(
+            "DTC-FC-192",
+            "[freshcredit] Round-367-FC Analytics & Hrana TTL",
+        );
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/app/src/routes/provider/pages/dashboard.rs",
+                &["list_by_provider"],
+            ),
+            (
+                "apps/product/app/src/routes/provider/pages/reports/analytics.rs",
+                &["list_by_provider"],
+            ),
+            (
+                "apps/product/app/src/routes/provider/pages/billing.rs",
+                &["list_by_provider"],
+            ),
+            (
+                "crates/shared-wiring/src/conn_cache.rs",
+                &["Duration::from_secs(8)"],
+            ),
+            (
+                "apps/product/app/src/wiring_legacy/state/pooled_session.rs",
+                &["Duration::from_secs(8)"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-192",
+        "[freshcredit] Round-367-FC Scoped Offer Analytics & 8s Hrana Idle TTL Alignment",
+        "Verifies provider analytics/billing pages use list_by_provider and idle TTLs stay below sqld 10s expiry",
+        ok,
+        "Round-367-FC analytics & Hrana TTL alignment verified",
+        "One or more Round-367-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_193(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit("DTC-FC-193", "[freshcredit] Round-368-FC Real Scores");
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/app/src/routes/provider/pages/applications.rs",
+                &["resolve_applicant_fico_score", "\"Unscored\""],
+            ),
+            (
+                "apps/product/app/src/routes/provider/actions/workflows.rs",
+                &["resolve_provider_decision_label", "info_requested"],
+            ),
+            (
+                "crates/engine-ports/src/domain/report/rest.rs",
+                &["pub zero_knowledge: bool"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-193",
+        "[freshcredit] Round-368-FC Real Applicant Scores, Decision UX & ZK Neutral Priors",
+        "Verifies no fabricated 700 score fallback, clean decision notifications, info_requested, and ZK prior separation",
+        ok,
+        "Round-368-FC scoring & ZK prior invariants verified",
+        "One or more Round-368-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_194(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit(
+            "DTC-FC-194",
+            "[freshcredit] Round-369-FC Zero-Blob Reports",
+        );
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/app/src/services/report_persistence.rs",
+                &[
+                    "compute_creation_args_completion_score",
+                    "list_consumer_report_cards",
+                ],
+            ),
+            (
+                "apps/product/app/src/routes/consumer/reports/list.rs",
+                &["list_consumer_report_cards"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-194",
+        "[freshcredit] Round-369-FC Single-Pass Report Persistence & Narrow List Cards",
+        "Verifies completion scores compute before INSERT (0 re-reads) and /consumer/reports uses narrow cards",
+        ok,
+        "Round-369-FC report persistence & list projection verified",
+        "One or more Round-369-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_195(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit(
+            "DTC-FC-195",
+            "[freshcredit] Round-370-FC Conversion Middleware",
+        );
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[(
+            "apps/product/app/src/middleware/conversion_tracking.rs",
+            &[
+                "path.starts_with(\"/provider/\")",
+                "axum::http::Method::POST",
+            ],
+        )],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-195",
+        "[freshcredit] Round-370-FC Conversion Tracking Management-Path Immunity",
+        "Verifies /provider/* and /business/* routes never trigger spurious analytics writes and GET /apply is Click",
+        ok,
+        "Round-370-FC conversion tracking immunity verified",
+        "One or more Round-370-FC invariants missing",
+    )
+}

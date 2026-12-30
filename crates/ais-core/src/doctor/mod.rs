@@ -809,6 +809,11 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_freshcredit::check_dtc_fc_188(root),
             pallet_freshcredit::check_dtc_fc_189(root),
             pallet_freshcredit::check_dtc_fc_190(root),
+            pallet_freshcredit::check_dtc_fc_191(root),
+            pallet_freshcredit::check_dtc_fc_192(root),
+            pallet_freshcredit::check_dtc_fc_193(root),
+            pallet_freshcredit::check_dtc_fc_194(root),
+            pallet_freshcredit::check_dtc_fc_195(root),
         ];
     }
 
