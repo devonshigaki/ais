@@ -22411,7 +22411,7 @@ mod tests {
         );
         assert_mut(
             "infra/host-configs/hdparm.conf",
-            "/dev/disk/by-id/ata-ST3000DM001-9YN166_W1F0BTA2",
+            "/dev/disk/by-id/ata-Hitachi_HTS545025B9A300_101222PBN203CSEVXKET",
             "/dev/sdd",
             "SRV-HDPARM-BY-ID-NO-SDX-LETTER-COLLISION-001",
         );
