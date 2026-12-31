@@ -85,7 +85,9 @@ pub(super) fn check_w52_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding
         }
     }
     if is_agents
-        && (ctx.norm.ends_with("agent-loop/src/gemini.rs") || ctx.norm.ends_with("/w52/gemini.rs"))
+        && ((ctx.norm.ends_with("agent-loop/src/external_models.rs")
+            || ctx.norm.ends_with("agent-loop/src/gemini.rs"))
+            || ctx.norm.ends_with("/w52/gemini.rs"))
     {
         for s in extract_all_rust_fn_spans(prod, None, "classify_task_complexity") {
             if s.contains("\"options\"") || !s.contains("\"questions\"") {

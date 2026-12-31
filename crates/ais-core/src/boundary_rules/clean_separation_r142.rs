@@ -123,7 +123,9 @@ fn check_ai_hybrid_escalation_r142(
         }
         return;
     }
-    if (ctx.norm.ends_with("agent-loop/src/gemini.rs") || ctx.norm.contains("r142/gemini.rs"))
+    if ((ctx.norm.ends_with("agent-loop/src/external_models.rs")
+        || ctx.norm.ends_with("agent-loop/src/gemini.rs"))
+        || ctx.norm.contains("r142/gemini.rs"))
         && prod.contains("struct LocalOpenAiClient")
         && !prod.contains("is_local_inference_url")
     {

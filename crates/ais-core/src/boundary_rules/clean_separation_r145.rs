@@ -47,7 +47,9 @@ pub(super) fn check_round145_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fi
     };
 
     if is_ag {
-        if (ctx.norm.ends_with("agent-loop/src/gemini.rs") || ctx.norm.contains("r145/gemini.rs"))
+        if ((ctx.norm.ends_with("agent-loop/src/external_models.rs")
+            || ctx.norm.ends_with("agent-loop/src/gemini.rs"))
+            || ctx.norm.contains("r145/gemini.rs"))
             && (!prod.contains("service_tier") || !prod.contains("resolve_burst_model"))
         {
             findings.push(make_finding(
