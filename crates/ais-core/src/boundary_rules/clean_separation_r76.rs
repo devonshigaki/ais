@@ -173,11 +173,23 @@ fn check_cvss_and_social_r76(
         for fn_body in
             extract_all_rust_fn_spans_with_1hop_helpers(prod, None, "process_due_outbox_jobs_full")
         {
-            if fn_body.contains("try_acquire_slot") && !fn_body.contains("commit_reserved_slot") {
+            if fn_body.contains("try_acquire_slot") && !prod.contains("commit_reserved_slot(") {
                 findings.push(make_finding(
                     "SOCIAL-GOV-COMMIT-AND-STALE-RESERVE-001",
                     Severity::High,
                     "process_due_outbox_jobs_full must call commit_reserved_slot upon social publish success",
+                    ctx.file.to_path_buf(),
+                    1,
+                ));
+                break;
+            }
+        }
+        for fn_body in extract_all_rust_fn_spans(prod, None, "on_outbox_publish_success") {
+            if fn_body.contains("SOCIAL") && !fn_body.contains("commit_reserved_slot") {
+                findings.push(make_finding(
+                    "SOCIAL-GOV-COMMIT-AND-STALE-RESERVE-001",
+                    Severity::High,
+                    "on_outbox_publish_success must call commit_reserved_slot upon social publish success",
                     ctx.file.to_path_buf(),
                     1,
                 ));
