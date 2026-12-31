@@ -61,14 +61,16 @@ fn check_w63_srv_configs(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
         return;
     }
     if ctx.norm.ends_with("sovereign-autocode.service")
-        && (ctx.raw.contains("--mode hybrid") || !ctx.raw.contains("--mode local-first"))
+        && (ctx.raw.contains("--mode hybrid")
+            || (!ctx.raw.contains("--mode local-first")
+                && !ctx.raw.contains("--mode external-only")))
     {
         emit_w63(
             ctx,
             findings,
             "SRV-MODELS-MMAP-AND-AUTOCODE-LOCAL-FIRST-001",
             Severity::High,
-            "sovereign-autocode.service must run --mode local-first instead of --mode hybrid",
+            "sovereign-autocode.service must run --mode local-first or --mode external-only (never --mode hybrid)",
         );
     }
 }

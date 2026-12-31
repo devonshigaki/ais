@@ -1,4 +1,7 @@
-use super::{extract_all_rust_fn_spans, make_finding, RoundScanCtx};
+use super::{
+    extract_all_rust_fn_spans, extract_all_rust_fn_spans_with_1hop_helpers, make_finding,
+    RoundScanCtx,
+};
 use crate::findings::{Finding, Severity};
 use crate::pallets::PalletKind;
 
@@ -167,7 +170,9 @@ fn check_cvss_and_social_r76(
         || norm == "scheduler.rs"
         || norm.contains("holdout_r76_sched_social")
     {
-        for fn_body in extract_all_rust_fn_spans(prod, None, "process_due_outbox_jobs_full") {
+        for fn_body in
+            extract_all_rust_fn_spans_with_1hop_helpers(prod, None, "process_due_outbox_jobs_full")
+        {
             if fn_body.contains("try_acquire_slot") && !fn_body.contains("commit_reserved_slot") {
                 findings.push(make_finding(
                     "SOCIAL-GOV-COMMIT-AND-STALE-RESERVE-001",

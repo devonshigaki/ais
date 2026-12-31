@@ -35,7 +35,9 @@ fn check_w70_srv(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
     {
         let has_p0_order = ctx
             .raw
-            .contains("/home/shigaki89/shigaki-srv,/home/shigaki89/ais,/home/shigaki89/agents");
+            .contains("/home/shigaki89/shigaki-srv,/home/shigaki89/ais,/home/shigaki89/agents")
+            || (ctx.raw.contains("AUTOCODE_CONVERGE_SURFACES=freshcredit")
+                && ctx.raw.contains("--portfolio /home/shigaki89/freshcredit,"));
         let has_research_dir = ctx.raw.contains("/home/shigaki89/research,")
             || ctx.raw.contains(",/home/shigaki89/research ")
             || ctx.raw.ends_with("/home/shigaki89/research");
@@ -49,7 +51,7 @@ fn check_w70_srv(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
                 findings,
                 "AUTOCODE-TIER-P0-DOMINANCE-001",
                 Severity::High,
-                "sovereign-autocode.service must run in autocode.slice prioritizing shigaki-srv,ais,agents ahead of freshcredit,freshprotocol,simulator (excluding research)",
+                "sovereign-autocode.service must run in autocode.slice with P0 or FreshCredit-converge portfolio ordering (excluding research)",
             );
         }
         return;

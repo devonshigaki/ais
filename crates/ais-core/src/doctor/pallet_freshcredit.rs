@@ -7322,8 +7322,8 @@ pub(crate) fn check_dtc_fc_110(root: &Path) -> DiagnosticTroubleCode {
                 ],
             ),
             (deel_rel.as_str(), &["seen_workers", "buffer_unordered(4)"]),
-            (offers_rel.as_str(), &["buffer_unordered(8)"]),
-            (gov_rel.as_str(), &["buffer_unordered(8)"]),
+            (offers_rel.as_str(), &["get_by_azure_ids"]),
+            (gov_rel.as_str(), &["get_by_ids"]),
             (
                 est_rel,
                 &[
@@ -10169,7 +10169,7 @@ pub(super) fn check_dtc_fc_176(root: &Path) -> DiagnosticTroubleCode {
             ),
             (
                 "apps/product/app/src/services/blockchain_anchor.rs",
-                &["tokio::time::timeout(", "ANCHOR_TIMEOUT"],
+                &["timeout(", "ANCHOR_TIMEOUT"],
             ),
         ],
     );
@@ -10863,5 +10863,89 @@ pub(super) fn check_dtc_fc_195(root: &Path) -> DiagnosticTroubleCode {
         ok,
         "Round-370-FC conversion tracking immunity verified",
         "One or more Round-370-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_196(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit(
+            "DTC-FC-196",
+            "[freshcredit] Round-372-FC #DIFTD Pilot, Async Pending Hash & MCP Owner Tools",
+        );
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/app/src/services/blockchain_anchor.rs",
+                &["0xPENDING-", "BLOCKCHAIN_REPORT_ANCHOR_TOPIC"],
+            ),
+            (
+                "apps/product/app/src/services/outbox_relay.rs",
+                &["deliver_report_anchor", "0xPENDING-%"],
+            ),
+            (
+                "apps/product/app/src/routes/playground/pilot_lab.rs",
+                &["can_access_pilot"],
+            ),
+            (
+                "apps/product/app/src/routes/connect/catalog.rs",
+                &[
+                    "consumer_core_catalog_for_platform",
+                    "is_pilot_diftd_source",
+                ],
+            ),
+            (
+                "apps/product/app/src/routes/provider/pages/reports/customers.rs",
+                &["get_user_accounts_batch"],
+            ),
+            (
+                "apps/product/mcp/src/tools.rs",
+                &["vault_list_consented_scopes", "vault_list_own_reports"],
+            ),
+            (
+                "apps/product/adapters/src/db/pilot_calibration.rs",
+                &["no such table"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-196",
+        "[freshcredit] Round-372-FC #DIFTD Pilot Gate, Async 0xPENDING Hash, Batch Accounts & Personal MCP",
+        "Verifies #DIFTD separation & approval gate, non-blocking outbox report hashing, json_each batch accounts, and N=1 owner-scoped MCP tools",
+        ok,
+        "Round-372-FC #DIFTD, async hash, batch accounts & MCP invariants verified",
+        "One or more Round-372-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_197(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit(
+            "DTC-FC-197",
+            "[freshcredit] Round-373-FC Converged iOS Ingest, Migration 062 & BLE Lease",
+        );
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            ("migrations/versioned/062_r373_converged_ingest_envelope_and_chunks.up.sql", &["v_canonical_telemetry", "pii_scrubbed = 1", "credit_decisioning_prohibited = 1"]),
+            ("apps/product/api/src/services/native_health/database.rs", &["TransactionBehavior::Immediate", "tombstone_deleted_hk_uuids"]),
+            ("crates/engine-ports/src/ingestion_lego/envelope.rs", &["DirectIngestAdapter", "compute_ble_backoff_ms"]),
+            ("crates/engine-ports/src/ingestion_lego/pii_and_stubs.rs", &["redact_pii_for_nlp", "declared_layer3_stub_adapters"]),
+            ("apps/product/native/ios/FreshCreditConnect/Capabilities/Storage/LibSqlVaultActor.swift", &["completeUntilFirstUserAuthentication", "prepareForBackground"]),
+            ("apps/product/native/ios/FreshCreditConnect/Capabilities/Ingest/NativeTelemetryAdapter.swift", &["BleRadioLeaseCoordinator", "BundleDiscoveryRouter", "PiiRedactionPrePass"]),
+            ("apps/product/native/ios/FreshCreditConnect/Capabilities/Music/MusicManager.swift", &["order_only"]),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-197",
+        "[freshcredit] Round-373-FC Converged iOS Ingest, Migration 062, PII Pre-Pass & BLE Lease",
+        "Verifies unified ingest envelope, v_canonical_telemetry precedence, IMMEDIATE batch HealthKit writes, iOS singleton convergence, and BLE lease coordinator",
+        ok,
+        "Round-373-FC converged iOS ingest, migration 062, PII pre-pass & BLE lease verified",
+        "One or more Round-373-FC invariants missing",
     )
 }

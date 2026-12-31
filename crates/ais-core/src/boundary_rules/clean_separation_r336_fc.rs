@@ -72,6 +72,7 @@ pub(super) fn check_round336_fc_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec
         || ctx.norm.contains("r336_fc/blockchain_anchor.rs"))
         && prod.contains("fn anchor_report_payload_with_fallback")
         && !prod.contains("tokio::time::timeout(")
+        && !prod.contains("BLOCKCHAIN_REPORT_ANCHOR_TOPIC")
     {
         findings.push(make_finding(
             rule,

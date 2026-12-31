@@ -1,4 +1,7 @@
-use super::{extract_all_rust_fn_spans, make_finding, RoundScanCtx};
+use super::{
+    extract_all_rust_fn_spans, extract_all_rust_fn_spans_with_1hop_helpers, make_finding,
+    RoundScanCtx,
+};
 use crate::findings::{Finding, Severity};
 use crate::pallets::PalletKind;
 
@@ -181,7 +184,11 @@ fn check_eod_keyring_r74(
         || norm == "scheduler.rs"
         || norm.contains("holdout_r74_keyring")
     {
-        for fn_body in extract_all_rust_fn_spans(prod, None, "build_entity_dashboard_snapshot") {
+        for fn_body in extract_all_rust_fn_spans_with_1hop_helpers(
+            prod,
+            None,
+            "build_entity_dashboard_snapshot",
+        ) {
             if fn_body.contains("secret(\"STRIPE_SECRET_KEY\")") {
                 findings.push(make_finding(
                     "KEYRING-SLOT-CALLER-BIJECTION-001",

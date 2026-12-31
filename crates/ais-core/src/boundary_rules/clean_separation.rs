@@ -476,6 +476,10 @@ mod clean_separation_r369_fc;
 mod clean_separation_r37;
 #[path = "clean_separation_r370_fc.rs"]
 mod clean_separation_r370_fc;
+#[path = "clean_separation_r372_fc.rs"]
+mod clean_separation_r372_fc;
+#[path = "clean_separation_r373_fc.rs"]
+mod clean_separation_r373_fc;
 #[path = "clean_separation_r38.rs"]
 mod clean_separation_r38;
 #[path = "clean_separation_r39.rs"]
@@ -752,6 +756,8 @@ mod clean_separation_w141;
 mod clean_separation_w142;
 #[path = "clean_separation_w143.rs"]
 mod clean_separation_w143;
+#[path = "clean_separation_w146.rs"]
+mod clean_separation_w146;
 #[path = "clean_separation_w51.rs"]
 mod clean_separation_w51;
 #[path = "clean_separation_w52.rs"]
@@ -1343,6 +1349,8 @@ pub(super) fn check_all(
         clean_separation_r368_fc::check_round368_fc_rules(&ctx, findings);
         clean_separation_r369_fc::check_round369_fc_rules(&ctx, findings);
         clean_separation_r370_fc::check_round370_fc_rules(&ctx, findings);
+        clean_separation_r372_fc::check_round372_fc_rules(&ctx, findings);
+        clean_separation_r373_fc::check_round373_fc_rules(&ctx, findings);
         clean_separation_srv_w18::check_srv_w18_rules(&ctx, findings);
         clean_separation_srv_w19::check_srv_w19_rules(&ctx, findings);
         clean_separation_srv_w20::check_srv_w20_rules(&ctx, findings);
@@ -1463,6 +1471,7 @@ pub(super) fn check_all(
         clean_separation_w141::check_w141_rules(&ctx, findings);
         clean_separation_w142::check_w142_rules(&ctx, findings);
         clean_separation_w143::check_w143_rules(&ctx, findings);
+        clean_separation_w146::check_w146_rules(&ctx, findings);
     }
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
@@ -2665,7 +2674,7 @@ fn check_v1_2_webhook_auth(file: &Path, rel_str: &str, prod: &str, findings: &mu
     }
     let missing_body_limit =
         prod.contains(".route(\"/webhooks/") && !prod.contains("DefaultBodyLimit::max(");
-    let has_fail_open_env = prod.contains("if let Ok(") && prod.contains("WEBHOOK_SECRET");
+    let mut has_fail_open_env = false;
     let has_raw_cmp = prod.contains("got != expected") || prod.contains("expected != got");
     let mut missing_per_fn_auth = false;
     let decls = crate::ast::extract_named_declarations(prod, crate::ast::SupportedLanguage::Rust);
@@ -2681,6 +2690,9 @@ fn check_v1_2_webhook_auth(file: &Path, rel_str: &str, prod: &str, findings: &mu
             let s_idx = d.start_line.saturating_sub(1);
             let e_idx = d.end_line.min(prod_lines.len());
             let span = prod_lines[s_idx..e_idx].join("\n");
+            if span.contains("if let Ok(") && span.contains("WEBHOOK_SECRET") {
+                has_fail_open_env = true;
+            }
             let apollo_inner_attested = span.contains("webhook_apollo_phone_inner")
                 && prod.contains("fn webhook_apollo_phone_inner")
                 && prod.contains("constant_time_compare_secrets")
@@ -2699,6 +2711,9 @@ fn check_v1_2_webhook_auth(file: &Path, rel_str: &str, prod: &str, findings: &mu
                 missing_per_fn_auth = true;
             }
         }
+    }
+    if webhook_fns == 0 && prod.contains("if let Ok(") && prod.contains("WEBHOOK_SECRET") {
+        has_fail_open_env = true;
     }
     let has_non_exempt_webhook_fn = prod.lines().any(|l| {
         let t = l.trim();
