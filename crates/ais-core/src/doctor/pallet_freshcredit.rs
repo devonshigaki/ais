@@ -1989,7 +1989,7 @@ pub(super) fn check_dtc_fc_036(root: &Path) -> DiagnosticTroubleCode {
                 &mcp_auth_rel,
                 &["is_user_vault_shredded_cached", "is_valid_mcp_agent_did"],
             ),
-            (&mcp_dp_rel, &["dp_budget_serialization_lock"]),
+            (&mcp_dp_rel, &["dp_budget_lock_stripe"]),
             (&emb_rel, &["constant_time_compare_secret_digests"]),
             (
                 causal_rel,
@@ -8240,7 +8240,7 @@ pub(super) fn check_dtc_fc_125(root: &Path) -> DiagnosticTroubleCode {
                 &["if limit <= 0", "safe_offset"],
             ),
             (
-                "apps/product/mcp/src/db/mod.rs",
+                "apps/product/mcp/src/db/ops.rs",
                 &["if limit <= 0", "LIMIT 1000"],
             ),
             (
@@ -10302,7 +10302,11 @@ pub(super) fn check_dtc_fc_179(root: &Path) -> DiagnosticTroubleCode {
             ),
             (
                 "apps/product/engine/src/usecases/workflow_runner/impls/types.rs",
-                &["threshold_value > 100.0", "effective_consented_at"],
+                &["threshold_value > 100.0"],
+            ),
+            (
+                "apps/product/engine/src/usecases/workflow_runner/impls/routing_helpers.rs",
+                &["effective_consented_at"],
             ),
             (
                 "crates/engine-ports/src/domain/ucp/rest/engagement.rs",
@@ -10714,7 +10718,7 @@ pub(super) fn check_dtc_fc_191(root: &Path) -> DiagnosticTroubleCode {
                 &["consented_recipient_ids", "is_consented_for_provider"],
             ),
             (
-                "apps/product/engine/src/usecases/workflow_runner/impls/types.rs",
+                "apps/product/engine/src/usecases/workflow_runner/impls/routing_helpers.rs",
                 &["is_consented_for_provider"],
             ),
         ],
