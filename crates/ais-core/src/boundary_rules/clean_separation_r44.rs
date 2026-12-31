@@ -1,4 +1,7 @@
-use super::{extract_all_rust_fn_spans, make_finding, strip_rust_line_comments_quote_aware};
+use super::{
+    extract_all_rust_fn_spans, extract_all_rust_fn_spans_with_1hop_helpers, make_finding,
+    strip_rust_line_comments_quote_aware,
+};
 use crate::findings::{Finding, Severity};
 use crate::pallets::PalletKind;
 use std::collections::BTreeSet;
@@ -304,7 +307,7 @@ fn check_agents_enclave_osv_journal_cvss_r44(
         }
     }
     if rel_str.ends_with("agent-mcp/src/lib.rs") || rel_str.contains("holdout_r44_mcp") {
-        for fn_body in extract_all_rust_fn_spans(prod, None, "call_tool") {
+        for fn_body in extract_all_rust_fn_spans_with_1hop_helpers(prod, None, "call_tool") {
             if fn_body.contains("append_step(")
                 && (!fn_body.contains("receipt_sha256") || !fn_body.contains("read_only_hint"))
             {

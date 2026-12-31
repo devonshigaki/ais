@@ -254,11 +254,11 @@ fn check_srv_host_hw_and_dr(
                 1,
             ));
         }
-        if !content.contains("ST3000DM001") {
+        if !content.contains("ST9500420ASG") || !content.contains("HTS5450") {
             findings.push(make_finding(
                 "HW-RAT-001",
                 Severity::High,
-                "60-storage-optimization.rules omits ST3000DM001 /archive HDD from hdparm -B 254 APM parking lock",
+                "60-storage-optimization.rules must lock active rotational HDDs (ST9500420ASG, HTS5450) to hdparm -B 254",
                 file.to_path_buf(),
                 1,
             ));
