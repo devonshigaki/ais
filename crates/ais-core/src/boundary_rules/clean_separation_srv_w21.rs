@@ -90,7 +90,8 @@ fn check_ai_gsd_w21(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Findi
             break;
         }
     }
-    for span in extract_all_rust_fn_spans_with_2hop_helpers(prod, None, "export_ai_prom_and_state") {
+    for span in extract_all_rust_fn_spans_with_2hop_helpers(prod, None, "export_ai_prom_and_state")
+    {
         if span.contains("shigaki_ai_findings_total") && !span.contains("verified=1") {
             findings.push(make_finding(
                 "AI-GSD-VERIFIED-METRIC-HONESTY-AND-NOVEL-GATE-001",

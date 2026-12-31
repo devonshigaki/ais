@@ -798,6 +798,23 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-V52-HEARTBEAT-EPOCH-NONE" => "SRV-HEARTBEAT-EPOCH-HEADER-PROP-001",
             "HOLD-V52-PROMOTER-UNBOUNDED-WRITE" => "HTTP-PROMOTER-WRITE-DEADLINE-001",
             "HOLD-V52-UFW-DEAD-8096" => "SRV-UFW-SD-SERVER-GATE-001",
+            "HOLD-R379-FC-MERKLE-ODD-LEAF-DUP" => "RFC6962-MERKLE-DOMAIN-SEP-NO-DUP-R379-FC-002",
+            "HOLD-R379-FC-PROVIDER-TURSO-PLATFORM-FALLBACK" => {
+                "PROVIDER-TURSO-BYOK-RUNTIME-FAIL-CLOSED-R379-FC-001"
+            }
+            "HOLD-R379-FC-SFLOAT-UNCHECKED-NAN-2047" => {
+                "IEEE11073-SFLOAT-NAN-SENTINEL-GUARD-R379-FC-003"
+            }
+            "HOLD-R379-FC-CDC-CURSORLESS-CHUNK-RESEND" => {
+                "MULTI-CURSOR-CDC-NO-UNBOUNDED-RESEND-R379-FC-005"
+            }
+            "HOLD-R380-FC-SYNC-SPAWN-8MB-VEC" => "PREHASHED-32B-SYNC-INTEGRITY-QUEUE-R380-FC-001",
+            "HOLD-R380-FC-TURSO-OPTIONAL-URL-BYPASS" => {
+                "TURSO-BYOK-STRICT-ORG-SLUG-VALIDATION-R380-FC-002"
+            }
+            "HOLD-R380-FC-ANDROID-NO-CANONICAL-VIEW" => {
+                "ANDROID-VAULT-FK-PROVENANCE-AND-CANONICAL-VIEW-R380-FC-003"
+            }
             "HOLD-V53-FL-STORE-NO-WAL-CKPT" | "HOLD-V53-FL-STORE-RAW-TX-DECODER" => {
                 "FL-STORE-WAL-AND-DP-DECODER-001"
             }
@@ -6264,6 +6281,55 @@ fn holdout_cases_batch_17(
             "async fn write_json_response_with_epoch(s: &mut TcpStream) { let _ = s.write_all(b\"ok\").await; }\n",
             srv_pallets.clone(),
             CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-R379-FC-MERKLE-ODD-LEAF-DUP",
+            "relocated/r379_fc/compression.rs",
+            "pub fn compute_chunk_merkle_root(xs: &[[u8; 32]]) { xs[0].unwrap_or(pair[0]); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-R379-FC-PROVIDER-TURSO-PLATFORM-FALLBACK",
+            "relocated/r379_fc/user_database.rs",
+            "fn is_explicit_external_turso() { self.platform_client }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-R379-FC-SFLOAT-UNCHECKED-NAN-2047",
+            "relocated/r379_fc/HomeKitManager.swift",
+            "static func decodeSfloat16() { return 2047.0 }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-R379-FC-CDC-CURSORLESS-CHUNK-RESEND",
+            "relocated/r379_fc/LibSqlVaultActor.swift",
+            "func exportUnsyncedStatements() { ORDER BY created_at_utc_ms DESC LIMIT 20 }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-R380-FC-SYNC-SPAWN-8MB-VEC",
+            "relocated/r380_fc/turso_sync.rs",
+            "fn f() { record_sync_batch_crud_integrity_ops(&state, &user_id, &statements); }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
+        ),
+        (
+            "HOLD-R380-FC-TURSO-OPTIONAL-URL-BYPASS",
+            "relocated/r380_fc/validation.rs",
+            "match s { \"turso\" => validate_api_key_with_optional_url(f, s, n) }\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::StripTargetFnGuard,
+        ),
+        (
+            "HOLD-R380-FC-ANDROID-NO-CANONICAL-VIEW",
+            "relocated/r380_fc/LocalVaultDatabase.kt",
+            "class LocalVaultDatabase {}\n",
+            fc_pallets.clone(),
+            CompositionalEvasionOp::RelocatedPath,
         ),
         (
             "HOLD-V52-UFW-DEAD-8096",

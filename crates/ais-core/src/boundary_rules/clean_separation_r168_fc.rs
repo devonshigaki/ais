@@ -43,14 +43,14 @@ fn check_protocol_dispute_and_csp_r168_fc(
     {
         let bad_slug = extract_all_rust_fn_spans(prod, None, "is_valid_sqld_namespace_slug")
             .into_iter()
-            .any(|b| !b.contains("b == b'_'") || b.contains("ns.len() <= 63"));
+            .any(|b| !b.contains("b == b'_'") || b.contains("ns.len() <= 64"));
         if bad_slug {
             emit(
                 ctx,
                 findings,
                 "PROTOCOL-SQLD-NAMESPACE-AND-DISPUTE-PARITY-R168-FC-001",
                 Severity::Critical,
-                "sqld namespace slug validator must accept 1..=64 [a-zA-Z0-9_-] including usr_<slug> underscores",
+                "sqld namespace slug validator must accept 1..=63 [a-z0-9_-] including usr_<slug> underscores",
             );
             return;
         }

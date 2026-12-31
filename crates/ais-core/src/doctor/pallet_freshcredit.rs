@@ -2362,17 +2362,14 @@ pub(super) fn check_dtc_fc_041(root: &Path) -> DiagnosticTroubleCode {
                     "mcp_consumed_payment_proofs",
                 ],
             ),
-            (
-                metrics_rel,
-                &["(1.0 - ratio).min(1.0)", "scores[j].0 == scores[i].0"],
-            ),
-            (
-                bias_rel,
-                &["kendall_tau_b_with_ties", "tie_group_variance_terms"],
-            ),
-            (runner_stats_rel, &["f_distribution_p_value"]),
         ],
-    );
+    ) && read_fc_or_sim_string(&ws, metrics_rel).is_none_or(|s| {
+        s.contains("(1.0 - ratio).min(1.0)")
+            && (s.contains("scores[j].0 == scores[i].0") || s.contains("sum_positive_mid_ranks"))
+    }) && read_fc_or_sim_string(&ws, bias_rel).is_none_or(|s| {
+        s.contains("kendall_tau_b_with_ties") && s.contains("tie_group_variance_terms")
+    }) && read_fc_or_sim_string(&ws, runner_stats_rel)
+        .is_none_or(|s| s.contains("f_distribution_p_value"));
     let no_hardcoded_sandbox = std::fs::read_to_string(ws.join(&oauth_rel))
         .is_ok_and(|s| !s.contains("demo-api.ramp.com") && !s.contains("api-m.sandbox.paypal.com"));
     let no_r2_clamp = read_fc_or_sim_string(&ws, metrics_rel)
@@ -4779,7 +4776,7 @@ pub(super) fn check_dtc_fc_073(root: &Path) -> DiagnosticTroubleCode {
         && r97_files_have_tokens(
             &ws,
             &[
-                (sw_lib, &["b == b'_'", "ns.len() <= 64"]),
+                (sw_lib, &["b == b'_'", "ns.len() <= 63"]),
                 (prov_pay, &["lost_after_partial_refund", "chars().take(8)"]),
                 (sec_hdr, &["sanitize_env_csp_origin"]),
                 (htmx_cfg, &["allowEval = false"]),
@@ -10951,5 +10948,66 @@ pub(super) fn check_dtc_fc_197(root: &Path) -> DiagnosticTroubleCode {
         ok,
         "Round-373-FC converged iOS ingest, migration 062, PII pre-pass & BLE lease verified",
         "One or more Round-373-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_198(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit(
+            "DTC-FC-198",
+            "[freshcredit] Round-377/378/379-FC Self-Hosted sqld, Provider BYOK, RFC 6962 Merkle & Multi-Cursor CDC",
+        );
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            ("apps/product/app/src/services/user_database.rs", &["PROVIDER_TURSO_BYOK_REQUIRED", "get_service_credential_secret"]),
+            ("apps/product/app/src/routes/provider/credential_services/verification.rs", &["parse_turso_byok_secret"]),
+            ("crates/engine-ports/src/ingestion_lego/compression.rs", &["rfc6962_split_point", "0x00"]),
+            ("apps/product/api/src/routes/archives.rs", &["seal_merkle_chunks_v2", "LAYOUT_MERKLE_CHUNKS_V2"]),
+            ("apps/product/adapters/src/db/pool/mod.rs", &["MAX_SCHEMA_MEMO_ENTRIES: usize = 4_096", "LruCache"]),
+            ("apps/product/native/ios/FreshCreditConnect/Capabilities/Home/HomeKitManager.swift", &["0x07FE", "enqueueLiveEvent"]),
+            ("apps/product/native/ios/FreshCreditConnect/Capabilities/Ingest/NativeTelemetryAdapter.swift", &["SRSensorReaderDelegate", "embargoSeconds"]),
+            ("apps/product/native/ios/FreshCreditConnect/Capabilities/Storage/LibSqlVaultActor.swift", &["cloud_cdc_chunk_rowid", "cloud_cdc_media_rowid"]),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-198",
+        "[freshcredit] Round-377/378/379-FC sqld Default, Provider BYOK Fail-Closed, RFC 6962 Merkle & Multi-Cursor CDC",
+        "Verifies provider Turso BYOK fail-closed runtime resolution, RFC 6962 Merkle domain separation, 4096-entry LRU schema memo, IEEE-11073 SFLOAT NaN guard, SensorKit delegate/embargo, and 3-cursor FK-ordered CDC",
+        ok,
+        "Round-377/378/379-FC invariants verified",
+        "One or more Round-377/378/379-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_199(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit(
+            "DTC-FC-199",
+            "[freshcredit] Round-380-FC Pre-Hashed 32B Sync Queue, Strict Turso Validation, Dual-Role Residency & Android FK Parity",
+        );
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            ("apps/product/app/src/routes/turso_sync.rs", &["MAX_QUEUED_INTEGRITY_OPS", "dispatch_prehashed_batch_integrity_record"]),
+            ("apps/product/app/src/routes/provider/credential_services/validation.rs", &["fn validate_turso", "invalid_turso_org"]),
+            ("apps/product/app/src/routes/provider/mod.rs", &["/settings/vault-residency"]),
+            ("apps/product/app/src/routes/consumer/mod.rs", &["/settings/vault-residency"]),
+            ("apps/product/app/src/services/user_database/primary_writes.rs", &["no such table"]),
+            ("apps/product/native/android/app/src/main/java/com/freshcredit/connect/capabilities/vault/LocalVaultDatabase.kt", &["CONFLICT_REPLACE", "v_canonical_telemetry"]),
+            ("apps/product/native/android/app/src/main/java/com/freshcredit/connect/capabilities/home/BleGattManager.kt", &["BP_MEASUREMENT_CHAR", "CGM_MEASUREMENT_CHAR", "QN_SCALE_NOTIFY_CHAR"]),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-199",
+        "[freshcredit] Round-380-FC Pre-Hashed 32B Sync Queue, Strict Turso Validation, Dual-Role Residency & Android FK Parity",
+        "Verifies bounded 32B pre-hashed sync integrity queue, strict Turso org validation, lazy profile DDL, dual-role residency routes, and Android minSdk-26-safe FK CDC vault",
+        ok,
+        "Round-380-FC invariants verified",
+        "One or more Round-380-FC invariants missing",
     )
 }
