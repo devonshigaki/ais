@@ -2699,6 +2699,12 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W143-ROOT-NOTFOUND" => "WEB-ROOT-NOTFOUND-NO-NEXT-INTL-CONTEXT-W143-005",
             "HOLD-W143-CAL-MEMO" => "AGT-CAL-SINGLE-CONTAINER-MEMO-W143-006",
             "HOLD-W143-WARM-PREEMPT" => "AGT-BURST-PREEMPTIBLE-WARM-LEASE-W143-007",
+            "HOLD-W146-HRANA-STORE-FIRST" => "HRANA-PROACTIVE-REFRESH-AND-POOL-DRAIN-001",
+            "HOLD-W146-STATIC-NONCE" => "NEXT-STATIC-LOCALE-NO-HEADERS-NONCE-001",
+            "HOLD-W146-ZSTD-BACKUP" => "PRE-AEAD-BOUNDED-PADDED-ZSTD-001",
+            "HOLD-W146-MAC-BLANKET" => "AUTOCODE-FILE-DISJOINT-MAC-FENCE-001",
+            "HOLD-W146-OATH-IMAP" | "HOLD-W146-OATH-PREVIEW" => "AGENT-OATH-NO-PAPER-GATE-001",
+            "HOLD-W146-CF-DNS" => "CF-WORKER-ROUTE-DNS-BIJECTION-001",
             _ => "",
         };
         let _ = op;
@@ -16347,5 +16353,12 @@ fn holdout_cases_batch_97(
         ("HOLD-W143-ROOT-NOTFOUND", "apps/product/website/freshcredit-org/app/not-found.tsx", "import { Link } from \"@/lib/navigation\"\nexport default function NotFound() { return null }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
         ("HOLD-W143-CAL-MEMO", "crates/agent-roles/src/lead.rs", "async fn fetch_cal_upcoming_bookings() { let _ = \"/api/v2/bookings\"; }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
         ("HOLD-W143-WARM-PREEMPT", "crates/agent-core/src/inference.rs", "pub const WARM_BURST_IDLE_TTL_SECS: u64 = 90;\npub async fn acquire_fast_slot(&self) { let _ = 1; }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::InjectDeadSiblingGuardDecoy),
+        ("HOLD-W146-HRANA-STORE-FIRST", "relocated/w146/reconnecting.rs", "pub async fn run_with_reconnect() { self.last_used_ms.store(now_epoch_ms(), Ordering::Release); }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W146-STATIC-NONCE", "relocated/w146/layout.tsx", "export default async function L() { setRequestLocale('en'); const n = (await headers()).get('x-nonce'); return n; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W146-ZSTD-BACKUP", "relocated/w146/vault_backup.rs", "pub async fn export_vault_backup() { let cipher_name = \"aes-256-gcm+dek\"; }\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W146-MAC-BLANKET", "relocated/w146/sensors.rs", "pub fn is_surface_safe_for_server_autocode(raw: &[u8], surface: &str) -> bool { false }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W146-OATH-IMAP", "relocated/w146/secretary_imap.rs", "pub async fn append_draft_over_imap_stream_if_absent() { let _ = \"X-FreshCredit-Draft-Id\"; }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W146-OATH-PREVIEW", "relocated/w146/agent_service_lib.rs", "async fn preview_draft_post_signed() { let _ = \"/rest/blogDrafts\"; }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W146-CF-DNS", "relocated/w146/cf.rs", "async fn sync_wrangler_worker_routes() { let _ = \"/workers/routes\"; }\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::RelocatedPath),
     ]
 }
