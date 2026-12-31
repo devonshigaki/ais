@@ -20559,7 +20559,7 @@ mod tests {
                 ),
                 (
                     mcp_dp_rel.as_str(),
-                    "let _dp_serial_guard = dp_budget_serialization_lock().lock().await;",
+                    "let _dp_serial_guard = dp_budget_lock_stripe(subject_id).lock().await;",
                     "let _dp_serial_guard = ();",
                     "MCP-SHREDDED-VAULT-REJECT-AND-SINGLE-TX-DP-001",
                 ),
