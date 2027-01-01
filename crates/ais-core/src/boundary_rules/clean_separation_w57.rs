@@ -68,17 +68,19 @@ fn check_w57_systemd_ssot(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
     if ctx.norm.ends_with("sovereign-autocode.service") {
         let hi = parse_mem_mib(ctx.raw, "MemoryHigh=");
         let mx = parse_mem_mib(ctx.raw, "MemoryMax=");
-        if !ctx
+        let has_fast_target = ctx
             .raw
-            .contains("CARGO_TARGET_DIR=/mnt/pro_ssd/cargo_target/autocode")
-            || hi.zip(mx).is_some_and(|(h, m)| h != m)
-        {
+            .contains("CARGO_TARGET_DIR=/srv/nvme_vault/cargo_target/autocode")
+            || ctx
+                .raw
+                .contains("CARGO_TARGET_DIR=/mnt/pro_ssd/cargo_target/autocode");
+        if !has_fast_target || hi.zip(mx).is_some_and(|(h, m)| h != m) {
             emit_w57(
                 ctx,
                 findings,
                 "SRV-SYSTEMD-SSOT-NO-KEPLER-OR-DROPIN-SHADOW-001",
                 Severity::High,
-                "sovereign-autocode.service must build onto /mnt/pro_ssd/cargo_target/autocode with MemoryHigh == MemoryMax",
+                "sovereign-autocode.service must build onto /srv/nvme_vault/cargo_target/autocode (or /mnt/pro_ssd fallback) with MemoryHigh == MemoryMax",
             );
         }
     }

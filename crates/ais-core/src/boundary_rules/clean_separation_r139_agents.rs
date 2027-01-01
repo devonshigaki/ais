@@ -27,7 +27,10 @@ pub(super) fn check_round139_agents_rules(ctx: &RoundScanCtx<'_>, findings: &mut
 
     let rule = "AI-GEMINI4-INTERACTIONS-AND-WORKTREE-GUARD-001";
 
-    if ctx.norm.ends_with("agent-loop/src/gemini.rs") || ctx.norm.contains("r139_ag/gemini.rs") {
+    if (ctx.norm.ends_with("agent-loop/src/external_models.rs")
+        || ctx.norm.ends_with("agent-loop/src/gemini.rs"))
+        || ctx.norm.contains("r139_ag/gemini.rs")
+    {
         let valid_url = prod.contains("/v1beta/interactions");
         let valid_models =
             prod.contains("\"gemini-4-carbon\"") && prod.contains("\"gemini-4-hydrogen\"");

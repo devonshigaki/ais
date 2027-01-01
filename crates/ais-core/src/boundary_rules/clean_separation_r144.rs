@@ -26,7 +26,8 @@ pub(super) fn check_round144_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fi
     let is_core = ctx.pallets.contains(&PalletKind::Core);
 
     if (is_ag || is_core)
-        && (ctx.norm.ends_with("agent-loop/src/gemini.rs")
+        && ((ctx.norm.ends_with("agent-loop/src/external_models.rs")
+            || ctx.norm.ends_with("agent-loop/src/gemini.rs"))
             || ctx.norm.contains("r144/router.rs")
             || ctx.norm.contains("r144/gemini.rs"))
         && prod.contains("gemini-4-argon")

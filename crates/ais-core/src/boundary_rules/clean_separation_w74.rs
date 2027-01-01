@@ -67,7 +67,10 @@ fn check_w74_ais(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding>
 }
 
 fn check_w74_agents(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding>) {
-    if (ctx.norm.ends_with("crates/agent-loop/src/gemini.rs")
+    if ((ctx
+        .norm
+        .ends_with("crates/agent-loop/src/external_models.rs")
+        || ctx.norm.ends_with("crates/agent-loop/src/gemini.rs"))
         || ctx.norm.ends_with("/w74/gemini.rs"))
         && prod.contains("fn probe_ctx_limit")
     {

@@ -49,7 +49,10 @@ fn check_w126_agents(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Find
             "Multi-cloud credit pool dispatch must use staggered tail-at-scale hedging (timeout on &mut rx before HTTP POST) to prevent Nx token burn",
         );
     }
-    if ctx.norm.ends_with("crates/agent-loop/src/gemini.rs")
+    if (ctx
+        .norm
+        .ends_with("crates/agent-loop/src/external_models.rs")
+        || ctx.norm.ends_with("crates/agent-loop/src/gemini.rs"))
         && prod.contains("CREATE TABLE IF NOT EXISTS gemini_spend")
         && (!prod.contains("idx_gemini_spend_ts_unix") || !prod.contains("idx_gemini_spend_run_id"))
     {

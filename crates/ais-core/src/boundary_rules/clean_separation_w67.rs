@@ -169,7 +169,11 @@ fn check_w67_srv_rust(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Fin
 }
 
 fn check_w67_agents_rust(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding>) {
-    if ctx.norm.ends_with("crates/agent-loop/src/gemini.rs") || ctx.norm.ends_with("/w67/gemini.rs")
+    if (ctx
+        .norm
+        .ends_with("crates/agent-loop/src/external_models.rs")
+        || ctx.norm.ends_with("crates/agent-loop/src/gemini.rs"))
+        || ctx.norm.ends_with("/w67/gemini.rs")
     {
         for s in extract_all_rust_fn_spans(prod, None, "resolve_burst_model") {
             if !s.contains("allows_large_31g_burst_preset") {

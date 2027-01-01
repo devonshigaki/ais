@@ -73,7 +73,11 @@ pub(super) fn check_w76_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding
         );
         return;
     }
-    if ctx.norm.ends_with("crates/agent-loop/src/gemini.rs") || ctx.norm.ends_with("/w76/gemini.rs")
+    if (ctx
+        .norm
+        .ends_with("crates/agent-loop/src/external_models.rs")
+        || ctx.norm.ends_with("crates/agent-loop/src/gemini.rs"))
+        || ctx.norm.ends_with("/w76/gemini.rs")
     {
         if prod.contains("fn estimate_cost_usd")
             && (!prod.contains("(4.0, 0.20, 20.0)") || !prod.contains("(1.50, 0.075, 7.50)"))

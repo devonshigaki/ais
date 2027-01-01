@@ -35,7 +35,10 @@ fn check_w73_sqlite_wal(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<F
             .norm
             .ends_with("crates/agent-core/src/freshprotocol_bridge.rs")
         || ctx.norm.ends_with("crates/agent-core/src/agent_store.rs")
-        || ctx.norm.ends_with("crates/agent-loop/src/gemini.rs")
+        || (ctx
+            .norm
+            .ends_with("crates/agent-loop/src/external_models.rs")
+            || ctx.norm.ends_with("crates/agent-loop/src/gemini.rs"))
         || ctx.norm.ends_with("crates/agent-loop/src/autocode.rs")
         || ctx.norm.ends_with("crates/shigaki-srv/src/ai_gsd.rs")
         || ctx.norm.ends_with("/w73/sqlite_wal.rs");

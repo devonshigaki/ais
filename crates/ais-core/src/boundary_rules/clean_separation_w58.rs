@@ -89,7 +89,7 @@ fn check_w58_srv_rust(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Fin
             );
         }
         for s in extract_all_rust_fn_spans(prod, None, "run_power_tune") {
-            if !s.contains("\"170\"") {
+            if !s.contains("\"170\"") && !s.contains("\"212\"") {
                 emit_w58(
                     ctx,
                     findings,

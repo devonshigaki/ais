@@ -201,7 +201,10 @@ fn check_sqlite_hardened_r162(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut
             }
         }
     }
-    if ctx.norm.ends_with("agent-loop/src/gemini.rs") || ctx.norm.contains("r162/gemini.rs") {
+    if (ctx.norm.ends_with("agent-loop/src/external_models.rs")
+        || ctx.norm.ends_with("agent-loop/src/gemini.rs"))
+        || ctx.norm.contains("r162/gemini.rs")
+    {
         for body in extract_all_rust_fn_spans(prod, None, "open") {
             if body.contains("gemini_spend")
                 && (!body.contains("set_permissions") || !body.contains("foreign_keys=ON"))
