@@ -84,8 +84,8 @@ fn check_posthog_slice_nvme_and_gc(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fi
     }
     if (ctx.norm.ends_with("infra/systemd/posthog.slice")
         || ctx.norm.contains("w154/posthog.slice"))
-        && (!ctx.raw.contains("MemoryHigh=4608M")
-            || !ctx.raw.contains("MemoryMax=5632M")
+        && (!ctx.raw.contains("MemoryHigh=5888M")
+            || !ctx.raw.contains("MemoryMax=6144M")
             || !ctx.raw.contains("MemorySwapMax=0"))
     {
         emit(
@@ -93,7 +93,7 @@ fn check_posthog_slice_nvme_and_gc(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fi
             findings,
             "SRV-POSTHOG-SLICE-NVME-AND-GC-PROTECTION-W154-002",
             Severity::Critical,
-            "posthog.slice must enforce MemoryHigh=4608M, MemoryMax=5632M, MemorySwapMax=0",
+            "posthog.slice must enforce MemoryHigh=5888M, MemoryMax=6144M, MemorySwapMax=0",
         );
     }
     if (ctx.norm.ends_with("crates/shigaki-srv/src/disk_healer.rs")
