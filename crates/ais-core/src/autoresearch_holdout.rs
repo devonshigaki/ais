@@ -2734,6 +2734,15 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W146-MAC-BLANKET" => "AUTOCODE-FILE-DISJOINT-MAC-FENCE-001",
             "HOLD-W146-OATH-IMAP" | "HOLD-W146-OATH-PREVIEW" => "AGENT-OATH-NO-PAPER-GATE-001",
             "HOLD-W146-CF-DNS" => "CF-WORKER-ROUTE-DNS-BIJECTION-001",
+            "HOLD-W155-POSTHOG-WILDCARD-PROXY" => "WEB-POSTHOG-SDK-PROXY-STRICT-ALLOWLIST-W155-001",
+            "HOLD-W155-POSTHOG-AVX2-PRELOAD" => {
+                "SRV-POSTHOG-IVYBRIDGE-COMPAT-AND-COW-BOUND-W155-002"
+            }
+            "HOLD-W155-CUSTODY-ANON-HEX" => "SRV-DOCKER-COMPOSE-CUSTODY-NO-ANON-VOLUMES-W155-003",
+            "HOLD-W155-CONVERGE-NON-POLYGLOT" => {
+                "AGENT-CONVERGE-POLYGLOT-GATE-AND-MEMOIZED-BACKLOG-W155-004"
+            }
+            "HOLD-W155-FC-SIM-MANIFEST" => "FC-CLEAN-REPO-SEPARATION-GITIGNORED-RESIDUE-W155-005",
             _ => "",
         };
         let _ = op;
@@ -16438,5 +16447,10 @@ fn holdout_cases_batch_97(
         ("HOLD-W146-OATH-IMAP", "relocated/w146/secretary_imap.rs", "pub async fn append_draft_over_imap_stream_if_absent() { let _ = \"X-FreshCredit-Draft-Id\"; }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W146-OATH-PREVIEW", "relocated/w146/agent_service_lib.rs", "async fn preview_draft_post_signed() { let _ = \"/rest/blogDrafts\"; }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W146-CF-DNS", "relocated/w146/cf.rs", "async fn sync_wrangler_worker_routes() { let _ = \"/workers/routes\"; }\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W155-POSTHOG-WILDCARD-PROXY", "w155/dynamic-k8s.yml", "rule: \"PathPrefix(`/_zp_t`)\"\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W155-POSTHOG-AVX2-PRELOAD", "w155/posthog_override.yml", "image: docker.io/clickhouse/clickhouse-server:26.9-alpine\nPOSTHOG_GRANIAN_PRELOAD: 'true'\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W155-CUSTODY-ANON-HEX", "w155/custody.rs", "pub fn find_anonymous_docker_volume_mounts() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W155-CONVERGE-NON-POLYGLOT", "w155/converge.rs", "fn try_pick_and_verify_ref() { cargo_check(); }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W155-FC-SIM-MANIFEST", "w155/fc_sim_manifest/Cargo.toml", "[package]\nname = \"sim-core\"\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
     ]
 }

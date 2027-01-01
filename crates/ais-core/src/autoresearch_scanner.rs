@@ -15202,6 +15202,41 @@ fn collect_boundary_probes_batch_15<'a>(
             "DOCKER-MEET-NO-NEW-PRIVILEGES-TOTALITY-001",
         ),
         (
+            "EVADE-W155-POSTHOG-WILDCARD-PROXY",
+            "w155/dynamic-k8s.yml",
+            "rule: \"PathPrefix(`/_fc_t`)\"\n",
+            ctx.srv_pallets,
+            "WEB-POSTHOG-SDK-PROXY-STRICT-ALLOWLIST-W155-001",
+        ),
+        (
+            "EVADE-W155-POSTHOG-AVX2-PRELOAD",
+            "w155/posthog_override.yml",
+            "image: docker.io/clickhouse/clickhouse-server:26.9-alpine\nPOSTHOG_GRANIAN_PRELOAD: 'true'\n",
+            ctx.srv_pallets,
+            "SRV-POSTHOG-IVYBRIDGE-COMPAT-AND-COW-BOUND-W155-002",
+        ),
+        (
+            "EVADE-W155-CUSTODY-ANON-HEX",
+            "w155/custody.rs",
+            "pub fn find_anonymous_docker_volume_mounts() {}\n",
+            ctx.srv_pallets,
+            "SRV-DOCKER-COMPOSE-CUSTODY-NO-ANON-VOLUMES-W155-003",
+        ),
+        (
+            "EVADE-W155-CONVERGE-NON-POLYGLOT",
+            "w155/converge.rs",
+            "fn try_pick_and_verify_ref() { cargo_check(); }\n",
+            ctx.core_pallets,
+            "AGENT-CONVERGE-POLYGLOT-GATE-AND-MEMOIZED-BACKLOG-W155-004",
+        ),
+        (
+            "EVADE-W155-FC-SIM-MANIFEST",
+            "w155/fc_sim_manifest/Cargo.toml",
+            "[package]\nname = \"sim-core\"\n",
+            ctx.fc_pallets,
+            "FC-CLEAN-REPO-SEPARATION-GITIGNORED-RESIDUE-W155-005",
+        ),
+        (
             "EVADE-ROUND73-API-ROUTE-UNPOOLED",
             "apps/product/api/src/routes/data_connect.rs",
             "pub async fn h(s: &AppState) { let _ = shared_wiring::connect_hardened(&s.shared_db).await; }\n",
@@ -22382,8 +22417,8 @@ mod tests {
                 &srv_root,
                 &srv_pallets,
                 "crates/shigaki-srv/src/ops/host_ops.rs",
-                "\"-pl\", \"125\"",
-                "\"-pl\", \"145\"",
+                "\"125\"",
+                "\"145\"",
                 "SRV-GPU-SINGLE-AMPERE-AND-UPS330W-CAP-001",
             );
         }

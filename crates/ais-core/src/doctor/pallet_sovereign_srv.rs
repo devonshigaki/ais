@@ -10258,3 +10258,65 @@ pub(super) fn check_dtc_srv_205() -> DiagnosticTroubleCode {
         "One or more Wave-142 rules or tier mappings failed",
     )
 }
+
+pub(super) fn check_dtc_srv_206() -> DiagnosticTroubleCode {
+    let all = std::collections::BTreeSet::from([
+        crate::pallets::PalletKind::Core,
+        crate::pallets::PalletKind::Agents,
+        crate::pallets::PalletKind::SovereignSrv,
+        crate::pallets::PalletKind::FreshCredit,
+    ]);
+    let rules_ok = [
+        (
+            "w155/dynamic-k8s.yml",
+            "rule: \"PathPrefix(`/_fc_t`)\"\n",
+            "WEB-POSTHOG-SDK-PROXY-STRICT-ALLOWLIST-W155-001",
+        ),
+        (
+            "w155/posthog_override.yml",
+            "image: docker.io/clickhouse/clickhouse-server:26.9-alpine\nPOSTHOG_GRANIAN_PRELOAD: 'true'\n",
+            "SRV-POSTHOG-IVYBRIDGE-COMPAT-AND-COW-BOUND-W155-002",
+        ),
+        (
+            "w155/custody.rs",
+            "pub fn find_anonymous_docker_volume_mounts() { }\n",
+            "SRV-DOCKER-COMPOSE-CUSTODY-NO-ANON-VOLUMES-W155-003",
+        ),
+        (
+            "w155/converge.rs",
+            "fn try_pick_and_verify_ref() { cargo_check(); }\n",
+            "AGENT-CONVERGE-POLYGLOT-GATE-AND-MEMOIZED-BACKLOG-W155-004",
+        ),
+        (
+            "w155/fc_sim_manifest/Cargo.toml",
+            "[package]\nname = \"sim-core\"\n",
+            "FC-CLEAN-REPO-SEPARATION-GITIGNORED-RESIDUE-W155-005",
+        ),
+    ]
+    .iter()
+    .all(|(p, src, rule)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(p), src, &all)
+            .iter()
+            .any(|f| f.rule_code == *rule)
+    });
+    let tiers_ok = [
+        "WEB-POSTHOG-SDK-PROXY-STRICT-ALLOWLIST-W155-001",
+        "SRV-POSTHOG-IVYBRIDGE-COMPAT-AND-COW-BOUND-W155-002",
+        "SRV-DOCKER-COMPOSE-CUSTODY-NO-ANON-VOLUMES-W155-003",
+        "AGENT-CONVERGE-POLYGLOT-GATE-AND-MEMOIZED-BACKLOG-W155-004",
+        "FC-CLEAN-REPO-SEPARATION-GITIGNORED-RESIDUE-W155-005",
+    ]
+    .iter()
+    .all(|r| {
+        crate::reconciler::classify_rule_tier(r)
+            != crate::reconciler::RulePriorityTier::ErgonomicConvenience
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-206",
+        "[core,agents,sovereign_srv,freshcredit] Wave-155 PostHog SDK Allowlist, Ivy Bridge/CoW Bounds, Compose Custody, Polyglot Converge & Simulator Separation",
+        "Verifies all 5 Wave-155 rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 5 Wave-155 rules and tier mappings verified",
+        "One or more Wave-155 rules or tier mappings failed",
+    )
+}
