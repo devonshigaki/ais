@@ -827,6 +827,15 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-R381-FC-CSRF-RWLOCK-SORT-CLIFF" => {
                 "CSRF-SHARDED-LRU-INTEGRITY-GROUP-COMMIT-AND-SHARED-TLS-R381-FC-005"
             }
+            "HOLD-R382-FC-AUDIT-GLOBAL-RWLOCK" => {
+                "AUDIT-LOGGER-SHARDED-LRU-ZERO-PUBLIC-CLONE-AND-ISO7812-TABLE-R382-FC-001"
+            }
+            "HOLD-W158-CONVERGE-NO-DETACHED-HEAL" => {
+                "AUTOCODE-DETACHED-CONVERGE-WORKTREE-AND-NO-EMPTY-EXPORT-W158-001"
+            }
+            "HOLD-W158-DAEMON-WRONG-SLICE" => {
+                "AUTOCODE-LOCAL-REF-DEDUP-CRATE-DIVERSITY-AND-15M-SUPERVISOR-W158-003"
+            }
             "HOLD-V53-FL-STORE-NO-WAL-CKPT" | "HOLD-V53-FL-STORE-RAW-TX-DECODER" => {
                 "FL-STORE-WAL-AND-DP-DECODER-001"
             }

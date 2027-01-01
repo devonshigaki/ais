@@ -11047,3 +11047,42 @@ pub(super) fn check_dtc_fc_200(root: &Path) -> DiagnosticTroubleCode {
         "One or more Round-381-FC invariants missing",
     )
 }
+
+pub(super) fn check_dtc_fc_201(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit(
+            "DTC-FC-201",
+            "[freshcredit] Round-382-FC Sharded AuditTracker, Zero-Clone Public Path & Table-Driven ISO-7812",
+        );
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "apps/product/app/src/middleware/audit_logger/filters.rs",
+                &["ACCESS_SHARDS", "access_shards"],
+            ),
+            (
+                "apps/product/app/src/middleware/audit_logger/storage.rs",
+                &["AUDIT_WORKER_COUNT: usize = 1"],
+            ),
+            (
+                "crates/shared-wiring/src/pii_redact.rs",
+                &["ISO7812_RULES", "emit_pii_replacement"],
+            ),
+            (
+                "crates/engine-ports/src/ingestion_lego/pii_and_stubs.rs",
+                &["ISO7812_RANGES", "step_pii_redaction"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-201",
+        "[freshcredit] Round-382-FC Sharded AuditTracker, Zero-Clone Public Path & Table-Driven ISO-7812",
+        "Verifies 16-stripe O(1) AccessTracker LRU, single-writer audit SQLite drainer, zero-clone public skip path, and table-driven ISO-7812 PAN matching",
+        ok,
+        "Round-382-FC invariants verified",
+        "One or more Round-382-FC invariants missing",
+    )
+}
