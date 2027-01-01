@@ -23,7 +23,7 @@ pub(super) fn check_w153_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Findin
             findings,
             "SRV-LOCAL-ANALYTICS-NO-POSTHOG-CLOUD-REDIRECT-W153-001",
             Severity::High,
-            "analytics.freshcredit.com must route to local self-hosted Umami instead of redirecting to us.posthog.com",
+            "analytics.freshcredit.com must route to local self-hosted PostHog instead of redirecting to us.posthog.com",
         );
     }
     if (ctx.pallets.contains(&PalletKind::Agents) || ctx.pallets.contains(&PalletKind::Core))
