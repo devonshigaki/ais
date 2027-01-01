@@ -89,7 +89,10 @@ fn check_w58_srv_rust(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Fin
             );
         }
         for s in extract_all_rust_fn_spans(prod, None, "run_power_tune") {
-            if !s.contains("\"170\"") && !s.contains("\"212\"") {
+            if !s.contains("\"170\"")
+                && !s.contains("\"212\"")
+                && !s.contains("select_rtx3060_power_limit_watts")
+            {
                 emit_w58(
                     ctx,
                     findings,

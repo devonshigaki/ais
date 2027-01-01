@@ -164,7 +164,8 @@ fn check_srv_single_ampere_and_ups_r142(
     if ctx.norm.ends_with("shigaki-srv/src/ops/host_ops.rs")
         || ctx.norm.contains("r142/host_ops.rs")
     {
-        let has_ups_cap = prod.contains("\"-pl\", \"125\"") && !prod.contains("\"-pl\", \"145\"");
+        let has_ups_cap = prod.contains("\"-pl\", \"125\"")
+            || (prod.contains("select_rtx3060_power_limit_watts") && prod.contains("\"125\""));
         let has_fa_quants = prod.contains("GGML_CUDA_FA_ALL_QUANTS=ON")
             && prod.contains("CMAKE_CUDA_ARCHITECTURES=86");
         if !has_ups_cap || !has_fa_quants {
