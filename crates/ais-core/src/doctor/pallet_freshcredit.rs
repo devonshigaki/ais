@@ -9891,7 +9891,7 @@ pub(super) fn check_dtc_fc_169(root: &Path) -> DiagnosticTroubleCode {
             ),
             (
                 "apps/product/mcp/src/tools/dataplane.rs",
-                &["reserve_privacy_budget_no_query_increment_and_resolve_canonical_subjects"],
+                &["reserve_privacy_budget_no_query_increment_with_preflight"],
             ),
         ],
     );
@@ -11009,5 +11009,41 @@ pub(super) fn check_dtc_fc_199(root: &Path) -> DiagnosticTroubleCode {
         ok,
         "Round-380-FC invariants verified",
         "One or more Round-380-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_200(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit(
+            "DTC-FC-200",
+            "[freshcredit] Round-381-FC Hrana Wire Safety, Tombstone CDC, 3-Surface Vault/GDPR, Group Commit & Sharded CSRF",
+        );
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            ("packages/encryption/src/lib.rs", &["decrypt_pii_from_string_with_explicit_key"]),
+            ("infra/gcp/cloudbuild/cloudbuild.yaml", &["LIBSQL_ADMIN_TOKEN=LIBSQL_ADMIN_TOKEN:latest", "LIBSQL_JWT_SIGNING_KEY=LIBSQL_JWT_SIGNING_KEY:latest"]),
+            ("crates/shared-wiring/src/vault_schema.rs", &["ensure_per_user_ingest_envelope_schema", "idx_ingest_events_tombstoned"]),
+            ("crates/shared-wiring/src/pii_redact.rs", &["matches_iso7812_card_iin", "is_iso7812_luhn_pan"]),
+            ("crates/shared-wiring/src/conn_cache.rs", &["shared_http1_libsql_connector"]),
+            ("apps/product/app/src/routes/turso_sync.rs", &["HRANA_STATEMENT_ERROR", "integrity_group_commit_sender"]),
+            ("apps/product/app/src/services/vault_integrity.rs", &["record_ops_batch_for_users"]),
+            ("apps/product/app/src/middleware/csrf.rs", &["MAX_CSRF_TOKENS_PER_SHARD", "lru::LruCache"]),
+            ("apps/product/api/src/services/user_vault.rs", &["resolve_external_turso_writer_for_user", "decrypt_pii_from_string_with_explicit_key"]),
+            ("apps/product/api/src/routes/archives.rs", &["MAX_USER_BLINDED_STORAGE_BYTES", "idempotent_replay"]),
+            ("apps/product/mcp/src/db/personal_vault.rs", &["shared_wiring::pii_redact::redact_ascii_pii_egress", "PROVIDER_TURSO_BYOK_REQUIRED"]),
+            ("apps/product/native/ios/FreshCreditConnect/Capabilities/Storage/LibSqlVaultActor.swift", &["cloud_cdc_tombstone_ms"]),
+            ("apps/product/native/android/app/src/main/java/com/freshcredit/connect/capabilities/vault/LocalVaultDatabase.kt", &["cloud_cdc_tombstone_ms", "NOT EXISTS"]),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-200",
+        "[freshcredit] Round-381-FC Hrana Wire Safety, Tombstone CDC, 3-Surface Vault/GDPR, Group Commit & Sharded CSRF",
+        "Verifies Cloud Build sqld secrets, stateless credential decrypt, Hrana HTTP-200 sub-error & results[0] parity, vault-safe envelope DDL, post-ack tombstone CDC, Android dedup view, ISO-7812 PAN redaction, 16-stripe CSRF LRU, group commit, shared TLS connector, and archive finalize quota",
+        ok,
+        "Round-381-FC invariants verified",
+        "One or more Round-381-FC invariants missing",
     )
 }

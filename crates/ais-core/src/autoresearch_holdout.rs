@@ -815,6 +815,18 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-R380-FC-ANDROID-NO-CANONICAL-VIEW" => {
                 "ANDROID-VAULT-FK-PROVENANCE-AND-CANONICAL-VIEW-R380-FC-003"
             }
+            "HOLD-R381-FC-CLOUDBUILD-NO-SQLD-JWT" => {
+                "CLOUDBUILD-SQLD-JWT-AND-STATELESS-CRED-VAULT-KEY-R381-FC-001"
+            }
+            "HOLD-R381-FC-HRANA-SUBERROR-SWALLOW" => {
+                "HRANA-SUBERROR-FAIL-CLOSED-AND-RESULTS0-BIJECTION-R381-FC-002"
+            }
+            "HOLD-R381-FC-IOS-ROWID-ONLY-TOMBSTONE" => {
+                "CDC-TOMBSTONE-CURSOR-AND-ANDROID-CANONICAL-DEDUP-R381-FC-003"
+            }
+            "HOLD-R381-FC-CSRF-RWLOCK-SORT-CLIFF" => {
+                "CSRF-SHARDED-LRU-INTEGRITY-GROUP-COMMIT-AND-SHARED-TLS-R381-FC-005"
+            }
             "HOLD-V53-FL-STORE-NO-WAL-CKPT" | "HOLD-V53-FL-STORE-RAW-TX-DECODER" => {
                 "FL-STORE-WAL-AND-DP-DECODER-001"
             }
