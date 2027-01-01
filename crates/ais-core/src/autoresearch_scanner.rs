@@ -22392,7 +22392,7 @@ mod tests {
                 &fc_root,
                 &fc_pallets,
                 "crates/adapters/ai/src/gemini/impls.rs",
-                "\"gemini-4-hydrogen\"",
+                "\"gemini-helium\"",
                 "\"gemini-2.5-flash\"",
                 "AI-SLA-SWITCHER-AND-GEMINI4-DEFAULT-001",
             );

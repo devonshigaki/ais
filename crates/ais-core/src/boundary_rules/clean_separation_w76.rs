@@ -62,14 +62,15 @@ pub(super) fn check_w76_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding
     if (ctx.norm.ends_with("crates/agent-core/src/inference.rs")
         || ctx.norm.ends_with("/w76/inference.rs"))
         && prod.contains("fn build_provider_credit_endpoint")
-        && (!prod.contains("\"gemini-4-hydrogen\"") || !prod.contains("\"reasoning_effort\""))
+        && ((!prod.contains("\"gemini-helium\"") && !prod.contains("\"gemini-4-hydrogen\""))
+            || !prod.contains("\"reasoning_effort\""))
     {
         emit_w76(
             ctx,
             findings,
             "GEMINI4-HYDROGEN-CARBON-PRICING-AND-DEFAULT-001",
             Severity::High,
-            "inference.rs build_provider_credit_endpoint must default Google credits to gemini-4-hydrogen and set reasoning_effort=low",
+            "inference.rs build_provider_credit_endpoint must default Google credits to gemini-helium and set reasoning_effort=low",
         );
         return;
     }

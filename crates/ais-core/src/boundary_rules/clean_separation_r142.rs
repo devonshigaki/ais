@@ -65,12 +65,13 @@ fn check_ai_sla_switcher_and_gemini4_r142(
         || ctx.norm.contains("r142/gemini_cfg.rs"))
         && (prod.contains("gemini-2.5-")
             || prod.contains("gemini-2.0-")
-            || prod.contains("gemini-4-argon"))
+            || prod.contains("gemini-4-argon")
+            || prod.contains("gemini-4-hydrogen"))
     {
         findings.push(make_finding(
             rule,
             Severity::High,
-            "FreshCredit GeminiConfig must default to active gemini-4-hydrogen (never retired gemini-2.5/2.0 or argon)",
+            "FreshCredit GeminiConfig must default to active gemini-helium (never retired gemini-2.5/2.0/argon/hydrogen)",
             ctx.file.to_path_buf(),
             1,
         ));

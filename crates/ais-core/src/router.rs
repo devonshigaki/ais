@@ -23,9 +23,9 @@ pub fn route_model(rule: &str, ccn: usize, crs: f32) -> (&'static str, ModelTier
         || ccn > 5
         || crs >= 60.0
     {
-        ("gemini-4-carbon", ModelTier::BalancedPrecision)
+        ("gemini-helium", ModelTier::BalancedPrecision)
     } else {
-        ("gemini-4-carbon", ModelTier::FastLowCost)
+        ("gemini-helium", ModelTier::FastLowCost)
     }
 }
 
@@ -73,20 +73,20 @@ mod tests {
         let yaml_path = Path::new("ais.yaml");
 
         assert_eq!(
-            generate_attribution_watermark_for_file("A11Y-002", "gemini-4-hydrogen", html_path),
-            "<!-- [AIS-AUTONOMOUS-HEAL: A11Y-002 | Model: gemini-4-hydrogen] -->"
+            generate_attribution_watermark_for_file("A11Y-002", "gemini-helium", html_path),
+            "<!-- [AIS-AUTONOMOUS-HEAL: A11Y-002 | Model: gemini-helium] -->"
         );
         assert_eq!(
             generate_attribution_watermark_for_file("ADAPT-003", "gemini-4-carbon", rs_path),
             "// [AIS-AUTONOMOUS-HEAL: ADAPT-003 | Model: gemini-4-carbon]"
         );
         assert_eq!(
-            generate_attribution_watermark_for_file("MIGRATE-001", "gemini-4-hydrogen", sql_path),
-            "-- [AIS-AUTONOMOUS-HEAL: MIGRATE-001 | Model: gemini-4-hydrogen]"
+            generate_attribution_watermark_for_file("MIGRATE-001", "gemini-helium", sql_path),
+            "-- [AIS-AUTONOMOUS-HEAL: MIGRATE-001 | Model: gemini-helium]"
         );
         assert_eq!(
-            generate_attribution_watermark_for_file("ARCH-001", "gemini-4-hydrogen", yaml_path),
-            "# [AIS-AUTONOMOUS-HEAL: ARCH-001 | Model: gemini-4-hydrogen]"
+            generate_attribution_watermark_for_file("ARCH-001", "gemini-helium", yaml_path),
+            "# [AIS-AUTONOMOUS-HEAL: ARCH-001 | Model: gemini-helium]"
         );
     }
 }

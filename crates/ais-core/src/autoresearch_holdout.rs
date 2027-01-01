@@ -836,6 +836,19 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W158-DAEMON-WRONG-SLICE" => {
                 "AUTOCODE-LOCAL-REF-DEDUP-CRATE-DIVERSITY-AND-15M-SUPERVISOR-W158-003"
             }
+            "HOLD-R383-FC-RETIRED-GEMINI" => "AI-NO-RETIRED-GEMINI-MODELS-GLOBAL-R383-001",
+            "HOLD-R383-FC-GEMINI-MISSING-SIG" | "HOLD-R383-FC-GEMINI-RAW-BODY-LOG" => {
+                "AI-GEMINI-THOUGHT-SIGNATURE-AND-ZERO-RAW-BODY-LOG-R383-003"
+            }
+            "HOLD-R383-FC-SECURITY-EVENTS-SORT" => {
+                "PERF-SHARDED-SECURITY-EVENTS-AND-UNIFIED-ACCESS-SHARDS-R383-005"
+            }
+            "HOLD-W159-FRONTIER-NO-CANARY" => {
+                "AI-PLAN-CARBON-HIGH-ACT-HELIUM-AND-FRONTIER-CANARY-W159-002"
+            }
+            "HOLD-W159-NO-FLEET-WATCHDOG" => {
+                "AGT-UNIVERSAL-FLEET-SUPERVISOR-AND-COMPILE-LOCK-SCOPE-W159-004"
+            }
             "HOLD-V53-FL-STORE-NO-WAL-CKPT" | "HOLD-V53-FL-STORE-RAW-TX-DECODER" => {
                 "FL-STORE-WAL-AND-DP-DECODER-001"
             }

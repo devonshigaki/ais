@@ -32,8 +32,8 @@ pub(super) fn check_round139_agents_rules(ctx: &RoundScanCtx<'_>, findings: &mut
         || ctx.norm.contains("r139_ag/gemini.rs")
     {
         let valid_url = prod.contains("/v1beta/interactions");
-        let valid_models =
-            prod.contains("\"gemini-4-carbon\"") && prod.contains("\"gemini-4-hydrogen\"");
+        let valid_models = prod.contains("\"gemini-4-carbon\"")
+            && (prod.contains("\"gemini-helium\"") || prod.contains("\"gemini-4-hydrogen\""));
         let has_zeroize = prod.contains("Zeroizing");
         let has_canary = prod.contains("verify_paid_tier_canary")
             && !prod.contains("Some(\"minimal\".to_string())");

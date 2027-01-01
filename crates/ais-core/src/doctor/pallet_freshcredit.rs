@@ -8137,7 +8137,7 @@ pub(super) fn check_dtc_fc_122(root: &Path) -> DiagnosticTroubleCode {
             ),
             (
                 "apps/product/app/src/services/security_events/handlers.rs",
-                &["MAX_FAILED_AUTH_WINDOW_ATTEMPTS", "!by_ip.contains_key(ip)"],
+                &["MAX_FAILED_AUTH_WINDOW_ATTEMPTS", "security_shard_idx"],
             ),
         ],
     );
@@ -11084,5 +11084,44 @@ pub(super) fn check_dtc_fc_201(root: &Path) -> DiagnosticTroubleCode {
         ok,
         "Round-382-FC invariants verified",
         "One or more Round-382-FC invariants missing",
+    )
+}
+
+pub(super) fn check_dtc_fc_202(root: &Path) -> DiagnosticTroubleCode {
+    let ws = crate::structure::find_workspace_root(root);
+    if !ws.join("apps/product").is_dir() {
+        return skip_outside_freshcredit(
+            "DTC-FC-202",
+            "[freshcredit] Round-383-FC Gemini 4 Carbon/Helium Migration, thoughtSignature, Sharded SecurityEvents & Unified AccessTracker",
+        );
+    }
+    let ok = r97_files_have_tokens(
+        &ws,
+        &[
+            (
+                "crates/adapters/ai/src/gemini/types.rs",
+                &["thoughtSignature", "system_instruction"],
+            ),
+            (
+                "apps/product/app/src/routes/agent/preferences.rs",
+                &["gemini-helium", "gemini-4-carbon"],
+            ),
+            (
+                "apps/product/app/src/services/security_events/mod.rs",
+                &["LruCache", "SECURITY_SHARDS"],
+            ),
+            (
+                "apps/product/app/src/middleware/audit_logger/filters.rs",
+                &["UserAnomalyState", "access_shards"],
+            ),
+        ],
+    );
+    DiagnosticTroubleCode::from_pass(
+        "DTC-FC-202",
+        "[freshcredit] Round-383-FC Gemini 4 Carbon/Helium Migration, thoughtSignature, Sharded SecurityEvents & Unified AccessTracker",
+        "Verifies Gemini 4 Carbon/Helium wire safety (systemInstruction, thoughtSignature, zero raw body logging), 16-stripe SecurityEventService, and unified 16-stripe AccessTracker",
+        ok,
+        "Round-383-FC invariants verified",
+        "One or more Round-383-FC invariants missing",
     )
 }

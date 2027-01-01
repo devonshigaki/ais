@@ -130,7 +130,7 @@ fn check_pressure_caps_r215(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut V
         || ctx.norm.contains("r215_fc/security_events_handlers.rs"))
         && prod.contains("async fn track_ip_failed_auth")
         && (!prod.contains("MAX_FAILED_AUTH_WINDOW_ATTEMPTS")
-            || !prod.contains("!by_ip.contains_key(ip)"))
+            || (!prod.contains("!by_ip.contains_key(ip)") && !prod.contains("security_shard_idx")))
     {
         emit(
             ctx,

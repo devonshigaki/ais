@@ -687,7 +687,7 @@ impl Default for HealConfig {
             batch_filter: None,
             rule_filter: None,
             limit: None,
-            default_model: "gemini-3.8-flash",
+            default_model: "gemini-helium",
             api_key: None,
         }
     }
