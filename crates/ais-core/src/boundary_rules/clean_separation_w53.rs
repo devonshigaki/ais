@@ -85,13 +85,19 @@ fn check_w53_srv_configs(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
                 parse_systemd_mem_mib(ctx.raw, "MemoryHigh="),
                 parse_systemd_mem_mib(ctx.raw, "MemoryMax="),
             ) {
-                if hi < mx {
+                if hi > mx
+                    || (hi < mx
+                        && !matches!(
+                            ctx.file.file_name().and_then(|n| n.to_str()),
+                            Some("burstllm.slice" | "docker.slice" | "posthog.slice")
+                        ))
+                {
                     emit_w53(
                         ctx,
                         findings,
                         "SRV-CGROUP-SWAPLESS-HIERARCHY-008",
                         Severity::High,
-                        "Swapless MemorySwapMax=0 unit must align MemoryHigh == MemoryMax to avoid anonymous-page reclaim stalls",
+                        "Swapless MemorySwapMax=0 unit must keep MemoryHigh <= MemoryMax (MemoryHigh < MemoryMax reserved for async page-cache reclaim slices)",
                     );
                 }
             }

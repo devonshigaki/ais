@@ -110,7 +110,9 @@ fn check_srv_round147(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Fin
 }
 
 fn check_agents_round147(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding>) {
-    if (ctx.norm.ends_with("agent-loop/src/gemini.rs") || ctx.norm.contains("r147/gemini.rs"))
+    if ((ctx.norm.ends_with("agent-loop/src/external_models.rs")
+        || ctx.norm.ends_with("agent-loop/src/gemini.rs"))
+        || ctx.norm.contains("r147/gemini.rs"))
         && prod.contains("fn resolve_burst_model")
         && prod.contains("qwen4-35b-a3b")
         && !prod.contains("LOCAL_AI_PREFER_QWEN4")

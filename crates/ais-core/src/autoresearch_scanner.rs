@@ -22294,11 +22294,19 @@ mod tests {
         }
         let ag_root = dev_root.join("agents");
         let ag_pallets = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
-        if ag_root.join("crates/agent-loop/src/gemini.rs").is_file() {
+        let ext_rel = if ag_root
+            .join("crates/agent-loop/src/external_models.rs")
+            .is_file()
+        {
+            "crates/agent-loop/src/external_models.rs"
+        } else {
+            "crates/agent-loop/src/gemini.rs"
+        };
+        if ag_root.join(ext_rel).is_file() {
             assert_mut(
                 &ag_root,
                 &ag_pallets,
-                "crates/agent-loop/src/gemini.rs",
+                ext_rel,
                 "\"gemini-4-carbon\"",
                 "\"gemini-2.5-pro\"",
                 "AI-GEMINI4-INTERACTIONS-AND-WORKTREE-GUARD-001",

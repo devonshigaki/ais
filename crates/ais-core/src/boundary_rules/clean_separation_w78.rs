@@ -107,7 +107,10 @@ fn check_w78_burst_and_finops(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut
         );
         return;
     }
-    if (ctx.norm.ends_with("crates/agent-loop/src/gemini.rs")
+    if ((ctx
+        .norm
+        .ends_with("crates/agent-loop/src/external_models.rs")
+        || ctx.norm.ends_with("crates/agent-loop/src/gemini.rs"))
         || ctx.norm.ends_with("/w78/gemini.rs"))
         && prod.contains("fn resolve_burst_model")
     {

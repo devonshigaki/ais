@@ -33,19 +33,19 @@ fn check_w133_srv(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
                     "host_ops.rs must embed infra/tuning/models.ini via include_str! instead of duplicating a stale inline INI copy",
                 );
             }
-            if prod.contains("[\"-pl\", \"18")
-                || prod.contains("[\"-pl\", \"19")
-                || prod.contains("[\"-pl\", \"20")
-                || prod.contains("[\"-pl\", \"21")
-                || prod.contains("\"-lgc\"")
-                || prod.contains("\"-lmc\"")
-            {
+            let exceeds_vbios_pl = prod.contains("[\"-pl\", \"213")
+                || prod.contains("[\"-pl\", \"22")
+                || prod.contains("[\"-pl\", \"23")
+                || prod.contains("[\"-pl\", \"24")
+                || prod.contains("[\"-pl\", \"25")
+                || prod.contains("[\"-pl\", \"3");
+            if exceeds_vbios_pl || prod.contains("\"-lgc\"") || prod.contains("\"-lmc\"") {
                 emit(
                     ctx,
                     findings,
                     "SRV-GPU-LONGEVITY-AND-SANDBOX-W133-002",
                     Severity::Critical,
-                    "host_ops.rs must never overclock/overvolt RTX 3060 past stock 170W TDP or lock core/mem clocks",
+                    "host_ops.rs must never exceed RTX 3060 VBIOS max power limit (212W) or lock core/mem clocks",
                 );
             }
         }

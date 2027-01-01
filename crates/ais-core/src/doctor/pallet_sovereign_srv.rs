@@ -9695,7 +9695,7 @@ pub(super) fn check_dtc_srv_197() -> DiagnosticTroubleCode {
         ),
         (
             "crates/shigaki-srv/src/ops/host_ops.rs",
-            "fn t() { let _ = [\"-pl\", \"190\"]; }\n",
+            "fn t() { let _ = [\"-pl\", \"225\"]; }\n",
             "SRV-GPU-LONGEVITY-AND-SANDBOX-W133-002",
         ),
         (

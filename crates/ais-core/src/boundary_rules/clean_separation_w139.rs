@@ -39,7 +39,12 @@ pub(super) fn check_w139_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Findin
         return;
     };
 
-    if agt_or_core && ctx.norm.ends_with("crates/agent-loop/src/gemini.rs") {
+    if agt_or_core
+        && (ctx
+            .norm
+            .ends_with("crates/agent-loop/src/external_models.rs")
+            || ctx.norm.ends_with("crates/agent-loop/src/gemini.rs"))
+    {
         for span in super::extract_all_rust_fn_spans(prod, None, "select_burst_model_id") {
             if !span.contains("ternary-bonsai-27b-mtp") || !span.contains("qwen4-35b-a3b") {
                 emit(

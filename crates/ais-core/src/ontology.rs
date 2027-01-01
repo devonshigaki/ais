@@ -363,7 +363,7 @@ fn default_builtin_pages(now: u64) -> Vec<PageRecord> {
             state: PageState::Published,
             page_type: PageType::Property,
             synonyms: vec!["probe_ctx_limit".into(), "resolve_heavy_moe_local_model".into(), "resolve_burst_model".into(), "gemini.rs".into()],
-            linked_assets: vec![AssetLink { asset_type: "url".into(), asset_id: "file://crates/agent-loop/src/gemini.rs".into(), category: "DATA_MAPPING".into() }],
+            linked_assets: vec![AssetLink { asset_type: "url".into(), asset_id: "file://crates/agent-loop/src/external_models.rs".into(), category: "DATA_MAPPING".into() }],
             rice_meta: RiceAssetMetadata { domain_tier: "tier_0_critical".into(), deprecated: false, blast_radius_id: "crate:agent-loop".into(), owner: "pallet:agents".into() },
             epistemic_tier: "GOVERNED_PAGE".into(),
             updated_at_unix: now,

@@ -99,7 +99,11 @@ fn check_w68_srv_rust(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Fin
 }
 
 fn check_w68_agents_rust(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding>) {
-    if ctx.norm.ends_with("crates/agent-loop/src/gemini.rs") || ctx.norm.ends_with("/w68/gemini.rs")
+    if (ctx
+        .norm
+        .ends_with("crates/agent-loop/src/external_models.rs")
+        || ctx.norm.ends_with("crates/agent-loop/src/gemini.rs"))
+        || ctx.norm.ends_with("/w68/gemini.rs")
     {
         for s in extract_all_rust_fn_spans_with_1hop_helpers(prod, None, "chat_multimodal_vision") {
             if !s.contains("unload_burst_model") {

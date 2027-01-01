@@ -86,7 +86,11 @@ fn check_w69_agents_rust(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<
         }
         return;
     }
-    if ctx.norm.ends_with("crates/agent-loop/src/gemini.rs") || ctx.norm.ends_with("/w69/gemini.rs")
+    if (ctx
+        .norm
+        .ends_with("crates/agent-loop/src/external_models.rs")
+        || ctx.norm.ends_with("crates/agent-loop/src/gemini.rs"))
+        || ctx.norm.ends_with("/w69/gemini.rs")
     {
         for s in
             extract_all_rust_fn_spans_with_1hop_helpers(prod, None, "probe_macbook_gate_status")

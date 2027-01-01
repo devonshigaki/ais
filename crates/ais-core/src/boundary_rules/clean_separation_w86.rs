@@ -55,7 +55,10 @@ fn check_w86_srv_rust(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Fin
 }
 
 fn check_w86_agents_rust(ctx: &RoundScanCtx<'_>, prod: &str, findings: &mut Vec<Finding>) {
-    if (ctx.norm.ends_with("crates/agent-loop/src/gemini.rs")
+    if ((ctx
+        .norm
+        .ends_with("crates/agent-loop/src/external_models.rs")
+        || ctx.norm.ends_with("crates/agent-loop/src/gemini.rs"))
         || ctx.norm.ends_with("/w86/gemini.rs"))
         && prod.contains("fn resolve_burst_model")
     {
