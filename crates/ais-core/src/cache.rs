@@ -106,6 +106,12 @@ pub struct AisLayerCache {
     pub metrics: BTreeMap<String, CachedFileMetrics>,
     pub cohesion: BTreeMap<String, CachedFileCohesion>,
     pub fingerprints: BTreeMap<String, CachedFileFingerprints>,
+    #[serde(default)]
+    pub ast_findings: BTreeMap<String, CacheEntry>,
+    #[serde(default)]
+    pub p10_findings: BTreeMap<String, CacheEntry>,
+    #[serde(default)]
+    pub boundary_findings: BTreeMap<String, CacheEntry>,
     pub cached_opportunities: Option<(u64, OpportunityScanReport)>,
 }
 
@@ -150,26 +156,6 @@ pub fn compute_engine_fingerprint(root: &Path) -> u64 {
     include_str!("boundary_rules/clean_separation_w123.rs").hash(&mut hasher);
     if let Ok(manifest) = std::fs::read_to_string(root.join("ais.yaml")) {
         manifest.hash(&mut hasher);
-    }
-    let src_dir = root.join("crates/ais-core/src");
-    if src_dir.is_dir() {
-        let mut paths: Vec<std::path::PathBuf> = walkdir::WalkDir::new(&src_dir)
-            .into_iter()
-            .filter_map(Result::ok)
-            .filter(|e| e.file_type().is_file())
-            .map(|e| e.into_path())
-            .filter(|p| p.extension().is_some_and(|e| e == "rs"))
-            .collect();
-        paths.sort();
-        for p in paths {
-            if let Ok(content) = std::fs::read_to_string(&p) {
-                p.strip_prefix(&src_dir)
-                    .unwrap_or(&p)
-                    .to_string_lossy()
-                    .hash(&mut hasher);
-                content.hash(&mut hasher);
-            }
-        }
     }
     hasher.finish()
 }

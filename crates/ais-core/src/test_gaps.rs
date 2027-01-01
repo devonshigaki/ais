@@ -67,6 +67,9 @@ pub struct TestGapAnalysisReport {
     pub top_gaps: Vec<FileTestGap>,
 }
 
+const MAX_TEST_FILE_CACHE_ENTRIES: usize = 4_096;
+const MAX_CRATE_SRC_CACHE_ENTRIES: usize = 256;
+
 static TEST_FILE_CACHE: std::sync::LazyLock<
     std::sync::RwLock<std::collections::HashMap<PathBuf, std::sync::Arc<String>>>,
 > = std::sync::LazyLock::new(|| std::sync::RwLock::new(std::collections::HashMap::new()));
@@ -128,6 +131,9 @@ fn get_crate_src_test_index(crate_dir: &Path) -> std::sync::Arc<CrateSrcTestInde
         modules,
     });
     if let Ok(mut cache) = CRATE_SRC_TEST_CACHE.write() {
+        if cache.len() >= MAX_CRATE_SRC_CACHE_ENTRIES {
+            cache.clear();
+        }
         cache.insert(crate_dir.to_path_buf(), arc.clone());
     }
     arc
@@ -181,6 +187,9 @@ fn get_cached_test_content(path: &Path) -> Option<std::sync::Arc<String>> {
     let content = fs::read_to_string(path).ok()?;
     let arc = std::sync::Arc::new(content);
     if let Ok(mut cache) = TEST_FILE_CACHE.write() {
+        if cache.len() >= MAX_TEST_FILE_CACHE_ENTRIES {
+            cache.clear();
+        }
         cache.insert(path.to_path_buf(), arc.clone());
     }
     Some(arc)
@@ -303,7 +312,18 @@ fn terraform_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool
 fn script_or_spec_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
     let p = rel_path.to_string_lossy();
     if p.ends_with(".lean") {
-        return content.contains("theorem ") || content.contains("lemma ");
+        if content.contains("theorem ") || content.contains("lemma ") || content.contains("#guard")
+        {
+            return true;
+        }
+        let file_name = rel_path.file_name().and_then(|s| s.to_str()).unwrap_or("");
+        return !file_name.is_empty()
+            && (dir_has_test_mentioning(&root.join("xtask/src"), file_name, &["rs"])
+                || dir_has_test_mentioning(
+                    &root.join("tests"),
+                    file_name,
+                    &["rs", "sh", "py", "js", "ts"],
+                ));
     }
     let file_stem = rel_path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
     if content.contains("assert ")
@@ -1930,6 +1950,64 @@ mod tests {
             Path::new("src/rules/dead_unused.rs"),
             dead_src
         ));
+        let _ = std::fs::remove_dir_all(&temp);
+    }
+
+    #[test]
+    fn test_lean_file_has_tests_theorems_guard_and_runner() {
+        let temp = std::env::temp_dir().join(format!(
+            "ais_lean_gap_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos())
+        ));
+        let _ = std::fs::create_dir_all(temp.join("spec/lean"));
+        let _ = std::fs::create_dir_all(temp.join("xtask/src"));
+        let _ = std::fs::create_dir_all(temp.join("tests"));
+
+        let with_theorem = "theorem id_eq (n : Nat) : n = n := rfl\n";
+        let with_guard = "#guard 1 + 1 == 2\n";
+        let bare = "def helper (n : Nat) : Nat := n + 1\n";
+        let runner_harness = "def main : IO Unit := IO.println \"{}\"\n";
+
+        std::fs::write(
+            temp.join("xtask/src/lean_verify.rs"),
+            "let oracle = root.join(\"spec/lean/OracleHarness.lean\");\n",
+        )
+        .unwrap();
+        std::fs::write(
+            temp.join("tests/lean_integration.rs"),
+            "// executes spec/lean/CheckHarness.lean\n",
+        )
+        .unwrap();
+
+        assert!(file_has_tests(
+            &temp,
+            Path::new("spec/lean/Thm.lean"),
+            with_theorem
+        ));
+        assert!(file_has_tests(
+            &temp,
+            Path::new("spec/lean/Guard.lean"),
+            with_guard
+        ));
+        assert!(file_has_tests(
+            &temp,
+            Path::new("spec/lean/OracleHarness.lean"),
+            runner_harness
+        ));
+        assert!(file_has_tests(
+            &temp,
+            Path::new("spec/lean/CheckHarness.lean"),
+            runner_harness
+        ));
+        assert!(!file_has_tests(
+            &temp,
+            Path::new("spec/lean/Bare.lean"),
+            bare
+        ));
+
         let _ = std::fs::remove_dir_all(&temp);
     }
 }

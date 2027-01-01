@@ -117,6 +117,58 @@ pub struct QualityGatesConfig {
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ModelsConfig {
+    #[serde(default)]
+    pub fast_tier: Option<String>,
+    #[serde(default)]
+    pub balanced_tier: Option<String>,
+    #[serde(default)]
+    pub deep_reasoning_tier: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct RatchetConfig {
+    #[serde(default)]
+    pub baseline_path: Option<String>,
+    #[serde(default)]
+    pub strict_ci_mode: Option<bool>,
+    #[serde(default)]
+    pub min_maintainability_index: Option<f64>,
+    #[serde(default)]
+    pub target_maintainability_index_avg: Option<f64>,
+    #[serde(default)]
+    pub max_cyclomatic_complexity: Option<f64>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct TelemetryConfig {
+    #[serde(default)]
+    pub log_source: Option<String>,
+    #[serde(default)]
+    pub runtime_panic_rule: Option<String>,
+    #[serde(default)]
+    pub runtime_error_rule: Option<String>,
+    #[serde(default)]
+    pub prometheus_url: Option<String>,
+    #[serde(default)]
+    pub posthog_project_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ThemeConfig {
+    #[serde(default)]
+    pub token_source: Option<String>,
+    #[serde(default)]
+    pub compiled_css: Option<String>,
+    #[serde(default)]
+    pub tailwind_config: Option<String>,
+    #[serde(default)]
+    pub template_dirs: Vec<String>,
+    #[serde(default)]
+    pub js_dirs: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AisManifest {
     #[serde(default)]
     pub profile: Option<String>,
@@ -138,6 +190,14 @@ pub struct AisManifest {
     pub boundary_matrix: Vec<BoundaryMatrixRule>,
     #[serde(default)]
     pub quality_gates: Option<QualityGatesConfig>,
+    #[serde(default)]
+    pub models: Option<ModelsConfig>,
+    #[serde(default)]
+    pub ratchet: Option<RatchetConfig>,
+    #[serde(default)]
+    pub telemetry: Option<TelemetryConfig>,
+    #[serde(default)]
+    pub theme: Option<ThemeConfig>,
     #[serde(default)]
     pub rules: BTreeMap<String, serde_yaml::Value>,
 }

@@ -61,7 +61,7 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
-    /// Closed-loop autonomous self-healing agent (Gemini 3.1 Pro / 3.8)
+    /// Closed-loop autonomous self-healing agent (Gemini 4 Carbon / Helium)
     Heal {
         #[arg(long)]
         apply: bool,
@@ -249,6 +249,11 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Pallet-agnostic UI CSS class closure, Tailwind freshness & Next.js link reachability audit
+    UiAudit {
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -397,6 +402,35 @@ fn main() -> ExitCode {
             verify_calibration,
             json,
         } => run_hw_optimize_cmd(verify_calibration, json),
+        Commands::UiAudit { json } => run_ui_audit(&root, json),
+    }
+}
+
+fn run_ui_audit(root: &Path, json: bool) -> ExitCode {
+    let report = ais_core::ui_closure::run_ui_closure_audit(root);
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&report).unwrap_or_else(|_| "{}".to_string())
+        );
+    } else {
+        println!(
+            "UI Audit: {} templates, {} Next.js sites, {} undefined CSS classes ({} uses), {} stale Tailwind outputs, {} broken Next.js links",
+            report.templates_scanned,
+            report.nextjs_sites_scanned,
+            report.undefined_css_classes.len(),
+            report.undefined_css_uses,
+            report.stale_tailwind_outputs.len(),
+            report.broken_nextjs_links.len(),
+        );
+        for f in report.findings.iter().take(25) {
+            println!("  - [{}] {}: {}", f.rule_code, f.file.display(), f.message);
+        }
+    }
+    if report.findings.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
     }
 }
 
@@ -648,6 +682,10 @@ fn top_complex_prod_functions(abs: &Path, raw: &str) -> (Option<String>, usize, 
     (h, first_line, first_sym)
 }
 
+fn collect_rust_ast_cached(root: &Path, include_p10_backlog: bool) -> Vec<Finding> {
+    ais_core::ast_queries::scan_workspace_rust_ast_cached(root, include_p10_backlog)
+}
+
 fn collect_workspace_findings(root: &Path) -> Vec<Finding> {
     let mut findings = Vec::new();
     let (_graph, taint_findings) = ais_core::scan_taint_violations(root);
@@ -657,19 +695,7 @@ fn collect_workspace_findings(root: &Path) -> Vec<Finding> {
     findings.extend(struct_report.findings);
     findings.extend(ais_core::scan_entity_isolation(root));
     findings.extend(ais_core::scan_workspace_boundaries(root));
-
-    let inv = ais_core::structure::WorkspaceInventory::discover(root);
-    for abs_path in inv.collect_canonical_files(root) {
-        if abs_path.extension().and_then(|e| e.to_str()) == Some("rs") {
-            if let Ok(content) = std::fs::read_to_string(&abs_path) {
-                let qv = ais_core::ast_queries::scan_rust_declarative_queries(&abs_path, &content);
-                findings.extend(ais_core::ast_queries::convert_to_findings(qv));
-                findings.extend(ais_core::ast_queries::scan_power_of_ten_backlog_findings(
-                    &abs_path, &content,
-                ));
-            }
-        }
-    }
+    findings.extend(collect_rust_ast_cached(root, true));
 
     let rust_health = ais_core::analyze_workspace_rust_health(root, 0);
     if rust_health.production_unwraps > 0 {
@@ -903,7 +929,7 @@ fn run_heal(
     limit: Option<usize>,
 ) -> ExitCode {
     println!("╔══════════════════════════════════════════════════════════════════╗");
-    println!("║   AIS CLOSED-LOOP AUTONOMOUS HEALER (GEMINI 3.1 / 3.8)           ║");
+    println!("║   AIS CLOSED-LOOP AUTONOMOUS HEALER (GEMINI 4 CARBON / HELIUM)   ║");
     println!("╚══════════════════════════════════════════════════════════════════╝\n");
 
     let config = HealConfig {
@@ -975,20 +1001,7 @@ fn run_telemetry(log_path: &Path) -> ExitCode {
 }
 
 fn collect_standalone_ast_findings(root: &Path) -> Vec<Finding> {
-    let mut ast_findings = Vec::new();
-    let inv = ais_core::structure::WorkspaceInventory::discover(root);
-    let manifest_excludes = ais_core::pallets::compile_manifest_excludes(root);
-    for abs_path in inv.collect_canonical_files(root) {
-        if abs_path.extension().and_then(|e| e.to_str()) == Some("rs")
-            && !ais_core::pallets::is_manifest_excluded(root, &abs_path, manifest_excludes.as_ref())
-        {
-            if let Ok(content) = std::fs::read_to_string(&abs_path) {
-                let qv = ais_core::ast_queries::scan_rust_declarative_queries(&abs_path, &content);
-                ast_findings.extend(ais_core::ast_queries::convert_to_findings(qv));
-            }
-        }
-    }
-    ast_findings
+    collect_rust_ast_cached(root, false)
 }
 
 fn run_scan(root: &Path, json: bool, sync_docs: bool, fast: bool) -> ExitCode {
@@ -1559,9 +1572,11 @@ mod scan_cmd {
         let (comp_ok, audit_ok, pot_ok) = run_primary_gates(root, has_xtask);
         let taint_ok = run_taint_gate(root);
         let recon_ok = run_reconcile_gate(root, has_xtask);
-        run_dedup_check(root);
-        run_mutation_check(root);
-        run_churn_check(root);
+        if !fast {
+            run_dedup_check(root);
+            run_mutation_check(root);
+            run_churn_check(root);
+        }
         let struct_report = run_structure_check(root);
         if sync_docs && has_xtask {
             sync_workspace_docs(root);

@@ -251,13 +251,35 @@ pub struct ScmQueryViolation {
     pub line: usize,
 }
 
-pub fn scan_rust_declarative_queries(file: &Path, content: &str) -> Vec<ScmQueryViolation> {
+thread_local! {
+    static RUST_PARSER: std::cell::RefCell<Option<tree_sitter::Parser>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+fn with_rust_parser<R>(f: impl FnOnce(&mut tree_sitter::Parser) -> R) -> Option<R> {
+    RUST_PARSER.with(|slot| {
+        let mut guard = slot.borrow_mut();
+        if guard.is_none() {
+            let language = tree_sitter_rust::language();
+            let mut parser = tree_sitter::Parser::new();
+            if parser.set_language(&language).is_err() {
+                return None;
+            }
+            *guard = Some(parser);
+        }
+        guard.as_mut().map(f)
+    })
+}
+
+/// Shared single-pass CST analyzer returning `(declarative_violations, p10_backlog_findings)`.
+/// Reuses a thread-local `tree_sitter::Parser` and parses each Rust file strictly once.
+pub fn scan_rust_ast_combined(
+    file: &Path,
+    content: &str,
+    include_p10_backlog: bool,
+) -> (Vec<ScmQueryViolation>, Vec<Finding>) {
     let mut violations = Vec::new();
-    let language = tree_sitter_rust::language();
-    let mut parser = tree_sitter::Parser::new();
-    if parser.set_language(&language).is_err() {
-        return violations;
-    }
+    let mut p10_violations = Vec::new();
 
     // Query 1: Unchecked unwrap() or expect() in production code
     let path_str = file.to_string_lossy();
@@ -270,7 +292,7 @@ pub fn scan_rust_declarative_queries(file: &Path, content: &str) -> Vec<ScmQuery
             || path_str.contains("xtask/"));
 
     if is_test_file {
-        return violations;
+        return (violations, Vec::new());
     }
 
     let eval_string;
@@ -281,8 +303,8 @@ pub fn scan_rust_declarative_queries(file: &Path, content: &str) -> Vec<ScmQuery
         content
     };
 
-    let Some(tree) = parser.parse(eval_content, None) else {
-        return violations;
+    let Some(Some(tree)) = with_rust_parser(|parser| parser.parse(eval_content, None)) else {
+        return (violations, Vec::new());
     };
 
     scan_panic_unwraps(file, eval_content, &tree, &mut violations);
@@ -336,7 +358,112 @@ pub fn scan_rust_declarative_queries(file: &Path, content: &str) -> Vec<ScmQuery
     violations
         .extend(crate::ast_queries_script_json::scan_template_script_json_fields(file, content));
 
-    violations
+    if include_p10_backlog {
+        scan_power_of_ten_invariants(file, eval_content, &tree, false, &mut p10_violations);
+    }
+
+    (violations, convert_to_findings(p10_violations))
+}
+
+/// Parallel, content-addressed `AisLayerCache`-backed AST scanner across all canonical Rust files.
+/// Reuses a single thread-local `tree_sitter::Parser` + single CST parse per file, and skips
+/// manifest-excluded paths and frozen `autoresearch_{scanner,holdout}.rs` holdout corpora.
+pub fn scan_workspace_rust_ast_cached(root: &Path, include_p10_backlog: bool) -> Vec<Finding> {
+    use rayon::prelude::*;
+    let inv = crate::structure::WorkspaceInventory::discover(root);
+    let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
+    let engine_fp = crate::cache::compute_engine_fingerprint(root);
+    let mut cache = crate::cache::load_layer_cache(root, engine_fp);
+
+    let targets: Vec<(PathBuf, String)> = inv
+        .collect_canonical_files(root)
+        .into_iter()
+        .filter(|p| {
+            p.extension().and_then(|e| e.to_str()) == Some("rs")
+                && !crate::pallets::is_manifest_excluded(root, p, manifest_excludes.as_ref())
+        })
+        .filter_map(|p| {
+            let rel = p
+                .strip_prefix(root)
+                .unwrap_or(&p)
+                .to_string_lossy()
+                .replace('\\', "/");
+            if rel.ends_with("autoresearch_scanner.rs") || rel.ends_with("autoresearch_holdout.rs")
+            {
+                return None;
+            }
+            Some((p, rel))
+        })
+        .collect();
+
+    type CachedAstFileOutcome = (String, u64, Vec<Finding>, Option<Vec<Finding>>, bool);
+    let ast_snap = &cache.ast_findings;
+    let p10_snap = &cache.p10_findings;
+    let per_file: Vec<CachedAstFileOutcome> = targets
+        .par_iter()
+        .filter_map(|(abs_path, rel)| {
+            let content = std::fs::read_to_string(abs_path).ok()?;
+            let hash = crate::cache::compute_content_hash(&content);
+            let ast_hit = ast_snap
+                .get(rel)
+                .filter(|e| e.hash == hash)
+                .map(|e| e.findings.clone());
+            let p10_hit = if include_p10_backlog {
+                p10_snap
+                    .get(rel)
+                    .filter(|e| e.hash == hash)
+                    .map(|e| e.findings.clone())
+            } else {
+                Some(Vec::new())
+            };
+            if let (Some(af), Some(pf)) = (&ast_hit, &p10_hit) {
+                return Some((
+                    rel.clone(),
+                    hash,
+                    af.clone(),
+                    include_p10_backlog.then(|| pf.clone()),
+                    false,
+                ));
+            }
+            let (qv, pf) = scan_rust_ast_combined(abs_path, &content, include_p10_backlog);
+            let af = convert_to_findings(qv);
+            Some((
+                rel.clone(),
+                hash,
+                af,
+                include_p10_backlog.then_some(pf),
+                true,
+            ))
+        })
+        .collect();
+
+    let mut out = Vec::new();
+    let mut dirty = false;
+    for (rel, hash, af, pf_opt, updated) in per_file {
+        out.extend(af.iter().cloned());
+        if let Some(ref pf) = pf_opt {
+            out.extend(pf.iter().cloned());
+        }
+        if updated {
+            dirty = true;
+            cache
+                .ast_findings
+                .insert(rel.clone(), crate::cache::CacheEntry { hash, findings: af });
+            if let Some(pf) = pf_opt {
+                cache
+                    .p10_findings
+                    .insert(rel, crate::cache::CacheEntry { hash, findings: pf });
+            }
+        }
+    }
+    if dirty {
+        crate::cache::save_layer_cache(root, &cache);
+    }
+    out
+}
+
+pub fn scan_rust_declarative_queries(file: &Path, content: &str) -> Vec<ScmQueryViolation> {
+    scan_rust_ast_combined(file, content, false).0
 }
 
 fn scan_reqwest_send_map_err(
@@ -1554,12 +1681,7 @@ fn scan_float_while_loops(
 /// for deterministic RICE decomposition without false-blocking untouched legacy files in `ais scan --fast`.
 pub fn scan_power_of_ten_backlog_findings(file: &Path, content: &str) -> Vec<Finding> {
     let eval_content = crate::ast::strip_cfg_test_blocks(content);
-    let mut parser = tree_sitter::Parser::new();
-    let language = tree_sitter_rust::language();
-    if parser.set_language(&language).is_err() {
-        return Vec::new();
-    }
-    let Some(tree) = parser.parse(&eval_content, None) else {
+    let Some(Some(tree)) = with_rust_parser(|parser| parser.parse(&eval_content, None)) else {
         return Vec::new();
     };
     let mut violations = Vec::new();

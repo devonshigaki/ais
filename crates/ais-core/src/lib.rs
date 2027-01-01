@@ -91,8 +91,10 @@ pub mod reconciler;
 pub mod risk;
 pub mod singleton;
 pub mod structure;
+pub mod ui_closure;
 pub use singleton::*;
 pub use structure::*;
+pub use ui_closure::*;
 
 pub use posture::*;
 
