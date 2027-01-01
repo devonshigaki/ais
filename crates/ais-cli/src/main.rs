@@ -1834,7 +1834,23 @@ fn build_backlog_assessments(root: &Path, limit: usize) -> Vec<ais_core::RiskAss
     }
 
     let mut seen_backlog_keys = std::collections::HashSet::new();
-    findings.retain(|f| seen_backlog_keys.insert((f.rule_code.clone(), f.file.clone(), f.line)));
+    findings.retain(|f| {
+        let rel = f
+            .file
+            .strip_prefix(root)
+            .unwrap_or(&f.file)
+            .to_string_lossy()
+            .replace('\\', "/");
+        let is_frozen_eval = rel.starts_with("crates/autoresearch-harness/src/evaluator/")
+            || rel.ends_with("crates/ais-core/src/autoresearch_holdout.rs");
+        let is_refactor_nag = f.rule_code.starts_with("METRIC-")
+            || f.rule_code == "P10-FN-SIZE-004"
+            || f.rule_code == "TEST-GAP-001";
+        if is_frozen_eval && is_refactor_nag {
+            return false;
+        }
+        seen_backlog_keys.insert((f.rule_code.clone(), f.file.clone(), f.line))
+    });
     let onto_meta = ais_core::ontology::load_published_rice_metadata_index(root);
     let raw_assessments: Vec<_> = findings
         .iter()
