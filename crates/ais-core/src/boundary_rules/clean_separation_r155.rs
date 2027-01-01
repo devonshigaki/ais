@@ -51,19 +51,21 @@ pub(super) fn check_round155_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fi
         }
     }
 
+    let has_self_hosted_ph = ctx.raw.contains("https://analytics.freshcredit.com");
     if (ctx.norm.ends_with("zaplit-com/next.config.mjs")
         || ctx.norm.ends_with("zaplit-org/next.config.mjs")
         || ctx.norm.ends_with("tisming/next.config.mjs")
         || ctx.norm.ends_with("r155/zaplit_next.config.mjs")
         || ctx.norm.ends_with("r155/tism_next.config.mjs"))
-        && (!ctx.raw.contains("us-assets.i.posthog.com/static/:path*")
-            || !ctx.raw.contains("us.i.posthog.com/:path*")
-            || !ctx.raw.contains("skipTrailingSlashRedirect"))
+        && (!ctx.raw.contains("skipTrailingSlashRedirect")
+            || (!has_self_hosted_ph
+                && (!ctx.raw.contains("us-assets.i.posthog.com/static/:path*")
+                    || !ctx.raw.contains("us.i.posthog.com/:path*"))))
     {
         findings.push(make_finding(
             "WEB-ZAPLIT-TISM-FIRST-PARTY-POSTHOG-RUNTIME-META-R155-005",
             Severity::High,
-            "Marketing Next.js configs must proxy PostHog /static/, /array/, and catch-all routes to US Cloud with skipTrailingSlashRedirect",
+            "Marketing Next.js configs must proxy PostHog /static/, /array/, and catch-all routes to self-hosted https://analytics.freshcredit.com with skipTrailingSlashRedirect",
             ctx.file.to_path_buf(),
             1,
         ));

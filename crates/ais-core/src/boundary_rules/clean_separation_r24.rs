@@ -67,7 +67,9 @@ fn check_brand_cross_bleed(
     if !is_tisming && !is_zaplit {
         return;
     }
-    let lower = content.to_ascii_lowercase();
+    let lower = content
+        .to_ascii_lowercase()
+        .replace("analytics.freshcredit.com", "");
     let comm_domain = ["freshcredit", ".com"].concat();
     let org_domain = ["freshcredit", ".org"].concat();
     let xyz_domain = ["freshcredit", ".xyz"].concat();
