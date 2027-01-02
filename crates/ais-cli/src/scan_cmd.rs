@@ -765,3 +765,281 @@ pub(crate) fn write_converged_telemetry(root: &Path, emitted: &[serde_json::Valu
     }
     telemetry_path
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new(label: &str) -> Self {
+            static SEQ: AtomicU64 = AtomicU64::new(0);
+            let n = SEQ.fetch_add(1, Ordering::Relaxed);
+            let path = std::env::temp_dir()
+                .join(format!("ais_scan_cmd_{label}_{}_{n}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&path);
+            std::fs::create_dir_all(&path).expect("create temp dir");
+            Self(path)
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn sample_report() -> ais_core::metrics::QualityMetricsReport {
+        ais_core::metrics::QualityMetricsReport {
+            max_ccn: 8,
+            avg_ccn: 3.5,
+            min_mi: 62.0,
+            avg_mi: 78.4,
+            total_loc: 420,
+            files_scanned: 5,
+            files_above_ccn_goal: Vec::new(),
+            files_below_mi_goal: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn test_evaluate_quality_gates_all_thresholds_and_manifest_err() {
+        use ais_core::pallets::{AisManifest, QualityGatesConfig};
+        let report = sample_report();
+        let passing_cfg = QualityGatesConfig {
+            min_maintainability_index: Some(78.4),
+            max_cyclomatic_complexity: Some(3.5),
+            min_file_maintainability_index: Some(62.0),
+            max_file_cyclomatic_complexity: Some(8),
+        };
+        let mut manifest = AisManifest {
+            quality_gates: Some(passing_cfg.clone()),
+            ..AisManifest::default()
+        };
+        assert!(evaluate_quality_gates(
+            &AisManifest::default(),
+            None,
+            &report
+        ));
+        assert!(evaluate_quality_gates(&manifest, None, &report));
+        let err = "invalid yaml".to_string();
+        assert!(!evaluate_quality_gates(&manifest, Some(&err), &report));
+        for fail_cfg in [
+            QualityGatesConfig {
+                min_maintainability_index: Some(78.5),
+                ..passing_cfg.clone()
+            },
+            QualityGatesConfig {
+                max_cyclomatic_complexity: Some(3.4),
+                ..passing_cfg.clone()
+            },
+            QualityGatesConfig {
+                min_file_maintainability_index: Some(62.1),
+                ..passing_cfg.clone()
+            },
+            QualityGatesConfig {
+                max_file_cyclomatic_complexity: Some(7),
+                ..passing_cfg
+            },
+        ] {
+            manifest.quality_gates = Some(fail_cfg);
+            assert!(!evaluate_quality_gates(&manifest, None, &report));
+        }
+    }
+
+    #[test]
+    fn test_check_rustfmt_non_cargo_root_and_collect_bleed_findings() {
+        let dir = TempDir::new("non_cargo");
+        assert!(check_rustfmt(&dir.0, true));
+        assert!(check_rustfmt(&dir.0, false));
+        std::fs::create_dir_all(dir.0.join("src")).expect("mkdir src");
+        std::fs::write(dir.0.join("src/lib.rs"), "pub fn clean() -> u32 { 1 }\n")
+            .expect("write lib.rs");
+        assert!(collect_bleed_findings(&dir.0).is_empty());
+    }
+
+    #[test]
+    fn test_prebuilt_xtask_is_fresh_detects_stale_manifest_and_src() {
+        let dir = TempDir::new("xtask_fresh");
+        let bin = dir.0.join("target/release/xtask");
+        assert!(!prebuilt_xtask_is_fresh(&dir.0, &bin));
+        std::fs::create_dir_all(dir.0.join("target/release")).expect("mkdir release");
+        std::fs::create_dir_all(dir.0.join("xtask/src")).expect("mkdir xtask/src");
+        let base = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        let write_at = |p: &Path, secs_offset: u64| {
+            let f = std::fs::File::create(p).expect("create file");
+            f.set_modified(base + Duration::from_secs(secs_offset))
+                .expect("set mtime");
+        };
+        let manifest = dir.0.join("xtask/Cargo.toml");
+        let src = dir.0.join("xtask/src/main.rs");
+        write_at(&manifest, 10);
+        write_at(&src, 10);
+        write_at(&bin, 20);
+        assert!(prebuilt_xtask_is_fresh(&dir.0, &bin));
+        write_at(&manifest, 30);
+        assert!(!prebuilt_xtask_is_fresh(&dir.0, &bin));
+        write_at(&manifest, 10);
+        write_at(&src, 30);
+        assert!(!prebuilt_xtask_is_fresh(&dir.0, &bin));
+    }
+
+    #[test]
+    fn test_assemble_json_findings_and_emit_exit_codes() {
+        let report = sample_report();
+        let clean = assemble_json_findings(true, None, true, &report, &[], &[], &[], &[], &[], &[]);
+        assert!(clean.is_empty());
+
+        let mk = |code: &str| {
+            Finding::new(
+                code,
+                ais_core::Severity::Medium,
+                "m",
+                PathBuf::from("a.rs"),
+                1,
+            )
+        };
+        let (f_ast, f_taint, f_ent) = ([mk("AST-1")], [mk("TAINT-1")], [mk("ENT-1")]);
+        let (f_bnd, f_bleed, f_str) = ([mk("BND-1")], [mk("BLEED-1")], [mk("STR-1")]);
+        let assembled = assemble_json_findings(
+            false,
+            Some("bad manifest".to_string()),
+            false,
+            &report,
+            &f_ast,
+            &f_taint,
+            &f_ent,
+            &f_bnd,
+            &f_bleed,
+            &f_str,
+        );
+        let codes: Vec<&str> = assembled.iter().map(|f| f.rule_code.as_str()).collect();
+        assert_eq!(
+            codes,
+            vec![
+                "RUST-FMT-001",
+                "AIS-MANIFEST-PARSE-001",
+                "METRIC-GATE-001",
+                "AST-1",
+                "TAINT-1",
+                "ENT-1",
+                "BND-1",
+                "BLEED-1",
+                "STR-1",
+            ]
+        );
+        assert_eq!(assembled[1].severity, ais_core::Severity::Critical);
+        assert!(assembled[2].message.contains("avg_mi=78.4"));
+        let ok_code = emit_scan_json_result(true, &report, true, true, 0, 0, 0, 0, 0, 0, 0, &[]);
+        let fail_code = emit_scan_json_result(
+            false, &report, false, false, 1, 1, 1, 1, 1, 1, 1, &assembled,
+        );
+        assert_eq!(ok_code, ExitCode::SUCCESS);
+        assert_eq!(fail_code, ExitCode::FAILURE);
+    }
+
+    #[test]
+    fn test_collect_lean_signals_and_rule_candidates() {
+        let dir = TempDir::new("signals");
+        let mut emitted = Vec::new();
+        assert!(!collect_lean_signals(&dir.0, &mut emitted, |s| s.contains("sorry")));
+        assert!(emitted.is_empty());
+
+        let lean_dir = dir.0.join("docs/formal_methods");
+        std::fs::create_dir_all(&lean_dir).expect("mkdir lean");
+        std::fs::write(
+            lean_dir.join("Proof.lean"),
+            "theorem t : True := by sorry\n",
+        )
+        .expect("write lean");
+        let ran = collect_lean_signals(&dir.0, &mut emitted, |s| s.contains("sorry"));
+        if ran {
+            assert_eq!(emitted.len(), 1);
+            assert_eq!(emitted[0]["rule_code"], "LEAN-KERNEL-001");
+            assert_eq!(emitted[0]["severity"], "CRITICAL");
+            assert_eq!(emitted[0]["file"], "docs/formal_methods/Proof.lean");
+        } else {
+            assert!(emitted.is_empty());
+        }
+
+        emitted.clear();
+        std::fs::create_dir_all(dir.0.join(".ais")).expect("mkdir .ais");
+        let cands = concat!(
+            "not json\n",
+            r#"{"rule_hint":"   ","target_file":"ignored.rs"}"#,
+            "\n",
+            r#"{"rule_hint":"detect foo","target_file":"src/foo.rs"}"#,
+            "\n",
+            r#"{"rule_hint":"detect bar"}"#,
+            "\n",
+        );
+        std::fs::write(dir.0.join(".ais/rule_candidates.jsonl"), cands).expect("write cands");
+        collect_host_and_opp_signals(&dir.0, &mut emitted);
+        assert_eq!(emitted.len(), 2);
+        assert_eq!(emitted[0]["rule_code"], "AIS-RULE-CANDIDATE-001");
+        assert_eq!(emitted[0]["file"], "src/foo.rs");
+        assert_eq!(emitted[1]["file"], "ais.yaml");
+    }
+
+    #[test]
+    fn test_write_converged_telemetry_expiry_dedup_and_atomic_replace() {
+        let dir = TempDir::new("telemetry_conv");
+        let ais_dir = dir.0.join(".ais");
+        std::fs::create_dir_all(&ais_dir).expect("mkdir .ais");
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        let fresh = serde_json::json!({"rule_code":"KEEP-1","file":"a.rs","line":1,"ts_unix":now});
+        let stale = serde_json::json!({"rule_code":"OLD-1","file":"a.rs","line":1,"ts_unix":now.saturating_sub(8 * 86_400)});
+        let conv = serde_json::json!({"rule_code":"OPP-OLD","file":"a.rs","line":1,"ts_unix":now});
+        let existing = format!("{fresh}\n{fresh}\n{stale}\n{conv}\n\n");
+        std::fs::write(ais_dir.join("telemetry.jsonl"), existing).expect("write telemetry");
+
+        let emitted = vec![
+            serde_json::json!({"rule_code":"LEAN-KERNEL-001","file":"p.lean","line":1}),
+            serde_json::json!({"rule_code":"LEAN-KERNEL-001","file":"p.lean","line":1}),
+        ];
+        let out_path = write_converged_telemetry(&dir.0, &emitted);
+        assert_eq!(out_path, ais_dir.join("telemetry.jsonl"));
+        assert!(!ais_dir
+            .join(format!("telemetry.jsonl.tmp.{}", std::process::id()))
+            .exists());
+        let raw = std::fs::read_to_string(&out_path).expect("read telemetry");
+        let lines: Vec<serde_json::Value> = raw
+            .lines()
+            .map(|l| serde_json::from_str(l).expect("parse line"))
+            .collect();
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines[0]["rule_code"], "KEEP-1");
+        assert_eq!(lines[1]["rule_code"], "LEAN-KERNEL-001");
+    }
+
+    #[test]
+    fn test_write_converged_telemetry_caps_preserved_at_256_and_handles_empty() {
+        let dir = TempDir::new("telemetry_cap");
+        let ais_dir = dir.0.join(".ais");
+        std::fs::create_dir_all(&ais_dir).expect("mkdir .ais");
+        let mut existing = String::new();
+        for idx in 0..270 {
+            existing.push_str(&format!(
+                r#"{{"rule_code":"KEEP-{idx}","file":"src/lib.rs","line":{}}}"#,
+                idx + 1
+            ));
+            existing.push('\n');
+        }
+        std::fs::write(ais_dir.join("telemetry.jsonl"), existing).expect("write telemetry");
+        let out_path = write_converged_telemetry(&dir.0, &[]);
+        let raw = std::fs::read_to_string(&out_path).expect("read telemetry");
+        let kept: Vec<&str> = raw.lines().collect();
+        assert_eq!(kept.len(), 256);
+        assert!(kept[0].contains("\"KEEP-14\""));
+        assert!(kept[255].contains("\"KEEP-269\""));
+
+        let empty_dir = TempDir::new("telemetry_empty");
+        let empty_out = write_converged_telemetry(&empty_dir.0, &[]);
+        assert_eq!(std::fs::read_to_string(empty_out).expect("read empty"), "");
+    }
+}
