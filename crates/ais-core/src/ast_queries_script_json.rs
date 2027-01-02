@@ -95,7 +95,7 @@ fn is_escaped_script_json_expr(expr: &str, bindings: &HashMap<String, String>) -
 pub fn scan_template_script_json_fields(file: &Path, content: &str) -> Vec<ScmQueryViolation> {
     let path_str = file.to_string_lossy().replace('\\', "/");
     let is_canary = path_str.contains("canary_sec_universal_script_safe");
-    let layout = crate::layout::WorkspaceLayout::cached_or_default();
+    let layout = crate::layout::WorkspaceLayout::default_arc();
     let is_route_rs = (path_str.contains("/src/routes/")
         || layout
             .web_route_markers
@@ -113,12 +113,8 @@ pub fn scan_template_script_json_fields(file: &Path, content: &str) -> Vec<ScmQu
         eval_owned = crate::ast::strip_cfg_test_blocks(content);
         &eval_owned
     };
-    let mut parser = tree_sitter::Parser::new();
-    if parser.set_language(&tree_sitter_rust::language()).is_err() {
-        return Vec::new();
-    }
-    let (Some(tree), Some(query)) = (
-        parser.parse(eval_content, None),
+    let (Some(Some(tree)), Some(query)) = (
+        crate::ast_queries::with_rust_parser(|parser| parser.parse(eval_content, None)),
         TEMPLATE_FIELD_QUERY.as_ref(),
     ) else {
         return Vec::new();

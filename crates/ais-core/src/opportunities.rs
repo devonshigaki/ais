@@ -498,10 +498,12 @@ pub fn scan_async_overhead_opportunities(index: &WorkspaceSourceIndex) -> Vec<Op
     signals
 }
 
-fn get_owning_service_domain(rel_path: &Path, _table: &str) -> PathBuf {
+fn get_owning_service_domain(
+    layout: &crate::layout::WorkspaceLayout,
+    rel_path: &Path,
+    _table: &str,
+) -> PathBuf {
     let p = rel_path.to_string_lossy();
-
-    let layout = crate::layout::WorkspaceLayout::cached_or_default();
     if layout
         .product_domain_prefixes
         .iter()
@@ -535,6 +537,7 @@ pub fn scan_multi_writer_persistence_opportunities(
 ) -> Vec<OpportunitySignal> {
     let mut signals = Vec::new();
     let mut table_writers: BTreeMap<String, BTreeMap<PathBuf, BTreeSet<PathBuf>>> = BTreeMap::new();
+    let layout = crate::layout::WorkspaceLayout::for_root(&index.root);
 
     for file in &index.rust_files {
         let path_str = file.rel_path.to_string_lossy();
@@ -567,7 +570,7 @@ pub fn scan_multi_writer_persistence_opportunities(
                 if let Some(tbl) = tbl {
                     let tbl_name = tbl.as_str().to_lowercase();
                     if tbl_name != "values" && tbl_name != "set" && tbl_name != "where" {
-                        let domain = get_owning_service_domain(&file.rel_path, &tbl_name);
+                        let domain = get_owning_service_domain(&layout, &file.rel_path, &tbl_name);
                         table_writers
                             .entry(tbl_name)
                             .or_default()
@@ -1589,6 +1592,7 @@ pub fn scan_async_waterfall_opportunities(index: &WorkspaceSourceIndex) -> Vec<O
                     || loop_text.contains("reader.read(")
                     || loop_text.contains("stream.read(")
                     || loop_text.contains("read_chunk")
+                    || loop_text.contains(".chunk().await")
                     || loop_text.contains("sleep(")
                     || loop_text.contains("setTimeout")
                     || loop_text.contains("bufferedAmount")

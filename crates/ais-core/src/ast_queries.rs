@@ -256,7 +256,7 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
 }
 
-fn with_rust_parser<R>(f: impl FnOnce(&mut tree_sitter::Parser) -> R) -> Option<R> {
+pub(crate) fn with_rust_parser<R>(f: impl FnOnce(&mut tree_sitter::Parser) -> R) -> Option<R> {
     RUST_PARSER.with(|slot| {
         let mut guard = slot.borrow_mut();
         if guard.is_none() {
@@ -1904,7 +1904,7 @@ fn scan_crypto_debug_asserts(
                 _ => {}
             }
         }
-        let layout = crate::layout::WorkspaceLayout::cached_or_default();
+        let layout = crate::layout::WorkspaceLayout::default_arc();
         let is_pot_bounds_precondition =
             args_txt.contains(".len()") || args_txt.contains(".is_empty()");
         let has_sec_tok = RELEASE_SECURITY_TOKENS.iter().any(|k| args_txt.contains(k))

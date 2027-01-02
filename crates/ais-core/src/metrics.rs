@@ -735,6 +735,9 @@ pub fn scan_codebase_metrics(root: &Path) -> QualityMetricsReport {
                     ccn,
                     mi,
                     loc,
+                    top_line: 0,
+                    top_sym: None,
+                    top_hint: None,
                 },
             );
             updated = true;

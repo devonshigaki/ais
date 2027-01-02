@@ -314,11 +314,36 @@ pub fn scan_workspace_boundaries(root: &Path) -> Vec<Finding> {
     let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
     let mut findings = Vec::new();
 
-    check_workspace_layout_boundaries(root, &pallets, &mut findings);
+    let engine_fp = crate::cache::compute_engine_fingerprint(root);
+    let ws_digest = crate::cache::workspace_stat_digest(root);
+    let mut cache = crate::cache::load_layer_cache(root, engine_fp);
+    let layout_key = format!("__layout__{ws_digest}");
+    if let Some(hit) = cache
+        .boundary_findings
+        .get(&layout_key)
+        .filter(|e| e.hash == ws_digest)
+    {
+        findings.extend(hit.findings.iter().cloned());
+    } else {
+        let mut layout_findings = Vec::new();
+        check_workspace_layout_boundaries(root, &pallets, &mut layout_findings);
+        findings.extend(layout_findings.iter().cloned());
+        cache
+            .boundary_findings
+            .retain(|k, _| !k.starts_with("__layout__"));
+        cache.boundary_findings.insert(
+            layout_key,
+            crate::cache::CacheEntry {
+                hash: ws_digest,
+                size_bytes: 0,
+                mtime_ns: 0,
+                findings: layout_findings,
+            },
+        );
+        crate::cache::save_layer_cache(root, &cache);
+    }
     let _ = load_compiled_boundary_matrix(root);
 
-    let engine_fp = crate::cache::compute_engine_fingerprint(root);
-    let mut cache = crate::cache::load_layer_cache(root, engine_fp);
     let bnd_snap = &cache.boundary_findings;
     let cache_saved_ns = cache.cache_saved_ns;
 

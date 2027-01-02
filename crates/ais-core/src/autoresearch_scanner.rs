@@ -15538,6 +15538,27 @@ fn collect_boundary_probes_batch_15<'a>(
             "SANDBOX-CACHE-PRESERVE-001",
         ),
         (
+            "EVADE-R387-CWD-LAYOUT-BLEED",
+            "r387/opportunities.rs",
+            "fn f() { let _l = WorkspaceLayout::cached_or_default(); }\n",
+            ctx.core_pallets,
+            "AIS-HERMETIC-ROOT-LAYOUT-001",
+        ),
+        (
+            "EVADE-R387-SORT-BY-RECOMPUTE",
+            "r387/risk.rs",
+            "fn r(v: &mut [Finding]) { v.sort_by(|a, b| evaluate_risk(b).cmp(&evaluate_risk(a))); }\n",
+            ctx.core_pallets,
+            "PERF-SORT-CACHED-KEY-003",
+        ),
+        (
+            "EVADE-R387-CACHE-NO-FLOCK",
+            "r387/cache.rs",
+            "fn save_layer_cache() { let _ = atomic_write_bytes(&p, b\"{}\"); }\n",
+            ctx.core_pallets,
+            "CACHE-CROSS-PROC-FLOCK-001",
+        ),
+        (
             "EVADE-ROUND73-API-ROUTE-UNPOOLED",
             "apps/product/api/src/routes/data_connect.rs",
             "pub async fn h(s: &AppState) { let _ = shared_wiring::connect_hardened(&s.shared_db).await; }\n",

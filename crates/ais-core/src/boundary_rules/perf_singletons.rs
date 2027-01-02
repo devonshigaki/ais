@@ -30,6 +30,9 @@ pub(super) fn check_perf_and_singleton_rules(
         check_ais_self_bleed_fixture_hygiene(file, &norm, prod, findings);
         check_sandbox_cache_preservation(file, &norm, prod, findings);
         check_inline_mod_shadow_decl(file, &norm, prod, findings);
+        check_hermetic_root_layout(file, &norm, prod, findings);
+        check_sort_by_expensive_comparator(file, prod, findings);
+        check_cache_cross_proc_flock(file, &norm, prod, findings);
     } else if norm.ends_with(".html") || norm.ends_with(".htm") {
         check_ui_singleton_toggle(file, &norm, content, findings);
     }
@@ -205,6 +208,60 @@ fn check_inline_mod_shadow_decl(file: &Path, norm: &str, prod: &str, findings: &
                 idx + 1,
             ));
         }
+    }
+}
+
+fn check_hermetic_root_layout(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
+    if (norm.contains("ais-core/src/") || norm.contains("r387/"))
+        && !norm.ends_with("layout.rs")
+        && prod.contains("WorkspaceLayout::cached_or_default(")
+    {
+        findings.push(make_finding(
+            "AIS-HERMETIC-ROOT-LAYOUT-001",
+            Severity::High,
+            "ais-core analysis paths must bind WorkspaceLayout to explicit workspace root (for_root(root)) or default_arc(), never ambient CWD cached_or_default()",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+}
+
+fn check_sort_by_expensive_comparator(file: &Path, prod: &str, findings: &mut Vec<Finding>) {
+    if !prod.contains(".sort_by(") && !prod.contains(".sort_unstable_by(") {
+        return;
+    }
+    let lines: Vec<&str> = prod.lines().collect();
+    for (idx, line) in lines.iter().enumerate() {
+        if line.contains(".sort_by(") || line.contains(".sort_unstable_by(") {
+            let end = (idx + 8).min(lines.len());
+            let win = lines[idx..end].join("\n");
+            if win.contains("evaluate_risk(") || win.contains("WorkspaceLayout::for_root(") {
+                findings.push(make_finding(
+                    "PERF-SORT-CACHED-KEY-003",
+                    Severity::Medium,
+                    "sort_by comparator recomputes expensive risk/layout scoring O(N log N) times; use sort_by_cached_key for O(N) evaluation",
+                    file.to_path_buf(),
+                    idx + 1,
+                ));
+                break;
+            }
+        }
+    }
+}
+
+fn check_cache_cross_proc_flock(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
+    if (norm.ends_with("ais-core/src/cache.rs") || norm.ends_with("r387/cache.rs"))
+        && prod.contains("fn save_layer_cache(")
+        && prod.contains("atomic_write_bytes(")
+        && !prod.contains(".lock()")
+    {
+        findings.push(make_finding(
+            "CACHE-CROSS-PROC-FLOCK-001",
+            Severity::High,
+            "Shared AisLayerCache persistence must acquire companion advisory File::lock() and merge on-disk state before atomic_write_bytes",
+            file.to_path_buf(),
+            1,
+        ));
     }
 }
 

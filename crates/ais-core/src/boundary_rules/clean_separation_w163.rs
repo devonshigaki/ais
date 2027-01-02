@@ -62,7 +62,9 @@ pub(super) fn check_w163_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Findin
     if (ctx.norm.ends_with("crates/agent-mcp/src/ops_context.rs")
         || ctx.norm.contains("w163/ops_context.rs"))
         && prod.contains("pub enum ContextFailureLayer")
-        && (!prod.contains("DuplicateTruth") || !prod.contains("Freshness") || !prod.contains("Coverage"))
+        && (!prod.contains("DuplicateTruth")
+            || !prod.contains("Freshness")
+            || !prod.contains("Coverage"))
     {
         emit(
             ctx,

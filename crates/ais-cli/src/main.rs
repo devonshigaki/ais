@@ -330,6 +330,7 @@ fn main() -> ExitCode {
         .root
         .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
     let root = ais_core::structure::find_workspace_root(&base_dir);
+    let _cache_batch = ais_core::cache::LayerCacheBatchGuard::enter(&root);
 
     match cli.command {
         Commands::Metrics { json } => run_metrics(&root, json),
@@ -778,6 +779,9 @@ fn collect_workspace_findings_with_summary(root: &Path) -> (Vec<Finding>, Worksp
         norm.starts_with("crates/ais-") || norm.contains("/crates/ais-")
     };
     let metrics = scan_codebase_metrics(root);
+    let eng_fp = ais_core::cache::compute_engine_fingerprint(root);
+    let mut layer_cache = ais_core::cache::load_layer_cache(root, eng_fp);
+    let mut top_fn_dirty = false;
     let mut top_fn_cache: std::collections::HashMap<
         PathBuf,
         (Option<String>, usize, Option<String>),
@@ -785,6 +789,18 @@ fn collect_workspace_findings_with_summary(root: &Path) -> (Vec<Finding>, Worksp
     let mut lookup_top_fn = |p: &Path| -> (Option<String>, usize, Option<String>) {
         if let Some(hit) = top_fn_cache.get(p) {
             return hit.clone();
+        }
+        let rel_key = p
+            .strip_prefix(root)
+            .unwrap_or(p)
+            .to_string_lossy()
+            .replace('\\', "/");
+        if let Some(cm) = layer_cache.metrics.get(&rel_key) {
+            if cm.top_line > 0 {
+                let cached = (cm.top_hint.clone(), cm.top_line, cm.top_sym.clone());
+                top_fn_cache.insert(p.to_path_buf(), cached.clone());
+                return cached;
+            }
         }
         let abs = if p.is_absolute() {
             p.to_path_buf()
@@ -795,6 +811,12 @@ fn collect_workspace_findings_with_summary(root: &Path) -> (Vec<Finding>, Worksp
             .ok()
             .map(|raw| top_complex_prod_functions(&abs, &raw))
             .unwrap_or((None, 1, None));
+        if let Some(cm) = layer_cache.metrics.get_mut(&rel_key) {
+            cm.top_hint = val.0.clone();
+            cm.top_line = val.1.max(1);
+            cm.top_sym = val.2.clone();
+            top_fn_dirty = true;
+        }
         top_fn_cache.insert(p.to_path_buf(), val.clone());
         val
     };
@@ -856,7 +878,10 @@ fn collect_workspace_findings_with_summary(root: &Path) -> (Vec<Finding>, Worksp
         finding.hint = hint;
         findings.push(finding);
     }
-    ais_core::rank_findings_by_risk(&mut findings);
+    if top_fn_dirty {
+        ais_core::cache::save_layer_cache(root, &layer_cache);
+    }
+    ais_core::risk::rank_findings_by_risk_for_root(root, &mut findings);
     (
         findings,
         WorkspaceScanSummary {
@@ -1453,7 +1478,7 @@ fn build_backlog_assessments(root: &Path, limit: usize) -> Vec<ais_core::RiskAss
                     .find(|(k, _)| rel_key.ends_with(k.as_str()))
                     .map(|(_, v)| v)
             });
-            ais_core::evaluate_risk_with_ontology(f, meta)
+            ais_core::risk::evaluate_risk_for_root_with_ontology(root, f, meta)
         })
         .collect();
     let mut assessments =

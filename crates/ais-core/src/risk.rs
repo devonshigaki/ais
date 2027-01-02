@@ -87,9 +87,9 @@ fn calculate_factors(
     rule_code: &str,
     message: &str,
     severity: Severity,
+    layout: &crate::layout::WorkspaceLayout,
 ) -> (f32, f32, f32) {
     let path = path_str.to_lowercase();
-    let layout = crate::layout::WorkspaceLayout::cached_or_default();
     let reach = if path.contains("tests/") || path.contains("test_") || path.contains("fixtures/") {
         0.25
     } else if layout
@@ -235,12 +235,31 @@ pub fn evaluate_risk_with_ontology(
     finding: &Finding,
     onto_meta: Option<&crate::ontology::RiceAssetMetadata>,
 ) -> RiskAssessment {
+    let layout = crate::layout::WorkspaceLayout::default_arc();
+    evaluate_risk_with_layout(finding, onto_meta, &layout)
+}
+
+pub fn evaluate_risk_for_root_with_ontology(
+    root: &std::path::Path,
+    finding: &Finding,
+    onto_meta: Option<&crate::ontology::RiceAssetMetadata>,
+) -> RiskAssessment {
+    let layout = crate::layout::WorkspaceLayout::for_root(root);
+    evaluate_risk_with_layout(finding, onto_meta, &layout)
+}
+
+pub fn evaluate_risk_with_layout(
+    finding: &Finding,
+    onto_meta: Option<&crate::ontology::RiceAssetMetadata>,
+    layout: &crate::layout::WorkspaceLayout,
+) -> RiskAssessment {
     let path_str = finding.file.to_string_lossy();
     let (mut reach, criticality, base_score) = calculate_factors(
         &path_str,
         &finding.rule_code,
         &finding.message,
         finding.severity,
+        layout,
     );
     let mut onto_mult = 1.0f32;
     if let Some(meta) = onto_meta {
@@ -516,12 +535,30 @@ pub fn dedup_and_rank_assessments_for_root(
 }
 
 pub fn rank_findings_by_risk(findings: &mut [Finding]) {
-    findings.sort_by(|a, b| {
-        let risk_a = evaluate_risk(a).contextual_risk_score;
-        let risk_b = evaluate_risk(b).contextual_risk_score;
-        risk_b
-            .partial_cmp(&risk_a)
-            .unwrap_or(std::cmp::Ordering::Equal)
+    let layout = crate::layout::WorkspaceLayout::default_arc();
+    findings.sort_by_cached_key(|f| {
+        let bits = evaluate_risk_with_layout(f, None, &layout)
+            .contextual_risk_score
+            .to_bits();
+        std::cmp::Reverse(if bits & 0x8000_0000 != 0 {
+            !bits
+        } else {
+            bits ^ 0x8000_0000
+        })
+    });
+}
+
+pub fn rank_findings_by_risk_for_root(root: &std::path::Path, findings: &mut [Finding]) {
+    let layout = crate::layout::WorkspaceLayout::for_root(root);
+    findings.sort_by_cached_key(|f| {
+        let bits = evaluate_risk_with_layout(f, None, &layout)
+            .contextual_risk_score
+            .to_bits();
+        std::cmp::Reverse(if bits & 0x8000_0000 != 0 {
+            !bits
+        } else {
+            bits ^ 0x8000_0000
+        })
     });
 }
 

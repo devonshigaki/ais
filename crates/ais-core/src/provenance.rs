@@ -70,7 +70,7 @@ pub fn classify_path(path: &Path) -> (ProvenanceTier, TriageAction) {
     }
 
     // 2. Forked satellite services (configured via ais.yaml workspace_layout.satellite_prefixes)
-    let layout = crate::layout::WorkspaceLayout::cached_or_default();
+    let layout = crate::layout::WorkspaceLayout::default_arc();
     if layout
         .satellite_prefixes
         .iter()
@@ -188,10 +188,10 @@ mod tests {
         assert_eq!(tier1, ProvenanceTier::FirstPartyProprietary);
         assert_eq!(action1, TriageAction::UpdateOurselves);
 
-        let sat_pref = crate::layout::WorkspaceLayout::cached_or_default()
+        let sat_pref = crate::layout::WorkspaceLayout::default_arc()
             .satellite_prefixes
-            .into_iter()
-            .next()
+            .first()
+            .cloned()
             .unwrap_or_else(|| "services/".to_string());
         let sat_path = format!("{sat_pref}crm/src/main.rs");
         let (tier2, _) = classify_path(Path::new(&sat_path));

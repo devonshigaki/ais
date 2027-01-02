@@ -80,9 +80,6 @@ pub static ALLOWED_ROOT_DIRS: &[&str] = &[
 ];
 /// Canonical predicate for ignored directories across all AIS scanners and indexers
 pub fn is_ignored_directory_name(name: &str) -> bool {
-    if crate::layout::WorkspaceLayout::cached_or_default().is_cache_dir_name(name) {
-        return true;
-    }
     matches!(
         name,
         "target"
@@ -105,6 +102,7 @@ pub fn is_ignored_directory_name(name: &str) -> bool {
             | "fixtures"
             | ".cache"
             | ".ais"
+            | ".freshcredit"
             | ".terraform"
             | "audit"
             | "playwright-report"
@@ -1030,6 +1028,14 @@ pub fn check_staged_mod_targets_tracked(root: &Path, findings: &mut Vec<Finding>
 /// Execute full codebase structure audit
 pub fn scan_codebase_structure(start: &Path) -> StructureScanReport {
     let root = find_workspace_root(start);
+    let engine_fp = crate::cache::compute_engine_fingerprint(&root);
+    let ws_digest = crate::cache::workspace_stat_digest(&root);
+    let mut cache = crate::cache::load_layer_cache(&root, engine_fp);
+    if let Some((cached_d, ref rep)) = cache.cached_structure {
+        if cached_d == ws_digest {
+            return rep.clone();
+        }
+    }
     let mut findings = Vec::new();
     let root_violations = check_root_hygiene(&root, &mut findings);
     let db_leak_violations = check_database_leakage(&root, &mut findings);
@@ -1044,14 +1050,17 @@ pub fn scan_codebase_structure(start: &Path) -> StructureScanReport {
         + script_drift_violations
         + staged_mod_violations;
 
-    StructureScanReport {
+    let report = StructureScanReport {
         total_violations,
         root_violations,
         db_leak_violations,
         doc_topology_violations: broken_symlink_violations,
         ais_isolation_violations,
         findings,
-    }
+    };
+    cache.cached_structure = Some((ws_digest, report.clone()));
+    crate::cache::save_layer_cache(&root, &cache);
+    report
 }
 
 /// Automatically remediate rogue artifacts and enforce structure

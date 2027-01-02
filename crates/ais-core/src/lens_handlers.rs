@@ -739,15 +739,19 @@ pub fn build_context_pack(
         }
     }
 
-    let blast = handle_blast_radius(
-        root,
-        &json!({ "target": rel, "max_depth": 1 }),
-        cached_topology,
-        "context-pack".to_string(),
-        0,
-    )
-    .map(|(v, _)| v)
-    .unwrap_or_else(|_| json!({ "impacted_count": 0, "impacted": [] }));
+    let blast = if cached_topology.is_some() {
+        handle_blast_radius(
+            root,
+            &json!({ "target": rel, "max_depth": 1 }),
+            cached_topology,
+            "context-pack".to_string(),
+            0,
+        )
+        .map(|(v, _)| v)
+        .unwrap_or_else(|_| json!({ "impacted_count": 0, "impacted": [] }))
+    } else {
+        json!({ "target": rel, "max_depth": 1, "impacted_count": 0, "impacted": [], "mode": "lightweight_no_daemon" })
+    };
 
     let mut lean_guards: Vec<String> = fs::read_dir(root.join("docs/formal_methods"))
         .into_iter()

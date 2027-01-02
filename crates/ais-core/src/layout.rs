@@ -136,29 +136,36 @@ fn set_ne(dst: &mut Vec<String>, val: Option<Vec<String>>) {
 
 impl WorkspaceLayout {
     #[must_use]
-    pub fn for_root(root: &Path) -> Self {
-        static CACHE: OnceLock<Mutex<BTreeMap<String, WorkspaceLayout>>> = OnceLock::new();
+    pub fn for_root(root: &Path) -> std::sync::Arc<Self> {
+        use std::sync::Arc;
+        static CACHE: OnceLock<Mutex<BTreeMap<String, Arc<WorkspaceLayout>>>> = OnceLock::new();
         let canonical = crate::structure::find_workspace_root(root);
         let key = canonical.to_string_lossy().into_owned();
         let store = CACHE.get_or_init(|| Mutex::new(BTreeMap::new()));
         if let Ok(g) = store.lock() {
             if let Some(hit) = g.get(&key) {
-                return hit.clone();
+                return Arc::clone(hit);
             }
         }
-        let parsed = Self::parse_from_ais_yaml(&canonical);
+        let parsed = Arc::new(Self::parse_from_ais_yaml(&canonical));
         if let Ok(mut g) = store.lock() {
             if g.len() > 64 {
                 g.clear();
             }
-            g.insert(key, parsed.clone());
+            g.insert(key, Arc::clone(&parsed));
         }
         parsed
     }
 
     #[must_use]
-    pub fn cached_or_default() -> Self {
-        Self::for_root(Path::new("."))
+    pub fn default_arc() -> std::sync::Arc<Self> {
+        static DEF: OnceLock<std::sync::Arc<WorkspaceLayout>> = OnceLock::new();
+        std::sync::Arc::clone(DEF.get_or_init(|| std::sync::Arc::new(Self::default())))
+    }
+
+    #[must_use]
+    pub fn cached_or_default() -> std::sync::Arc<Self> {
+        Self::default_arc()
     }
 
     #[must_use]

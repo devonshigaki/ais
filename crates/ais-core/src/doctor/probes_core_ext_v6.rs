@@ -8178,3 +8178,60 @@ pub(crate) fn check_dtc_284() -> DiagnosticTroubleCode {
         "One or more R386 watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_285() -> DiagnosticTroubleCode {
+    let core = BTreeSet::from([PalletKind::Core]);
+    let layout_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/ais-core/src/opportunities.rs"),
+        "fn f() { let _l = WorkspaceLayout::cached_or_default(); }\n",
+        &core,
+    );
+    let layout_good = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/ais-core/src/opportunities.rs"),
+        "fn f(root: &Path) { let _l = WorkspaceLayout::for_root(root); }\n",
+        &core,
+    );
+    let sort_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/ais-core/src/risk.rs"),
+        "fn r(v: &mut [Finding]) { v.sort_by(|a, b| evaluate_risk(b).cmp(&evaluate_risk(a))); }\n",
+        &core,
+    );
+    let sort_good = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/ais-core/src/risk.rs"),
+        "fn r(v: &mut [Finding]) { v.sort_by_cached_key(|f| evaluate_risk(f)); }\n",
+        &core,
+    );
+    let flock_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/ais-core/src/cache.rs"),
+        "fn save_layer_cache() { let _ = atomic_write_bytes(&p, b\"{}\"); }\n",
+        &core,
+    );
+    let pass = layout_bad
+        .iter()
+        .any(|f| f.rule_code == "AIS-HERMETIC-ROOT-LAYOUT-001")
+        && !layout_good
+            .iter()
+            .any(|f| f.rule_code == "AIS-HERMETIC-ROOT-LAYOUT-001")
+        && sort_bad
+            .iter()
+            .any(|f| f.rule_code == "PERF-SORT-CACHED-KEY-003")
+        && !sort_good
+            .iter()
+            .any(|f| f.rule_code == "PERF-SORT-CACHED-KEY-003")
+        && flock_bad
+            .iter()
+            .any(|f| f.rule_code == "CACHE-CROSS-PROC-FLOCK-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-285",
+        "AIS R387 Root-Hermetic Layout, sort_by_cached_key & Cross-Process Layer-Cache Flock Watchman",
+        "Asserts positive/negative probes for AIS-HERMETIC-ROOT-LAYOUT-001, PERF-SORT-CACHED-KEY-003 & CACHE-CROSS-PROC-FLOCK-001",
+        pass,
+        "All R387 hermeticity, sort-complexity & cross-process flock watchmen verified",
+        "One or more R387 watchmen failed",
+    )
+}

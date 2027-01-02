@@ -2853,9 +2853,7 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W163-MISSING-6ADDRESS-LAYER" => {
                 "ONTOLOGY-FEEDBACK-SIX-ADDRESS-ATTRIBUTION-W163-003"
             }
-            "HOLD-W163-MAIL-STARTTLS-30S" => {
-                "MAIL-PROXY-STARTTLS-TIMEOUT-15S-BOUND-W163-004"
-            }
+            "HOLD-W163-MAIL-STARTTLS-30S" => "MAIL-PROXY-STARTTLS-TIMEOUT-15S-BOUND-W163-004",
             "HOLD-R385-LINEAR-REGEX-LOOP" => "PERF-REGEXSET-DFA-001",
             "HOLD-R385-REPLAY-ACTIVE-EVICT" => "PERF-SHARDED-LRU-002",
             "HOLD-R385-POLL-INLINE-HTTP" => "BACKEND-SINGLETON-HTTP-001",
@@ -2864,6 +2862,9 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-R386-LOCK-SUBPROCESS" => "CONCURRENCY-LOCK-SUBPROCESS-001",
             "HOLD-R386-SELF-BLEED-FIXTURE" => "AIS-SELF-BLEED-FIXTURE-002",
             "HOLD-R386-SANDBOX-CONVERGE" => "SANDBOX-CACHE-PRESERVE-001",
+            "HOLD-R387-CWD-LAYOUT-BLEED" => "AIS-HERMETIC-ROOT-LAYOUT-001",
+            "HOLD-R387-SORT-BY-RECOMPUTE" => "PERF-SORT-CACHED-KEY-003",
+            "HOLD-R387-CACHE-NO-FLOCK" => "CACHE-CROSS-PROC-FLOCK-001",
             _ => "",
         };
         let _ = op;
@@ -16619,5 +16620,8 @@ fn holdout_cases_batch_97(
         ("HOLD-R386-LOCK-SUBPROCESS", "r386/worker.rs", "fn run() {\n    let g = cache.lock().unwrap();\n    let _o = Command::new(\"git\").output();\n}\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R386-SELF-BLEED-FIXTURE", "r386/opportunities.rs", "struct WorkspaceSourceIndex; impl WorkspaceSourceIndex { pub fn build() {} }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R386-SANDBOX-CONVERGE", "r386/autocode.rs", "fn fetch_memoized_backlog_items() { let _ = Command::new(\"ais\").args([\"backlog\", \"--converge\", \"--json\"]).output(); }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R387-CWD-LAYOUT-BLEED", "r387/opportunities.rs", "fn f() { let _l = WorkspaceLayout::cached_or_default(); }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R387-SORT-BY-RECOMPUTE", "r387/risk.rs", "fn r(v: &mut [Finding]) { v.sort_by(|a, b| evaluate_risk(b).cmp(&evaluate_risk(a))); }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R387-CACHE-NO-FLOCK", "r387/cache.rs", "fn save_layer_cache() { let _ = atomic_write_bytes(&p, b\"{}\"); }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
     ]
 }

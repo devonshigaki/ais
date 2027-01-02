@@ -1,6 +1,11 @@
 use super::DiagnosticTroubleCode;
 use std::path::Path;
 
+fn cached_holdout_suite_42() -> &'static (usize, usize, f64, Vec<String>) {
+    static RES: std::sync::OnceLock<(usize, usize, f64, Vec<String>)> = std::sync::OnceLock::new();
+    RES.get_or_init(|| crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42))
+}
+
 pub(super) fn check_dtc_019_cgroup_envelope() -> DiagnosticTroubleCode {
     let compute_safe_working_set = |host: u64, cgroup: Option<u64>| -> (u64, u64) {
         let eff = cgroup.map_or(host, |c| host.min(c));
@@ -2886,8 +2891,7 @@ pub fn check_dtc_079_v15_sqlite_feed_sandbox_tlc_cal() -> DiagnosticTroubleCode 
 pub fn check_dtc_080_v15_typed_fn_ptr_and_autoresearch_holdout() -> DiagnosticTroubleCode {
     let sham_typed_fn_ptr = "fn serve_real() {}\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn sham() { let _p: fn() = serve_real; }\n}\n";
     let caught_fn_ptr = crate::test_gaps::is_tautological_inline_rust_test_block(sham_typed_fn_ptr);
-    let (hold_tp, hold_total, depth, missed) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42);
+    let (hold_tp, hold_total, depth, missed) = cached_holdout_suite_42().clone();
     let pass = caught_fn_ptr && hold_tp == hold_total && depth >= 0.99 && missed.is_empty();
     DiagnosticTroubleCode::from_pass(
         "DTC-AIS-080",
@@ -3056,8 +3060,7 @@ pub fn check_dtc_083_v16_bandit_simplex_publish_beta_and_cst_decoy() -> Diagnost
 }
 
 pub fn check_dtc_084_v16_autoresearch_v4_subtractive_holdout() -> DiagnosticTroubleCode {
-    let (tp, total, depth, missed) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42);
+    let (tp, total, depth, missed) = cached_holdout_suite_42().clone();
     let pass = total >= 19 && tp == total && depth >= 0.99 && missed.is_empty();
     DiagnosticTroubleCode::from_pass(
         "DTC-AIS-087",
@@ -3399,8 +3402,7 @@ pub fn check_dtc_090_v17_same_name_impl_shadowing_cst() -> DiagnosticTroubleCode
 }
 
 pub fn check_dtc_091_v17_autoresearch_v5_holdout() -> DiagnosticTroubleCode {
-    let (tp, total, score, missed) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42);
+    let (tp, total, score, missed) = cached_holdout_suite_42().clone();
     let pass = tp == total && total >= 24 && score >= 0.999;
     DiagnosticTroubleCode::from_pass(
         "DTC-AIS-091",
@@ -3581,8 +3583,7 @@ pub fn check_dtc_094_v18_causal_tx_stratified_by_and_ts_cst() -> DiagnosticTroub
 }
 
 pub fn check_dtc_095_v18_autoresearch_v6_holdout() -> DiagnosticTroubleCode {
-    let (tp, total, score, missed) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42);
+    let (tp, total, score, missed) = cached_holdout_suite_42().clone();
     let pass = tp == total && total >= 38 && score >= 0.999;
     DiagnosticTroubleCode::from_pass(
         "DTC-AIS-095",
@@ -3794,8 +3795,7 @@ pub fn check_dtc_098_v19_kepler_per_die_slew_and_multiseed_holdout() -> Diagnost
 }
 
 pub fn check_dtc_099_v19_autoresearch_v7_holdout() -> DiagnosticTroubleCode {
-    let (tp, total, score, missed) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42);
+    let (tp, total, score, missed) = cached_holdout_suite_42().clone();
     let pass = tp == total && total >= 49 && score >= 0.999;
     DiagnosticTroubleCode::from_pass(
         "DTC-AIS-099",
@@ -3839,8 +3839,7 @@ pub fn check_dtc_101_v21_cst_dp_oracle_and_failclosed_bypass() -> DiagnosticTrou
         "async fn f(mut resp: Response) { while let Some(c) = resp.chunk().await {} }\n",
         &core_pallets,
     );
-    let (tp, total, score, _) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42);
+    let (tp, total, score, _) = cached_holdout_suite_42().clone();
     let pass = fl_bad
         .iter()
         .any(|f| f.rule_code == "DP-CROSS-SURFACE-ERR-ORACLE-002")
@@ -4048,8 +4047,7 @@ pub fn check_dtc_104_v24_clean_separation_auth_ssr_and_brand() -> DiagnosticTrou
 }
 
 pub fn check_dtc_105_v24_autoresearch_v8_holdout_and_taint() -> DiagnosticTroubleCode {
-    let (tp, total, score, missed) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42);
+    let (tp, total, score, missed) = cached_holdout_suite_42().clone();
     let pass = tp == total && total >= 68 && score >= 0.999;
     DiagnosticTroubleCode::from_pass(
         "DTC-AIS-105",
@@ -4087,8 +4085,7 @@ pub fn check_dtc_106_v25_x402_nullifier_holm_and_cst_precision() -> DiagnosticTr
         "fn from_env() -> Flags { Flags { auth_bypass: std::env::var(\"BYPASS\").unwrap_or(false), other: std::env::var(\"OTHER\").unwrap_or(true) } }\n",
         &core_pallets,
     );
-    let (tp, total, score, _) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42);
+    let (tp, total, score, _) = cached_holdout_suite_42().clone();
     let pass = x402_hex_bad
         .iter()
         .any(|f| f.rule_code == "X402-MULTI-ALIAS-NULLIFIER-ATOMIC-001")
@@ -4223,8 +4220,7 @@ pub fn check_dtc_108_v26_orphan_modules_relay_ssrf_and_mutation_lexer() -> Diagn
 }
 
 pub fn check_dtc_109_v26_autoresearch_v10_holdout() -> DiagnosticTroubleCode {
-    let (tp, total, score, missed) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42);
+    let (tp, total, score, missed) = cached_holdout_suite_42().clone();
     let pass = tp == total && total >= 82 && score >= 0.999;
     DiagnosticTroubleCode::from_pass(
         "DTC-AIS-109",
@@ -4268,8 +4264,7 @@ pub fn check_dtc_110_v27_dp_cap_jwt_bearer_srm_and_forwarder() -> DiagnosticTrou
         "fn has_allocation_srm(a: &[(String, u8)], v: &str) -> bool { a.iter().any(|(n, _)| *n == v) }\n",
         &core_pallets,
     );
-    let (tp, total, score, _) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42);
+    let (tp, total, score, _) = cached_holdout_suite_42().clone();
     let pass = dp_bad
         .iter()
         .any(|f| f.rule_code == "DP-OLAP-CAP-AND-COHORT-ORACLE-003")
@@ -4328,8 +4323,7 @@ pub fn check_dtc_111_v28_osv_mail_homoglyph_and_maint_grace() -> DiagnosticTroub
         "- targets: ['api.freshcredit.svc.cluster.local:8080']\n",
         &core_pallets,
     );
-    let (tp, total, score, _) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42);
+    let (tp, total, score, _) = cached_holdout_suite_42().clone();
     let pass = osv_bad
         .iter()
         .any(|f| f.rule_code == "SEC-OSV-ADVISORY-CLASSIFY-001")
@@ -4381,8 +4375,7 @@ pub(super) fn check_dtc_112_v29_entity_cells_secretary_and_support_lead_split(
         "async fn webhook_twilio_sms() { let _ = cell.roster.authorize_phone(f); }\n",
         &core_pallets,
     );
-    let (tp, total, score, _) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42);
+    let (tp, total, score, _) = cached_holdout_suite_42().clone();
     let pass = cell_bad
         .iter()
         .any(|f| f.rule_code == "AGENT-ENTITY-CELL-ISOLATION-001")
@@ -4438,8 +4431,7 @@ pub(super) fn check_dtc_113_v30_masterlaw_total_gina_cellgemma_and_kepler() -> D
         "ExecStart=/usr/bin/python3 -m transformers google/cellgemma-e4b\n",
         &srv_pallets,
     );
-    let (tp, total, score, _) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42);
+    let (tp, total, score, _) = cached_holdout_suite_42().clone();
     let pass = ml_bad
         .iter()
         .any(|f| f.rule_code == "PROTO-MASTER-LAW-TOTAL-PARITY-002")
@@ -4485,8 +4477,7 @@ pub(super) fn check_dtc_114_v31_sim_failclosed_origin_and_jwt_oracle() -> Diagno
         "async fn jwt_auth_middleware() { let msg = format!(\"Invalid token: {e}\"); }\n",
         &core_pallets,
     );
-    let (tp, total, score, _) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42);
+    let (tp, total, score, _) = cached_holdout_suite_42().clone();
     let pass = sim_auth_bad
         .iter()
         .any(|f| f.rule_code == "SIM-HOSTED-AUTH-FAILCLOSED-AND-ENV-001")
@@ -4545,8 +4536,7 @@ pub(super) fn check_dtc_115_v32_agents_enclave_ssrf_mcp_mail_bandit_and_kepler(
         "pub fn compute_by_fdr_summary() -> (usize, usize) { let _ = fisher_exact_upper_tail_p(1, 10, 1, 10); (0, 2) }\n",
         &ag_pallets,
     );
-    let (tp, total, score, _) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42);
+    let (tp, total, score, _) = cached_holdout_suite_42().clone();
     let pass = ssrf_bad
         .iter()
         .any(|f| f.rule_code == "AI-SSRF-USERINFO-001")

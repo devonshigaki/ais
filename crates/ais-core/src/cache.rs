@@ -94,6 +94,12 @@ pub struct CachedFileMetrics {
     pub ccn: usize,
     pub mi: f64,
     pub loc: usize,
+    #[serde(default)]
+    pub top_line: usize,
+    #[serde(default)]
+    pub top_sym: Option<String>,
+    #[serde(default)]
+    pub top_hint: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -135,6 +141,8 @@ pub struct AisLayerCache {
     pub cached_test_gaps: Option<(u64, usize, crate::test_gaps::TestGapAnalysisReport)>,
     #[serde(default)]
     pub cached_coverage_bleed: Option<(u64, crate::coverage_bleed::ConstructCoverageReport)>,
+    #[serde(default)]
+    pub cached_structure: Option<(u64, crate::structure::StructureScanReport)>,
 }
 
 /// Process-local memoized `(rel_path, size_bytes, mtime_ns)` digest across all canonical workspace files.
@@ -306,6 +314,131 @@ fn merge_layer_cache_into(dst: &mut AisLayerCache, src: &AisLayerCache) {
     if src.cached_coverage_bleed.is_some() {
         dst.cached_coverage_bleed = src.cached_coverage_bleed.clone();
     }
+    if src.cached_structure.is_some() {
+        dst.cached_structure = src.cached_structure.clone();
+    }
+}
+
+fn batch_state() -> &'static std::sync::Mutex<(usize, std::collections::HashSet<std::path::PathBuf>)>
+{
+    static BATCH: std::sync::LazyLock<
+        std::sync::Mutex<(usize, std::collections::HashSet<std::path::PathBuf>)>,
+    > = std::sync::LazyLock::new(|| std::sync::Mutex::new((0, std::collections::HashSet::new())));
+    &BATCH
+}
+
+/// RAII guard coalescing all mid-command `save_layer_cache` updates into a single
+/// advisory-`flock`-merged atomic write on drop (eliminating 8/9ths of disk I/O).
+pub struct LayerCacheBatchGuard {
+    root: std::path::PathBuf,
+}
+
+impl LayerCacheBatchGuard {
+    #[must_use]
+    pub fn enter(root: &Path) -> Self {
+        if let Ok(mut g) = batch_state().lock() {
+            g.0 = g.0.saturating_add(1);
+        }
+        Self {
+            root: crate::structure::find_workspace_root(root),
+        }
+    }
+}
+
+impl Drop for LayerCacheBatchGuard {
+    fn drop(&mut self) {
+        let should_flush = if let Ok(mut g) = batch_state().lock() {
+            g.0 = g.0.saturating_sub(1);
+            g.0 == 0
+        } else {
+            true
+        };
+        if should_flush {
+            flush_dirty_layer_caches(Some(&self.root));
+        }
+    }
+}
+
+fn prune_stale_deleted_keys(root: &Path, cache: &mut AisLayerCache) {
+    cache.metrics.retain(|k, _| root.join(k).exists());
+    cache.cohesion.retain(|k, _| root.join(k).exists());
+    cache.ast_findings.retain(|k, _| root.join(k).exists());
+    cache.p10_findings.retain(|k, _| root.join(k).exists());
+    cache
+        .boundary_findings
+        .retain(|k, _| k.starts_with("__layout__") || root.join(k).exists());
+}
+
+fn write_layer_cache_flocked(root: &Path, cache_path: &Path, local: &AisLayerCache) {
+    if let Some(parent) = cache_path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let lock_path = cache_path.with_extension("lock");
+    let lock_file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(&lock_path)
+        .ok();
+    #[allow(clippy::incompatible_msrv)]
+    if let Some(ref lf) = lock_file {
+        let _ = lf.lock();
+    }
+    let mut disk = std::fs::read_to_string(cache_path)
+        .ok()
+        .and_then(|c| serde_json::from_str::<AisLayerCache>(&c).ok())
+        .filter(|c| c.engine_fingerprint == local.engine_fingerprint)
+        .unwrap_or_else(|| AisLayerCache {
+            engine_fingerprint: local.engine_fingerprint,
+            ..Default::default()
+        });
+    merge_layer_cache_into(&mut disk, local);
+    prune_stale_deleted_keys(root, &mut disk);
+    disk.cache_saved_ns = now_unix_ns();
+    if let Ok(json) = serde_json::to_string(&disk) {
+        if let Err(err) = crate::singleton::atomic_write_bytes(cache_path, json.as_bytes()) {
+            eprintln!(
+                "ais cache warning: failed atomic write to {}: {err}",
+                cache_path.display()
+            );
+        }
+    }
+    #[allow(clippy::incompatible_msrv)]
+    if let Some(ref lf) = lock_file {
+        let _ = lf.unlock();
+    }
+}
+
+/// Flushes all dirty coalesced layer-cache entries under companion `ais_layer_cache.lock`.
+pub fn flush_dirty_layer_caches(root_hint: Option<&Path>) {
+    let dirty_paths: Vec<std::path::PathBuf> = if let Ok(mut g) = batch_state().lock() {
+        g.1.drain().collect()
+    } else {
+        return;
+    };
+    if dirty_paths.is_empty() {
+        return;
+    }
+    for cache_path in dirty_paths {
+        let snapshot = process_layer_cache()
+            .lock()
+            .ok()
+            .and_then(|g| g.get(&cache_path).cloned());
+        if let Some(snap) = snapshot {
+            let root = root_hint
+                .map(crate::structure::find_workspace_root)
+                .unwrap_or_else(|| {
+                    cache_path
+                        .parent()
+                        .and_then(|p| p.parent())
+                        .and_then(|p| p.parent())
+                        .unwrap_or_else(|| Path::new("."))
+                        .to_path_buf()
+                });
+            write_layer_cache_flocked(&root, &cache_path, &snap);
+        }
+    }
 }
 
 pub fn load_layer_cache(root: &Path, engine_fingerprint: u64) -> AisLayerCache {
@@ -331,8 +464,19 @@ pub fn load_layer_cache(root: &Path, engine_fingerprint: u64) -> AisLayerCache {
     loaded
 }
 
+fn mark_cache_path_dirty_if_batched(cache_path: &Path) -> bool {
+    if let Ok(mut bg) = batch_state().lock() {
+        if bg.0 > 0 {
+            bg.1.insert(cache_path.to_path_buf());
+            return true;
+        }
+    }
+    false
+}
+
 pub fn save_layer_cache(root: &Path, cache: &AisLayerCache) {
-    let cache_path = resolve_layer_cache_path(root);
+    let canonical_root = crate::structure::find_workspace_root(root);
+    let cache_path = resolve_layer_cache_path(&canonical_root);
     let save_ts = now_unix_ns();
     let merged = if let Ok(mut guard) = process_layer_cache().lock() {
         let entry = guard.entry(cache_path.clone()).or_insert_with(|| {
@@ -353,13 +497,8 @@ pub fn save_layer_cache(root: &Path, cache: &AisLayerCache) {
         c.cache_saved_ns = save_ts;
         c
     };
-    if let Ok(json) = serde_json::to_string(&merged) {
-        if let Err(err) = crate::singleton::atomic_write_bytes(&cache_path, json.as_bytes()) {
-            eprintln!(
-                "ais cache warning: failed atomic write to {}: {err}",
-                cache_path.display()
-            );
-        }
+    if !mark_cache_path_dirty_if_batched(&cache_path) {
+        write_layer_cache_flocked(&canonical_root, &cache_path, &merged);
     }
 }
 
@@ -386,6 +525,9 @@ mod tests {
                 ccn: 3,
                 mi: 90.0,
                 loc: 10,
+                top_line: 0,
+                top_sym: None,
+                top_hint: None,
             },
         );
         save_layer_cache(&tmp, &c1);
