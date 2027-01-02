@@ -2812,6 +2812,18 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W159-UNBOUNDED-MORTGAGE-DEFAULT" => {
                 "LEAD-ROI-CONSERVATIVE-MORTGAGE-VOLUME-W159-004"
             }
+            "HOLD-W160-NOTE-TARGET-WRONG-FK" => {
+                "LEAD-TWENTY-NOTE-TARGET-FK-AND-UPSERT-W160-001"
+            }
+            "HOLD-W160-NO-DEFER-ON-PREEMPT" => {
+                "LEAD-DEFER-ON-PREEMPT-AND-PRE-APOLLO-ORDER-W160-002"
+            }
+            "HOLD-W160-MEDIA-NO-CRITICAL-PREEMPT" => {
+                "AGENT-MEDIA-BACKFILL-PREEMPT-BACKOFF-W160-003"
+            }
+            "HOLD-W160-SUPERVISOR-NO-AGENT-HEALTH" => {
+                "AGENT-SUPERVISOR-RUNNING-AGENT-OPS-HEALTH-W160-004"
+            }
             _ => "",
         };
         let _ = op;
@@ -16540,5 +16552,9 @@ fn holdout_cases_batch_97(
         ("HOLD-W159-LEAD-BATCH-3", "w159/scheduler.rs", "fn lead_batch_size_for_ledger() -> usize { return 3; }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W159-MISSING-PERSONA-MULTIPLIER", "w159/crm_analytics.rs", "pub fn score_lead_deterministically() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W159-UNBOUNDED-MORTGAGE-DEFAULT", "w159/roi_calculator.rs", "pub fn estimate_inputs_for_lead() { let annual_volume = 10_000.0; }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W160-NOTE-TARGET-WRONG-FK", "w160/lead_single.rs", "async fn attach_deep_dossier_note_to_twenty() { let _ = json!({ \"personId\": pid }); }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W160-NO-DEFER-ON-PREEMPT", "w160/lead_single.rs", "async fn run_deep_person_company_dossier_pass() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W160-MEDIA-NO-CRITICAL-PREEMPT", "w160/lead.rs", "pub(crate) fn is_gpu_slot_busy_err(e: &str) -> bool { e.contains(\"429\") }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W160-SUPERVISOR-NO-AGENT-HEALTH", "w160/converge.rs", "pub fn cmd_supervise() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
     ]
 }

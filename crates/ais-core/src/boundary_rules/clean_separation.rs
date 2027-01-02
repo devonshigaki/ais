@@ -797,6 +797,8 @@ mod clean_separation_w157;
 mod clean_separation_w158;
 #[path = "clean_separation_w159.rs"]
 mod clean_separation_w159;
+#[path = "clean_separation_w160.rs"]
+mod clean_separation_w160;
 #[path = "clean_separation_w51.rs"]
 mod clean_separation_w51;
 #[path = "clean_separation_w52.rs"]
@@ -1531,6 +1533,7 @@ pub(super) fn check_all(
         clean_separation_w157::check_w157_rules(&ctx, findings);
         clean_separation_w158::check_w158_rules(&ctx, findings);
         clean_separation_w159::check_w159_rules(&ctx, findings);
+        clean_separation_w160::check_w160_rules(&ctx, findings);
     }
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {

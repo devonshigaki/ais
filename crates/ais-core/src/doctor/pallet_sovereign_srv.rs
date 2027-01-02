@@ -10544,3 +10544,48 @@ pub fn check_dtc_srv_210_w159_deep_lead_research_watchman() -> DiagnosticTrouble
         "One or more Wave-159 rules or tier mappings failed",
     )
 }
+
+pub fn check_dtc_srv_211_w160_note_target_preempt_supervisor_watchman() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use std::collections::BTreeSet;
+    let agt_p = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let cases = [
+        (
+            "w160/lead_single.rs",
+            "async fn attach_deep_dossier_note_to_twenty() { let _ = json!({ \"personId\": pid }); }\n",
+            "LEAD-TWENTY-NOTE-TARGET-FK-AND-UPSERT-W160-001",
+        ),
+        (
+            "w160/lead_single.rs",
+            "async fn run_deep_person_company_dossier_pass() {}\n",
+            "LEAD-DEFER-ON-PREEMPT-AND-PRE-APOLLO-ORDER-W160-002",
+        ),
+        (
+            "w160/lead.rs",
+            "pub(crate) fn is_gpu_slot_busy_err(e: &str) -> bool { e.contains(\"429\") }\n",
+            "AGENT-MEDIA-BACKFILL-PREEMPT-BACKOFF-W160-003",
+        ),
+        (
+            "w160/converge.rs",
+            "pub fn cmd_supervise() {}\n",
+            "AGENT-SUPERVISOR-RUNNING-AGENT-OPS-HEALTH-W160-004",
+        ),
+    ];
+    let rules_ok = cases.iter().all(|(rel, src, expected)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(rel), src, &agt_p)
+            .iter()
+            .any(|f| f.rule_code == *expected)
+    });
+    let tiers_ok = cases.iter().all(|(_, _, r)| {
+        crate::reconciler::classify_rule_tier(r)
+            != crate::reconciler::RulePriorityTier::ErgonomicConvenience
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-211",
+        "[core,agents] Wave-160 Twenty noteTarget FK, Defer-on-Preempt, Media Preempt Backoff & Supervisor Agent Ops Health",
+        "Verifies all 4 Wave-160 rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 4 Wave-160 rules and tier mappings verified",
+        "One or more Wave-160 rules or tier mappings failed",
+    )
+}
