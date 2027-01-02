@@ -38,6 +38,8 @@ pub struct SensedCgroupPressure {
     pub high_events: u64,
     pub max_events: u64,
     pub oom_kill_events: u64,
+    #[serde(default)]
+    pub mem_pressure_avg60: f64,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -91,6 +93,31 @@ fn parse_cgroup_events(raw: &str) -> (u64, u64, u64) {
         }
     }
     (high, max, oom_kill)
+}
+
+fn parse_psi_some_avg60(raw: &str) -> f64 {
+    for line in raw.lines() {
+        if line.starts_with("some ") {
+            for tok in line.split_whitespace() {
+                if let Some(v) = tok.strip_prefix("avg60=") {
+                    if let Ok(n) = v.parse::<f64>() {
+                        if n.is_finite() && n >= 0.0 {
+                            return n;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    0.0
+}
+
+fn is_active_cgroup_thrash(cg: &SensedCgroupPressure) -> bool {
+    let Some(high) = cg.high_bytes.filter(|&h| h > 0) else {
+        return false;
+    };
+    let near_ceiling = cg.current_bytes.saturating_mul(100) >= high.saturating_mul(95);
+    near_ceiling && cg.mem_pressure_avg60 >= 1.0
 }
 
 fn sense_ups_from_prom(prom_path: &Path) -> SensedUps {
@@ -175,6 +202,9 @@ fn sense_cgroups_v2() -> Vec<SensedCgroupPressure> {
             fs::read_to_string(d.join("memory.events"))
                 .map(|s| parse_cgroup_events(&s))
                 .unwrap_or((0, 0, 0));
+        let mem_pressure_avg60 = fs::read_to_string(d.join("memory.pressure"))
+            .map(|s| parse_psi_some_avg60(&s))
+            .unwrap_or(0.0);
         out.push(SensedCgroupPressure {
             slice: name,
             current_bytes,
@@ -183,6 +213,7 @@ fn sense_cgroups_v2() -> Vec<SensedCgroupPressure> {
             high_events,
             max_events,
             oom_kill_events,
+            mem_pressure_avg60,
         });
     }
     out.sort_by(|a, b| a.slice.cmp(&b.slice));
@@ -260,20 +291,26 @@ pub fn scan_hardware_alignment(root: &Path) -> HardwareAlignmentReport {
     let manifest_spec_path = spec_path.is_file().then_some(spec_path);
     let mut findings = Vec::new();
 
-    for cg in &sensed.cgroups {
-        if cg.high_events >= 100_000 {
-            findings.push(Finding::new(
-                "HW-MISALIGN-CGROUP-003",
-                Severity::High,
-                format!(
-                    "Cgroup '{}' shows severe memory.high reclaim thrashing (high_events={}, cur={} MiB)",
-                    cg.slice,
-                    cg.high_events,
-                    cg.current_bytes / (1024 * 1024)
-                ),
-                PathBuf::from(format!("/sys/fs/cgroup/{}/memory.events", cg.slice)),
-                1,
-            ));
+    // Live host cgroup pressure only belongs to the SovereignSrv repo that owns /etc/systemd/system/*.slice.
+    // Also require live occupancy >= 95% of memory.high AND active PSI avg60 >= 1.0 (never boot-lifetime counters).
+    if crate::pallets::is_pallet_active(root, crate::pallets::PalletKind::SovereignSrv) {
+        for cg in &sensed.cgroups {
+            if is_active_cgroup_thrash(cg) {
+                findings.push(Finding::new(
+                    "HW-MISALIGN-CGROUP-003",
+                    Severity::High,
+                    format!(
+                        "Cgroup '{}' shows active memory.high reclaim thrashing (psi_avg60={:.2}%, cur={} MiB, high={} MiB, cumulative_high_events={})",
+                        cg.slice,
+                        cg.mem_pressure_avg60,
+                        cg.current_bytes / (1024 * 1024),
+                        cg.high_bytes.unwrap_or(0) / (1024 * 1024),
+                        cg.high_events
+                    ),
+                    PathBuf::from(format!("/sys/fs/cgroup/{}/memory.events", cg.slice)),
+                    1,
+                ));
+            }
         }
     }
 
@@ -341,6 +378,31 @@ mod tests {
             parse_cgroup_events("low 0\nhigh 5330184\nmax 12\noom_kill 0\n"),
             (5_330_184, 12, 0)
         );
+        assert!(
+            (parse_psi_some_avg60("some avg10=0.00 avg60=2.35 avg300=1.10 total=99\n") - 2.35)
+                .abs()
+                < 1e-6
+        );
+        assert!(!is_active_cgroup_thrash(&SensedCgroupPressure {
+            slice: "posthog.slice".into(),
+            current_bytes: 6000,
+            high_bytes: Some(7680),
+            max_bytes: Some(8192),
+            high_events: 6_421_301,
+            max_events: 0,
+            oom_kill_events: 0,
+            mem_pressure_avg60: 0.0,
+        }));
+        assert!(is_active_cgroup_thrash(&SensedCgroupPressure {
+            slice: "posthog.slice".into(),
+            current_bytes: 7600,
+            high_bytes: Some(7680),
+            max_bytes: Some(8192),
+            high_events: 6_421_301,
+            max_events: 0,
+            oom_kill_events: 0,
+            mem_pressure_avg60: 2.5,
+        }));
         let tmp = std::env::temp_dir().join(format!("ais_hw_sense_{}", std::process::id()));
         let _ = fs::remove_dir_all(&tmp);
         fs::create_dir_all(tmp.join("infra/hardware")).unwrap();

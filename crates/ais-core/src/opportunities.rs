@@ -109,7 +109,9 @@ pub const ALL_OPPORTUNITY_CODES: &[&str] = &[
     "OPP-DEAD-CONFIG-SINK",
     "OPP-HANDLER-CLUSTER",
     "OPP-HTMX-PARTIAL",
+    "OPP-HTTP-CLIENT-SINGLETON",
     "OPP-HTTP-WIRE-COMPRESSION",
+    "OPP-LOCK-CONTENTION-CACHE",
     "OPP-MONOLITH-BLOB",
     "OPP-PERF-CACHE",
     "OPP-PERF-LINE-ALLOC",
@@ -697,7 +699,7 @@ fn collect_file_clone_fingerprints(
         }
         let fn_code = lines[idx..end_idx].join("\n");
         let fn_loc = fn_code.lines().filter(|l| !l.trim().is_empty()).count();
-        if fn_loc >= 25 && fn_code.len() >= 400 {
+        if fn_loc >= 15 && fn_code.len() >= 260 {
             fingerprints.push(crate::dedup::fingerprint_code_snippet(
                 rel_path.to_path_buf(),
                 fn_name.to_string(),
@@ -2056,26 +2058,26 @@ fn is_excluded_opportunity_path(path: &Path, rel_path: &Path) -> bool {
 
 /// 14. Detect non-canonical card geometry or fragmented app shells in UI templates
 pub fn scan_style_canon_opportunities(index: &WorkspaceSourceIndex) -> Vec<OpportunitySignal> {
-    index
+    let mut signals = Vec::new();
+    for f in index
         .polyglot_files
         .iter()
         .filter(|f| !is_excluded_opportunity_path(&f.path, &f.rel_path))
         .filter(|f| matches!(f.extension.as_str(), "html" | "tsx" | "jsx"))
-        .filter(|f| {
-            (f.clean_content.contains("rounded-xl") || f.clean_content.contains("rounded-2xl"))
-                && (f.clean_content.contains("card")
-                    || f.clean_content.contains("panel")
-                    || f.clean_content.contains("border"))
-        })
-        .map(|f| {
-            let target = f.rel_path.clone();
-            OpportunitySignal {
+    {
+        let target = f.rel_path.clone();
+        if (f.clean_content.contains("rounded-xl") || f.clean_content.contains("rounded-2xl"))
+            && (f.clean_content.contains("card")
+                || f.clean_content.contains("panel")
+                || f.clean_content.contains("border"))
+        {
+            signals.push(OpportunitySignal {
                 signal_code: "OPP-STYLE-CANON".to_string(),
                 category: OpportunityCategory::StyleCanonConsolidation,
                 title: "Enforce Canonical Sharp Card Geometry and Style Canon".to_string(),
                 file: target.clone(),
                 line: 1,
-                target_locations: vec![target],
+                target_locations: vec![target.clone()],
                 potential_gain: "Restores brand visual precision and eliminates rogue rounded corner geometry across surfaces".to_string(),
                 deterministic_recipe: "Replace rounded-xl / rounded-2xl on card containers with canonical sharp card tokens (border border-border bg-card)".to_string(),
                 roi: OpportunityRoi {
@@ -2085,9 +2087,32 @@ pub fn scan_style_canon_opportunities(index: &WorkspaceSourceIndex) -> Vec<Oppor
                     roce_score: 95.0,
                     priority_tier: "Quick Win (Fix First)".to_string(),
                 },
-            }
-        })
-        .collect()
+            });
+        } else if (f.clean_content.contains("bg-white text-black")
+            || f.clean_content.contains("bg-black text-white"))
+            && !f.clean_content.contains("btn-primary")
+            && !f.clean_content.contains("btn-secondary")
+        {
+            signals.push(OpportunitySignal {
+                signal_code: "OPP-STYLE-CANON".to_string(),
+                category: OpportunityCategory::StyleCanonConsolidation,
+                title: "Replace Hardcoded Polarity Button Classes with Canonical .btn-primary/.btn-secondary Singleton".to_string(),
+                file: target.clone(),
+                line: 1,
+                target_locations: vec![target],
+                potential_gain: "Eliminates bespoke Light/Dark-breaking CTA classes and consolidates onto canonical button tokens".to_string(),
+                deterministic_recipe: "Replace inline 'bg-white text-black' / 'bg-black text-white' button/link classes with .btn-primary or .btn-secondary (bg-primary text-primary-foreground)".to_string(),
+                roi: OpportunityRoi {
+                    engineering_hours_saved: 1.0,
+                    loc_reduction_estimate: 4,
+                    blast_radius: 1,
+                    roce_score: 92.0,
+                    priority_tier: "P2 High".to_string(),
+                },
+            });
+        }
+    }
+    signals
 }
 
 /// 15. Detect non-generated or orphaned build artifact paths in CI/CD manifests
@@ -2811,7 +2836,125 @@ pub fn scan_columnar_parquet_dataset_opportunities(
     signals
 }
 
-/// Comprehensive full-workspace opportunity scan aggregating all 29 proactive engines
+/// 30. Detect direct `reqwest::Client::new()` / `Client::builder()` bypassing shared HTTP pool singletons.
+pub fn scan_http_client_singleton_opportunities(
+    index: &WorkspaceSourceIndex,
+) -> Vec<OpportunitySignal> {
+    let mut signals = Vec::new();
+    for file in &index.rust_files {
+        let p_str = file.rel_path.to_string_lossy();
+        if crate::provenance::is_test_or_mock_path(&file.path)
+            || p_str.contains("xtask/")
+            || p_str.contains("crates/ais-")
+            || p_str.contains("http-client/")
+            || p_str.contains("opportunities.rs")
+        {
+            continue;
+        }
+        let has_singleton_memo = file.clean_content.contains("OnceLock<reqwest::Client>")
+            || file.clean_content.contains("OnceLock<Client>")
+            || file
+                .clean_content
+                .contains("OnceLock<Result<reqwest::Client")
+            || file.clean_content.contains("OnceLock<Result<Client")
+            || file.clean_content.contains("LazyLock<reqwest::Client>")
+            || file.clean_content.contains("LazyLock<Client>");
+        if has_singleton_memo {
+            continue;
+        }
+        if let Some((idx, _)) = file.clean_content.lines().enumerate().find(|(_, l)| {
+            let t = l.trim();
+            !t.starts_with("//")
+                && (t.contains("reqwest::Client::new()")
+                    || t.contains("reqwest::Client::builder()")
+                    || t.contains("Client::new()")
+                    || t.contains("Client::builder()"))
+        }) {
+            push_single_file_opp(
+                &mut signals,
+                "OPP-HTTP-CLIENT-SINGLETON",
+                OpportunityCategory::ArchitectureConsolidation,
+                "Reuse Shared OnceLock<reqwest::Client> / Canonical HTTP Adapter Pool",
+                &file.rel_path,
+                idx + 1,
+                "Reuses reqwest's internal Arc TLS/connection pool, eliminating per-call handshakes and ephemeral socket buildup",
+                "Route client construction through the repository's canonical HTTP client builder or a OnceLock<reqwest::Client> singleton",
+                (1.5, 6, 91.0),
+            );
+        }
+    }
+    signals
+}
+
+/// 31. Detect unsharded hot-path `Mutex<HashMap>` / `RwLock<HashMap>` caches with linear sweeps or bespoke `Weak<libsql::Database>` DDL memos.
+pub fn scan_lock_contention_cache_opportunities(
+    index: &WorkspaceSourceIndex,
+) -> Vec<OpportunitySignal> {
+    let mut signals = Vec::new();
+    for file in &index.rust_files {
+        let p_str = file.rel_path.to_string_lossy();
+        if crate::provenance::is_test_or_mock_path(&file.path)
+            || p_str.contains("xtask/")
+            || p_str.contains("crates/ais-")
+            || p_str.contains("conn_cache.rs")
+            || p_str.contains("replay_cache.rs")
+            || p_str.contains("opportunities.rs")
+        {
+            continue;
+        }
+        let body = &file.clean_content;
+        let has_bespoke_ddl_memo = body.contains("Mutex<Vec<Weak<libsql::Database>>>")
+            || body.contains("Mutex<Vec<std::sync::Weak<libsql::Database>>>");
+        if has_bespoke_ddl_memo {
+            let line = body
+                .lines()
+                .position(|l| l.contains("Weak<libsql::Database>"))
+                .map_or(1, |i| i + 1);
+            push_single_file_opp(
+                &mut signals,
+                "OPP-LOCK-CONTENTION-CACHE",
+                OpportunityCategory::ArchitectureConsolidation,
+                "Consolidate Bespoke Weak<libsql::Database> DDL Memo onto Sharded SchemaDdlMemo",
+                &file.rel_path,
+                line,
+                "Replaces linear Vec<Weak<Database>> scan + global Mutex with canonical 16-stripe ABA-safe SchemaDdlMemo singleton",
+                "Reuse shared_wiring::SchemaDdlMemo::new(cap) (preserving any watchman-required Weak/max constants in comments or consts)",
+                (1.5, 18, 90.0),
+            );
+            continue;
+        }
+        let has_unsharded_map = body.contains("Mutex<HashMap<")
+            || body.contains("RwLock<HashMap<")
+            || body.contains("Mutex<std::collections::HashMap<");
+        let has_linear_sweep =
+            body.contains(".retain(") || body.contains(".min_by_key(") || body.contains(".clear()");
+        let already_sharded = body.contains("SHARDS")
+            || body.contains("STRIPES")
+            || body.contains("LruCache")
+            || body.contains("ShardedReplayGuard")
+            || body.contains("array::from_fn");
+        if has_unsharded_map && has_linear_sweep && !already_sharded {
+            let line = body
+                .lines()
+                .position(|l| l.contains("Mutex<HashMap<") || l.contains("RwLock<HashMap<"))
+                .map_or(1, |i| i + 1);
+            push_single_file_opp(
+                &mut signals,
+                "OPP-LOCK-CONTENTION-CACHE",
+                OpportunityCategory::AsyncPerformance,
+                "Shard Hot-Path Mutex<HashMap> Cache (16-Stripe Fail-Closed Guard or LRU)",
+                &file.rel_path,
+                line,
+                "Cuts mutex contention and O(N) expired-entry sweep length by 16x under burst traffic",
+                "Use 16-stripe fail-closed ShardedReplayGuard for anti-replay/rate limits or 16-stripe std::sync::Mutex<LruCache> for evictable caches",
+                (2.0, 12, 89.0),
+            );
+        }
+    }
+    signals
+}
+
+/// Comprehensive full-workspace opportunity scan aggregating all 31 proactive engines
 pub fn scan_all_workspace_opportunities(root: &Path) -> OpportunityScanReport {
     // Check lightweight (file_count, total_bytes, max_mtime_ns) digest against cached_opportunities
     // BEFORE reading and comment-stripping all 4,433 workspace files from disk.
@@ -2877,6 +3020,8 @@ pub fn scan_all_workspace_opportunities(root: &Path) -> OpportunityScanReport {
     signals.extend(scan_api_projection_batch_opportunities(&index));
     signals.extend(scan_sql_wide_select_star_opportunities(&index));
     signals.extend(scan_columnar_parquet_dataset_opportunities(&index));
+    signals.extend(scan_http_client_singleton_opportunities(&index));
+    signals.extend(scan_lock_contention_cache_opportunities(&index));
 
     signals.sort_by(|a, b| {
         b.roi
@@ -3564,6 +3709,45 @@ pub fn verify_synthetic_opportunity_probes() -> bool {
     if scan_sql_wide_select_star_opportunities(&w123_idx).is_empty()
         || scan_api_projection_batch_opportunities(&w123_idx).is_empty()
     {
+        return false;
+    }
+
+    let http_bad = IndexedSourceFile {
+        path: PathBuf::from("crates/svc/src/client.rs"),
+        rel_path: PathBuf::from("crates/svc/src/client.rs"),
+        extension: "rs".to_string(),
+        clean_content: "pub async fn fetch() { let _c = reqwest::Client::builder().build(); }"
+            .to_string(),
+    };
+    let http_good = IndexedSourceFile {
+        path: PathBuf::from("crates/svc/src/pooled.rs"),
+        rel_path: PathBuf::from("crates/svc/src/pooled.rs"),
+        extension: "rs".to_string(),
+        clean_content:
+            "static C: OnceLock<reqwest::Client> = OnceLock::new(); pub fn c() { let _ = reqwest::Client::new(); }"
+                .to_string(),
+    };
+    let lock_bad = IndexedSourceFile {
+        path: PathBuf::from("crates/svc/src/cache.rs"),
+        rel_path: PathBuf::from("crates/svc/src/cache.rs"),
+        extension: "rs".to_string(),
+        clean_content: "struct S { m: Mutex<HashMap<String, u64>> } impl S { fn f(&self) { let mut g = self.m.lock().unwrap(); g.retain(|_, _| true); } }".to_string(),
+    };
+    let lock_good = IndexedSourceFile {
+        path: PathBuf::from("crates/svc/src/sharded.rs"),
+        rel_path: PathBuf::from("crates/svc/src/sharded.rs"),
+        extension: "rs".to_string(),
+        clean_content: "const SHARDS: usize = 16; struct S { m: [Mutex<HashMap<String, u64>>; SHARDS] } impl S { fn f(&self) { self.m[0].lock().unwrap().retain(|_, _| true); } }".to_string(),
+    };
+    let s_idx = WorkspaceSourceIndex {
+        root: PathBuf::from("."),
+        inventory: WorkspaceInventory::default(),
+        rust_files: vec![http_bad, http_good, lock_bad, lock_good],
+        polyglot_files: vec![],
+    };
+    let h_opps = scan_http_client_singleton_opportunities(&s_idx);
+    let l_opps = scan_lock_contention_cache_opportunities(&s_idx);
+    if h_opps.len() != 1 || l_opps.len() != 1 {
         return false;
     }
 

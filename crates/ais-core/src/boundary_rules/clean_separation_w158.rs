@@ -26,7 +26,8 @@ pub(super) fn check_w158_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Findin
     if (ctx.norm.ends_with("infra/mail/user-patches.sh")
         || ctx.norm.contains("w158/user-patches.sh"))
         && ctx.raw.contains("sieve_script garbage_to_trash")
-        && (!ctx.raw.contains("sieve_script sort_mailboxes") || !ctx.raw.contains("maxmemory 256mb"))
+        && (!ctx.raw.contains("sieve_script sort_mailboxes")
+            || !ctx.raw.contains("maxmemory 256mb"))
     {
         emit(
             ctx,

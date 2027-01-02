@@ -1830,7 +1830,6 @@ fn build_backlog_assessments(root: &Path, limit: usize) -> Vec<ais_core::RiskAss
         .top_hotspots
         .iter()
         .filter(|h| h.is_critical_hotspot)
-        .take(5)
     {
         findings.push(Finding::new(
             "HOTSPOT-CRITICAL-001",
@@ -1844,10 +1843,15 @@ fn build_backlog_assessments(root: &Path, limit: usize) -> Vec<ais_core::RiskAss
         ));
     }
     let gaps = ais_core::analyze_test_gaps(root, 60);
-    for g in gaps.top_gaps.iter().take(5) {
+    for g in &gaps.top_gaps {
+        let sev = if g.gap_score >= 40.0 {
+            ais_core::Severity::Medium
+        } else {
+            ais_core::Severity::Low
+        };
         findings.push(Finding::new(
             "TEST-GAP-001",
-            ais_core::Severity::Low,
+            sev,
             format!(
                 "High-churn untested production file (gap_score={:.1}, churn={}, loc={})",
                 g.gap_score, g.commit_count, g.loc
@@ -1878,12 +1882,28 @@ fn build_backlog_assessments(root: &Path, limit: usize) -> Vec<ais_core::RiskAss
     findings.extend(ui_rep.findings);
     findings.extend(ais_core::tech_stack::scan_vendor_and_tech_stack(root));
     let opps = ais_core::opportunities::scan_all_workspace_opportunities(root);
-    for opp in opps.top_opportunities.iter().take(12) {
-        let sev = if opp.roi.priority_tier.contains("P1")
+    for opp in &opps.top_opportunities {
+        let sev = if opp.signal_code == "OPP-UX-MICROCOPY" {
+            ais_core::Severity::Info
+        } else if opp.roi.priority_tier.contains("P1")
             || opp.roi.priority_tier.contains("Immediate")
         {
             ais_core::Severity::High
-        } else if opp.roi.priority_tier.contains("P2") || opp.roi.priority_tier.contains("High") {
+        } else if matches!(
+            opp.signal_code.as_str(),
+            "OPP-HTTP-CLIENT-SINGLETON"
+                | "OPP-LOCK-CONTENTION-CACHE"
+                | "OPP-ARCH-CLONE"
+                | "OPP-STYLE-CANON"
+                | "OPP-SQLITE-PARTIAL-PARAM"
+                | "OPP-SHM-UNBOUNDED-STAGE"
+                | "OPP-ASYNC-WATERFALL"
+                | "OPP-ASYNC-PURE"
+                | "OPP-COHESION-SPLIT"
+                | "OPP-SCHEMA-DEDUP"
+        ) || opp.roi.priority_tier.contains("P2")
+            || opp.roi.priority_tier.contains("High")
+        {
             ais_core::Severity::Medium
         } else {
             ais_core::Severity::Low
