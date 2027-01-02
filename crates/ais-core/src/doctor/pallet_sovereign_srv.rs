@@ -10779,3 +10779,88 @@ pub fn check_dtc_srv_214_w163_ops_rice_context_pack_watchman() -> DiagnosticTrou
         "One or more Wave-163 rules or tier mappings failed",
     )
 }
+
+pub fn check_dtc_srv_215_w164_cowork_fence_and_cas_watchman() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use std::collections::BTreeSet;
+    let agt_p = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_p = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let cases = [
+        (
+            "w164/sandbox.rs",
+            "pub fn commit_and_persist(&self) { let _ = 1; }\n",
+            &agt_p,
+            "AUTOCODE-THREE-POINT-FILE-DISJOINT-MAC-FENCE-W164-001",
+        ),
+        (
+            "w164/agent_loop_main.rs",
+            "fn collect_mac_idle_snapshot() { let _ = l.contains(\"git push\") && l.contains(name); }\n",
+            &agt_p,
+            "MAC-PRESENCE-BOUNDED-GIT-PUSH-TTL-AND-EXACT-REPO-MATCH-W164-002",
+        ),
+        (
+            "w164/autocode.rs",
+            "pub async fn run_autocode_cycle() { let _ = is_repo_actively_coded_on_mac(\"ais\", 0); }\n",
+            &agt_p,
+            "AUTOCODE-MAC-COWORK-NO-WHOLE-REPO-FREEZE-W164-003",
+        ),
+        (
+            "w164/sovereign-mac-converge.service",
+            "[Service]\nExecStart=/usr/local/bin/agent-loop auto-converge\n",
+            &srv_p,
+            "CONVERGE-MAC-UNIT-ENV-AND-ORIGIN-CAS-SINGLE-TRUNK-W164-004",
+        ),
+        (
+            "w164/autocode.rs",
+            "pub(crate) fn apply_fast_cargo_env(cmd: &mut Command) {}\n",
+            &agt_p,
+            "CARGO-SANDBOX-NO-GLOBAL-GC-AUTO-AND-DECOUPLED-TEST-LOCK-W164-005",
+        ),
+        (
+            "w164/azure_push.rs",
+            "async fn push_hourly_azure() { let _ = reqwest::Client::builder().build(); }\n",
+            &srv_p,
+            "HTTP-CLIENT-ONCELOCK-POOL-REUSE-NO-HOT-BUILDER-W164-006",
+        ),
+        (
+            "w164/docker-compose.sovereign.override.yml",
+            "CELERY_MAX_MEMORY_PER_CHILD: '900000'\n",
+            &srv_p,
+            "VERIFY-ZOMBIE-TWO-SAMPLE-AND-POSTHOG-MEMORY-FLOOR-W164-007",
+        ),
+        (
+            "w164/secretary_tunnel.rs",
+            "async fn synthesize_secretary_reply() -> String { String::new() }\n",
+            &agt_p,
+            "OPS-CONTEXT-KV-SAFE-USER-SUFFIX-NO-SYSTEM-PROMPT-MUTATION-W164-008",
+        ),
+    ];
+    let rules_ok = cases.iter().all(|(rel, src, pallets, expected)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(rel), src, pallets)
+            .iter()
+            .any(|f| f.rule_code == *expected)
+    });
+    let tiers_ok = [
+        "AUTOCODE-THREE-POINT-FILE-DISJOINT-MAC-FENCE-W164-001",
+        "MAC-PRESENCE-BOUNDED-GIT-PUSH-TTL-AND-EXACT-REPO-MATCH-W164-002",
+        "AUTOCODE-MAC-COWORK-NO-WHOLE-REPO-FREEZE-W164-003",
+        "CONVERGE-MAC-UNIT-ENV-AND-ORIGIN-CAS-SINGLE-TRUNK-W164-004",
+        "CARGO-SANDBOX-NO-GLOBAL-GC-AUTO-AND-DECOUPLED-TEST-LOCK-W164-005",
+        "HTTP-CLIENT-ONCELOCK-POOL-REUSE-NO-HOT-BUILDER-W164-006",
+        "VERIFY-ZOMBIE-TWO-SAMPLE-AND-POSTHOG-MEMORY-FLOOR-W164-007",
+        "OPS-CONTEXT-KV-SAFE-USER-SUFFIX-NO-SYSTEM-PROMPT-MUTATION-W164-008",
+    ]
+    .iter()
+    .all(|r| {
+        crate::reconciler::classify_rule_tier(r)
+            != crate::reconciler::RulePriorityTier::ErgonomicConvenience
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-215",
+        "[srv,core,agents] Wave-164 3-Point File-Disjoint Fencing, Bounded Push TTL, Origin-First CAS, Cargo GC/Lock Decouple & Pool Reuse",
+        "Verifies all 8 Wave-164 rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 8 Wave-164 rules and tier mappings verified",
+        "One or more Wave-164 rules or tier mappings failed",
+    )
+}

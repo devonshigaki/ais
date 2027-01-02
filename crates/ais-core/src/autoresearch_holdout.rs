@@ -2854,6 +2854,26 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
                 "ONTOLOGY-FEEDBACK-SIX-ADDRESS-ATTRIBUTION-W163-003"
             }
             "HOLD-W163-MAIL-STARTTLS-30S" => "MAIL-PROXY-STARTTLS-TIMEOUT-15S-BOUND-W163-004",
+            "HOLD-W164-SANDBOX-NO-FENCE" => "AUTOCODE-THREE-POINT-FILE-DISJOINT-MAC-FENCE-W164-001",
+            "HOLD-W164-MAC-PUSH-UNBOUNDED" => {
+                "MAC-PRESENCE-BOUNDED-GIT-PUSH-TTL-AND-EXACT-REPO-MATCH-W164-002"
+            }
+            "HOLD-W164-WHOLE-REPO-FREEZE" => "AUTOCODE-MAC-COWORK-NO-WHOLE-REPO-FREEZE-W164-003",
+            "HOLD-W164-MAC-CONVERGE-ENV" => {
+                "CONVERGE-MAC-UNIT-ENV-AND-ORIGIN-CAS-SINGLE-TRUNK-W164-004"
+            }
+            "HOLD-W164-CARGO-GC-AUTO" => {
+                "CARGO-SANDBOX-NO-GLOBAL-GC-AUTO-AND-DECOUPLED-TEST-LOCK-W164-005"
+            }
+            "HOLD-W164-HOT-HTTP-BUILDER" => {
+                "HTTP-CLIENT-ONCELOCK-POOL-REUSE-NO-HOT-BUILDER-W164-006"
+            }
+            "HOLD-W164-CELERY-MEM-FLOOR" => {
+                "VERIFY-ZOMBIE-TWO-SAMPLE-AND-POSTHOG-MEMORY-FLOOR-W164-007"
+            }
+            "HOLD-W164-SEC-NO-OPS-SUFFIX" => {
+                "OPS-CONTEXT-KV-SAFE-USER-SUFFIX-NO-SYSTEM-PROMPT-MUTATION-W164-008"
+            }
             "HOLD-R385-LINEAR-REGEX-LOOP" => "PERF-REGEXSET-DFA-001",
             "HOLD-R385-REPLAY-ACTIVE-EVICT" => "PERF-SHARDED-LRU-002",
             "HOLD-R385-POLL-INLINE-HTTP" => "BACKEND-SINGLETON-HTTP-001",
@@ -16612,6 +16632,14 @@ fn holdout_cases_batch_97(
         ("HOLD-W163-OPS-CTX-MISSING-LAYERS", "w163/ops_context.rs", "pub fn build_ops_context_pack() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W163-MISSING-6ADDRESS-LAYER", "w163/ops_context.rs", "pub enum ContextFailureLayer { Model }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W163-MAIL-STARTTLS-30S", "w163/user-patches.sh", "postconf -M \"10465/inet=x -o smtpd_starttls_timeout=30s\"\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W164-SANDBOX-NO-FENCE", "w164/sandbox.rs", "pub fn commit_and_persist(&self) { let _ = 1; }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W164-MAC-PUSH-UNBOUNDED", "w164/agent_loop_main.rs", "fn collect_mac_idle_snapshot() { let _ = l.contains(\"git push\") && l.contains(name); }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W164-WHOLE-REPO-FREEZE", "w164/autocode.rs", "pub async fn run_autocode_cycle() { let _ = is_repo_actively_coded_on_mac(\"ais\", 0); }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W164-MAC-CONVERGE-ENV", "w164/sovereign-mac-converge.service", "[Service]\nExecStart=/usr/local/bin/agent-loop auto-converge\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W164-CARGO-GC-AUTO", "w164/autocode.rs", "pub(crate) fn apply_fast_cargo_env(cmd: &mut Command) {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W164-HOT-HTTP-BUILDER", "w164/azure_push.rs", "async fn push_hourly_azure() { let _ = reqwest::Client::builder().build(); }\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W164-CELERY-MEM-FLOOR", "w164/docker-compose.sovereign.override.yml", "CELERY_MAX_MEMORY_PER_CHILD: '900000'\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W164-SEC-NO-OPS-SUFFIX", "w164/secretary_tunnel.rs", "async fn synthesize_secretary_reply() -> String { String::new() }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R385-LINEAR-REGEX-LOOP", "r385/filter.rs", "fn hit(s: &str, v: &[Regex]) -> bool { v.iter().any(|re| re.is_match(s)) }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R385-REPLAY-ACTIVE-EVICT", "r385/replay_guard.rs", "struct ReplayGuard; impl ReplayGuard { fn claim(m: &mut HashMap<String,u64>) { if let Some(k) = m.iter().min_by_key(|x| x.1).map(|x| x.0.clone()) { m.remove(&k); } } }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R385-POLL-INLINE-HTTP", "r385/sensors.rs", "pub async fn poll_metrics() { let _c = Client::builder().build().unwrap(); }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
