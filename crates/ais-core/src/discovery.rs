@@ -423,6 +423,15 @@ pub fn evaluate_file_vertical_depth(
     rel_path: &Path,
     cat: FileCategory,
 ) -> VerticalDepthLevel {
+    evaluate_file_vertical_depth_with_metrics(root, rel_path, cat, None)
+}
+
+fn evaluate_file_vertical_depth_with_metrics(
+    root: &Path,
+    rel_path: &Path,
+    cat: FileCategory,
+    cached_metrics: Option<&BTreeMap<String, crate::cache::CachedFileMetrics>>,
+) -> VerticalDepthLevel {
     if !cat.is_executable_source() {
         return VerticalDepthLevel::L1SurfaceLexical;
     }
@@ -484,8 +493,10 @@ pub fn evaluate_file_vertical_depth(
             | "lua"
     );
 
-    // L2: Has CCN, Lines of Code, Routines, and Maintainability Index evaluation
-    let is_l2_metrics = crate::metrics::analyze_file_metrics(&abs_path).is_some();
+    // L2: Reuse AisLayerCache.metrics when available so discovery never re-parses 4,400+ files from disk.
+    let rel_norm = rel_path.to_string_lossy().replace('\\', "/");
+    let is_l2_metrics = cached_metrics.and_then(|m| m.get(&rel_norm)).is_some()
+        || crate::metrics::analyze_file_metrics(&abs_path).is_some();
 
     if has_test_backing && is_l3_ast {
         VerticalDepthLevel::L4BehavioralVerified
@@ -509,6 +520,8 @@ pub fn execute_codebase_discovery(root: &Path) -> CodebaseDiscoveryPlan {
     }
     let tracked_files = tracked;
     let manifests = discover_manifests(root);
+    let eng_fp = crate::cache::compute_engine_fingerprint(root);
+    let layer_cache = crate::cache::load_layer_cache(root, eng_fp);
 
     let mut depth_counts = [0usize; 5];
     let mut mapped_source_files = 0;
@@ -541,7 +554,12 @@ pub fn execute_codebase_discovery(root: &Path) -> CodebaseDiscoveryPlan {
             total_source_files += 1;
             *language_files_count.entry(ext.clone()).or_default() += 1;
 
-            let depth = evaluate_file_vertical_depth(root, rel_path, cat);
+            let depth = evaluate_file_vertical_depth_with_metrics(
+                root,
+                rel_path,
+                cat,
+                Some(&layer_cache.metrics),
+            );
             let idx = depth as usize;
             depth_counts[idx] += 1;
             depth_weighted_sum += depth.weight();

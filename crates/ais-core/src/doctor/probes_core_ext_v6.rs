@@ -8057,3 +8057,58 @@ pub(crate) fn check_dtc_282() -> DiagnosticTroubleCode {
         && e.iter().any(|f| f.rule_code == "RBAC-R191-FC-005");
     DiagnosticTroubleCode::from_pass("DTC-AIS-282", "AIS v19.1-FC DID-ZK Partial-Purge, Memoized WebCrypto, Streaming Backup, iOS Capabilities & Provider BOLA Watchman", "Asserts Round-191-FC negative probes trip all 5 Round-191-FC rules", pass, "AIS v19.1-FC watchmen verified", "One or more AIS v19.1-FC watchmen failed")
 }
+
+pub(crate) fn check_dtc_283() -> DiagnosticTroubleCode {
+    let core = BTreeSet::from([PalletKind::Core]);
+    let rx_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/policy/src/filter.rs"),
+        "fn hit(s: &str, v: &[Regex]) -> bool { v.iter().any(|re| re.is_match(s)) }\n",
+        &core,
+    );
+    let rx_good = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/policy/src/filter.rs"),
+        "fn hit(s: &str, set: &RegexSet) -> bool { set.is_match(s) }\n",
+        &core,
+    );
+    let rg_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/auth/src/replay_guard.rs"),
+        "struct ReplayGuard; impl ReplayGuard { fn claim(m: &mut HashMap<String,u64>) { if let Some(k) = m.iter().min_by_key(|x| x.1).map(|x| x.0.clone()) { m.remove(&k); } } }\n",
+        &core,
+    );
+    let http_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent/src/sensors.rs"),
+        "pub async fn poll_metrics() { let _c = Client::builder().build().unwrap(); }\n",
+        &core,
+    );
+    let ui_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("templates/auth/login.html"),
+        "<script>document.documentElement.classList.toggle('dark')</script>\n",
+        &core,
+    );
+    let pass = rx_bad
+        .iter()
+        .any(|f| f.rule_code == "PERF-REGEXSET-DFA-001")
+        && !rx_good
+            .iter()
+            .any(|f| f.rule_code == "PERF-REGEXSET-DFA-001")
+        && rg_bad.iter().any(|f| f.rule_code == "PERF-SHARDED-LRU-002")
+        && http_bad
+            .iter()
+            .any(|f| f.rule_code == "BACKEND-SINGLETON-HTTP-001")
+        && ui_bad
+            .iter()
+            .any(|f| f.rule_code == "UI-SINGLETON-TOGGLE-004");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-283",
+        "AIS R385 Hot-Path RegexSet DFA, Fail-Closed Replay, Per-Poll HTTP Singleton & UI Theme-Toggle Singleton Watchman",
+        "Asserts positive/negative probes for PERF-REGEXSET-DFA-001, PERF-SHARDED-LRU-002, BACKEND-SINGLETON-HTTP-001 & UI-SINGLETON-TOGGLE-004",
+        pass,
+        "All R385 performance & singleton watchmen verified",
+        "One or more R385 performance/singleton watchmen failed",
+    )
+}

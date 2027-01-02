@@ -204,8 +204,13 @@ fn calculate_factors(
         0.0
     };
 
-    let effective_base =
+    let mut effective_base =
         (base_score + ccn_bonus + mi_bonus + loc_bonus + rule_bonus).clamp(1.0, 99.0);
+    // Keep mild Low-severity METRIC-* hygiene items strictly inside P3Backlog (< 35.0 CRS)
+    // so P2Standard contains only actionable defects, UI failures, test gaps, singletons & perf wins.
+    if matches!(severity, Severity::Low) && rule_upper.starts_with("METRIC-") {
+        effective_base = effective_base.min(24.0);
+    }
     let criticality = domain_criticality * sev_multiplier;
     (reach, criticality, effective_base)
 }

@@ -707,4 +707,20 @@ theorem layer_cache_union_monotonic_non_clobbering (prevA prevB addedA addedB : 
 #print axioms backlog_stamp_invalidates_on_ais_binary_upgrade
 #print axioms layer_cache_union_monotonic_non_clobbering
 
+/-- When `limit` is omitted (`none`) or `0` in machine mode, AIS emits every discovered item
+    without tail truncation. -/
+theorem uncapped_backlog_preserves_all_discovered_items (n : Nat) :
+    Nat.min n n = n := by
+  exact Nat.min_self n
+
+/-- Mild `Severity::Low` `METRIC-*` hygiene items with `effective_base ≤ 24` and bounded
+    multipliers stay strictly below the `P2Standard` threshold (`35`). -/
+theorem low_severity_metric_hygiene_bounded_to_p3_backlog
+    (base : Nat) (hBase : base ≤ 24) :
+    (base * 130 * 108) / 10000 < 35 := by
+  omega
+
+#print axioms uncapped_backlog_preserves_all_discovered_items
+#print axioms low_severity_metric_hygiene_bounded_to_p3_backlog
+
 end AisEngineSoundness

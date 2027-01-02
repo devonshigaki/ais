@@ -109,8 +109,9 @@ enum Commands {
     Backlog {
         #[arg(long)]
         json: bool,
-        #[arg(long, default_value_t = 25)]
-        limit: usize,
+        /// Optional cap on returned items. Defaults to uncapped for --json/--converge (0 = uncapped) and 25 for terminal preview.
+        #[arg(long)]
+        limit: Option<usize>,
         #[arg(long)]
         converge: bool,
         /// Verify that a specific deterministic AIS issue_id is absent from the UNTRUNCATED workspace scan (exit 0=resolved, 1=still open)
@@ -2502,13 +2503,21 @@ fn run_verify_resolved(root: &Path, target_id: &str, json: bool) -> ExitCode {
     }
 }
 
-fn run_backlog(root: &Path, json: bool, limit: usize, converge: bool) -> ExitCode {
+fn run_backlog(root: &Path, json: bool, limit: Option<usize>, converge: bool) -> ExitCode {
     let mut assessments = build_backlog_assessments(root, usize::MAX);
     if converge {
         update_issue_ledger(root, &assessments);
     }
     let untruncated_total = assessments.len();
-    assessments.truncate(limit.max(1));
+    let effective_limit = match limit {
+        Some(0) => usize::MAX,
+        Some(n) => n,
+        None if json || converge => usize::MAX,
+        None => 25,
+    };
+    if effective_limit < assessments.len() {
+        assessments.truncate(effective_limit);
+    }
 
     if json {
         let payload = serde_json::json!({
@@ -2539,6 +2548,13 @@ fn run_backlog(root: &Path, json: bool, limit: usize, converge: bool) -> ExitCod
             a.finding.file.display(),
             a.finding.line,
             a.finding.message
+        );
+    }
+    if assessments.len() < untruncated_total {
+        println!(
+            "\n  ℹ️  Showing {} of {} total items (pass --limit 0 or --json for all).",
+            assessments.len(),
+            untruncated_total
         );
     }
     if assessments.is_empty() {

@@ -2812,9 +2812,7 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W159-UNBOUNDED-MORTGAGE-DEFAULT" => {
                 "LEAD-ROI-CONSERVATIVE-MORTGAGE-VOLUME-W159-004"
             }
-            "HOLD-W160-NOTE-TARGET-WRONG-FK" => {
-                "LEAD-TWENTY-NOTE-TARGET-FK-AND-UPSERT-W160-001"
-            }
+            "HOLD-W160-NOTE-TARGET-WRONG-FK" => "LEAD-TWENTY-NOTE-TARGET-FK-AND-UPSERT-W160-001",
             "HOLD-W160-NO-DEFER-ON-PREEMPT" => {
                 "LEAD-DEFER-ON-PREEMPT-AND-PRE-APOLLO-ORDER-W160-002"
             }
@@ -2824,6 +2822,10 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W160-SUPERVISOR-NO-AGENT-HEALTH" => {
                 "AGENT-SUPERVISOR-RUNNING-AGENT-OPS-HEALTH-W160-004"
             }
+            "HOLD-R385-LINEAR-REGEX-LOOP" => "PERF-REGEXSET-DFA-001",
+            "HOLD-R385-REPLAY-ACTIVE-EVICT" => "PERF-SHARDED-LRU-002",
+            "HOLD-R385-POLL-INLINE-HTTP" => "BACKEND-SINGLETON-HTTP-001",
+            "HOLD-R385-INLINE-THEME-TOGGLE" => "UI-SINGLETON-TOGGLE-004",
             _ => "",
         };
         let _ = op;
@@ -16556,5 +16558,9 @@ fn holdout_cases_batch_97(
         ("HOLD-W160-NO-DEFER-ON-PREEMPT", "w160/lead_single.rs", "async fn run_deep_person_company_dossier_pass() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W160-MEDIA-NO-CRITICAL-PREEMPT", "w160/lead.rs", "pub(crate) fn is_gpu_slot_busy_err(e: &str) -> bool { e.contains(\"429\") }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W160-SUPERVISOR-NO-AGENT-HEALTH", "w160/converge.rs", "pub fn cmd_supervise() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R385-LINEAR-REGEX-LOOP", "r385/filter.rs", "fn hit(s: &str, v: &[Regex]) -> bool { v.iter().any(|re| re.is_match(s)) }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R385-REPLAY-ACTIVE-EVICT", "r385/replay_guard.rs", "struct ReplayGuard; impl ReplayGuard { fn claim(m: &mut HashMap<String,u64>) { if let Some(k) = m.iter().min_by_key(|x| x.1).map(|x| x.0.clone()) { m.remove(&k); } } }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R385-POLL-INLINE-HTTP", "r385/sensors.rs", "pub async fn poll_metrics() { let _c = Client::builder().build().unwrap(); }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R385-INLINE-THEME-TOGGLE", "r385/login.html", "<script>document.documentElement.classList.toggle('dark')</script>\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
     ]
 }

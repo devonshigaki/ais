@@ -406,6 +406,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext_v6::check_dtc_280(),
         probes_core_ext_v6::check_dtc_281(),
         probes_core_ext_v6::check_dtc_282(),
+        probes_core_ext_v6::check_dtc_283(),
     ];
 
     if pallets.contains(&PalletKind::SovereignSrv) {
