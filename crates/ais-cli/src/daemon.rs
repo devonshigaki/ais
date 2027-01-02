@@ -43,6 +43,8 @@ use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::limit::RequestBodyLimitLayer;
 
 pub const MAX_DAEMON_BODY_BYTES: usize = 1024 * 1024;
+pub const MAX_MCP_BATCH_ITEMS: usize = 64;
+const MCP_BATCH_CONCURRENCY: usize = 8;
 
 #[derive(Clone)]
 pub struct DaemonState {
@@ -231,6 +233,20 @@ async fn dispatch_single_mcp_request(state: &DaemonState, req: &Value) -> Option
     resp
 }
 
+async fn dispatch_mcp_batch(state: &DaemonState, items: &[Value]) -> Vec<Value> {
+    let mut responses = Vec::with_capacity(items.len());
+    for chunk in items.chunks(MCP_BATCH_CONCURRENCY) {
+        let wave = futures::future::join_all(
+            chunk
+                .iter()
+                .map(|item| dispatch_single_mcp_request(state, item)),
+        )
+        .await;
+        responses.extend(wave.into_iter().flatten());
+    }
+    responses
+}
+
 async fn mcp_get_handler() -> Response {
     (
         StatusCode::METHOD_NOT_ALLOWED,
@@ -330,12 +346,23 @@ async fn mcp_http_handler(
             )
                 .into_response();
         }
-        let mut responses = Vec::new();
-        for item in &items {
-            if let Some(resp) = dispatch_single_mcp_request(&state, item).await {
-                responses.push(resp);
-            }
+        if items.len() > MAX_MCP_BATCH_ITEMS {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({
+                    "jsonrpc": "2.0",
+                    "id": null,
+                    "error": {
+                        "code": -32600,
+                        "message": format!(
+                            "Invalid Request: batch exceeds maximum size of {MAX_MCP_BATCH_ITEMS}"
+                        )
+                    }
+                })),
+            )
+                .into_response();
         }
+        let responses = dispatch_mcp_batch(&state, &items).await;
         return if responses.is_empty() {
             (StatusCode::ACCEPTED, Body::empty()).into_response()
         } else {
@@ -986,7 +1013,7 @@ mod tests {
         assert_eq!(mcp_get_res.status(), StatusCode::METHOD_NOT_ALLOWED);
         assert_eq!(mcp_get_res.headers().get(header::ALLOW).unwrap(), "POST");
 
-        // JSON-RPC batch array mixes notification + request (allowed on 2025-03-26 / legacy)
+        // JSON-RPC batch array mixes notification + multiple requests (allowed on 2025-03-26 / legacy)
         let batch_req = Request::builder()
             .method("POST")
             .uri("/mcp")
@@ -994,17 +1021,58 @@ mod tests {
             .header("content-type", "application/json")
             .header("mcp-protocol-version", "2025-03-26")
             .body(Body::from(
-                r#"[{"jsonrpc":"2.0","method":"notifications/initialized"},{"jsonrpc":"2.0","id":7,"method":"ping"}]"#,
+                r#"[{"jsonrpc":"2.0","method":"notifications/initialized"},{"jsonrpc":"2.0","id":7,"method":"ping"},{"jsonrpc":"2.0","id":8,"method":"ping"},{"jsonrpc":"2.0","id":9,"method":"tools/list"}]"#,
             ))
             .unwrap();
         let batch_res = app.clone().oneshot(batch_req).await.unwrap();
         assert_eq!(batch_res.status(), StatusCode::OK);
-        let batch_bytes = axum::body::to_bytes(batch_res.into_body(), 4096)
+        let batch_bytes = axum::body::to_bytes(batch_res.into_body(), 65536)
             .await
             .unwrap();
         let batch_json: Value = serde_json::from_slice(&batch_bytes).unwrap();
-        assert_eq!(batch_json.as_array().unwrap().len(), 1);
-        assert_eq!(batch_json[0]["id"], 7);
+        let batch_arr = batch_json.as_array().unwrap();
+        assert_eq!(batch_arr.len(), 3);
+        assert_eq!(batch_arr[0]["id"], 7);
+        assert_eq!(batch_arr[1]["id"], 8);
+        assert_eq!(batch_arr[2]["id"], 9);
+
+        // Notification-only batch returns 202 Accepted with an empty body
+        let notif_batch_req = Request::builder()
+            .method("POST")
+            .uri("/mcp")
+            .header("host", "127.0.0.1:7331")
+            .header("content-type", "application/json")
+            .header("mcp-protocol-version", "2025-03-26")
+            .body(Body::from(
+                r#"[{"jsonrpc":"2.0","method":"notifications/initialized"},{"jsonrpc":"2.0","method":"notifications/cancelled"}]"#,
+            ))
+            .unwrap();
+        let notif_batch_res = app.clone().oneshot(notif_batch_req).await.unwrap();
+        assert_eq!(notif_batch_res.status(), StatusCode::ACCEPTED);
+        let notif_bytes = axum::body::to_bytes(notif_batch_res.into_body(), 4096)
+            .await
+            .unwrap();
+        assert!(notif_bytes.is_empty());
+
+        // Oversized JSON-RPC batch (> MAX_MCP_BATCH_ITEMS) fails closed with 400 (-32600)
+        let oversized: Vec<Value> = (0..=MAX_MCP_BATCH_ITEMS)
+            .map(|i| json!({ "jsonrpc": "2.0", "id": i, "method": "ping" }))
+            .collect();
+        let oversized_req = Request::builder()
+            .method("POST")
+            .uri("/mcp")
+            .header("host", "127.0.0.1:7331")
+            .header("content-type", "application/json")
+            .header("mcp-protocol-version", "2025-03-26")
+            .body(Body::from(serde_json::to_vec(&oversized).unwrap()))
+            .unwrap();
+        let oversized_res = app.clone().oneshot(oversized_req).await.unwrap();
+        assert_eq!(oversized_res.status(), StatusCode::BAD_REQUEST);
+        let oversized_bytes = axum::body::to_bytes(oversized_res.into_body(), 4096)
+            .await
+            .unwrap();
+        let oversized_json: Value = serde_json::from_slice(&oversized_bytes).unwrap();
+        assert_eq!(oversized_json["error"]["code"], -32600);
 
         // JSON-RPC batch array is rejected under MCP 2025-06-18+
         let batch_2025_06_req = Request::builder()
