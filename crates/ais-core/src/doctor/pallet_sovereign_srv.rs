@@ -10443,3 +10443,59 @@ pub(super) fn check_dtc_srv_208() -> DiagnosticTroubleCode {
         "One or more Wave-157 rules or tier mappings failed",
     )
 }
+
+pub fn check_dtc_srv_209_w158_mail_lead_perf_watchman() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use std::collections::BTreeSet;
+    let srv_p = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let agt_p = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let cases = [
+        (
+            "w158/user-patches.sh",
+            "sieve_script garbage_to_trash { type = before }\n",
+            &srv_p,
+            "MAIL-SIEVE-SORT-AND-VALKEY-MAXMEMORY-W158-001",
+        ),
+        (
+            "w158/policies_group.conf",
+            "symbols = { \"R_SPF_ALLOW\" { weight = -1.0; } }\n",
+            &srv_p,
+            "MAIL-RSPAMD-AUTH-DISCOUNT-CAP-W158-002",
+        ),
+        (
+            "w158/crm_analytics.rs",
+            "fn text_matches_icp_keyword(h: &str, k: &str) -> bool { h.starts_with(k) }\n",
+            &agt_p,
+            "LEAD-WORD-BOUNDARY-AND-NEGATION-SAFE-SCORING-W158-003",
+        ),
+        (
+            "w158/agent_store.rs",
+            "fn h() { let _ = conn.prepare(\"SELECT exemplar_key, vector_blob FROM exemplar_vectors\"); }\n",
+            &agt_p,
+            "PERF-BOUNDED-VECTOR-SCAN-AND-LRU-CAP-W158-004",
+        ),
+        (
+            "w158/research_gov.rs",
+            "pub async fn fetch_cfpb_complaints_with_base() {}\n",
+            &agt_p,
+            "PERF-GOV-API-CIRCUIT-BREAKER-W158-005",
+        ),
+    ];
+    let rules_ok = cases.iter().all(|(rel, src, pallets, expected)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(rel), src, pallets)
+            .iter()
+            .any(|f| f.rule_code == *expected)
+    });
+    let tiers_ok = cases.iter().all(|(_, _, _, r)| {
+        crate::reconciler::classify_rule_tier(r)
+            != crate::reconciler::RulePriorityTier::ErgonomicConvenience
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-209",
+        "[srv,core,agents] Wave-158 Mail Sieve/Rspamd Discount Cap, Word-Boundary Lead Scoring, Bounded Vector Scan & CFPB Circuit Breaker",
+        "Verifies all 5 Wave-158 rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 5 Wave-158 rules and tier mappings verified",
+        "One or more Wave-158 rules or tier mappings failed",
+    )
+}

@@ -2795,6 +2795,21 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W157-BILLING-NO-FPA-VARIANCE" => {
                 "FINOPS-FPA-VARIANCE-AND-APPROVAL-AUDIT-THREE-LEDGER-SAFE-W157-005"
             }
+            "HOLD-W158-MAIL-MISSING-SORT-AND-VALKEY-CAP" => {
+                "MAIL-SIEVE-SORT-AND-VALKEY-MAXMEMORY-W158-001"
+            }
+            "HOLD-W158-RSPAMD-UNBOUNDED-AUTH-DISCOUNT" => {
+                "MAIL-RSPAMD-AUTH-DISCOUNT-CAP-W158-002"
+            }
+            "HOLD-W158-LEAD-PREFIX-NO-NEGATION-STRIP" => {
+                "LEAD-WORD-BOUNDARY-AND-NEGATION-SAFE-SCORING-W158-003"
+            }
+            "HOLD-W158-UNBOUNDED-VECTOR-SCAN" => {
+                "PERF-BOUNDED-VECTOR-SCAN-AND-LRU-CAP-W158-004"
+            }
+            "HOLD-W158-CFPB-NO-CIRCUIT-BREAKER" => {
+                "PERF-GOV-API-CIRCUIT-BREAKER-W158-005"
+            }
             _ => "",
         };
         let _ = op;
@@ -16514,5 +16529,10 @@ fn holdout_cases_batch_97(
         ("HOLD-W157-LEAD-CACHE-EMPTY-EVIDENCE", "w157/lead_single.rs", "async fn gather_free_lead_research() { let evidence_refs = vec![]; }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W157-THREAT-HUNTER-NO-MAD", "w157/threat_hunter.rs", "pub fn aggregate_rba_notables() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W157-BILLING-NO-FPA-VARIANCE", "w157/billing.rs", "pub async fn run_entity_billing_sweep() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W158-MAIL-MISSING-SORT-AND-VALKEY-CAP", "w158/user-patches.sh", "sieve_script garbage_to_trash { type = before }\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W158-RSPAMD-UNBOUNDED-AUTH-DISCOUNT", "w158/policies_group.conf", "symbols = { \"R_SPF_ALLOW\" { weight = -1.0; } }\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W158-LEAD-PREFIX-NO-NEGATION-STRIP", "w158/crm_analytics.rs", "fn text_matches_icp_keyword(h: &str, k: &str) -> bool { h.starts_with(k) }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W158-UNBOUNDED-VECTOR-SCAN", "w158/agent_store.rs", "fn h() { let _ = conn.prepare(\"SELECT exemplar_key, vector_blob FROM exemplar_vectors\"); }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W158-CFPB-NO-CIRCUIT-BREAKER", "w158/research_gov.rs", "pub async fn fetch_cfpb_complaints_with_base() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
     ]
 }
