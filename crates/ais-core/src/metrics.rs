@@ -24,160 +24,210 @@ pub struct QualityMetricsReport {
     pub files_below_mi_goal: Vec<FileMetricSummary>,
 }
 
+struct CcnStringState {
+    in_string: bool,
+    in_raw_rust_str: bool,
+    string_quote: char,
+    escaped: bool,
+}
+
+impl Default for CcnStringState {
+    fn default() -> Self {
+        Self {
+            in_string: false,
+            in_raw_rust_str: false,
+            string_quote: ' ',
+            escaped: false,
+        }
+    }
+}
+
+const SINGLE_LINE_COMMENT_PREFIXES: &[&str] = &["//", "--", "#", "*"];
+const CCN_BRANCH_TOKENS: &[&str] = &[
+    "if ", "match ", "while ", "for ", "&&", "||", "case ", "catch ", "elif ",
+];
+const CLOSURE_OR_PREFIXES: &[&str] = &["(", ",", "=", "{", ";", "move"];
+const FALLBACK_OR_LITERALS: &[&str] =
+    &["''", "\"\"", "0", "{}", "[]", "null", "false", "undefined"];
+
+fn is_single_line_comment(trimmed: &str) -> bool {
+    SINGLE_LINE_COMMENT_PREFIXES
+        .iter()
+        .any(|prefix| trimmed.starts_with(prefix))
+}
+
+fn consume_active_block_comment(trimmed: &str, in_block_comment: &mut bool) -> bool {
+    let Some(pos) = trimmed.find("*/").or_else(|| trimmed.find("-/")) else {
+        return true;
+    };
+    *in_block_comment = false;
+    pos + 2 >= trimmed.len()
+}
+
+fn consume_opening_block_comment(trimmed: &str, in_block_comment: &mut bool) -> bool {
+    let end_pattern = if trimmed.starts_with("/*") {
+        "*/"
+    } else if trimmed.starts_with("/-") {
+        "-/"
+    } else {
+        return false;
+    };
+    let Some(pos) = trimmed.find(end_pattern) else {
+        *in_block_comment = true;
+        return true;
+    };
+    pos + 2 >= trimmed.len()
+}
+
+fn filter_scannable_line<'a>(line: &'a str, in_block_comment: &mut bool) -> Option<&'a str> {
+    if line.len() > 1000 {
+        return None;
+    }
+    let trimmed = line.trim();
+    if is_single_line_comment(trimmed) {
+        return None;
+    }
+    if *in_block_comment && consume_active_block_comment(trimmed, in_block_comment) {
+        return None;
+    }
+    if consume_opening_block_comment(trimmed, in_block_comment) {
+        return None;
+    }
+    Some(trimmed)
+}
+
+fn step_raw_rust_str(
+    ch: char,
+    chars: &mut std::iter::Peekable<std::str::Chars<'_>>,
+    state: &mut CcnStringState,
+) {
+    if ch == '"' {
+        if chars.peek() == Some(&'#') {
+            chars.next();
+        }
+        state.in_raw_rust_str = false;
+    }
+}
+
+fn step_active_string(ch: char, state: &mut CcnStringState, code_only: &mut String) {
+    if ch == '\\' {
+        state.escaped = true;
+    } else if ch == state.string_quote {
+        state.in_string = false;
+        code_only.push(ch);
+    }
+}
+
+fn is_raw_rust_str_prefix(ch: char, next: Option<&char>) -> bool {
+    ch == 'r' && matches!(next, Some('"' | '#'))
+}
+
+fn step_unquoted_char(
+    ch: char,
+    chars: &mut std::iter::Peekable<std::str::Chars<'_>>,
+    state: &mut CcnStringState,
+    code_only: &mut String,
+) {
+    if is_raw_rust_str_prefix(ch, chars.peek()) {
+        state.in_raw_rust_str = true;
+        if chars.peek() == Some(&'#') {
+            chars.next();
+        }
+        chars.next();
+    } else if matches!(ch, '"' | '\'' | '`') {
+        state.in_string = true;
+        state.string_quote = ch;
+        code_only.push(ch);
+    } else {
+        code_only.push(ch);
+    }
+}
+
+fn strip_string_literals(trimmed: &str, state: &mut CcnStringState) -> String {
+    let mut code_only = String::with_capacity(trimmed.len());
+    let mut chars = trimmed.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if state.in_raw_rust_str {
+            step_raw_rust_str(ch, &mut chars, state);
+        } else if state.escaped {
+            state.escaped = false;
+        } else if state.in_string {
+            step_active_string(ch, state, &mut code_only);
+        } else {
+            step_unquoted_char(ch, &mut chars, state, &mut code_only);
+        }
+    }
+    code_only
+}
+
+fn has_valid_keyword_boundary(code_only: &str, abs_pos: usize, token: &str) -> bool {
+    if !token.ends_with(' ') || abs_pos == 0 {
+        return true;
+    }
+    match code_only[..abs_pos].chars().next_back() {
+        Some(prev_ch) => !prev_ch.is_alphanumeric() && prev_ch != '_',
+        None => true,
+    }
+}
+
+fn is_control_flow_case(code_only: &str, abs_pos: usize) -> bool {
+    // In Swift and TypeScript, enum variant declarations (e.g. `case foo = "foo"`, `case foo`)
+    // are declarative type definitions, not control-flow decision branches.
+    // A true control-flow switch case statement terminates with a colon `:`.
+    let line_suffix = &code_only[abs_pos..];
+    line_suffix.contains(':') && !line_suffix.contains('=')
+}
+
+fn is_control_flow_or(code_only: &str, abs_pos: usize) -> bool {
+    // Check if this || is a Rust zero-argument closure (e.g. || { ... }, move || ...)
+    let before = code_only[..abs_pos].trim_end();
+    if before.is_empty() || CLOSURE_OR_PREFIXES.iter().any(|p| before.ends_with(p)) {
+        return false;
+    }
+    // Check if this || is a default value fallback rather than control branching
+    let after = code_only[abs_pos + 2..].trim_start();
+    !FALLBACK_OR_LITERALS
+        .iter()
+        .any(|lit| after.starts_with(lit))
+}
+
+fn is_counted_branch_token(code_only: &str, abs_pos: usize, token: &str) -> bool {
+    if !has_valid_keyword_boundary(code_only, abs_pos, token) {
+        return false;
+    }
+    match token {
+        "case " => is_control_flow_case(code_only, abs_pos),
+        "||" => is_control_flow_or(code_only, abs_pos),
+        _ => true,
+    }
+}
+
+fn count_token_occurrences(code_only: &str, token: &str) -> usize {
+    let mut count = 0;
+    // POT-002: Bounded by line length (start increases each iteration)
+    let mut start = 0;
+    while let Some(pos) = code_only[start..].find(token) {
+        let abs_pos = start + pos;
+        if is_counted_branch_token(code_only, abs_pos, token) {
+            count += 1;
+        }
+        start = abs_pos + token.len();
+    }
+    count
+}
+
 pub fn compute_ccn(content: &str) -> usize {
     let mut complexity = 1;
-    let mut in_string = false;
-    let mut in_raw_rust_str = false;
     let mut in_block_comment = false;
-    let mut string_quote = ' ';
-    let mut escaped = false;
+    let mut str_state = CcnStringState::default();
 
     for line in content.lines() {
-        if line.len() > 1000 {
+        let Some(trimmed) = filter_scannable_line(line, &mut in_block_comment) else {
             continue;
-        }
-        let trimmed = line.trim();
-        if trimmed.starts_with("//")
-            || trimmed.starts_with("--")
-            || trimmed.starts_with('#')
-            || trimmed.starts_with('*')
-        {
-            continue;
-        }
-
-        if in_block_comment {
-            if let Some(pos) = trimmed.find("*/").or_else(|| trimmed.find("-/")) {
-                in_block_comment = false;
-                if pos + 2 >= trimmed.len() {
-                    continue;
-                }
-            } else {
-                continue;
-            }
-        }
-
-        if trimmed.starts_with("/*") || trimmed.starts_with("/-") {
-            let end_pattern = if trimmed.starts_with("/*") {
-                "*/"
-            } else {
-                "-/"
-            };
-            if let Some(pos) = trimmed.find(end_pattern) {
-                if pos + 2 >= trimmed.len() {
-                    continue;
-                }
-            } else {
-                in_block_comment = true;
-                continue;
-            }
-        }
-
-        // Strip string literals so English words inside text constants
-        // do not artificially inflate control flow complexity
-        let mut code_only = String::with_capacity(trimmed.len());
-
-        let mut chars = trimmed.chars().peekable();
-        while let Some(ch) = chars.next() {
-            if in_raw_rust_str {
-                if ch == '"' && chars.peek() == Some(&'#') {
-                    chars.next();
-                    in_raw_rust_str = false;
-                } else if ch == '"' {
-                    in_raw_rust_str = false;
-                }
-                continue;
-            }
-
-            if escaped {
-                escaped = false;
-                continue;
-            }
-            if ch == '\\' && in_string {
-                escaped = true;
-                continue;
-            }
-            if in_string {
-                if ch == string_quote {
-                    in_string = false;
-                    code_only.push(ch);
-                }
-            } else if ch == 'r' && (chars.peek() == Some(&'"') || chars.peek() == Some(&'#')) {
-                in_raw_rust_str = true;
-                if chars.peek() == Some(&'#') {
-                    chars.next();
-                }
-                chars.next();
-            } else if ch == '"' || ch == '\'' || ch == '`' {
-                in_string = true;
-                string_quote = ch;
-                code_only.push(ch);
-            } else {
-                code_only.push(ch);
-            }
-        }
-
-        for token in &[
-            "if ", "match ", "while ", "for ", "&&", "||", "case ", "catch ", "elif ",
-        ] {
-            // POT-002: Bounded by line length (start increases each iteration)
-            let mut start = 0;
-            while let Some(pos) = code_only[start..].find(token) {
-                let abs_pos = start + pos;
-
-                // Enforce word boundaries for keyword tokens
-                if (*token).ends_with(' ') && abs_pos > 0 {
-                    if let Some(prev_ch) = code_only[..abs_pos].chars().next_back() {
-                        if prev_ch.is_alphanumeric() || prev_ch == '_' {
-                            start = abs_pos + token.len();
-                            continue;
-                        }
-                    }
-                }
-
-                if *token == "case " {
-                    // In Swift and TypeScript, enum variant declarations (e.g. `case foo = "foo"`, `case foo`)
-                    // are declarative type definitions, not control-flow decision branches.
-                    // A true control-flow switch case statement terminates with a colon `:`.
-                    let line_suffix = &code_only[abs_pos..];
-                    if !line_suffix.contains(':') || line_suffix.contains('=') {
-                        start = abs_pos + token.len();
-                        continue;
-                    }
-                }
-
-                if *token == "||" {
-                    // Check if this || is a Rust zero-argument closure (e.g. || { ... }, move || ...)
-                    let before = code_only[..abs_pos].trim_end();
-                    if before.is_empty()
-                        || before.ends_with('(')
-                        || before.ends_with(',')
-                        || before.ends_with('=')
-                        || before.ends_with('{')
-                        || before.ends_with(';')
-                        || before.ends_with("move")
-                    {
-                        start = abs_pos + token.len();
-                        continue;
-                    }
-
-                    // Check if this || is a default value fallback rather than control branching
-                    let after = code_only[abs_pos + 2..].trim_start();
-                    if after.starts_with("''")
-                        || after.starts_with("\"\"")
-                        || after.starts_with("0")
-                        || after.starts_with("{}")
-                        || after.starts_with("[]")
-                        || after.starts_with("null")
-                        || after.starts_with("false")
-                        || after.starts_with("undefined")
-                    {
-                        start = abs_pos + token.len();
-                        continue;
-                    }
-                }
-                complexity += 1;
-                start = abs_pos + token.len();
-            }
+        };
+        let code_only = strip_string_literals(trimmed, &mut str_state);
+        for token in CCN_BRANCH_TOKENS {
+            complexity += count_token_occurrences(&code_only, token);
         }
     }
     complexity
@@ -196,28 +246,38 @@ pub fn compute_maintainability_index(ccn: usize, loc: usize) -> f64 {
     raw_mi.clamp(0.0, 100.0)
 }
 
+const EXCLUDED_PATH_SUBSTRINGS: &[&str] = &[
+    "fixtures",
+    ".spec.",
+    ".min.",
+    ".bundle.",
+    "/vendor/",
+    "static/js/vendor",
+    "smoldot-bundle",
+    "nomt-wasm",
+    "/.twenty/",
+    "/output/",
+    "/dist/",
+    "/build/",
+    "node_modules",
+    "target/",
+    "/.cargo/",
+    "/.rustup/",
+];
+
+const EXCLUDED_PATH_SUFFIXES: &[&str] = &[
+    "crates/ais-core/src/autoresearch_scanner.rs",
+    "crates/ais-core/src/autoresearch_holdout.rs",
+];
+
 fn is_scannable_source_file(path: &Path) -> bool {
     let path_str = path.to_string_lossy();
-    if crate::provenance::is_test_or_mock_path(path)
-        || path_str.contains("fixtures")
-        || path_str.ends_with("crates/ais-core/src/autoresearch_scanner.rs")
-        || path_str.ends_with("crates/ais-core/src/autoresearch_holdout.rs")
-        || path_str.contains(".spec.")
-        || path_str.contains(".min.")
-        || path_str.contains(".bundle.")
-        || path_str.contains("/vendor/")
-        || path_str.contains("static/js/vendor")
-        || path_str.contains("smoldot-bundle")
-        || path_str.contains("nomt-wasm")
-        || path_str.contains("/.twenty/")
-        || path_str.contains("/output/")
-        || path_str.contains("/dist/")
-        || path_str.contains("/build/")
-        || path_str.contains("node_modules")
-        || path_str.contains("target/")
-        || path_str.contains("/.cargo/")
-        || path_str.contains("/.rustup/")
-    {
+    let excluded = crate::provenance::is_test_or_mock_path(path)
+        || EXCLUDED_PATH_SUBSTRINGS
+            .iter()
+            .any(|s| path_str.contains(s))
+        || EXCLUDED_PATH_SUFFIXES.iter().any(|s| path_str.ends_with(s));
+    if excluded {
         return false;
     }
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
@@ -250,118 +310,68 @@ fn is_scannable_source_file(path: &Path) -> bool {
     )
 }
 
-fn count_functions(content: &str, ext: &str) -> usize {
-    if ext == "rs" {
-        static RUST_FN_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-            match regex::Regex::new(
-                r#"(?m)^\s*(?:pub(?:\([^\)]+\))?\s+)?(?:async\s+)?(?:const\s+)?(?:unsafe\s+)?(?:extern\s+"[^"]+"\s+)?fn\s+[a-zA-Z0-9_]+"#,
-            ) {
-                Ok(r) => r,
-                Err(_) => unreachable!(),
-            }
-        });
-        RUST_FN_RE.find_iter(content).count()
-    } else if ext == "py" {
-        static PY_DEF_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-            match regex::Regex::new(r#"(?m)^\s*(?:async\s+)?def\s+[a-zA-Z0-9_]+"#) {
-                Ok(r) => r,
-                Err(_) => unreachable!(),
-            }
-        });
-        PY_DEF_RE.find_iter(content).count()
-    } else if ext == "swift" {
-        static SWIFT_FN_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-            match regex::Regex::new(
-                r#"(?m)^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|private|internal|fileprivate|open|nonisolated)\s+)?(?:(?:static|class|mutating|override|final)\s+)?(?:func\s+[a-zA-Z0-9_]+|init\s*(?:<[^>]+>)?\s*\()"#,
-            ) {
-                Ok(r) => r,
-                Err(_) => unreachable!(),
-            }
-        });
-        SWIFT_FN_RE.find_iter(content).count()
-    } else if ext == "kt" || ext == "kts" {
-        static KT_FN_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-            match regex::Regex::new(
-                r#"(?m)^\s*(?:(?:public|private|internal|protected|override)\s+)?(?:suspend\s+)?fun\s+[a-zA-Z0-9_]+"#,
-            ) {
-                Ok(r) => r,
-                Err(_) => unreachable!(),
-            }
-        });
-        KT_FN_RE.find_iter(content).count()
-    } else if ext == "sol" {
-        static SOL_FN_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-            match regex::Regex::new(r#"(?m)^\s*function\s+[a-zA-Z0-9_]+"#) {
-                Ok(r) => r,
-                Err(_) => unreachable!(),
-            }
-        });
-        SOL_FN_RE.find_iter(content).count()
-    } else if ext == "lua" {
-        static LUA_FN_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-            match regex::Regex::new(r#"(?m)^\s*(?:local\s+)?function\s+[a-zA-Z0-9_]+"#) {
-                Ok(r) => r,
-                Err(_) => unreachable!(),
-            }
-        });
-        LUA_FN_RE.find_iter(content).count()
-    } else if ext == "sh" {
-        static SH_FN_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-            match regex::Regex::new(r#"(?m)^\s*(?:function\s+)?[a-zA-Z0-9_-]+\s*\(\)\s*\{"#) {
-                Ok(r) => r,
-                Err(_) => unreachable!(),
-            }
-        });
-        SH_FN_RE.find_iter(content).count()
-    } else if ext == "sql" {
-        static SQL_FN_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-            match regex::Regex::new(
-                r#"(?im)^\s*CREATE\s+(?:OR\s+REPLACE\s+)?(?:TRIGGER|VIEW|TABLE|PROCEDURE|FUNCTION)\s+[a-zA-Z0-9_]+"#,
-            ) {
-                Ok(r) => r,
-                Err(_) => unreachable!(),
-            }
-        });
-        SQL_FN_RE.find_iter(content).count()
-    } else if ext == "tf" || ext == "hcl" {
-        static TF_FN_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-            match regex::Regex::new(r#"(?m)^\s*(?:resource|module|data)\s+"[^"]+"\s+"[^"]+""#) {
-                Ok(r) => r,
-                Err(_) => unreachable!(),
-            }
-        });
-        TF_FN_RE.find_iter(content).count()
-    } else if ext == "lean" {
-        static LEAN_FN_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-            match regex::Regex::new(
-                r#"(?m)^\s*(?:def|theorem|lemma|instance|structure|inductive)\s+[a-zA-Z0-9_'.]+"#,
-            ) {
-                Ok(r) => r,
-                Err(_) => unreachable!(),
-            }
-        });
-        LEAN_FN_RE.find_iter(content).count()
-    } else {
-        static TS_FN_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-            match regex::Regex::new(
-                r#"(?m)^\s*(?:export\s+(?:default\s+)?)?(?:async\s+)?function(?:\s+[a-zA-Z0-9_]+)?\s*\(|^\s*(?:export\s+)?(?:const|let|var)\s+[a-zA-Z0-9_]+(?:\s*:\s*[^=]+)?\s*=\s*(?:async\s*)?(?:<[^>]+>)?\s*(?:\([^)]*\)|[a-zA-Z0-9_]+)\s*=>"#,
-            ) {
-                Ok(r) => r,
-                Err(_) => unreachable!(),
-            }
-        });
-        static TS_METHOD_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-            match regex::Regex::new(
-                r#"(?m)^\s*(?:(?:public|private|protected|static|async|override)\s+)*([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\([^)]*\)\s*(?::\s*[^\{]+)?\s*\{"#,
-            ) {
-                Ok(r) => r,
-                Err(_) => unreachable!(),
-            }
-        });
-        let method_cnt = TS_METHOD_RE
-            .captures_iter(content)
+fn compile_fn_regex(pattern: &str) -> Option<regex::Regex> {
+    regex::Regex::new(pattern).ok()
+}
+
+fn count_regex_matches(re: Option<&regex::Regex>, content: &str) -> usize {
+    re.map_or(0, |r| r.find_iter(content).count())
+}
+
+static RUST_FN_RE: std::sync::LazyLock<Option<regex::Regex>> = std::sync::LazyLock::new(|| {
+    compile_fn_regex(
+        r#"(?m)^\s*(?:pub(?:\([^\)]+\))?\s+)?(?:async\s+)?(?:const\s+)?(?:unsafe\s+)?(?:extern\s+"[^"]+"\s+)?fn\s+[a-zA-Z0-9_]+"#,
+    )
+});
+static PY_DEF_RE: std::sync::LazyLock<Option<regex::Regex>> =
+    std::sync::LazyLock::new(|| compile_fn_regex(r#"(?m)^\s*(?:async\s+)?def\s+[a-zA-Z0-9_]+"#));
+static SWIFT_FN_RE: std::sync::LazyLock<Option<regex::Regex>> = std::sync::LazyLock::new(|| {
+    compile_fn_regex(
+        r#"(?m)^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|private|internal|fileprivate|open|nonisolated)\s+)?(?:(?:static|class|mutating|override|final)\s+)?(?:func\s+[a-zA-Z0-9_]+|init\s*(?:<[^>]+>)?\s*\()"#,
+    )
+});
+static KT_FN_RE: std::sync::LazyLock<Option<regex::Regex>> = std::sync::LazyLock::new(|| {
+    compile_fn_regex(
+        r#"(?m)^\s*(?:(?:public|private|internal|protected|override)\s+)?(?:suspend\s+)?fun\s+[a-zA-Z0-9_]+"#,
+    )
+});
+static SOL_FN_RE: std::sync::LazyLock<Option<regex::Regex>> =
+    std::sync::LazyLock::new(|| compile_fn_regex(r#"(?m)^\s*function\s+[a-zA-Z0-9_]+"#));
+static LUA_FN_RE: std::sync::LazyLock<Option<regex::Regex>> = std::sync::LazyLock::new(|| {
+    compile_fn_regex(r#"(?m)^\s*(?:local\s+)?function\s+[a-zA-Z0-9_]+"#)
+});
+static SH_FN_RE: std::sync::LazyLock<Option<regex::Regex>> = std::sync::LazyLock::new(|| {
+    compile_fn_regex(r#"(?m)^\s*(?:function\s+)?[a-zA-Z0-9_-]+\s*\(\)\s*\{"#)
+});
+static SQL_FN_RE: std::sync::LazyLock<Option<regex::Regex>> = std::sync::LazyLock::new(|| {
+    compile_fn_regex(
+        r#"(?im)^\s*CREATE\s+(?:OR\s+REPLACE\s+)?(?:TRIGGER|VIEW|TABLE|PROCEDURE|FUNCTION)\s+[a-zA-Z0-9_]+"#,
+    )
+});
+static TF_FN_RE: std::sync::LazyLock<Option<regex::Regex>> = std::sync::LazyLock::new(|| {
+    compile_fn_regex(r#"(?m)^\s*(?:resource|module|data)\s+"[^"]+"\s+"[^"]+""#)
+});
+static LEAN_FN_RE: std::sync::LazyLock<Option<regex::Regex>> = std::sync::LazyLock::new(|| {
+    compile_fn_regex(
+        r#"(?m)^\s*(?:def|theorem|lemma|instance|structure|inductive)\s+[a-zA-Z0-9_'.]+"#,
+    )
+});
+static TS_FN_RE: std::sync::LazyLock<Option<regex::Regex>> = std::sync::LazyLock::new(|| {
+    compile_fn_regex(
+        r#"(?m)^\s*(?:export\s+(?:default\s+)?)?(?:async\s+)?function(?:\s+[a-zA-Z0-9_]+)?\s*\(|^\s*(?:export\s+)?(?:const|let|var)\s+[a-zA-Z0-9_]+(?:\s*:\s*[^=]+)?\s*=\s*(?:async\s*)?(?:<[^>]+>)?\s*(?:\([^)]*\)|[a-zA-Z0-9_]+)\s*=>"#,
+    )
+});
+static TS_METHOD_RE: std::sync::LazyLock<Option<regex::Regex>> = std::sync::LazyLock::new(|| {
+    compile_fn_regex(
+        r#"(?m)^\s*(?:(?:public|private|protected|static|async|override)\s+)*([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\([^)]*\)\s*(?::\s*[^\{]+)?\s*\{"#,
+    )
+});
+
+fn count_ts_like_functions(content: &str) -> usize {
+    let method_cnt = TS_METHOD_RE.as_ref().map_or(0, |re| {
+        re.captures_iter(content)
             .filter(|cap| {
-                let name = cap.get(1).map(|m| m.as_str()).unwrap_or("");
+                let name = cap.get(1).map_or("", |m| m.as_str());
                 !matches!(
                     name,
                     "if" | "else"
@@ -375,104 +385,209 @@ fn count_functions(content: &str, ext: &str) -> usize {
                         | "delete"
                 )
             })
-            .count();
-        TS_FN_RE.find_iter(content).count() + method_cnt
+            .count()
+    });
+    count_regex_matches(TS_FN_RE.as_ref(), content) + method_cnt
+}
+
+fn count_functions(content: &str, ext: &str) -> usize {
+    match ext {
+        "rs" => count_regex_matches(RUST_FN_RE.as_ref(), content),
+        "py" => count_regex_matches(PY_DEF_RE.as_ref(), content),
+        "swift" => count_regex_matches(SWIFT_FN_RE.as_ref(), content),
+        "kt" | "kts" => count_regex_matches(KT_FN_RE.as_ref(), content),
+        "sol" => count_regex_matches(SOL_FN_RE.as_ref(), content),
+        "lua" => count_regex_matches(LUA_FN_RE.as_ref(), content),
+        "sh" => count_regex_matches(SH_FN_RE.as_ref(), content),
+        "sql" => count_regex_matches(SQL_FN_RE.as_ref(), content),
+        "tf" | "hcl" => count_regex_matches(TF_FN_RE.as_ref(), content),
+        "lean" => count_regex_matches(LEAN_FN_RE.as_ref(), content),
+        _ => count_ts_like_functions(content),
     }
 }
 
-fn is_brace_fn_start(trimmed: &str, ext: &str) -> bool {
-    if ext == "rs" {
-        return (trimmed.starts_with("fn ")
-            || trimmed.starts_with("pub fn ")
-            || trimmed.starts_with("pub async fn ")
-            || trimmed.starts_with("pub const fn ")
-            || trimmed.starts_with("pub(crate) fn ")
-            || trimmed.starts_with("pub(crate) async fn ")
-            || trimmed.starts_with("pub(super) fn ")
-            || trimmed.starts_with("pub(super) async fn ")
-            || trimmed.starts_with("async fn ")
-            || trimmed.starts_with("unsafe fn ")
-            || trimmed.starts_with("const fn "))
-            && !trimmed.ends_with(';');
-    }
-    if ext == "kt" || ext == "kts" {
-        return trimmed.contains("fun ") && trimmed.contains('{');
-    }
-    if ext == "swift" {
-        return (trimmed.starts_with("func ") || trimmed.contains(" func "))
-            && trimmed.contains('{');
-    }
-    if matches!(ext, "ts" | "tsx" | "js" | "jsx" | "mjs") {
-        if trimmed.starts_with("(function")
-            || trimmed.starts_with("(() =>")
-            || trimmed.starts_with("(async function")
-            || trimmed.contains("= (function")
-            || trimmed.contains("= (() =>")
-            || trimmed.contains("= (async function")
-        {
-            return false;
-        }
-        if (trimmed.contains("function ") || trimmed.contains("=> {")) && trimmed.contains('{') {
-            return true;
-        }
-        if trimmed.ends_with('{') && trimmed.contains('(') && trimmed.contains(')') {
-            let head = trimmed.split([' ', '(']).next().unwrap_or("");
-            if !matches!(
-                head,
-                "" | "if"
-                    | "else"
-                    | "for"
-                    | "while"
-                    | "switch"
-                    | "catch"
-                    | "return"
-                    | "throw"
-                    | "typeof"
-                    | "delete"
-                    | "await"
-                    | "try"
-                    | "finally"
-                    | "do"
-                    | "//"
-            ) {
-                return true;
-            }
-        }
+const RUST_FN_PREFIXES: &[&str] = &[
+    "fn ",
+    "pub fn ",
+    "pub async fn ",
+    "pub const fn ",
+    "pub(crate) fn ",
+    "pub(crate) async fn ",
+    "pub(super) fn ",
+    "pub(super) async fn ",
+    "async fn ",
+    "unsafe fn ",
+    "const fn ",
+];
+
+const JS_IIFE_PREFIXES: &[&str] = &["(function", "(() =>", "(async function"];
+const JS_IIFE_INFIXES: &[&str] = &["= (function", "= (() =>", "= (async function"];
+
+fn is_rust_fn_header(trimmed: &str) -> bool {
+    !trimmed.ends_with(';') && RUST_FN_PREFIXES.iter().any(|p| trimmed.starts_with(p))
+}
+
+fn is_js_iife_expr(trimmed: &str) -> bool {
+    JS_IIFE_PREFIXES.iter().any(|p| trimmed.starts_with(p))
+        || JS_IIFE_INFIXES.iter().any(|p| trimmed.contains(p))
+}
+
+fn is_js_method_shorthand(trimmed: &str) -> bool {
+    if !trimmed.ends_with('{') || !trimmed.contains('(') || !trimmed.contains(')') {
         return false;
     }
-    false
+    let head = trimmed.split([' ', '(']).next().unwrap_or("");
+    !matches!(
+        head,
+        "" | "if"
+            | "else"
+            | "for"
+            | "while"
+            | "switch"
+            | "catch"
+            | "return"
+            | "throw"
+            | "typeof"
+            | "delete"
+            | "await"
+            | "try"
+            | "finally"
+            | "do"
+            | "//"
+    )
+}
+
+fn is_js_ts_fn_start(trimmed: &str) -> bool {
+    if is_js_iife_expr(trimmed) {
+        return false;
+    }
+    let is_named_or_arrow =
+        (trimmed.contains("function ") || trimmed.contains("=> {")) && trimmed.contains('{');
+    is_named_or_arrow || is_js_method_shorthand(trimmed)
+}
+
+fn is_brace_fn_start(trimmed: &str, ext: &str) -> bool {
+    match ext {
+        "rs" => is_rust_fn_header(trimmed),
+        "kt" | "kts" => trimmed.contains("fun ") && trimmed.contains('{'),
+        "swift" => {
+            (trimmed.starts_with("func ") || trimmed.contains(" func ")) && trimmed.contains('{')
+        }
+        "ts" | "tsx" | "js" | "jsx" | "mjs" => is_js_ts_fn_start(trimmed),
+        _ => false,
+    }
+}
+
+fn advance_quoted_byte(b: u8, quote: u8, in_quote: &mut Option<u8>, escaped: &mut bool) {
+    if *escaped {
+        *escaped = false;
+    } else if b == b'\\' {
+        *escaped = true;
+    } else if b == quote {
+        *in_quote = None;
+    }
 }
 
 fn update_brace_depth_quote_aware(line: &str, depth: &mut i32, seen_brace: &mut bool) {
     let bytes = line.as_bytes();
-    let mut i = 0usize;
     let mut in_quote: Option<u8> = None;
     let mut escaped = false;
-    while i < bytes.len() {
-        let b = bytes[i];
+    for (i, &b) in bytes.iter().enumerate() {
         if let Some(q) = in_quote {
-            if escaped {
-                escaped = false;
-            } else if b == b'\\' {
-                escaped = true;
-            } else if b == q {
-                in_quote = None;
-            }
-            i += 1;
+            advance_quoted_byte(b, q, &mut in_quote, &mut escaped);
             continue;
         }
-        if b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
+        if b == b'/' && bytes.get(i + 1) == Some(&b'/') {
             break;
         }
-        if b == b'"' || b == b'\'' || b == b'`' {
-            in_quote = Some(b);
-        } else if b == b'{' {
-            *depth += 1;
-            *seen_brace = true;
-        } else if b == b'}' {
-            *depth -= 1;
+        match b {
+            b'"' | b'\'' | b'`' => in_quote = Some(b),
+            b'{' => {
+                *depth += 1;
+                *seen_brace = true;
+            }
+            b'}' => *depth -= 1,
+            _ => {}
         }
-        i += 1;
+    }
+}
+
+struct FunctionStatsAcc<'a> {
+    in_fn: bool,
+    depth: i32,
+    seen_brace: bool,
+    cur_lines: Vec<&'a str>,
+    max_ccn: usize,
+    max_loc: usize,
+    total_fn_loc: usize,
+    fn_count: usize,
+}
+
+impl<'a> FunctionStatsAcc<'a> {
+    fn new() -> Self {
+        Self {
+            in_fn: false,
+            depth: 0,
+            seen_brace: false,
+            cur_lines: Vec::new(),
+            max_ccn: 0,
+            max_loc: 0,
+            total_fn_loc: 0,
+            fn_count: 0,
+        }
+    }
+
+    fn start_fn(&mut self) {
+        self.in_fn = true;
+        self.depth = 0;
+        self.seen_brace = false;
+        self.cur_lines.clear();
+    }
+
+    fn finish_current_fn(&mut self) {
+        let body = self.cur_lines.join("\n");
+        let ccn = compute_ccn(&body);
+        let loc = self
+            .cur_lines
+            .iter()
+            .filter(|l| !l.trim().is_empty())
+            .count();
+        self.max_ccn = self.max_ccn.max(ccn);
+        self.max_loc = self.max_loc.max(loc);
+        self.total_fn_loc += loc;
+        self.fn_count += 1;
+        self.in_fn = false;
+        self.cur_lines.clear();
+    }
+
+    fn check_fn_end(&mut self, trimmed: &str) {
+        if !self.seen_brace && trimmed.ends_with(';') {
+            self.in_fn = false;
+            self.cur_lines.clear();
+        } else if self.seen_brace && self.depth <= 0 {
+            self.finish_current_fn();
+        }
+    }
+
+    fn step_line(&mut self, line: &'a str, ext: &str) {
+        let trimmed = line.trim();
+        if !self.in_fn && is_brace_fn_start(trimmed, ext) {
+            self.start_fn();
+        }
+        if !self.in_fn {
+            return;
+        }
+        self.cur_lines.push(line);
+        update_brace_depth_quote_aware(trimmed, &mut self.depth, &mut self.seen_brace);
+        self.check_fn_end(trimmed);
+    }
+
+    fn into_summary(self) -> Option<(usize, usize, usize, usize)> {
+        if self.fn_count > 0 {
+            Some((self.max_ccn, self.max_loc, self.total_fn_loc, self.fn_count))
+        } else {
+            None
+        }
     }
 }
 
@@ -483,47 +598,11 @@ fn compute_function_stats(content: &str, ext: &str) -> Option<(usize, usize, usi
     ) {
         return None;
     }
-    let mut in_fn = false;
-    let mut depth: i32 = 0;
-    let mut seen_brace = false;
-    let mut cur_lines: Vec<&str> = Vec::new();
-    let mut max_ccn = 0usize;
-    let mut max_loc = 0usize;
-    let mut total_fn_loc = 0usize;
-    let mut fn_count = 0usize;
-
+    let mut acc = FunctionStatsAcc::new();
     for line in content.lines() {
-        let trimmed = line.trim();
-        if !in_fn && is_brace_fn_start(trimmed, ext) {
-            in_fn = true;
-            depth = 0;
-            seen_brace = false;
-            cur_lines.clear();
-        }
-        if in_fn {
-            cur_lines.push(line);
-            update_brace_depth_quote_aware(trimmed, &mut depth, &mut seen_brace);
-            if !seen_brace && trimmed.ends_with(';') {
-                in_fn = false;
-                cur_lines.clear();
-            } else if seen_brace && depth <= 0 {
-                let body = cur_lines.join("\n");
-                let ccn = compute_ccn(&body);
-                let loc = cur_lines.iter().filter(|l| !l.trim().is_empty()).count();
-                max_ccn = max_ccn.max(ccn);
-                max_loc = max_loc.max(loc);
-                total_fn_loc += loc;
-                fn_count += 1;
-                in_fn = false;
-                cur_lines.clear();
-            }
-        }
+        acc.step_line(line, ext);
     }
-    if fn_count > 0 {
-        Some((max_ccn, max_loc, total_fn_loc, fn_count))
-    } else {
-        None
-    }
+    acc.into_summary()
 }
 
 pub fn compute_max_function_metrics(content: &str, ext: &str) -> Option<(usize, usize)> {
@@ -584,198 +663,267 @@ fn is_ignored_dir(e: &walkdir::DirEntry) -> bool {
         )
 }
 
+struct FileMetricRow {
+    rel_path: std::path::PathBuf,
+    rel_str: String,
+    hash: u64,
+    size_bytes: u64,
+    mtime_ns: u128,
+    ccn: usize,
+    mi: f64,
+    loc: usize,
+    dirty_entry: bool,
+}
+
+fn collect_scannable_metric_files(
+    root: &Path,
+    manifest_excludes: Option<&regex::RegexSet>,
+) -> Vec<std::path::PathBuf> {
+    WalkDir::new(root)
+        .follow_links(false)
+        .into_iter()
+        .filter_entry(|e| {
+            !is_ignored_dir(e)
+                && !crate::pallets::is_manifest_excluded(root, e.path(), manifest_excludes)
+        })
+        .filter_map(|e| e.ok())
+        .filter(|entry| {
+            let p_str = entry.path().to_string_lossy();
+            !p_str.contains("xtask/")
+                && entry.file_type().is_file()
+                && is_scannable_source_file(entry.path())
+                && !crate::pallets::is_manifest_excluded(root, entry.path(), manifest_excludes)
+        })
+        .map(|entry| entry.path().to_path_buf())
+        .collect()
+}
+
+fn row_from_cached(
+    rel_path: std::path::PathBuf,
+    rel_str: String,
+    cached: &crate::cache::CachedFileMetrics,
+    hash: u64,
+    size_bytes: u64,
+    mtime_ns: u128,
+    dirty_entry: bool,
+) -> FileMetricRow {
+    FileMetricRow {
+        rel_path,
+        rel_str,
+        hash,
+        size_bytes,
+        mtime_ns,
+        ccn: cached.ccn,
+        mi: cached.mi,
+        loc: cached.loc,
+        dirty_entry,
+    }
+}
+
+fn try_stat_fresh_cached_row(
+    rel_path: &Path,
+    rel_str: &str,
+    cached: &crate::cache::CachedFileMetrics,
+    size_bytes: u64,
+    mtime_ns: u128,
+    cache_saved_ns: u128,
+) -> Option<FileMetricRow> {
+    if !crate::cache::is_stat_fresh(
+        cached.size_bytes,
+        cached.mtime_ns,
+        size_bytes,
+        mtime_ns,
+        cache_saved_ns,
+    ) {
+        return None;
+    }
+    Some(row_from_cached(
+        rel_path.to_path_buf(),
+        rel_str.to_string(),
+        cached,
+        cached.hash,
+        size_bytes,
+        mtime_ns,
+        false,
+    ))
+}
+
+fn load_eval_content(path: &Path, ext: &str) -> Option<String> {
+    let content = fs::read_to_string(path).ok()?;
+    let eval_content = if ext == "rs" {
+        crate::ast::strip_cfg_test_blocks(&content)
+    } else {
+        content
+    };
+    if !eval_content.lines().any(|l| !l.trim().is_empty()) {
+        return None;
+    }
+    Some(eval_content)
+}
+
+fn evaluate_file_metric_row(
+    root: &Path,
+    path: std::path::PathBuf,
+    cache: &crate::cache::AisLayerCache,
+) -> Option<FileMetricRow> {
+    let rel_path = path.strip_prefix(root).unwrap_or(&path).to_path_buf();
+    let rel_str = rel_path.to_string_lossy().to_string();
+    let (size_bytes, mtime_ns) = crate::cache::stat_file_sig(&path)?;
+    let cached = cache.metrics.get(&rel_str);
+    if let Some(entry) = cached {
+        if let Some(row) = try_stat_fresh_cached_row(
+            &rel_path,
+            &rel_str,
+            entry,
+            size_bytes,
+            mtime_ns,
+            cache.cache_saved_ns,
+        ) {
+            return Some(row);
+        }
+    }
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+    let eval_content = load_eval_content(&path, ext)?;
+    let hash = crate::cache::compute_content_hash(&eval_content);
+    if let Some(entry) = cached.filter(|c| c.hash == hash) {
+        return Some(row_from_cached(
+            rel_path, rel_str, entry, hash, size_bytes, mtime_ns, true,
+        ));
+    }
+    let (ccn, mi, loc) = summarize_eval_content(&eval_content, ext)?;
+    Some(FileMetricRow {
+        rel_path,
+        rel_str,
+        hash,
+        size_bytes,
+        mtime_ns,
+        ccn,
+        mi,
+        loc,
+        dirty_entry: true,
+    })
+}
+
+struct MetricsAggregator {
+    max_ccn: usize,
+    total_ccn: usize,
+    min_mi: f64,
+    total_mi: f64,
+    total_loc: usize,
+    files_scanned: usize,
+    files_above_ccn_goal: Vec<FileMetricSummary>,
+    files_below_mi_goal: Vec<FileMetricSummary>,
+    updated: bool,
+}
+
+impl MetricsAggregator {
+    fn new() -> Self {
+        Self {
+            max_ccn: 0,
+            total_ccn: 0,
+            min_mi: 100.0,
+            total_mi: 0.0,
+            total_loc: 0,
+            files_scanned: 0,
+            files_above_ccn_goal: Vec::new(),
+            files_below_mi_goal: Vec::new(),
+            updated: false,
+        }
+    }
+
+    fn ingest(&mut self, row: FileMetricRow, cache: &mut crate::cache::AisLayerCache) {
+        self.max_ccn = self.max_ccn.max(row.ccn);
+        self.min_mi = self.min_mi.min(row.mi);
+        let rounded_mi = (row.mi * 10.0).round() / 10.0;
+        if row.ccn > 10 {
+            self.files_above_ccn_goal.push(FileMetricSummary {
+                path: row.rel_path.clone(),
+                ccn: row.ccn,
+                mi: rounded_mi,
+                loc: row.loc,
+            });
+        }
+        if row.mi < 80.0 {
+            self.files_below_mi_goal.push(FileMetricSummary {
+                path: row.rel_path,
+                ccn: row.ccn,
+                mi: rounded_mi,
+                loc: row.loc,
+            });
+        }
+        self.total_ccn += row.ccn;
+        self.total_mi += row.mi;
+        self.total_loc += row.loc;
+        self.files_scanned += 1;
+        if row.dirty_entry {
+            cache.metrics.insert(
+                row.rel_str,
+                crate::cache::CachedFileMetrics {
+                    hash: row.hash,
+                    size_bytes: row.size_bytes,
+                    mtime_ns: row.mtime_ns,
+                    ccn: row.ccn,
+                    mi: row.mi,
+                    loc: row.loc,
+                    top_line: 0,
+                    top_sym: None,
+                    top_hint: None,
+                },
+            );
+            self.updated = true;
+        }
+    }
+
+    fn build_report(mut self) -> QualityMetricsReport {
+        self.files_above_ccn_goal
+            .sort_by(|a, b| b.ccn.cmp(&a.ccn).then_with(|| a.path.cmp(&b.path)));
+        self.files_below_mi_goal.sort_by(|a, b| {
+            a.mi.partial_cmp(&b.mi)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| a.path.cmp(&b.path))
+        });
+        let avg_ccn = if self.files_scanned > 0 {
+            self.total_ccn as f64 / self.files_scanned as f64
+        } else {
+            1.0
+        };
+        let avg_mi = if self.files_scanned > 0 {
+            self.total_mi / self.files_scanned as f64
+        } else {
+            100.0
+        };
+        QualityMetricsReport {
+            max_ccn: self.max_ccn,
+            avg_ccn: (avg_ccn * 10.0).round() / 10.0,
+            min_mi: (self.min_mi * 10.0).round() / 10.0,
+            avg_mi: (avg_mi * 10.0).round() / 10.0,
+            total_loc: self.total_loc,
+            files_scanned: self.files_scanned,
+            files_above_ccn_goal: self.files_above_ccn_goal,
+            files_below_mi_goal: self.files_below_mi_goal,
+        }
+    }
+}
+
 pub fn scan_codebase_metrics(root: &Path) -> QualityMetricsReport {
     use rayon::prelude::*;
 
     let engine_fp = crate::cache::compute_engine_fingerprint(root);
     let mut cache = crate::cache::load_layer_cache(root, engine_fp);
     let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
-    let mut files_to_scan = Vec::new();
-
-    for entry in WalkDir::new(root)
-        .follow_links(false)
-        .into_iter()
-        .filter_entry(|e| {
-            !is_ignored_dir(e)
-                && !crate::pallets::is_manifest_excluded(root, e.path(), manifest_excludes.as_ref())
-        })
-        .filter_map(|e| e.ok())
-    {
-        let p_str = entry.path().to_string_lossy();
-        if p_str.contains("xtask/") {
-            continue;
-        }
-        if entry.file_type().is_file()
-            && is_scannable_source_file(entry.path())
-            && !crate::pallets::is_manifest_excluded(root, entry.path(), manifest_excludes.as_ref())
-        {
-            files_to_scan.push(entry.path().to_path_buf());
-        }
-    }
-
-    type FileMetricRow = (
-        std::path::PathBuf,
-        String,
-        u64,
-        u64,
-        u128,
-        usize,
-        f64,
-        usize,
-        bool,
-    );
-    let cache_saved_ns = cache.cache_saved_ns;
-    let per_file_metrics: Vec<FileMetricRow> = files_to_scan
+    let files_to_scan = collect_scannable_metric_files(root, manifest_excludes.as_ref());
+    let rows: Vec<FileMetricRow> = files_to_scan
         .into_par_iter()
-        .filter_map(|path| {
-            let rel_path = path.strip_prefix(root).unwrap_or(&path).to_path_buf();
-            let rel_str = rel_path.to_string_lossy().to_string();
-            let (size_bytes, mtime_ns) = crate::cache::stat_file_sig(&path)?;
-            if let Some(cached) = cache.metrics.get(&rel_str) {
-                if crate::cache::is_stat_fresh(
-                    cached.size_bytes,
-                    cached.mtime_ns,
-                    size_bytes,
-                    mtime_ns,
-                    cache_saved_ns,
-                ) {
-                    return Some((
-                        rel_path,
-                        rel_str,
-                        cached.hash,
-                        size_bytes,
-                        mtime_ns,
-                        cached.ccn,
-                        cached.mi,
-                        cached.loc,
-                        false,
-                    ));
-                }
-            }
-            let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-            let content = fs::read_to_string(&path).ok()?;
-            let eval_content = if ext == "rs" {
-                crate::ast::strip_cfg_test_blocks(&content)
-            } else {
-                content
-            };
-            let loc = eval_content
-                .lines()
-                .filter(|l| !l.trim().is_empty())
-                .count();
-            if loc == 0 {
-                return None;
-            }
-            let hash = crate::cache::compute_content_hash(&eval_content);
-
-            if let Some(cached) = cache.metrics.get(&rel_str) {
-                if cached.hash == hash {
-                    return Some((
-                        rel_path, rel_str, hash, size_bytes, mtime_ns, cached.ccn, cached.mi,
-                        cached.loc, true,
-                    ));
-                }
-            }
-
-            let (fn_ccn, mi, loc) = summarize_eval_content(&eval_content, ext)?;
-
-            Some((
-                rel_path, rel_str, hash, size_bytes, mtime_ns, fn_ccn, mi, loc, true,
-            ))
-        })
+        .filter_map(|path| evaluate_file_metric_row(root, path, &cache))
         .collect();
-
-    let mut max_ccn = 0;
-    let mut total_ccn = 0;
-    let mut min_mi = 100.0f64;
-    let mut total_mi = 0.0f64;
-    let mut total_loc = 0;
-    let mut files_scanned = 0;
-    let mut files_above_ccn_goal = Vec::new();
-    let mut files_below_mi_goal = Vec::new();
-    let mut updated = false;
-
-    for (rel, rel_str, hash, size_bytes, mtime_ns, ccn, mi, loc, dirty_entry) in per_file_metrics {
-        if ccn > max_ccn {
-            max_ccn = ccn;
-        }
-        if mi < min_mi {
-            min_mi = mi;
-        }
-
-        if ccn > 10 {
-            files_above_ccn_goal.push(FileMetricSummary {
-                path: rel.clone(),
-                ccn,
-                mi: (mi * 10.0).round() / 10.0,
-                loc,
-            });
-        }
-        if mi < 80.0 {
-            files_below_mi_goal.push(FileMetricSummary {
-                path: rel,
-                ccn,
-                mi: (mi * 10.0).round() / 10.0,
-                loc,
-            });
-        }
-
-        total_ccn += ccn;
-        total_mi += mi;
-        total_loc += loc;
-        files_scanned += 1;
-
-        if dirty_entry {
-            cache.metrics.insert(
-                rel_str,
-                crate::cache::CachedFileMetrics {
-                    hash,
-                    size_bytes,
-                    mtime_ns,
-                    ccn,
-                    mi,
-                    loc,
-                    top_line: 0,
-                    top_sym: None,
-                    top_hint: None,
-                },
-            );
-            updated = true;
-        }
+    let mut agg = MetricsAggregator::new();
+    for row in rows {
+        agg.ingest(row, &mut cache);
     }
-
-    if updated {
+    if agg.updated {
         crate::cache::save_layer_cache(root, &cache);
     }
-
-    files_above_ccn_goal.sort_by(|a, b| b.ccn.cmp(&a.ccn).then_with(|| a.path.cmp(&b.path)));
-    files_below_mi_goal.sort_by(|a, b| {
-        a.mi.partial_cmp(&b.mi)
-            .unwrap_or(std::cmp::Ordering::Equal)
-            .then_with(|| a.path.cmp(&b.path))
-    });
-
-    let avg_ccn = if files_scanned > 0 {
-        total_ccn as f64 / files_scanned as f64
-    } else {
-        1.0
-    };
-    let avg_mi = if files_scanned > 0 {
-        total_mi / files_scanned as f64
-    } else {
-        100.0
-    };
-
-    QualityMetricsReport {
-        max_ccn,
-        avg_ccn: (avg_ccn * 10.0).round() / 10.0,
-        min_mi: (min_mi * 10.0).round() / 10.0,
-        avg_mi: (avg_mi * 10.0).round() / 10.0,
-        total_loc,
-        files_scanned,
-        files_above_ccn_goal,
-        files_below_mi_goal,
-    }
+    agg.build_report()
 }
 
 #[cfg(test)]
@@ -827,5 +975,73 @@ mod tests {
     fn test_compute_ccn_exempts_string_fallback_literals() {
         let js = "function norm(r) {\n  return [r.provider || 'unknown', r.currency || \"\", r.note || 'if while &&'];\n}\n";
         assert_eq!(compute_ccn(js), 1);
+    }
+
+    #[test]
+    fn test_compute_ccn_comments_and_raw_strings() {
+        let code = "\
+/* multi-line
+if while &&
+*/
+/- lean block
+match for ||
+-/
+// if a && b
+let s = r#\"if match while && ||\"#;
+let t = r\"for catch elif\";
+if a { return 1; }
+";
+        assert_eq!(compute_ccn(code), 2);
+    }
+
+    #[test]
+    fn test_compute_ccn_escaped_quotes_and_keyword_boundaries() {
+        let code = "\
+let msg = \"escaped \\\" if while && \\\" still string\";
+let notify_if_ready = true;
+let my_match = 1;
+let before_for = 2;
+if ok { return 1; }
+";
+        assert_eq!(compute_ccn(code), 2);
+    }
+
+    #[test]
+    fn test_compute_ccn_case_and_closures_and_fallbacks() {
+        let swift = "\
+enum Kind {
+    case alpha = \"a\"
+    case beta
+}
+switch k {
+case .alpha:
+    break
+}
+";
+        assert_eq!(compute_ccn(swift), 2);
+
+        let rust_and_js = "\
+let f = || { 1 };
+let g = move || { 2 };
+let a = x || '';
+let b = y || \"\";
+let c = z || 0;
+let d = w || {};
+let e = v || [];
+let n = u || null;
+let fl = t || false;
+let un = s || undefined;
+let real = p || q;
+";
+        assert_eq!(compute_ccn(rust_and_js), 2);
+    }
+
+    #[test]
+    fn test_metrics_rs_self_ccn_and_mi_thresholds() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/metrics.rs");
+        let (ccn, mi, loc) = analyze_file_metrics(&path).expect("metrics.rs should be analyzable");
+        assert!(loc > 0);
+        assert!(ccn <= 10, "expected metrics.rs CCN <= 10, got {ccn}");
+        assert!(mi >= 80.0, "expected metrics.rs MI >= 80.0, got {mi}");
     }
 }
