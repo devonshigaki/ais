@@ -803,6 +803,8 @@ mod clean_separation_w160;
 mod clean_separation_w161;
 #[path = "clean_separation_w162.rs"]
 mod clean_separation_w162;
+#[path = "clean_separation_w163.rs"]
+mod clean_separation_w163;
 #[path = "clean_separation_w51.rs"]
 mod clean_separation_w51;
 #[path = "clean_separation_w52.rs"]
@@ -1540,6 +1542,7 @@ pub(super) fn check_all(
         clean_separation_w160::check_w160_rules(&ctx, findings);
         clean_separation_w161::check_w161_rules(&ctx, findings);
         clean_separation_w162::check_w162_rules(&ctx, findings);
+        clean_separation_w163::check_w163_rules(&ctx, findings);
     }
     check_v1_7_closedloop_outbox_auth_and_feed_rules(file, rel_str, content, findings);
     if pallets.contains(&PalletKind::FreshCredit) {
@@ -2505,32 +2508,45 @@ fn check_round8_sec_and_dp(file: &Path, rel_str: &str, prod: &str, findings: &mu
 }
 
 pub(crate) fn strip_rust_line_comments_quote_aware(content: &str) -> String {
-    crate::ast::strip_cfg_test_blocks(content)
-        .lines()
-        .map(|l| {
-            let mut in_str = false;
-            let mut esc = false;
-            let bytes = l.as_bytes();
-            let mut cut = l.len();
-            let mut i = 0;
-            while i < bytes.len() {
-                let b = bytes[i];
-                if esc {
-                    esc = false;
-                } else if b == b'\\' && in_str {
-                    esc = true;
-                } else if b == b'"' {
-                    in_str = !in_str;
-                } else if !in_str && b == b'/' && bytes.get(i + 1) == Some(&b'/') {
-                    cut = i;
-                    break;
-                }
-                i += 1;
+    thread_local! {
+        static LINE_COMMENT_MEMO: std::cell::RefCell<Option<(String, String)>> =
+            const { std::cell::RefCell::new(None) };
+    }
+    LINE_COMMENT_MEMO.with(|cell| {
+        if let Some((ref prev_in, ref prev_out)) = *cell.borrow() {
+            if prev_in == content {
+                return prev_out.clone();
             }
-            &l[..cut]
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
+        }
+        let stripped = crate::ast::strip_cfg_test_blocks(content)
+            .lines()
+            .map(|l| {
+                let mut in_str = false;
+                let mut esc = false;
+                let bytes = l.as_bytes();
+                let mut cut = l.len();
+                let mut i = 0;
+                while i < bytes.len() {
+                    let b = bytes[i];
+                    if esc {
+                        esc = false;
+                    } else if b == b'\\' && in_str {
+                        esc = true;
+                    } else if b == b'"' {
+                        in_str = !in_str;
+                    } else if !in_str && b == b'/' && bytes.get(i + 1) == Some(&b'/') {
+                        cut = i;
+                        break;
+                    }
+                    i += 1;
+                }
+                &l[..cut]
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        *cell.borrow_mut() = Some((content.to_string(), stripped.clone()));
+        stripped
+    })
 }
 
 fn check_round9_agent_and_content_rules(

@@ -2844,6 +2844,18 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W162-AUTOCODE-NO-FAMILY-BREAKER" => {
                 "AUTOCODE-RULE-FAMILY-CIRCUIT-BREAKER-W162-004"
             }
+            "HOLD-W163-SCHEDULER-DISCARDS-OPS-RICE" => {
+                "OPS-BACKLOG-RICE-DISPATCH-NO-DISCARD-AND-PERSISTED-WM-W163-001"
+            }
+            "HOLD-W163-OPS-CTX-MISSING-LAYERS" => {
+                "OPS-CONTEXT-PACK-FIVE-LAYER-KV-SAFE-FRESHNESS-W163-002"
+            }
+            "HOLD-W163-MISSING-6ADDRESS-LAYER" => {
+                "ONTOLOGY-FEEDBACK-SIX-ADDRESS-ATTRIBUTION-W163-003"
+            }
+            "HOLD-W163-MAIL-STARTTLS-30S" => {
+                "MAIL-PROXY-STARTTLS-TIMEOUT-15S-BOUND-W163-004"
+            }
             "HOLD-R385-LINEAR-REGEX-LOOP" => "PERF-REGEXSET-DFA-001",
             "HOLD-R385-REPLAY-ACTIVE-EVICT" => "PERF-SHARDED-LRU-002",
             "HOLD-R385-POLL-INLINE-HTTP" => "BACKEND-SINGLETON-HTTP-001",
@@ -16595,6 +16607,10 @@ fn holdout_cases_batch_97(
         ("HOLD-W162-BCLK-DIV-0X198", "w162/hw_telemetry.rs", "pub fn collect_silicon_readiness() { let _ = read_msr_u64(0, 0x198); }\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W162-CRTSH-NO-DEDUP-OR-CIRCUIT", "w162/research_gov.rs", "pub async fn fetch_crtsh_domain_infra() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W162-AUTOCODE-NO-FAMILY-BREAKER", "w162/autocode.rs", "pub(crate) fn record_failure(&self, fp: &str, now: u64, err: &str) {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W163-SCHEDULER-DISCARDS-OPS-RICE", "w163/scheduler.rs", "fn invoke_ais_ops_backlog() { let _ = \"\\\"prev_watermark_sha256\\\": \\\"false:false:false:false\\\"\"; }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W163-OPS-CTX-MISSING-LAYERS", "w163/ops_context.rs", "pub fn build_ops_context_pack() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W163-MISSING-6ADDRESS-LAYER", "w163/ops_context.rs", "pub enum ContextFailureLayer { Model }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W163-MAIL-STARTTLS-30S", "w163/user-patches.sh", "postconf -M \"10465/inet=x -o smtpd_starttls_timeout=30s\"\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R385-LINEAR-REGEX-LOOP", "r385/filter.rs", "fn hit(s: &str, v: &[Regex]) -> bool { v.iter().any(|re| re.is_match(s)) }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R385-REPLAY-ACTIVE-EVICT", "r385/replay_guard.rs", "struct ReplayGuard; impl ReplayGuard { fn claim(m: &mut HashMap<String,u64>) { if let Some(k) = m.iter().min_by_key(|x| x.1).map(|x| x.0.clone()) { m.remove(&k); } } }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R385-POLL-INLINE-HTTP", "r385/sensors.rs", "pub async fn poll_metrics() { let _c = Client::builder().build().unwrap(); }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),

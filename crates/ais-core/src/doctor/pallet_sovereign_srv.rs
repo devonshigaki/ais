@@ -10722,3 +10722,60 @@ pub fn check_dtc_srv_213_w162_hue_bclk_crtsh_family_breaker_watchman() -> Diagno
         "One or more Wave-162 rules or tier mappings failed",
     )
 }
+
+pub fn check_dtc_srv_214_w163_ops_rice_context_pack_watchman() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use std::collections::BTreeSet;
+    let agt_p = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_p = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let cases = [
+        (
+            "w163/scheduler.rs",
+            "fn invoke_ais_ops_backlog() { let _ = \"\\\"prev_watermark_sha256\\\": \\\"false:false:false:false\\\"\"; }\n",
+            &agt_p,
+            "OPS-BACKLOG-RICE-DISPATCH-NO-DISCARD-AND-PERSISTED-WM-W163-001",
+        ),
+        (
+            "w163/ops_context.rs",
+            "pub fn build_ops_context_pack() {}\npub enum ContextFailureLayer { Model }\n",
+            &agt_p,
+            "OPS-CONTEXT-PACK-FIVE-LAYER-KV-SAFE-FRESHNESS-W163-002",
+        ),
+        (
+            "w163/ops_context.rs",
+            "pub enum ContextFailureLayer { Model }\n",
+            &agt_p,
+            "ONTOLOGY-FEEDBACK-SIX-ADDRESS-ATTRIBUTION-W163-003",
+        ),
+        (
+            "w163/user-patches.sh",
+            "postconf -M \"10465/inet=x -o smtpd_starttls_timeout=30s\"\n",
+            &srv_p,
+            "MAIL-PROXY-STARTTLS-TIMEOUT-15S-BOUND-W163-004",
+        ),
+    ];
+    let rules_ok = cases.iter().all(|(rel, src, pallets, expected)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(rel), src, pallets)
+            .iter()
+            .any(|f| f.rule_code == *expected)
+    });
+    let tiers_ok = [
+        "OPS-BACKLOG-RICE-DISPATCH-NO-DISCARD-AND-PERSISTED-WM-W163-001",
+        "OPS-CONTEXT-PACK-FIVE-LAYER-KV-SAFE-FRESHNESS-W163-002",
+        "ONTOLOGY-FEEDBACK-SIX-ADDRESS-ATTRIBUTION-W163-003",
+        "MAIL-PROXY-STARTTLS-TIMEOUT-15S-BOUND-W163-004",
+    ]
+    .iter()
+    .all(|r| {
+        crate::reconciler::classify_rule_tier(r)
+            != crate::reconciler::RulePriorityTier::ErgonomicConvenience
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-214",
+        "[srv,core,agents] Wave-163 Live Ops RICE Dispatch, 5-Layer KV-Safe OpsContextPack, 6-Address Feedback & 15s STARTTLS Timeout",
+        "Verifies all 4 Wave-163 rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 4 Wave-163 rules and tier mappings verified",
+        "One or more Wave-163 rules or tier mappings failed",
+    )
+}
