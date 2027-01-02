@@ -569,7 +569,8 @@ pub fn analyze_workspace_cohesion(root: &Path) -> WorkspaceCohesionReport {
     let engine_fp = crate::cache::compute_engine_fingerprint(root);
     let mut cache = crate::cache::load_layer_cache(root, engine_fp);
 
-    let per_file_results: Vec<(String, u64, Vec<StructCohesion>)> = all_files
+    let cache_saved_ns = cache.cache_saved_ns;
+    let per_file_results: Vec<(String, u64, u64, u128, Vec<StructCohesion>, bool)> = all_files
         .into_par_iter()
         .filter_map(|path| {
             let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
@@ -595,6 +596,28 @@ pub fn analyze_workspace_cohesion(root: &Path) -> WorkspaceCohesionReport {
                 return None;
             }
 
+            let rel_path = path.strip_prefix(root).unwrap_or(&path).to_path_buf();
+            let rel_str = rel_path.to_string_lossy().to_string();
+            let (size_bytes, mtime_ns) = crate::cache::stat_file_sig(&path)?;
+            if let Some(cached) = cache.cohesion.get(&rel_str) {
+                if crate::cache::is_stat_fresh(
+                    cached.size_bytes,
+                    cached.mtime_ns,
+                    size_bytes,
+                    mtime_ns,
+                    cache_saved_ns,
+                ) {
+                    return Some((
+                        rel_str,
+                        cached.hash,
+                        size_bytes,
+                        mtime_ns,
+                        cached.structs.clone(),
+                        false,
+                    ));
+                }
+            }
+
             let content = fs::read_to_string(&path).ok()?;
             let eval_content = if ext == "rs" {
                 crate::ast::strip_cfg_test_blocks(&content)
@@ -602,13 +625,18 @@ pub fn analyze_workspace_cohesion(root: &Path) -> WorkspaceCohesionReport {
                 content
             };
 
-            let rel_path = path.strip_prefix(root).unwrap_or(&path).to_path_buf();
-            let rel_str = rel_path.to_string_lossy().to_string();
             let hash = crate::cache::compute_content_hash(&eval_content);
 
             if let Some(cached) = cache.cohesion.get(&rel_str) {
                 if cached.hash == hash {
-                    return Some((rel_str, hash, cached.structs.clone()));
+                    return Some((
+                        rel_str,
+                        hash,
+                        size_bytes,
+                        mtime_ns,
+                        cached.structs.clone(),
+                        true,
+                    ));
                 }
             }
 
@@ -633,22 +661,22 @@ pub fn analyze_workspace_cohesion(root: &Path) -> WorkspaceCohesionReport {
                 }
             }
 
-            Some((rel_str, hash, file_structs))
+            Some((rel_str, hash, size_bytes, mtime_ns, file_structs, true))
         })
         .collect();
 
     let mut struct_results = Vec::new();
     let mut updated = false;
 
-    for (rel_str, hash, file_structs) in per_file_results {
+    for (rel_str, hash, size_bytes, mtime_ns, file_structs, dirty_entry) in per_file_results {
         struct_results.extend(file_structs.clone());
-        if !cache.cohesion.contains_key(&rel_str)
-            || cache.cohesion.get(&rel_str).map_or(0, |c| c.hash) != hash
-        {
+        if dirty_entry {
             cache.cohesion.insert(
                 rel_str,
                 crate::cache::CachedFileCohesion {
                     hash,
+                    size_bytes,
+                    mtime_ns,
                     structs: file_structs,
                 },
             );

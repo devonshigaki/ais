@@ -617,6 +617,14 @@ fn trace_sink_reachability(graph: &mut InterProceduralGraph, recorded_sinks: Vec
 }
 
 pub fn scan_taint_violations(root: &Path) -> (InterProceduralGraph, Vec<Finding>) {
+    let engine_fp = crate::cache::compute_engine_fingerprint(root);
+    let ws_digest = crate::cache::workspace_stat_digest(root);
+    let mut cache = crate::cache::load_layer_cache(root, engine_fp);
+    if let Some((cached_d, ref cached_findings)) = cache.cached_taint {
+        if cached_d == ws_digest {
+            return (InterProceduralGraph::new(), cached_findings.clone());
+        }
+    }
     let graph = analyze_workspace_callgraph(root);
     let mut findings = Vec::new();
 
@@ -658,6 +666,8 @@ pub fn scan_taint_violations(root: &Path) -> (InterProceduralGraph, Vec<Finding>
         });
     }
 
+    cache.cached_taint = Some((ws_digest, findings.clone()));
+    crate::cache::save_layer_cache(root, &cache);
     (graph, findings)
 }
 

@@ -1320,25 +1320,22 @@ fn ts_js_file_has_tests(root: &Path, rel_path: &Path, content: &str) -> bool {
             let layout = crate::layout::WorkspaceLayout::for_root(root);
             for test_rel in &layout.static_test_dirs {
                 let app_tests = root.join(test_rel);
-                if app_tests.is_dir() {
-                    if let Ok(entries) = fs::read_dir(&app_tests) {
-                        for entry in entries.flatten() {
-                            if let Some(c) = get_cached_test_content(&entry.path()) {
-                                let code = strip_js_comments(&c);
-                                if code.contains(file_stem)
-                                    || exported_names.iter().any(|n| code.contains(n))
-                                {
-                                    return true;
-                                }
-                            }
-                        }
-                    }
+                if app_tests.is_dir()
+                    && (dir_has_test_mentioning(
+                        &app_tests,
+                        file_stem,
+                        &["js", "ts", "mjs", "jsx", "tsx"],
+                    ) || exported_names.iter().any(|n| {
+                        dir_has_test_mentioning(&app_tests, n, &["js", "ts", "mjs", "jsx", "tsx"])
+                    }))
+                {
+                    return true;
                 }
                 let candidates = [
                     app_tests.join(format!("{file_stem}.test.js")),
                     app_tests.join(format!("{file_stem}.test.ts")),
                 ];
-                if candidates.iter().any(|c| root.join(c).is_file()) {
+                if candidates.iter().any(|c| c.is_file()) {
                     return true;
                 }
             }
@@ -1604,6 +1601,14 @@ pub fn collect_tautological_test_stubs(root: &Path) -> Vec<PathBuf> {
 
 /// Analyze test gaps across the workspace by correlating churn history with test presence
 pub fn analyze_test_gaps(root: &Path, days: usize) -> TestGapAnalysisReport {
+    let engine_fp = crate::cache::compute_engine_fingerprint(root);
+    let ws_digest = crate::cache::workspace_stat_digest(root);
+    let mut cache = crate::cache::load_layer_cache(root, engine_fp);
+    if let Some((cached_d, cached_days, ref rep)) = cache.cached_test_gaps {
+        if cached_d == ws_digest && cached_days == days {
+            return rep.clone();
+        }
+    }
     let (total_tested, total_untested, gaps) = collect_all_test_gaps(root, days);
     let all_stubs = collect_tautological_test_stubs(root);
     let total = total_tested + total_untested;
@@ -1620,7 +1625,7 @@ pub fn analyze_test_gaps(root: &Path, days: usize) -> TestGapAnalysisReport {
         };
     let test_coverage_ratio = empirical_line_coverage_pct.unwrap_or(file_presence_ratio);
 
-    TestGapAnalysisReport {
+    let report = TestGapAnalysisReport {
         total_files_analyzed: total,
         tested_files_count: total_tested,
         untested_files_count: total_untested,
@@ -1632,7 +1637,10 @@ pub fn analyze_test_gaps(root: &Path, days: usize) -> TestGapAnalysisReport {
         tautological_test_stubs_count: all_stubs.len(),
         tautological_test_stubs: all_stubs.into_iter().take(25).collect(),
         top_gaps: gaps.into_iter().take(25).collect(),
-    }
+    };
+    cache.cached_test_gaps = Some((ws_digest, days, report.clone()));
+    crate::cache::save_layer_cache(root, &cache);
+    report
 }
 /// Returns true when an empirical llvm-cov JSON coverage report is present on disk.
 pub fn has_empirical_coverage_report(root: &Path) -> bool {

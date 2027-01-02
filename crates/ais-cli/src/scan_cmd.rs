@@ -139,6 +139,7 @@ fn print_ast_findings(label: &str, ok: bool, rh: &ais_core::RustHealthReport, af
     }
 }
 
+#[allow(clippy::type_complexity)]
 pub(crate) fn run_json_checks(
     root: &Path,
 ) -> (
@@ -478,7 +479,9 @@ pub(crate) fn run_scan_human(
     };
     let taint_ok = check_taint_gate(root);
     let recon_ok = check_reconcile_gate(root, has_xtask);
-    print_advisory_gates(root);
+    if !fast {
+        print_advisory_gates(root);
+    }
     let struct_report = check_structure_gate(root);
     if sync_docs && has_xtask {
         sync_docs_if_requested(root);

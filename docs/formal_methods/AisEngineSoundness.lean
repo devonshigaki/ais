@@ -723,4 +723,26 @@ theorem low_severity_metric_hygiene_bounded_to_p3_backlog
 #print axioms uncapped_backlog_preserves_all_discovered_items
 #print axioms low_severity_metric_hygiene_bounded_to_p3_backlog
 
+/-- Racy-safe two-tier stat cache (per Git `racy-git`): a stat hit is trusted without
+    re-reading file bytes only when size and mtime match AND `curMtimeNs < cacheSavedNs`. -/
+def isStatFresh (eSize eMtime cSize cMtime savedNs : Nat) : Bool :=
+  decide (savedNs > 0) && decide (eSize = cSize) && decide (eMtime = cMtime) && decide (cMtime < savedNs)
+
+theorem racy_safe_stat_cache_rejects_same_or_newer_mtime
+    (eSize eMtime cSize cMtime savedNs : Nat) (hRacy : savedNs ≤ cMtime) :
+    isStatFresh eSize eMtime cSize cMtime savedNs = false := by
+  simp [isStatFresh]
+  intro _ _ _
+  exact hRacy
+
+/-- Crate module-tree totality: when every non-entrypoint `src/**/*.rs` has a parent mount
+    and no sibling inline `mod` shadow exists, reachable module count equals total file count. -/
+theorem crate_module_tree_totality_no_shadow
+    (total orphans shadows : Nat) (hO : orphans = 0) (hS : shadows = 0) :
+    total - orphans - shadows = total := by
+  omega
+
+#print axioms racy_safe_stat_cache_rejects_same_or_newer_mtime
+#print axioms crate_module_tree_totality_no_shadow
+
 end AisEngineSoundness

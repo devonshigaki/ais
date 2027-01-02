@@ -2832,10 +2832,26 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
                 "MAIL-DOVECOT-UID5000-AND-DIGEST-SIEVE-PARITY-W161-003"
             }
             "HOLD-W161-TIMER-INLINE-REQWEST" => "SRV-TIMER-HTTP-CLIENT-SINGLETON-W161-005",
+            "HOLD-W162-STRESS-FLASHES-RED" | "HOLD-W162-HUE-NO-QUIET-GUARD" => {
+                "HUE-ALERT-QUIET-HOURS-OFFICE-SCOPE-AND-NONINTRUSIVE-STRESS-W162-001"
+            }
+            "HOLD-W162-BCLK-DIV-0X198" => {
+                "HW-BCLK-INVARIANT-TSC-ONCELOCK-NO-SCALING-FREQ-DIV-W162-002"
+            }
+            "HOLD-W162-CRTSH-NO-DEDUP-OR-CIRCUIT" => {
+                "OSINT-CRTSH-BIMODAL-STREAM-PREFIX-AND-CIRCUIT-W162-003"
+            }
+            "HOLD-W162-AUTOCODE-NO-FAMILY-BREAKER" => {
+                "AUTOCODE-RULE-FAMILY-CIRCUIT-BREAKER-W162-004"
+            }
             "HOLD-R385-LINEAR-REGEX-LOOP" => "PERF-REGEXSET-DFA-001",
             "HOLD-R385-REPLAY-ACTIVE-EVICT" => "PERF-SHARDED-LRU-002",
             "HOLD-R385-POLL-INLINE-HTTP" => "BACKEND-SINGLETON-HTTP-001",
             "HOLD-R385-INLINE-THEME-TOGGLE" => "UI-SINGLETON-TOGGLE-004",
+            "HOLD-R386-MOD-SHADOW" => "RUST-UNMOUNTED-MOD-SHADOW-001",
+            "HOLD-R386-LOCK-SUBPROCESS" => "CONCURRENCY-LOCK-SUBPROCESS-001",
+            "HOLD-R386-SELF-BLEED-FIXTURE" => "AIS-SELF-BLEED-FIXTURE-002",
+            "HOLD-R386-SANDBOX-CONVERGE" => "SANDBOX-CACHE-PRESERVE-001",
             _ => "",
         };
         let _ = op;
@@ -16574,9 +16590,18 @@ fn holdout_cases_batch_97(
         ("HOLD-W161-DIGEST-SIEVE-MISS", "w161/20-sort-all-mailboxes.sieve", "if header :is \"X-Sovereign-Digest\" \"1\" { fileinto \"Newsletters-Digests\"; }\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W161-SECRETARY-NO-DIGEST-HDR", "w161/secretary_tunnel.rs", "pub async fn send_entity_email_with_cap() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W161-TIMER-INLINE-REQWEST", "w161/timers/wal_stream.rs", "pub async fn run_wal_stream() { let _ = reqwest::Client::builder().build(); }\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W162-STRESS-FLASHES-RED", "w162/verify_cli.rs", "pub fn run_stress_test() { let _ = run_hue_flash_red(); }\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W162-HUE-NO-QUIET-GUARD", "w162/steward.rs", "pub fn run_hue_flash_red() -> bool { set_cooler_led_hex(\"ff0000\"); true }\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W162-BCLK-DIV-0X198", "w162/hw_telemetry.rs", "pub fn collect_silicon_readiness() { let _ = read_msr_u64(0, 0x198); }\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W162-CRTSH-NO-DEDUP-OR-CIRCUIT", "w162/research_gov.rs", "pub async fn fetch_crtsh_domain_infra() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W162-AUTOCODE-NO-FAMILY-BREAKER", "w162/autocode.rs", "pub(crate) fn record_failure(&self, fp: &str, now: u64, err: &str) {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R385-LINEAR-REGEX-LOOP", "r385/filter.rs", "fn hit(s: &str, v: &[Regex]) -> bool { v.iter().any(|re| re.is_match(s)) }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R385-REPLAY-ACTIVE-EVICT", "r385/replay_guard.rs", "struct ReplayGuard; impl ReplayGuard { fn claim(m: &mut HashMap<String,u64>) { if let Some(k) = m.iter().min_by_key(|x| x.1).map(|x| x.0.clone()) { m.remove(&k); } } }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R385-POLL-INLINE-HTTP", "r385/sensors.rs", "pub async fn poll_metrics() { let _c = Client::builder().build().unwrap(); }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R385-INLINE-THEME-TOGGLE", "r385/login.html", "<script>document.documentElement.classList.toggle('dark')</script>\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R386-MOD-SHADOW", "r386/main.rs", "mod scan_cmd {\n    pub fn run() {}\n}\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R386-LOCK-SUBPROCESS", "r386/worker.rs", "fn run() {\n    let g = cache.lock().unwrap();\n    let _o = Command::new(\"git\").output();\n}\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R386-SELF-BLEED-FIXTURE", "r386/opportunities.rs", "struct WorkspaceSourceIndex; impl WorkspaceSourceIndex { pub fn build() {} }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R386-SANDBOX-CONVERGE", "r386/autocode.rs", "fn fetch_memoized_backlog_items() { let _ = Command::new(\"ais\").args([\"backlog\", \"--converge\", \"--json\"]).output(); }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
     ]
 }

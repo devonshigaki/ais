@@ -395,21 +395,6 @@ fn format_short_rule_tag(rule_code: &str) -> String {
     }
 }
 
-fn read_normalized_line_sig(
-    root: Option<&std::path::Path>,
-    rel_path: &str,
-    line: usize,
-) -> Option<String> {
-    let base = root?;
-    if line == 0 {
-        return None;
-    }
-    let raw = std::fs::read_to_string(base.join(rel_path)).ok()?;
-    let target = raw.lines().nth(line.saturating_sub(1))?;
-    let collapsed = target.split_whitespace().collect::<Vec<_>>().join(" ");
-    (!collapsed.is_empty()).then_some(collapsed)
-}
-
 fn sha256_prefix_12(input: &str) -> String {
     use sha2::{Digest, Sha256};
     let digest = Sha256::digest(input.as_bytes());
@@ -456,6 +441,8 @@ pub fn assign_structural_issue_ids(
             .then_with(|| ra.cmp(&rb))
             .then_with(|| a.line.cmp(&b.line))
     });
+    let mut file_cache: std::collections::HashMap<String, Option<String>> =
+        std::collections::HashMap::new();
     let mut seen_counts: std::collections::BTreeMap<(String, String, String, String), usize> =
         std::collections::BTreeMap::new();
     for idx in indices {
@@ -463,8 +450,19 @@ pub fn assign_structural_issue_ids(
         let rel = canonicalize_issue_rel_path(root, &a.finding.file);
         let sym = extract_logical_symbol(&a.finding.message, a.finding.hint.as_deref());
         let needs_line_sig = sym.is_none() || a.finding.rule_code.starts_with("OPP-");
-        let line_sig = if needs_line_sig {
-            read_normalized_line_sig(root, &rel, a.finding.line)
+        let line_sig = if needs_line_sig && a.finding.line > 0 {
+            if let Some(base) = root {
+                let contents = file_cache
+                    .entry(rel.clone())
+                    .or_insert_with(|| std::fs::read_to_string(base.join(&rel)).ok());
+                contents
+                    .as_deref()
+                    .and_then(|raw| raw.lines().nth(a.finding.line.saturating_sub(1)))
+                    .map(|target| target.split_whitespace().collect::<Vec<_>>().join(" "))
+                    .filter(|s| !s.is_empty())
+            } else {
+                None
+            }
         } else {
             None
         };

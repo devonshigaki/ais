@@ -931,37 +931,99 @@ pub fn check_staged_mod_targets_tracked(root: &Path, findings: &mut Vec<Finding>
     let Some((untracked, tracked)) = collect_git_rs_paths(root) else {
         return 0;
     };
-    let untracked_dirs: HashSet<String> = untracked
+    if untracked.is_empty() {
+        return 0;
+    }
+    // Only a Rust file in the untracked file's own directory (or immediate parent dir for
+    // `mod foo;` -> `foo/mod.rs`) can declare an untracked submodule target.
+    let mut candidate_dirs: HashSet<String> = HashSet::new();
+    for u in &untracked {
+        if let Some(p1) = Path::new(u).parent() {
+            let s1 = p1.to_string_lossy().replace('\\', "/");
+            if !s1.is_empty() {
+                candidate_dirs.insert(s1);
+            }
+            if let Some(p2) = p1.parent() {
+                let s2 = p2.to_string_lossy().replace('\\', "/");
+                if !s2.is_empty() {
+                    candidate_dirs.insert(s2);
+                }
+            }
+        }
+    }
+    if candidate_dirs.is_empty() {
+        return 0;
+    }
+    let matching: Vec<&str> = tracked
         .iter()
-        .filter_map(|u| {
-            Path::new(u)
+        .filter(|rel| {
+            let dir = Path::new(rel.as_str())
                 .parent()
                 .map(|p| p.to_string_lossy().replace('\\', "/"))
+                .unwrap_or_default();
+            candidate_dirs.contains(&dir)
         })
+        .map(String::as_str)
         .collect();
+    if matching.is_empty() {
+        return 0;
+    }
+    // Fetch all staged blobs in ONE `git cat-file --batch` subprocess instead of N `git show` forks.
+    use std::io::{BufRead, BufReader, Read, Write};
+    use std::process::Stdio;
+    let Ok(mut child) = clean_git_cmd()
+        .args(["-C", &root.to_string_lossy(), "cat-file", "--batch"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+    else {
+        return 0;
+    };
+    let mut stdin_buf = String::with_capacity(matching.len() * 64);
+    for rel in &matching {
+        stdin_buf.push(':');
+        stdin_buf.push_str(rel);
+        stdin_buf.push('\n');
+    }
+    let writer_handle = child.stdin.take().map(|mut stdin| {
+        std::thread::spawn(move || {
+            let _ = stdin.write_all(stdin_buf.as_bytes());
+        })
+    });
     let mut violations = 0usize;
-    for rel in &tracked {
-        let dir = Path::new(rel)
-            .parent()
-            .map(|p| p.to_string_lossy().replace('\\', "/"))
-            .unwrap_or_default();
-        if !untracked_dirs
-            .iter()
-            .any(|ud| ud.starts_with(&dir) || dir.starts_with(ud))
-        {
-            continue;
-        }
-        let Ok(blob) = clean_git_cmd()
-            .args(["-C", &root.to_string_lossy(), "show", &format!(":{rel}")])
-            .output()
-        else {
-            continue;
-        };
-        if blob.status.success() {
-            let src = String::from_utf8_lossy(&blob.stdout);
+    if let Some(stdout) = child.stdout.take() {
+        let mut reader = BufReader::new(stdout);
+        let mut header = String::new();
+        for rel in &matching {
+            header.clear();
+            if reader.read_line(&mut header).ok().unwrap_or(0) == 0 {
+                break;
+            }
+            let h = header.trim_end();
+            if h.ends_with(" missing") {
+                continue;
+            }
+            let Some(size_str) = h.split_whitespace().nth(2) else {
+                continue;
+            };
+            let Ok(size) = size_str.parse::<usize>() else {
+                continue;
+            };
+            let mut blob = vec![0u8; size];
+            if reader.read_exact(&mut blob).is_err() {
+                break;
+            }
+            let mut nl = [0u8; 1];
+            let _ = reader.read_exact(&mut nl);
+            let src = String::from_utf8_lossy(&blob);
             violations += scan_staged_rs_blob(root, rel, &src, &untracked, findings);
         }
     }
+    if let Some(h) = writer_handle {
+        let _ = h.join();
+    }
+    let _ = child.wait();
     violations
 }
 

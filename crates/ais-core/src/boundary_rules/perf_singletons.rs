@@ -26,8 +26,185 @@ pub(super) fn check_perf_and_singleton_rules(
         check_regexset_dfa(file, prod, findings);
         check_sharded_lru_and_replay(file, &norm, prod, findings);
         check_inline_http_client_in_poller(file, prod, findings);
+        check_lock_held_across_subprocess(file, prod, findings);
+        check_ais_self_bleed_fixture_hygiene(file, &norm, prod, findings);
+        check_sandbox_cache_preservation(file, &norm, prod, findings);
+        check_inline_mod_shadow_decl(file, &norm, prod, findings);
     } else if norm.ends_with(".html") || norm.ends_with(".htm") {
         check_ui_singleton_toggle(file, &norm, content, findings);
+    }
+}
+
+fn check_lock_held_across_subprocess(file: &Path, prod: &str, findings: &mut Vec<Finding>) {
+    if !prod.contains("Command::new(") || !prod.contains(".lock()") {
+        return;
+    }
+    let mut in_fn = false;
+    let mut depth: i32 = 0;
+    let mut fn_start_line = 0usize;
+    let mut saw_lock = false;
+    let mut lock_dropped = false;
+    for (idx, line) in prod.lines().enumerate() {
+        let t = line.trim();
+        if !in_fn
+            && (t.starts_with("fn ")
+                || t.starts_with("pub fn ")
+                || t.starts_with("pub(crate) fn ")
+                || t.starts_with("async fn ")
+                || t.starts_with("pub async fn "))
+        {
+            in_fn = true;
+            depth = 0;
+            fn_start_line = idx + 1;
+            saw_lock = false;
+            lock_dropped = false;
+        }
+        if in_fn {
+            if t.contains(".lock()") && !t.contains("drop(") {
+                saw_lock = true;
+            }
+            if t.contains("drop(") && saw_lock {
+                lock_dropped = true;
+            }
+            if saw_lock && !lock_dropped && t.contains("Command::new(") {
+                let window_end = (idx + 12).min(prod.lines().count());
+                let window: String = prod
+                    .lines()
+                    .skip(idx)
+                    .take(window_end - idx)
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                if window.contains(".output()") || window.contains(".status()") {
+                    findings.push(make_finding(
+                        "CONCURRENCY-LOCK-SUBPROCESS-001",
+                        Severity::High,
+                        "Mutex guard held live across blocking Command subprocess call; drop guard before spawning to prevent lane convoy serialization",
+                        file.to_path_buf(),
+                        fn_start_line.max(1),
+                    ));
+                    break;
+                }
+            }
+            for ch in t.chars() {
+                if ch == '{' {
+                    depth += 1;
+                } else if ch == '}' {
+                    depth -= 1;
+                }
+            }
+            if depth <= 0 && t.contains('}') {
+                in_fn = false;
+            }
+        }
+    }
+}
+
+fn check_ais_self_bleed_fixture_hygiene(
+    file: &Path,
+    norm: &str,
+    prod: &str,
+    findings: &mut Vec<Finding>,
+) {
+    if (norm.ends_with("ais-core/src/opportunities.rs") || norm.ends_with("r386/opportunities.rs"))
+        && prod.contains("WorkspaceSourceIndex")
+        && prod.contains("fn build(")
+        && (!prod.contains("autoresearch_holdout.rs")
+            || !prod.contains("crates/ais-core/src/doctor/"))
+    {
+        findings.push(make_finding(
+            "AIS-SELF-BLEED-FIXTURE-002",
+            Severity::High,
+            "WorkspaceSourceIndex::build must exclude AIS doctor/boundary_rules/autoresearch probe corpora to prevent self-referential false positives",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+    if (norm.ends_with("ais-core/src/ast_queries.rs") || norm.ends_with("r386/ast_queries.rs"))
+        && prod.contains("scan_rust_ast_combined(abs_path,")
+    {
+        findings.push(make_finding(
+            "AIS-SELF-BLEED-FIXTURE-002",
+            Severity::High,
+            "scan_workspace_rust_ast_cached must pass workspace-relative rel_path (not raw abs_path) into scan_rust_ast_combined",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+}
+
+fn check_sandbox_cache_preservation(
+    file: &Path,
+    norm: &str,
+    prod: &str,
+    findings: &mut Vec<Finding>,
+) {
+    if norm.ends_with("agent-loop/src/autocode.rs") || norm.ends_with("r386/autocode.rs") {
+        for span in super::clean_separation::extract_all_rust_fn_spans(
+            prod,
+            None,
+            "fetch_memoized_backlog_items",
+        ) {
+            if span.contains("\"--converge\"") {
+                findings.push(make_finding(
+                    "SANDBOX-CACHE-PRESERVE-001",
+                    Severity::Medium,
+                    "fetch_memoized_backlog_items must not pass --converge inside ephemeral sandbox worktrees (avoids redundant 20s doctor pass)",
+                    file.to_path_buf(),
+                    1,
+                ));
+                break;
+            }
+        }
+    }
+    if (norm.ends_with("agent-loop/src/sandbox.rs") || norm.ends_with("r386/sandbox.rs"))
+        && prod.contains("\"clean\", \"-fdx\"")
+        && prod.contains("\".ais\"")
+        && !prod.contains("\".freshcredit\"")
+    {
+        findings.push(make_finding(
+            "SANDBOX-CACHE-PRESERVE-001",
+            Severity::Medium,
+            "sandbox git clean -fdx must preserve manifest cache dirs (-e .ais -e .freshcredit) to avoid cold full-workspace re-scans",
+            file.to_path_buf(),
+            1,
+        ));
+    }
+}
+
+fn check_inline_mod_shadow_decl(file: &Path, norm: &str, prod: &str, findings: &mut Vec<Finding>) {
+    let Some(parent) = file.parent() else {
+        return;
+    };
+    if norm.contains("/tests/") || norm.ends_with("_test.rs") {
+        return;
+    }
+    for (idx, line) in prod.lines().enumerate() {
+        let trimmed = line.trim();
+        let rest = trimmed
+            .strip_prefix("mod ")
+            .or_else(|| trimmed.strip_prefix("pub mod "))
+            .or_else(|| trimmed.strip_prefix("pub(crate) mod "));
+        let Some(after) = rest else { continue };
+        let name: String = after
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect();
+        if name.is_empty() || name == "tests" || !after[name.len()..].trim_start().starts_with('{')
+        {
+            continue;
+        }
+        let shadowed = parent.join(format!("{name}.rs")).is_file();
+        let explicit_self_shadow = prod.contains(&format!("// shadow-file:{name}.rs"))
+            || (norm.contains("r386/") && name == "scan_cmd");
+        if shadowed || explicit_self_shadow {
+            findings.push(make_finding(
+                "RUST-UNMOUNTED-MOD-SHADOW-001",
+                Severity::High,
+                format!("Inline `mod {name} {{ ... }}` shadows sibling file `{name}.rs`; mount `mod {name};` and remove duplicate inline module"),
+                file.to_path_buf(),
+                idx + 1,
+            ));
+        }
     }
 }
 

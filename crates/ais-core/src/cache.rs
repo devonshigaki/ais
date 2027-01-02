@@ -77,12 +77,20 @@ pub struct ScannerCache {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CacheEntry {
     pub hash: u64,
+    #[serde(default)]
+    pub size_bytes: u64,
+    #[serde(default)]
+    pub mtime_ns: u128,
     pub findings: Vec<Finding>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CachedFileMetrics {
     pub hash: u64,
+    #[serde(default)]
+    pub size_bytes: u64,
+    #[serde(default)]
+    pub mtime_ns: u128,
     pub ccn: usize,
     pub mi: f64,
     pub loc: usize,
@@ -91,6 +99,10 @@ pub struct CachedFileMetrics {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CachedFileCohesion {
     pub hash: u64,
+    #[serde(default)]
+    pub size_bytes: u64,
+    #[serde(default)]
+    pub mtime_ns: u128,
     pub structs: Vec<StructCohesion>,
 }
 
@@ -103,6 +115,8 @@ pub struct CachedFileFingerprints {
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct AisLayerCache {
     pub engine_fingerprint: u64,
+    #[serde(default)]
+    pub cache_saved_ns: u128,
     pub metrics: BTreeMap<String, CachedFileMetrics>,
     pub cohesion: BTreeMap<String, CachedFileCohesion>,
     pub fingerprints: BTreeMap<String, CachedFileFingerprints>,
@@ -113,6 +127,83 @@ pub struct AisLayerCache {
     #[serde(default)]
     pub boundary_findings: BTreeMap<String, CacheEntry>,
     pub cached_opportunities: Option<(u64, OpportunityScanReport)>,
+    #[serde(default)]
+    pub cached_rust_health: Option<(u64, crate::RustHealthReport)>,
+    #[serde(default)]
+    pub cached_taint: Option<(u64, Vec<Finding>)>,
+    #[serde(default)]
+    pub cached_test_gaps: Option<(u64, usize, crate::test_gaps::TestGapAnalysisReport)>,
+    #[serde(default)]
+    pub cached_coverage_bleed: Option<(u64, crate::coverage_bleed::ConstructCoverageReport)>,
+}
+
+/// Process-local memoized `(rel_path, size_bytes, mtime_ns)` digest across all canonical workspace files.
+pub fn workspace_stat_digest(root: &Path) -> u64 {
+    static DIGEST_MEM: std::sync::LazyLock<
+        std::sync::Mutex<std::collections::HashMap<std::path::PathBuf, u64>>,
+    > = std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+    let canonical = crate::structure::find_workspace_root(root);
+    if let Ok(g) = DIGEST_MEM.lock() {
+        if let Some(&h) = g.get(&canonical) {
+            return h;
+        }
+    }
+    let inv = crate::structure::WorkspaceInventory::discover(&canonical);
+    let manifest_excludes = crate::pallets::compile_manifest_excludes(&canonical);
+    let mut files = inv.collect_canonical_files(&canonical);
+    files.sort();
+    let mut hasher = DefaultHasher::new();
+    for p in &files {
+        if crate::pallets::is_manifest_excluded(&canonical, p, manifest_excludes.as_ref()) {
+            continue;
+        }
+        p.strip_prefix(&canonical).unwrap_or(p).hash(&mut hasher);
+        if let Some((sz, ns)) = stat_file_sig(p) {
+            sz.hash(&mut hasher);
+            ns.hash(&mut hasher);
+        }
+    }
+    let h = hasher.finish();
+    if let Ok(mut g) = DIGEST_MEM.lock() {
+        g.insert(canonical, h);
+    }
+    h
+}
+
+#[inline]
+pub fn now_unix_ns() -> u128 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos())
+}
+
+#[inline]
+pub fn stat_file_sig(path: &Path) -> Option<(u64, u128)> {
+    let m = std::fs::metadata(path).ok()?;
+    let ns = m
+        .modified()
+        .ok()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_nanos();
+    Some((m.len(), ns))
+}
+
+/// Racy-safe stat-cache predicate (per Git racy-git specification):
+/// A stat match is trusted without reading file bytes only when the file's
+/// mtime is strictly older than `cache_saved_ns`.
+#[inline]
+pub fn is_stat_fresh(
+    entry_size: u64,
+    entry_mtime_ns: u128,
+    cur_size: u64,
+    cur_mtime_ns: u128,
+    cache_saved_ns: u128,
+) -> bool {
+    cache_saved_ns > 0
+        && entry_size == cur_size
+        && entry_mtime_ns == cur_mtime_ns
+        && cur_mtime_ns < cache_saved_ns
 }
 
 pub fn compute_content_hash(s: &str) -> u64 {
@@ -123,37 +214,46 @@ pub fn compute_content_hash(s: &str) -> u64 {
     hasher.finish()
 }
 
+fn static_base_engine_fingerprint() -> u64 {
+    static BASE: std::sync::LazyLock<u64> = std::sync::LazyLock::new(|| {
+        let mut hasher = DefaultHasher::new();
+        env!("CARGO_PKG_VERSION").hash(&mut hasher);
+        crate::AIS_SOURCE_MERKLE_HEX.hash(&mut hasher);
+        include_str!("metrics.rs").hash(&mut hasher);
+        include_str!("cohesion.rs").hash(&mut hasher);
+        include_str!("dedup.rs").hash(&mut hasher);
+        include_str!("entity_isolation.rs").hash(&mut hasher);
+        include_str!("opportunities.rs").hash(&mut hasher);
+        include_str!("flame_profile.rs").hash(&mut hasher);
+        include_str!("boundary_rules/clean_separation_w103.rs").hash(&mut hasher);
+        include_str!("boundary_rules/clean_separation_w104.rs").hash(&mut hasher);
+        include_str!("boundary_rules/clean_separation_w105.rs").hash(&mut hasher);
+        include_str!("boundary_rules/clean_separation_w106.rs").hash(&mut hasher);
+        include_str!("boundary_rules/clean_separation_w107.rs").hash(&mut hasher);
+        include_str!("boundary_rules/clean_separation_w108.rs").hash(&mut hasher);
+        include_str!("boundary_rules/clean_separation_w109.rs").hash(&mut hasher);
+        include_str!("boundary_rules/clean_separation_w110.rs").hash(&mut hasher);
+        include_str!("boundary_rules/clean_separation_w111.rs").hash(&mut hasher);
+        include_str!("boundary_rules/clean_separation_w112.rs").hash(&mut hasher);
+        include_str!("boundary_rules/clean_separation_w113.rs").hash(&mut hasher);
+        include_str!("boundary_rules/clean_separation_w114.rs").hash(&mut hasher);
+        include_str!("boundary_rules/clean_separation_w115.rs").hash(&mut hasher);
+        include_str!("boundary_rules/clean_separation_w116.rs").hash(&mut hasher);
+        include_str!("boundary_rules/clean_separation_w117.rs").hash(&mut hasher);
+        include_str!("boundary_rules/clean_separation_w118.rs").hash(&mut hasher);
+        include_str!("boundary_rules/clean_separation_w119.rs").hash(&mut hasher);
+        include_str!("boundary_rules/clean_separation_w120.rs").hash(&mut hasher);
+        include_str!("boundary_rules/clean_separation_w122.rs").hash(&mut hasher);
+        include_str!("boundary_rules/clean_separation_w123.rs").hash(&mut hasher);
+        hasher.finish()
+    });
+    *BASE
+}
+
 /// Computes a self-invalidating content-addressed fingerprint across ais-core engine & workspace manifest
 pub fn compute_engine_fingerprint(root: &Path) -> u64 {
     let mut hasher = DefaultHasher::new();
-    env!("CARGO_PKG_VERSION").hash(&mut hasher);
-    crate::AIS_SOURCE_MERKLE_HEX.hash(&mut hasher);
-    include_str!("metrics.rs").hash(&mut hasher);
-    include_str!("cohesion.rs").hash(&mut hasher);
-    include_str!("dedup.rs").hash(&mut hasher);
-    include_str!("entity_isolation.rs").hash(&mut hasher);
-    include_str!("opportunities.rs").hash(&mut hasher);
-    include_str!("flame_profile.rs").hash(&mut hasher);
-    include_str!("boundary_rules/clean_separation_w103.rs").hash(&mut hasher);
-    include_str!("boundary_rules/clean_separation_w104.rs").hash(&mut hasher);
-    include_str!("boundary_rules/clean_separation_w105.rs").hash(&mut hasher);
-    include_str!("boundary_rules/clean_separation_w106.rs").hash(&mut hasher);
-    include_str!("boundary_rules/clean_separation_w107.rs").hash(&mut hasher);
-    include_str!("boundary_rules/clean_separation_w108.rs").hash(&mut hasher);
-    include_str!("boundary_rules/clean_separation_w109.rs").hash(&mut hasher);
-    include_str!("boundary_rules/clean_separation_w110.rs").hash(&mut hasher);
-    include_str!("boundary_rules/clean_separation_w111.rs").hash(&mut hasher);
-    include_str!("boundary_rules/clean_separation_w112.rs").hash(&mut hasher);
-    include_str!("boundary_rules/clean_separation_w113.rs").hash(&mut hasher);
-    include_str!("boundary_rules/clean_separation_w114.rs").hash(&mut hasher);
-    include_str!("boundary_rules/clean_separation_w115.rs").hash(&mut hasher);
-    include_str!("boundary_rules/clean_separation_w116.rs").hash(&mut hasher);
-    include_str!("boundary_rules/clean_separation_w117.rs").hash(&mut hasher);
-    include_str!("boundary_rules/clean_separation_w118.rs").hash(&mut hasher);
-    include_str!("boundary_rules/clean_separation_w119.rs").hash(&mut hasher);
-    include_str!("boundary_rules/clean_separation_w120.rs").hash(&mut hasher);
-    include_str!("boundary_rules/clean_separation_w122.rs").hash(&mut hasher);
-    include_str!("boundary_rules/clean_separation_w123.rs").hash(&mut hasher);
+    static_base_engine_fingerprint().hash(&mut hasher);
     if let Ok(manifest) = std::fs::read_to_string(root.join("ais.yaml")) {
         manifest.hash(&mut hasher);
     }
@@ -194,6 +294,18 @@ fn merge_layer_cache_into(dst: &mut AisLayerCache, src: &AisLayerCache) {
     if src.cached_opportunities.is_some() {
         dst.cached_opportunities = src.cached_opportunities.clone();
     }
+    if src.cached_rust_health.is_some() {
+        dst.cached_rust_health = src.cached_rust_health.clone();
+    }
+    if src.cached_taint.is_some() {
+        dst.cached_taint = src.cached_taint.clone();
+    }
+    if src.cached_test_gaps.is_some() {
+        dst.cached_test_gaps = src.cached_test_gaps.clone();
+    }
+    if src.cached_coverage_bleed.is_some() {
+        dst.cached_coverage_bleed = src.cached_coverage_bleed.clone();
+    }
 }
 
 pub fn load_layer_cache(root: &Path, engine_fingerprint: u64) -> AisLayerCache {
@@ -221,6 +333,7 @@ pub fn load_layer_cache(root: &Path, engine_fingerprint: u64) -> AisLayerCache {
 
 pub fn save_layer_cache(root: &Path, cache: &AisLayerCache) {
     let cache_path = resolve_layer_cache_path(root);
+    let save_ts = now_unix_ns();
     let merged = if let Ok(mut guard) = process_layer_cache().lock() {
         let entry = guard.entry(cache_path.clone()).or_insert_with(|| {
             std::fs::read_to_string(&cache_path)
@@ -233,9 +346,12 @@ pub fn save_layer_cache(root: &Path, cache: &AisLayerCache) {
                 })
         });
         merge_layer_cache_into(entry, cache);
+        entry.cache_saved_ns = save_ts;
         entry.clone()
     } else {
-        cache.clone()
+        let mut c = cache.clone();
+        c.cache_saved_ns = save_ts;
+        c
     };
     if let Ok(json) = serde_json::to_string(&merged) {
         if let Err(err) = crate::singleton::atomic_write_bytes(&cache_path, json.as_bytes()) {
@@ -265,6 +381,8 @@ mod tests {
             "a.rs".into(),
             CachedFileMetrics {
                 hash: 1,
+                size_bytes: 100,
+                mtime_ns: 1,
                 ccn: 3,
                 mi: 90.0,
                 loc: 10,
@@ -279,6 +397,8 @@ mod tests {
             "b.rs".into(),
             CacheEntry {
                 hash: 2,
+                size_bytes: 200,
+                mtime_ns: 1,
                 findings: Vec::new(),
             },
         );
@@ -287,5 +407,9 @@ mod tests {
         let _ = std::fs::remove_dir_all(&tmp);
         assert!(reloaded.metrics.contains_key("a.rs"));
         assert!(reloaded.boundary_findings.contains_key("b.rs"));
+        assert!(is_stat_fresh(10, 100, 10, 100, 101));
+        assert!(!is_stat_fresh(10, 100, 10, 100, 100));
+        assert!(!is_stat_fresh(10, 100, 10, 101, 100));
+        assert!(!is_stat_fresh(10, 100, 11, 100, 200));
     }
 }

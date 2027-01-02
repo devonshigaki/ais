@@ -297,6 +297,16 @@ pub fn analyze_workspace_rust_health(
 ) -> RustHealthReport {
     use rayon::prelude::*;
 
+    let engine_fp = crate::cache::compute_engine_fingerprint(root);
+    let ws_digest = crate::cache::workspace_stat_digest(root);
+    let mut cache = crate::cache::load_layer_cache(root, engine_fp);
+    if active_findings_count == 0 {
+        if let Some((cached_d, ref rep)) = cache.cached_rust_health {
+            if cached_d == ws_digest {
+                return rep.clone();
+            }
+        }
+    }
     let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
     let paths: Vec<std::path::PathBuf> = WalkDir::new(root)
         .into_iter()
@@ -368,7 +378,7 @@ pub fn analyze_workspace_rust_health(
         );
     }
 
-    RustHealthReport {
+    let report = RustHealthReport {
         production_loc,
         unsafe_blocks,
         unsafe_density_pct,
@@ -382,7 +392,12 @@ pub fn analyze_workspace_rust_health(
         cargo_audit_available,
         cargo_geiger_available,
         tool_warnings,
+    };
+    if active_findings_count == 0 {
+        cache.cached_rust_health = Some((ws_digest, report.clone()));
+        crate::cache::save_layer_cache(root, &cache);
     }
+    report
 }
 
 fn is_ignored_path(p: &Path) -> bool {

@@ -407,6 +407,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
         probes_core_ext_v6::check_dtc_281(),
         probes_core_ext_v6::check_dtc_282(),
         probes_core_ext_v6::check_dtc_283(),
+        probes_core_ext_v6::check_dtc_284(),
     ];
 
     if pallets.contains(&PalletKind::SovereignSrv) {
@@ -621,6 +622,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_sovereign_srv::check_dtc_srv_210_w159_deep_lead_research_watchman(),
             pallet_sovereign_srv::check_dtc_srv_211_w160_note_target_preempt_supervisor_watchman(),
             pallet_sovereign_srv::check_dtc_srv_212_w161_utf8_stage0_mail_singleton_watchman(),
+            pallet_sovereign_srv::check_dtc_srv_213_w162_hue_bclk_crtsh_family_breaker_watchman(),
             pallet_sovereign_srv::check_dtc_ais_wiring_001(),
         ];
     }

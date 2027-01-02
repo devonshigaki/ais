@@ -8112,3 +8112,69 @@ pub(crate) fn check_dtc_283() -> DiagnosticTroubleCode {
         "One or more R385 performance/singleton watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_284() -> DiagnosticTroubleCode {
+    let core = BTreeSet::from([PalletKind::Core]);
+    let lock_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent/src/worker.rs"),
+        "fn run() {\n    let g = cache.lock().unwrap();\n    let _o = Command::new(\"git\").output();\n}\n",
+        &core,
+    );
+    let lock_good = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent/src/worker.rs"),
+        "fn run() {\n    let g = cache.lock().unwrap();\n    drop(g);\n    let _o = Command::new(\"git\").output();\n}\n",
+        &core,
+    );
+    let bleed_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/ais-core/src/opportunities.rs"),
+        "struct WorkspaceSourceIndex; impl WorkspaceSourceIndex { pub fn build() {} }\n",
+        &core,
+    );
+    let ast_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/ais-core/src/ast_queries.rs"),
+        "fn scan() { let _ = scan_rust_ast_combined(abs_path, \"\", true); }\n",
+        &core,
+    );
+    let sbx_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("crates/agent-loop/src/autocode.rs"),
+        "fn fetch_memoized_backlog_items() { let _ = Command::new(\"ais\").args([\"backlog\", \"--converge\", \"--json\"]).output(); }\n",
+        &core,
+    );
+    let mod_bad = crate::boundary_rules::scan_file_boundaries(
+        Path::new("."),
+        Path::new("r386/main.rs"),
+        "mod scan_cmd {\n    pub fn run() {}\n}\n",
+        &core,
+    );
+    let pass = lock_bad
+        .iter()
+        .any(|f| f.rule_code == "CONCURRENCY-LOCK-SUBPROCESS-001")
+        && !lock_good
+            .iter()
+            .any(|f| f.rule_code == "CONCURRENCY-LOCK-SUBPROCESS-001")
+        && bleed_bad
+            .iter()
+            .any(|f| f.rule_code == "AIS-SELF-BLEED-FIXTURE-002")
+        && ast_bad
+            .iter()
+            .any(|f| f.rule_code == "AIS-SELF-BLEED-FIXTURE-002")
+        && sbx_bad
+            .iter()
+            .any(|f| f.rule_code == "SANDBOX-CACHE-PRESERVE-001")
+        && mod_bad
+            .iter()
+            .any(|f| f.rule_code == "RUST-UNMOUNTED-MOD-SHADOW-001");
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-284",
+        "AIS R386 Module-Shadow, Lock-Across-Subprocess, Self-Bleed Fixture & Sandbox Cache Preservation Watchman",
+        "Asserts positive/negative probes for RUST-UNMOUNTED-MOD-SHADOW-001, CONCURRENCY-LOCK-SUBPROCESS-001, AIS-SELF-BLEED-FIXTURE-002 & SANDBOX-CACHE-PRESERVE-001",
+        pass,
+        "All R386 concurrency, isolation & module-totality watchmen verified",
+        "One or more R386 watchmen failed",
+    )
+}

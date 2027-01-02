@@ -396,63 +396,102 @@ pub fn scan_workspace_rust_ast_cached(root: &Path, include_p10_backlog: bool) ->
         })
         .collect();
 
-    type CachedAstFileOutcome = (String, u64, Vec<Finding>, Option<Vec<Finding>>, bool);
+    type CachedAstFileOutcome = (
+        String,
+        u64,
+        u64,
+        u128,
+        Vec<Finding>,
+        Option<Vec<Finding>>,
+        bool,
+    );
     let ast_snap = &cache.ast_findings;
     let p10_snap = &cache.p10_findings;
+    let cache_saved_ns = cache.cache_saved_ns;
     let per_file: Vec<CachedAstFileOutcome> = targets
         .par_iter()
         .filter_map(|(abs_path, rel)| {
+            let (size_bytes, mtime_ns) = crate::cache::stat_file_sig(abs_path)?;
+            if let Some(ae) = ast_snap.get(rel) {
+                if crate::cache::is_stat_fresh(
+                    ae.size_bytes,
+                    ae.mtime_ns,
+                    size_bytes,
+                    mtime_ns,
+                    cache_saved_ns,
+                ) {
+                    let pe_opt = p10_snap.get(rel).filter(|pe| pe.hash == ae.hash);
+                    if !include_p10_backlog || pe_opt.is_some() {
+                        return Some((
+                            rel.clone(),
+                            ae.hash,
+                            size_bytes,
+                            mtime_ns,
+                            ae.findings.clone(),
+                            pe_opt.map(|pe| pe.findings.clone()),
+                            false,
+                        ));
+                    }
+                }
+            }
             let content = std::fs::read_to_string(abs_path).ok()?;
             let hash = crate::cache::compute_content_hash(&content);
             let ast_hit = ast_snap
                 .get(rel)
                 .filter(|e| e.hash == hash)
                 .map(|e| e.findings.clone());
-            let p10_hit = if include_p10_backlog {
-                p10_snap
-                    .get(rel)
-                    .filter(|e| e.hash == hash)
-                    .map(|e| e.findings.clone())
-            } else {
-                Some(Vec::new())
-            };
+            let p10_hit = p10_snap
+                .get(rel)
+                .filter(|e| e.hash == hash)
+                .map(|e| e.findings.clone());
             if let (Some(af), Some(pf)) = (&ast_hit, &p10_hit) {
                 return Some((
                     rel.clone(),
                     hash,
+                    size_bytes,
+                    mtime_ns,
                     af.clone(),
-                    include_p10_backlog.then(|| pf.clone()),
-                    false,
+                    Some(pf.clone()),
+                    true,
                 ));
             }
-            let (qv, pf) = scan_rust_ast_combined(abs_path, &content, include_p10_backlog);
+            let rel_path = Path::new(rel.as_str());
+            let (qv, pf) = scan_rust_ast_combined(rel_path, &content, true);
             let af = convert_to_findings(qv);
-            Some((
-                rel.clone(),
-                hash,
-                af,
-                include_p10_backlog.then_some(pf),
-                true,
-            ))
+            Some((rel.clone(), hash, size_bytes, mtime_ns, af, Some(pf), true))
         })
         .collect();
 
     let mut out = Vec::new();
     let mut dirty = false;
-    for (rel, hash, af, pf_opt, updated) in per_file {
+    for (rel, hash, size_bytes, mtime_ns, af, pf_opt, updated) in per_file {
         out.extend(af.iter().cloned());
-        if let Some(ref pf) = pf_opt {
-            out.extend(pf.iter().cloned());
+        if include_p10_backlog {
+            if let Some(ref pf) = pf_opt {
+                out.extend(pf.iter().cloned());
+            }
         }
         if updated {
             dirty = true;
-            cache
-                .ast_findings
-                .insert(rel.clone(), crate::cache::CacheEntry { hash, findings: af });
+            cache.ast_findings.insert(
+                rel.clone(),
+                crate::cache::CacheEntry {
+                    hash,
+                    size_bytes,
+                    mtime_ns,
+                    findings: af,
+                },
+            );
             if let Some(pf) = pf_opt {
-                cache
-                    .p10_findings
-                    .insert(rel, crate::cache::CacheEntry { hash, findings: pf });
+                cache.p10_findings.insert(
+                    rel,
+                    crate::cache::CacheEntry {
+                        hash,
+                        size_bytes,
+                        mtime_ns,
+                        findings: pf,
+                    },
+                );
             }
         }
     }

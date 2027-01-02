@@ -16,7 +16,6 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
@@ -195,6 +194,11 @@ impl WorkspaceSourceIndex {
                 }
 
                 let path_str = p.to_string_lossy();
+                let rel_norm = p
+                    .strip_prefix(root)
+                    .unwrap_or(p)
+                    .to_string_lossy()
+                    .replace('\\', "/");
                 if crate::provenance::is_test_or_mock_path(p)
                     || path_str.contains("canary")
                     || path_str.contains("fixtures")
@@ -209,6 +213,12 @@ impl WorkspaceSourceIndex {
                     || path_str.contains("nomt-wasm")
                     || path_str.contains("node_modules")
                     || path_str.contains("/target/")
+                    || rel_norm.contains("crates/ais-core/src/doctor/")
+                    || rel_norm.contains("crates/ais-core/src/boundary_rules/")
+                    || rel_norm.ends_with("crates/ais-core/src/boundary_rules.rs")
+                    || rel_norm.ends_with("crates/ais-core/src/autoresearch_scanner.rs")
+                    || rel_norm.ends_with("crates/ais-core/src/autoresearch_holdout.rs")
+                    || rel_norm.ends_with("crates/ais-core/src/ast_queries.rs")
                 {
                     return None;
                 }
@@ -873,7 +883,7 @@ pub fn scan_clone_consolidation_opportunities(
 ) -> Vec<OpportunitySignal> {
     let mut fingerprints = Vec::new();
     for file in &index.polyglot_files {
-        if !should_skip_clone_scan_file(&file.path, &file.rel_path) {
+        if file.extension != "html" && !should_skip_clone_scan_file(&file.path, &file.rel_path) {
             collect_file_clone_fingerprints(&file.rel_path, &file.clean_content, &mut fingerprints);
         }
     }
@@ -1023,30 +1033,11 @@ pub fn scan_ux_hypermedia_opportunities(index: &WorkspaceSourceIndex) -> Vec<Opp
         let rel_path = &file.rel_path;
         let content = &file.clean_content;
 
+        let mut microcopy_lines: Vec<usize> = Vec::new();
         for (idx, line) in content.lines().enumerate() {
             let line_no = idx + 1;
             if generic_btn_re.is_match(line) {
-                let target = rel_path.clone();
-                signals.push(OpportunitySignal {
-                    signal_code: "OPP-UX-MICROCOPY".to_string(),
-                    category: OpportunityCategory::HypermediaUx,
-                    title: "High-Intent Action Microcopy Upgrade".to_string(),
-                    file: target.clone(),
-                    line: line_no,
-                    target_locations: vec![target],
-                    potential_gain:
-                        "Improves conversion clarity by replacing generic verb with intent-rich CTA"
-                            .to_string(),
-                    deterministic_recipe: "Replace generic 'Submit' with context-rich action verb"
-                        .to_string(),
-                    roi: OpportunityRoi {
-                        engineering_hours_saved: 0.5,
-                        loc_reduction_estimate: 0,
-                        blast_radius: 1,
-                        roce_score: 60.0,
-                        priority_tier: "Quick Win (Fix First)".to_string(),
-                    },
-                });
+                microcopy_lines.push(line_no);
             }
 
             if let Some(cap) = full_tab_nav_re.captures(line) {
@@ -1075,6 +1066,41 @@ pub fn scan_ux_hypermedia_opportunities(index: &WorkspaceSourceIndex) -> Vec<Opp
                     });
                 }
             }
+        }
+        if let Some(&first_line) = microcopy_lines.first() {
+            let count = microcopy_lines.len();
+            let line_list = microcopy_lines
+                .iter()
+                .take(8)
+                .map(|l| format!("L{l}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let target = rel_path.clone();
+            signals.push(OpportunitySignal {
+                signal_code: "OPP-UX-MICROCOPY".to_string(),
+                category: OpportunityCategory::HypermediaUx,
+                title: if count == 1 {
+                    "High-Intent Action Microcopy Upgrade".to_string()
+                } else {
+                    format!("High-Intent Action Microcopy Upgrade ({count} generic CTAs: {line_list})")
+                },
+                file: target.clone(),
+                line: first_line,
+                target_locations: vec![target],
+                potential_gain:
+                    "Improves conversion clarity by replacing generic verb with intent-rich CTA"
+                        .to_string(),
+                deterministic_recipe:
+                    "Replace generic 'Submit' / 'Click Here' labels in this template with context-rich action verbs"
+                        .to_string(),
+                roi: OpportunityRoi {
+                    engineering_hours_saved: 0.5,
+                    loc_reduction_estimate: 0,
+                    blast_radius: 1,
+                    roce_score: 60.0,
+                    priority_tier: "Quick Win (Fix First)".to_string(),
+                },
+            });
         }
     }
 
@@ -1544,8 +1570,22 @@ pub fn scan_async_waterfall_opportunities(index: &WorkspaceSourceIndex) -> Vec<O
                 let loop_body_lines = &lines[open_idx..=end_idx];
                 let loop_text = loop_body_lines.join("\n");
 
-                // Exclude retry, timer, sleep, backoff, or serialized single-connection DB transaction/DDL loops
+                // Exclude small fixed array literals (e.g. `for k in ["a", "b", "c", "d"]`)
+                if let Some(start) = trimmed_header.find('[') {
+                    if let Some(end) = trimmed_header[start..].find(']') {
+                        let inner = &trimmed_header[start + 1..start + end];
+                        if inner.split(',').count() <= 8 && inner.contains('"') {
+                            continue;
+                        }
+                    }
+                }
+                // Exclude retry, timer, sleep, backoff, already-batched concurrent joins, or serialized single-connection DB loops
                 if loop_text.contains("tokio::time::sleep")
+                    || loop_text.contains("join_all_futures(")
+                    || loop_text.contains("join_all(")
+                    || loop_text.contains("try_join_all(")
+                    || loop_text.contains("FuturesUnordered")
+                    || loop_text.contains("buffer_unordered(")
                     || loop_text.contains("reader.read(")
                     || loop_text.contains("stream.read(")
                     || loop_text.contains("read_chunk")
@@ -2233,6 +2273,7 @@ pub fn scan_ux_microcopy_opportunities(index: &WorkspaceSourceIndex) -> Vec<Oppo
         let mut in_input_tag = false;
         let mut input_tag_buffer = String::new();
         let mut input_tag_line = 1;
+        let mut missing_lines: Vec<usize> = Vec::new();
 
         for (line_idx, line) in file.clean_content.lines().enumerate() {
             let trimmed = line.trim();
@@ -2261,26 +2302,40 @@ pub fn scan_ux_microcopy_opportunities(index: &WorkspaceSourceIndex) -> Vec<Oppo
                         && !tag.contains("placeholder")
                         && !tag.contains("aria-labelledby")
                     {
-                        signals.push(OpportunitySignal {
-                            signal_code: "OPP-UX-MICROCOPY".to_string(),
-                            category: OpportunityCategory::HypermediaUx,
-                            title: "Add Descriptive Placeholder or Aria-Label to Input Field".to_string(),
-                            file: file.rel_path.clone(),
-                            line: input_tag_line,
-                            target_locations: Vec::new(),
-                            potential_gain: "Enhances screen reader accessibility and guides end-user data entry precision".to_string(),
-                            deterministic_recipe: "Add placeholder=\"...\" or aria-label=\"...\" attribute to input element".to_string(),
-                            roi: OpportunityRoi {
-                                engineering_hours_saved: 0.5,
-                                loc_reduction_estimate: 1,
-                                blast_radius: 1,
-                                roce_score: 90.0,
-                                priority_tier: "Quick Win (Fix First)".to_string(),
-                            },
-                        });
+                        missing_lines.push(input_tag_line);
                     }
                 }
             }
+        }
+        if let Some(&first_line) = missing_lines.first() {
+            let count = missing_lines.len();
+            let line_list = missing_lines
+                .iter()
+                .take(8)
+                .map(|l| format!("L{l}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            signals.push(OpportunitySignal {
+                signal_code: "OPP-UX-MICROCOPY".to_string(),
+                category: OpportunityCategory::HypermediaUx,
+                title: if count == 1 {
+                    "Add Descriptive Placeholder or Aria-Label to Input Field".to_string()
+                } else {
+                    format!("Add Descriptive Placeholder or Aria-Label ({count} inputs: {line_list})")
+                },
+                file: file.rel_path.clone(),
+                line: first_line,
+                target_locations: Vec::new(),
+                potential_gain: "Enhances screen reader accessibility and guides end-user data entry precision".to_string(),
+                deterministic_recipe: "Add placeholder=\"...\" or aria-label=\"...\" attribute to unlabeled input element(s) in this file".to_string(),
+                roi: OpportunityRoi {
+                    engineering_hours_saved: 0.5,
+                    loc_reduction_estimate: 1,
+                    blast_radius: 1,
+                    roce_score: 90.0,
+                    priority_tier: "Quick Win (Fix First)".to_string(),
+                },
+            });
         }
     }
     signals
@@ -3029,26 +3084,7 @@ pub fn scan_all_workspace_opportunities(root: &Path) -> OpportunityScanReport {
     // BEFORE reading and comment-stripping all 4,433 workspace files from disk.
     let engine_fp = crate::cache::compute_engine_fingerprint(root);
     let cache = crate::cache::load_layer_cache(root, engine_fp);
-    let inv = WorkspaceInventory::discover(root);
-    let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
-    let mut meta_hasher = std::hash::DefaultHasher::new();
-    let mut files_meta = inv.collect_canonical_files(root);
-    files_meta.sort();
-    for p in &files_meta {
-        if crate::pallets::is_manifest_excluded(root, p, manifest_excludes.as_ref()) {
-            continue;
-        }
-        p.strip_prefix(root).unwrap_or(p).hash(&mut meta_hasher);
-        if let Ok(m) = std::fs::metadata(p) {
-            m.len().hash(&mut meta_hasher);
-            if let Ok(mt) = m.modified() {
-                if let Ok(dur) = mt.duration_since(std::time::UNIX_EPOCH) {
-                    dur.as_nanos().hash(&mut meta_hasher);
-                }
-            }
-        }
-    }
-    let meta_hash = meta_hasher.finish();
+    let meta_hash = crate::cache::workspace_stat_digest(root);
     if let Some((cached_hash, ref report)) = cache.cached_opportunities {
         if cached_hash == meta_hash {
             return report.clone();

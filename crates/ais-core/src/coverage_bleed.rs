@@ -1749,6 +1749,14 @@ pub struct ConstructCoverageReport {
 
 /// Executes full construct-level coverage and schema invariant scan across all 7 hazard classes
 pub fn evaluate_construct_coverage(root: &Path) -> ConstructCoverageReport {
+    let engine_fp = crate::cache::compute_engine_fingerprint(root);
+    let ws_digest = crate::cache::workspace_stat_digest(root);
+    let mut cache = crate::cache::load_layer_cache(root, engine_fp);
+    if let Some((cached_d, ref rep)) = cache.cached_coverage_bleed {
+        if cached_d == ws_digest {
+            return rep.clone();
+        }
+    }
     let catalog = SchemaCatalog::discover(root);
     let (
         (
@@ -1836,7 +1844,7 @@ pub fn evaluate_construct_coverage(root: &Path) -> ConstructCoverageReport {
     all_findings.extend(num_findings);
     all_findings.extend(col_findings);
 
-    ConstructCoverageReport {
+    let report = ConstructCoverageReport {
         total_tables_discovered: catalog.tables.len(),
         multi_tenant_tables_count: multi_tenant_count,
         total_upsert_constructs_scanned: upsert_total,
@@ -1854,7 +1862,10 @@ pub fn evaluate_construct_coverage(root: &Path) -> ConstructCoverageReport {
         construct_coverage_pct: coverage_pct.clamp(0.0, 100.0),
         untested_symbol_samples: sym_findings.into_iter().take(25).collect(),
         findings: all_findings,
-    }
+    };
+    cache.cached_coverage_bleed = Some((ws_digest, report.clone()));
+    crate::cache::save_layer_cache(root, &cache);
+    report
 }
 
 fn step_sql_quote_state(

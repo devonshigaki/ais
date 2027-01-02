@@ -320,8 +320,9 @@ pub fn scan_workspace_boundaries(root: &Path) -> Vec<Finding> {
     let engine_fp = crate::cache::compute_engine_fingerprint(root);
     let mut cache = crate::cache::load_layer_cache(root, engine_fp);
     let bnd_snap = &cache.boundary_findings;
+    let cache_saved_ns = cache.cache_saved_ns;
 
-    let per_file: Vec<(String, u64, Vec<Finding>, bool)> = files
+    let per_file: Vec<(String, u64, u64, u128, Vec<Finding>, bool)> = files
         .par_iter()
         .filter_map(|abs_path| {
             let rel = abs_path.strip_prefix(root).unwrap_or(abs_path);
@@ -332,18 +333,44 @@ pub fn scan_workspace_boundaries(root: &Path) -> Vec<Finding> {
             {
                 return None;
             }
+            let (size_bytes, mtime_ns) = crate::cache::stat_file_sig(abs_path)?;
+            if let Some(hit) = bnd_snap.get(&rel_str) {
+                if crate::cache::is_stat_fresh(
+                    hit.size_bytes,
+                    hit.mtime_ns,
+                    size_bytes,
+                    mtime_ns,
+                    cache_saved_ns,
+                ) {
+                    return Some((
+                        rel_str,
+                        hit.hash,
+                        size_bytes,
+                        mtime_ns,
+                        hit.findings.clone(),
+                        false,
+                    ));
+                }
+            }
             let content = fs::read_to_string(abs_path).ok()?;
             let hash = crate::cache::compute_content_hash(&content);
             if let Some(hit) = bnd_snap.get(&rel_str).filter(|e| e.hash == hash) {
-                return Some((rel_str, hash, hit.findings.clone(), false));
+                return Some((
+                    rel_str,
+                    hash,
+                    size_bytes,
+                    mtime_ns,
+                    hit.findings.clone(),
+                    true,
+                ));
             }
             let file_findings = scan_file_boundaries(root, abs_path, &content, &pallets);
-            Some((rel_str, hash, file_findings, true))
+            Some((rel_str, hash, size_bytes, mtime_ns, file_findings, true))
         })
         .collect();
 
     let mut dirty = false;
-    for (rel_str, hash, chunk, updated) in per_file {
+    for (rel_str, hash, size_bytes, mtime_ns, chunk, updated) in per_file {
         findings.extend(chunk.iter().cloned());
         if updated {
             dirty = true;
@@ -351,6 +378,8 @@ pub fn scan_workspace_boundaries(root: &Path) -> Vec<Finding> {
                 rel_str,
                 crate::cache::CacheEntry {
                     hash,
+                    size_bytes,
+                    mtime_ns,
                     findings: chunk,
                 },
             );

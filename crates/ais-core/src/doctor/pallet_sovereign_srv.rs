@@ -10659,3 +10659,66 @@ pub fn check_dtc_srv_212_w161_utf8_stage0_mail_singleton_watchman() -> Diagnosti
         "One or more Wave-161 rules or tier mappings failed",
     )
 }
+
+pub fn check_dtc_srv_213_w162_hue_bclk_crtsh_family_breaker_watchman() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use std::collections::BTreeSet;
+    let agt_p = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_p = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let cases = [
+        (
+            "w162/verify_cli.rs",
+            "pub fn run_stress_test() { let _ = run_hue_flash_red(); }\n",
+            &srv_p,
+            "HUE-ALERT-QUIET-HOURS-OFFICE-SCOPE-AND-NONINTRUSIVE-STRESS-W162-001",
+        ),
+        (
+            "w162/steward.rs",
+            "pub fn run_hue_flash_red() -> bool { set_cooler_led_hex(\"ff0000\"); true }\n",
+            &srv_p,
+            "HUE-ALERT-QUIET-HOURS-OFFICE-SCOPE-AND-NONINTRUSIVE-STRESS-W162-001",
+        ),
+        (
+            "w162/hw_telemetry.rs",
+            "pub fn collect_silicon_readiness() { let _ = read_msr_u64(0, 0x198); }\n",
+            &srv_p,
+            "HW-BCLK-INVARIANT-TSC-ONCELOCK-NO-SCALING-FREQ-DIV-W162-002",
+        ),
+        (
+            "w162/research_gov.rs",
+            "pub async fn fetch_crtsh_domain_infra() {}\n",
+            &agt_p,
+            "OSINT-CRTSH-BIMODAL-STREAM-PREFIX-AND-CIRCUIT-W162-003",
+        ),
+        (
+            "w162/autocode.rs",
+            "pub(crate) fn record_failure(&self, fp: &str, now: u64, err: &str) {}\n",
+            &agt_p,
+            "AUTOCODE-RULE-FAMILY-CIRCUIT-BREAKER-W162-004",
+        ),
+    ];
+    let rules_ok = cases.iter().all(|(rel, src, pallets, expected)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(rel), src, pallets)
+            .iter()
+            .any(|f| f.rule_code == *expected)
+    });
+    let tiers_ok = [
+        "HUE-ALERT-QUIET-HOURS-OFFICE-SCOPE-AND-NONINTRUSIVE-STRESS-W162-001",
+        "HW-BCLK-INVARIANT-TSC-ONCELOCK-NO-SCALING-FREQ-DIV-W162-002",
+        "OSINT-CRTSH-BIMODAL-STREAM-PREFIX-AND-CIRCUIT-W162-003",
+        "AUTOCODE-RULE-FAMILY-CIRCUIT-BREAKER-W162-004",
+    ]
+    .iter()
+    .all(|r| {
+        crate::reconciler::classify_rule_tier(r)
+            != crate::reconciler::RulePriorityTier::ErgonomicConvenience
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-213",
+        "[srv,core,agents] Wave-162 Non-Intrusive Hue Stress Probe, Invariant-TSC BCLK, Bimodal crt.sh Streaming & Rule-Family Circuit Breaker",
+        "Verifies all 4 Wave-162 rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 4 Wave-162 rules and tier mappings verified",
+        "One or more Wave-162 rules or tier mappings failed",
+    )
+}

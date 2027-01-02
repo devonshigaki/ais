@@ -613,9 +613,45 @@ pub fn scan_codebase_metrics(root: &Path) -> QualityMetricsReport {
         }
     }
 
-    let per_file_metrics: Vec<(std::path::PathBuf, String, u64, usize, f64, usize)> = files_to_scan
+    type FileMetricRow = (
+        std::path::PathBuf,
+        String,
+        u64,
+        u64,
+        u128,
+        usize,
+        f64,
+        usize,
+        bool,
+    );
+    let cache_saved_ns = cache.cache_saved_ns;
+    let per_file_metrics: Vec<FileMetricRow> = files_to_scan
         .into_par_iter()
         .filter_map(|path| {
+            let rel_path = path.strip_prefix(root).unwrap_or(&path).to_path_buf();
+            let rel_str = rel_path.to_string_lossy().to_string();
+            let (size_bytes, mtime_ns) = crate::cache::stat_file_sig(&path)?;
+            if let Some(cached) = cache.metrics.get(&rel_str) {
+                if crate::cache::is_stat_fresh(
+                    cached.size_bytes,
+                    cached.mtime_ns,
+                    size_bytes,
+                    mtime_ns,
+                    cache_saved_ns,
+                ) {
+                    return Some((
+                        rel_path,
+                        rel_str,
+                        cached.hash,
+                        size_bytes,
+                        mtime_ns,
+                        cached.ccn,
+                        cached.mi,
+                        cached.loc,
+                        false,
+                    ));
+                }
+            }
             let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
             let content = fs::read_to_string(&path).ok()?;
             let eval_content = if ext == "rs" {
@@ -630,20 +666,22 @@ pub fn scan_codebase_metrics(root: &Path) -> QualityMetricsReport {
             if loc == 0 {
                 return None;
             }
-
-            let rel_path = path.strip_prefix(root).unwrap_or(&path).to_path_buf();
-            let rel_str = rel_path.to_string_lossy().to_string();
             let hash = crate::cache::compute_content_hash(&eval_content);
 
             if let Some(cached) = cache.metrics.get(&rel_str) {
                 if cached.hash == hash {
-                    return Some((rel_path, rel_str, hash, cached.ccn, cached.mi, cached.loc));
+                    return Some((
+                        rel_path, rel_str, hash, size_bytes, mtime_ns, cached.ccn, cached.mi,
+                        cached.loc, true,
+                    ));
                 }
             }
 
             let (fn_ccn, mi, loc) = summarize_eval_content(&eval_content, ext)?;
 
-            Some((rel_path, rel_str, hash, fn_ccn, mi, loc))
+            Some((
+                rel_path, rel_str, hash, size_bytes, mtime_ns, fn_ccn, mi, loc, true,
+            ))
         })
         .collect();
 
@@ -657,7 +695,7 @@ pub fn scan_codebase_metrics(root: &Path) -> QualityMetricsReport {
     let mut files_below_mi_goal = Vec::new();
     let mut updated = false;
 
-    for (rel, rel_str, hash, ccn, mi, loc) in per_file_metrics {
+    for (rel, rel_str, hash, size_bytes, mtime_ns, ccn, mi, loc, dirty_entry) in per_file_metrics {
         if ccn > max_ccn {
             max_ccn = ccn;
         }
@@ -687,12 +725,17 @@ pub fn scan_codebase_metrics(root: &Path) -> QualityMetricsReport {
         total_loc += loc;
         files_scanned += 1;
 
-        if !cache.metrics.contains_key(&rel_str)
-            || cache.metrics.get(&rel_str).map_or(0, |c| c.hash) != hash
-        {
+        if dirty_entry {
             cache.metrics.insert(
                 rel_str,
-                crate::cache::CachedFileMetrics { hash, ccn, mi, loc },
+                crate::cache::CachedFileMetrics {
+                    hash,
+                    size_bytes,
+                    mtime_ns,
+                    ccn,
+                    mi,
+                    loc,
+                },
             );
             updated = true;
         }

@@ -71,7 +71,9 @@ pub(super) fn check_w161_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Findin
             "user-patches.sh must normalize /var/mail ownership to 5000:5000 so LMTP Sieve fileinto never falls back to INBOX",
         );
     }
-    if (ctx.norm.ends_with("infra/mail/sieve/20-sort-all-mailboxes.sieve")
+    if (ctx
+        .norm
+        .ends_with("infra/mail/sieve/20-sort-all-mailboxes.sieve")
         || ctx.norm.contains("w161/20-sort-all-mailboxes.sieve"))
         && ctx.raw.contains("X-Sovereign-Digest")
         && (!ctx.raw.contains("Daily Agent Digest") || !ctx.raw.contains("Priority Reminders"))
@@ -106,7 +108,9 @@ pub(super) fn check_w161_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Findin
         || ctx.norm.contains("w161/lead_single.rs"))
         && prod.contains("fn attach_deep_dossier_note_to_twenty")
         && prod.contains("targetCompanyId")
-        && prod.contains("let _ = client\n                .post(format!(\"{crm_url}/rest/noteTargets\"))")
+        && prod.contains(
+            "let _ = client\n                .post(format!(\"{crm_url}/rest/noteTargets\"))",
+        )
     {
         emit(
             ctx,
@@ -119,8 +123,7 @@ pub(super) fn check_w161_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Findin
 
     // W161-005: Timers in shigaki-srv must reuse OnceLock<reqwest::Client> singletons instead
     // of building fresh TLS/connection pools on every tick.
-    if (ctx.norm.contains("crates/shigaki-srv/src/timers/")
-        || ctx.norm.contains("w161/timers/"))
+    if (ctx.norm.contains("crates/shigaki-srv/src/timers/") || ctx.norm.contains("w161/timers/"))
         && prod.contains("reqwest::Client::builder()")
         && !prod.contains("OnceLock<")
     {
