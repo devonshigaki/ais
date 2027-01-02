@@ -2780,6 +2780,21 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W156-LEAD-UNPAGINATED-LIMIT50" => {
                 "AGENT-DUAL-PLANE-LOCAL-OPS-AND-PAGINATED-LEAD-FUNNEL-W156-005"
             }
+            "HOLD-W157-ESCALATION-MISSING-GOOGLE-FALLBACK" => {
+                "AGENT-ESCALATION-SANITIZED-CLOUD-FALLBACK-AND-PII-CONFINEMENT-W157-001"
+            }
+            "HOLD-W157-VOICE-NO-BARGEIN-NO-REDACT" => {
+                "VOICE-TWILIO-SIG-BARGEIN-GUARDRAILS-AND-BRAND-LEXICON-W157-002"
+            }
+            "HOLD-W157-LEAD-CACHE-EMPTY-EVIDENCE" => {
+                "LEAD-APEX-WWW-REDIRECT-AND-CORROBORATED-DRAFT-GATE-W157-003"
+            }
+            "HOLD-W157-THREAT-HUNTER-NO-MAD" => {
+                "SEC-THREAT-HUNTER-MAD-SHANNON-LEVENSHTEIN-RBA-W157-004"
+            }
+            "HOLD-W157-BILLING-NO-FPA-VARIANCE" => {
+                "FINOPS-FPA-VARIANCE-AND-APPROVAL-AUDIT-THREE-LEDGER-SAFE-W157-005"
+            }
             _ => "",
         };
         let _ = op;
@@ -16494,5 +16509,10 @@ fn holdout_cases_batch_97(
         ("HOLD-W156-AUTOCODE-SPLIT-DEBUG0", "w156/sovereign-autocode.service", "Environment=CARGO_PROFILE_DEV_DEBUG=0\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W156-FC-SIM-RESIDUE", "w156/fc_sim_residue/lib.rs", "pub fn old() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W156-LEAD-UNPAGINATED-LIMIT50", "w156/lead_single.rs", "async fn run_deep_person_company_dossier_pass() { let u = \"leadTier%5Beq%5D%3AWARM_FIT&limit=50\"; }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W157-ESCALATION-MISSING-GOOGLE-FALLBACK", "w157/inference.rs", "fn build_google_credit_endpoint() { let k = std::env::var(\"GEMINI_API_KEY\"); }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W157-VOICE-NO-BARGEIN-NO-REDACT", "w157/voice_agent.rs", "pub struct VoiceSessionMachine { pub state: u8 }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W157-LEAD-CACHE-EMPTY-EVIDENCE", "w157/lead_single.rs", "async fn gather_free_lead_research() { let evidence_refs = vec![]; }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W157-THREAT-HUNTER-NO-MAD", "w157/threat_hunter.rs", "pub fn aggregate_rba_notables() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W157-BILLING-NO-FPA-VARIANCE", "w157/billing.rs", "pub async fn run_entity_billing_sweep() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
     ]
 }

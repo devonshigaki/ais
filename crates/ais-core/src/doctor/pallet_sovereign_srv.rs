@@ -10385,3 +10385,61 @@ pub(super) fn check_dtc_srv_207() -> DiagnosticTroubleCode {
         "One or more Wave-156 rules or tier mappings failed",
     )
 }
+
+pub(super) fn check_dtc_srv_208() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use std::collections::BTreeSet;
+    let agt_p = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let cases = [
+        (
+            "w157/inference.rs",
+            "fn build_google_credit_endpoint() { let k = std::env::var(\"GEMINI_API_KEY\"); }\n",
+            "AGENT-ESCALATION-SANITIZED-CLOUD-FALLBACK-AND-PII-CONFINEMENT-W157-001",
+        ),
+        (
+            "w157/voice_agent.rs",
+            "pub struct VoiceSessionMachine { pub state: u8 }\n",
+            "VOICE-TWILIO-SIG-BARGEIN-GUARDRAILS-AND-BRAND-LEXICON-W157-002",
+        ),
+        (
+            "w157/lead_single.rs",
+            "async fn gather_free_lead_research() { let evidence_refs = vec![]; }\n",
+            "LEAD-APEX-WWW-REDIRECT-AND-CORROBORATED-DRAFT-GATE-W157-003",
+        ),
+        (
+            "w157/threat_hunter.rs",
+            "pub fn aggregate_rba_notables() {}\n",
+            "SEC-THREAT-HUNTER-MAD-SHANNON-LEVENSHTEIN-RBA-W157-004",
+        ),
+        (
+            "w157/billing.rs",
+            "pub async fn run_entity_billing_sweep() {}\n",
+            "FINOPS-FPA-VARIANCE-AND-APPROVAL-AUDIT-THREE-LEDGER-SAFE-W157-005",
+        ),
+    ];
+    let rules_ok = cases.iter().all(|(rel, src, expected)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(rel), src, &agt_p)
+            .iter()
+            .any(|f| f.rule_code == *expected)
+    });
+    let tiers_ok = [
+        "AGENT-ESCALATION-SANITIZED-CLOUD-FALLBACK-AND-PII-CONFINEMENT-W157-001",
+        "VOICE-TWILIO-SIG-BARGEIN-GUARDRAILS-AND-BRAND-LEXICON-W157-002",
+        "LEAD-APEX-WWW-REDIRECT-AND-CORROBORATED-DRAFT-GATE-W157-003",
+        "SEC-THREAT-HUNTER-MAD-SHANNON-LEVENSHTEIN-RBA-W157-004",
+        "FINOPS-FPA-VARIANCE-AND-APPROVAL-AUDIT-THREE-LEDGER-SAFE-W157-005",
+    ]
+    .iter()
+    .all(|r| {
+        crate::reconciler::classify_rule_tier(r)
+            != crate::reconciler::RulePriorityTier::ErgonomicConvenience
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-208",
+        "[core,agents] Wave-157 Tier-3 Sanitized Escalation, Voice Barge-In/Redaction, Apex<->WWW Lead Gate, Threat-Hunter RBA & FP&A Variance",
+        "Verifies all 5 Wave-157 rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 5 Wave-157 rules and tier mappings verified",
+        "One or more Wave-157 rules or tier mappings failed",
+    )
+}
