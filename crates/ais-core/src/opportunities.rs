@@ -1485,6 +1485,9 @@ pub fn scan_async_waterfall_opportunities(index: &WorkspaceSourceIndex) -> Vec<O
                     || trimmed_header.contains(".join_next().await")
                     || trimmed_header.contains("join_next()")
                     || trimmed_header.contains("dequeue")
+                    || trimmed_header.contains("reader.read(")
+                    || trimmed_header.contains("stream.read(")
+                    || trimmed_header.contains("read_chunk")
                     || trimmed_header.contains("tool_call")
                     || trimmed_header.contains("rounds <")
                     || trimmed_header.contains("MAX_TOOL_ROUNDS")
@@ -1543,6 +1546,9 @@ pub fn scan_async_waterfall_opportunities(index: &WorkspaceSourceIndex) -> Vec<O
 
                 // Exclude retry, timer, sleep, backoff, or serialized single-connection DB transaction/DDL loops
                 if loop_text.contains("tokio::time::sleep")
+                    || loop_text.contains("reader.read(")
+                    || loop_text.contains("stream.read(")
+                    || loop_text.contains("read_chunk")
                     || loop_text.contains("sleep(")
                     || loop_text.contains("setTimeout")
                     || loop_text.contains("bufferedAmount")
@@ -2090,18 +2096,19 @@ pub fn scan_style_canon_opportunities(index: &WorkspaceSourceIndex) -> Vec<Oppor
             });
         } else if (f.clean_content.contains("bg-white text-black")
             || f.clean_content.contains("bg-black text-white"))
+            && !f.clean_content.contains("dark:bg-")
             && !f.clean_content.contains("btn-primary")
             && !f.clean_content.contains("btn-secondary")
         {
             signals.push(OpportunitySignal {
                 signal_code: "OPP-STYLE-CANON".to_string(),
                 category: OpportunityCategory::StyleCanonConsolidation,
-                title: "Replace Hardcoded Polarity Button Classes with Canonical .btn-primary/.btn-secondary Singleton".to_string(),
+                title: "Replace Hardcoded Polarity CTA Classes with Semantic Primary Tokens".to_string(),
                 file: target.clone(),
                 line: 1,
                 target_locations: vec![target],
-                potential_gain: "Eliminates bespoke Light/Dark-breaking CTA classes and consolidates onto canonical button tokens".to_string(),
-                deterministic_recipe: "Replace inline 'bg-white text-black' / 'bg-black text-white' button/link classes with .btn-primary or .btn-secondary (bg-primary text-primary-foreground)".to_string(),
+                potential_gain: "Eliminates Light/Dark-breaking button contrast by using theme-aware Tailwind semantic tokens".to_string(),
+                deterministic_recipe: "Replace hardcoded 'bg-white text-black' / 'bg-black text-white' with 'bg-primary text-primary-foreground' (or explicit dark: inverse pairs matching the app's CSS)".to_string(),
                 roi: OpportunityRoi {
                     engineering_hours_saved: 1.0,
                     loc_reduction_estimate: 4,
@@ -2693,8 +2700,26 @@ pub fn scan_http_wire_compression_opportunities(
             }
         }
     }
+    // Track crate roots that already attach CompressionLayer so nested sub-routers are never double-compressed.
+    let compressed_crate_roots: BTreeSet<String> = index
+        .rust_files
+        .iter()
+        .filter(|f| f.clean_content.contains("CompressionLayer"))
+        .filter_map(|f| {
+            let s = f.rel_path.to_string_lossy().replace('\\', "/");
+            s.split_once("/src/").map(|(c, _)| c.to_string())
+        })
+        .collect();
     for file in &index.rust_files {
         if crate::provenance::is_test_or_mock_path(&file.path) {
+            continue;
+        }
+        let rel_norm = file.rel_path.to_string_lossy().replace('\\', "/");
+        if rel_norm.contains("/src/routes/")
+            && rel_norm
+                .split_once("/src/")
+                .is_some_and(|(c, _)| compressed_crate_roots.contains(c))
+        {
             continue;
         }
         let is_router_root = file.clean_content.contains("Router::new()")
@@ -2840,43 +2865,88 @@ pub fn scan_columnar_parquet_dataset_opportunities(
 pub fn scan_http_client_singleton_opportunities(
     index: &WorkspaceSourceIndex,
 ) -> Vec<OpportunitySignal> {
+    static REQWEST_CLIENT_RE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?:reqwest::|\b)Client::(?:new|builder)\(\)").unwrap_or_else(|e| panic!("{e}"))
+    });
     let mut signals = Vec::new();
     for file in &index.rust_files {
-        let p_str = file.rel_path.to_string_lossy();
+        let p_str = file.rel_path.to_string_lossy().replace('\\', "/");
         if crate::provenance::is_test_or_mock_path(&file.path)
             || p_str.contains("xtask/")
             || p_str.contains("crates/ais-")
             || p_str.contains("http-client/")
+            || p_str.contains("/examples/")
+            || p_str.ends_with("/state.rs")
             || p_str.contains("opportunities.rs")
         {
             continue;
         }
-        let has_singleton_memo = file.clean_content.contains("OnceLock<reqwest::Client>")
-            || file.clean_content.contains("OnceLock<Client>")
-            || file
-                .clean_content
-                .contains("OnceLock<Result<reqwest::Client")
-            || file.clean_content.contains("OnceLock<Result<Client")
-            || file.clean_content.contains("LazyLock<reqwest::Client>")
-            || file.clean_content.contains("LazyLock<Client>");
-        if has_singleton_memo {
+        let body = &file.clean_content;
+        if !body.contains("reqwest")
+            || body.contains("OnceLock<reqwest::Client>")
+            || body.contains("OnceLock<Client>")
+            || body.contains("OnceLock<Result<reqwest::Client")
+            || body.contains("OnceLock<Result<Client")
+            || body.contains("LazyLock<reqwest::Client>")
+            || body.contains("LazyLock<Client>")
+            || body.contains("use_preconfigured_tls")
+        {
             continue;
         }
-        if let Some((idx, _)) = file.clean_content.lines().enumerate().find(|(_, l)| {
-            let t = l.trim();
-            !t.starts_with("//")
-                && (t.contains("reqwest::Client::new()")
-                    || t.contains("reqwest::Client::builder()")
-                    || t.contains("Client::new()")
-                    || t.contains("Client::builder()"))
-        }) {
+        let has_reqwest_import =
+            body.contains("use reqwest::Client") || body.contains("use reqwest::{");
+        let lines: Vec<&str> = body.lines().collect();
+        let mut in_async_op = false;
+        let mut brace_depth: i32 = 0;
+        let mut matched_line = None;
+        for (idx, line) in lines.iter().enumerate() {
+            let t = line.trim();
+            if t.starts_with("//") {
+                continue;
+            }
+            if !in_async_op
+                && t.contains("async fn ")
+                && !t.contains("fn new(")
+                && !t.contains("fn from_env(")
+                && !t.contains("fn init_")
+                && !t.contains("fn build_")
+            {
+                in_async_op = true;
+                brace_depth = 0;
+            }
+            if in_async_op {
+                for ch in t.chars() {
+                    if ch == '{' {
+                        brace_depth += 1;
+                    } else if ch == '}' {
+                        brace_depth -= 1;
+                    }
+                }
+                let is_domain_client = t.contains("PlatformClient::")
+                    || t.contains("OnlineClient::")
+                    || t.contains("RpcClient::")
+                    || t.contains("HttpClient::");
+                if !is_domain_client
+                    && (t.contains("reqwest::Client::new()")
+                        || t.contains("reqwest::Client::builder()")
+                        || (has_reqwest_import && REQWEST_CLIENT_RE.is_match(t)))
+                {
+                    matched_line = Some(idx + 1);
+                    break;
+                }
+                if brace_depth <= 0 && t.contains('}') {
+                    in_async_op = false;
+                }
+            }
+        }
+        if let Some(line) = matched_line {
             push_single_file_opp(
                 &mut signals,
                 "OPP-HTTP-CLIENT-SINGLETON",
                 OpportunityCategory::ArchitectureConsolidation,
                 "Reuse Shared OnceLock<reqwest::Client> / Canonical HTTP Adapter Pool",
                 &file.rel_path,
-                idx + 1,
+                line,
                 "Reuses reqwest's internal Arc TLS/connection pool, eliminating per-call handshakes and ephemeral socket buildup",
                 "Route client construction through the repository's canonical HTTP client builder or a OnceLock<reqwest::Client> singleton",
                 (1.5, 6, 91.0),
@@ -2886,16 +2956,18 @@ pub fn scan_http_client_singleton_opportunities(
     signals
 }
 
-/// 31. Detect unsharded hot-path `Mutex<HashMap>` / `RwLock<HashMap>` caches with linear sweeps or bespoke `Weak<libsql::Database>` DDL memos.
+/// 31. Detect unsharded hot-path `Mutex<HashMap>` / `RwLock<HashMap>` caches with same-function linear sweeps.
 pub fn scan_lock_contention_cache_opportunities(
     index: &WorkspaceSourceIndex,
 ) -> Vec<OpportunitySignal> {
     let mut signals = Vec::new();
     for file in &index.rust_files {
-        let p_str = file.rel_path.to_string_lossy();
+        let p_str = file.rel_path.to_string_lossy().replace('\\', "/");
         if crate::provenance::is_test_or_mock_path(&file.path)
             || p_str.contains("xtask/")
             || p_str.contains("crates/ais-")
+            || p_str.contains("crates/agent-harness/")
+            || p_str.contains("crates/autoresearch-harness/")
             || p_str.contains("conn_cache.rs")
             || p_str.contains("replay_cache.rs")
             || p_str.contains("opportunities.rs")
@@ -2903,41 +2975,38 @@ pub fn scan_lock_contention_cache_opportunities(
             continue;
         }
         let body = &file.clean_content;
-        let has_bespoke_ddl_memo = body.contains("Mutex<Vec<Weak<libsql::Database>>>")
-            || body.contains("Mutex<Vec<std::sync::Weak<libsql::Database>>>");
-        if has_bespoke_ddl_memo {
-            let line = body
-                .lines()
-                .position(|l| l.contains("Weak<libsql::Database>"))
-                .map_or(1, |i| i + 1);
-            push_single_file_opp(
-                &mut signals,
-                "OPP-LOCK-CONTENTION-CACHE",
-                OpportunityCategory::ArchitectureConsolidation,
-                "Consolidate Bespoke Weak<libsql::Database> DDL Memo onto Sharded SchemaDdlMemo",
-                &file.rel_path,
-                line,
-                "Replaces linear Vec<Weak<Database>> scan + global Mutex with canonical 16-stripe ABA-safe SchemaDdlMemo singleton",
-                "Reuse shared_wiring::SchemaDdlMemo::new(cap) (preserving any watchman-required Weak/max constants in comments or consts)",
-                (1.5, 18, 90.0),
-            );
-            continue;
-        }
         let has_unsharded_map = body.contains("Mutex<HashMap<")
             || body.contains("RwLock<HashMap<")
             || body.contains("Mutex<std::collections::HashMap<");
-        let has_linear_sweep =
-            body.contains(".retain(") || body.contains(".min_by_key(") || body.contains(".clear()");
         let already_sharded = body.contains("SHARDS")
             || body.contains("STRIPES")
             || body.contains("LruCache")
             || body.contains("ShardedReplayGuard")
             || body.contains("array::from_fn");
-        if has_unsharded_map && has_linear_sweep && !already_sharded {
-            let line = body
-                .lines()
-                .position(|l| l.contains("Mutex<HashMap<") || l.contains("RwLock<HashMap<"))
-                .map_or(1, |i| i + 1);
+        if !has_unsharded_map || already_sharded {
+            continue;
+        }
+        // Require lock + linear sweep (.retain / .min_by_key) inside the SAME function span to avoid unrelated Vec false positives.
+        let lines: Vec<&str> = body.lines().collect();
+        let mut hit_line = None;
+        for (idx, line) in lines.iter().enumerate() {
+            let t = line.trim();
+            if t.starts_with("//") {
+                continue;
+            }
+            if t.contains("fn ") && t.contains('(') {
+                if let Some(end) = extract_brace_balanced_fn_end(&lines, idx) {
+                    let span = lines[idx..end].join("\n");
+                    if (span.contains(".lock()") || span.contains(".write()"))
+                        && (span.contains(".retain(") || span.contains(".min_by_key("))
+                    {
+                        hit_line = Some(idx + 1);
+                        break;
+                    }
+                }
+            }
+        }
+        if let Some(line) = hit_line {
             push_single_file_opp(
                 &mut signals,
                 "OPP-LOCK-CONTENTION-CACHE",

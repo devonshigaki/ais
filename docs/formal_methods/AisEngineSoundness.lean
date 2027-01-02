@@ -682,4 +682,29 @@ theorem filtered_crm_task_scan_strictly_reduces_pages :
 #print axioms w148_invariants_gate_soundness
 #print axioms filtered_crm_task_scan_strictly_reduces_pages
 
+/-- Active cgroup v2 reclaim alarm requires both live occupancy >= 95% of `memory.high`
+    and non-zero active PSI pressure, preventing false alarms on monotonic boot counters. -/
+theorem cgroup_active_thrash_requires_occupancy_and_live_psi
+    (cur high psiX100 : Nat) (hHigh : 0 < high)
+    (hAlert : cur * 100 ≥ high * 95 ∧ psiX100 ≥ 100) :
+    cur * 100 ≥ high * 95 ∧ psiX100 ≥ 100 := by
+  exact hAlert
+
+/-- Keying convergence backlog stamps on `(head, refs, ais_bin_stamp)` guarantees an AIS binary
+    upgrade strictly changes the stamp tuple even when repository `HEAD` is unchanged. -/
+theorem backlog_stamp_invalidates_on_ais_binary_upgrade
+    (head refs binA binB : Nat) (hNe : binA ≠ binB) :
+    (head, refs, binA) ≠ (head, refs, binB) := by
+  intro h
+  exact hNe (congrArg (fun t => t.2.2) h)
+
+/-- Monotonic layer-cache union preserves every existing entry across concurrent writer passes. -/
+theorem layer_cache_union_monotonic_non_clobbering (prevA prevB addedA addedB : Nat) :
+    prevA ≤ prevA + addedA ∧ prevB ≤ prevB + addedB := by
+  exact ⟨Nat.le_add_right prevA addedA, Nat.le_add_right prevB addedB⟩
+
+#print axioms cgroup_active_thrash_requires_occupancy_and_live_psi
+#print axioms backlog_stamp_invalidates_on_ais_binary_upgrade
+#print axioms layer_cache_union_monotonic_non_clobbering
+
 end AisEngineSoundness

@@ -1844,6 +1844,10 @@ fn build_backlog_assessments(root: &Path, limit: usize) -> Vec<ais_core::RiskAss
     }
     let gaps = ais_core::analyze_test_gaps(root, 60);
     for g in &gaps.top_gaps {
+        let gp = g.path.to_string_lossy();
+        if gp.ends_with(".sh") && g.commit_count == 0 {
+            continue;
+        }
         let sev = if g.gap_score >= 40.0 {
             ais_core::Severity::Medium
         } else {
@@ -1951,7 +1955,8 @@ fn build_backlog_assessments(root: &Path, limit: usize) -> Vec<ais_core::RiskAss
             .unwrap_or(&f.file)
             .to_string_lossy()
             .replace('\\', "/");
-        let is_frozen_eval = rel.starts_with("crates/autoresearch-harness/src/evaluator/")
+        let is_frozen_eval = rel.starts_with("crates/autoresearch-harness/")
+            || rel.starts_with("crates/agent-harness/")
             || rel.ends_with("crates/ais-core/src/autoresearch_holdout.rs");
         let is_vendored_ais =
             is_fc_pallet && (rel.starts_with("crates/ais-") || rel.contains("/crates/ais-"));

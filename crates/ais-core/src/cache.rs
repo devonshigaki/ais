@@ -160,29 +160,132 @@ pub fn compute_engine_fingerprint(root: &Path) -> u64 {
     hasher.finish()
 }
 
+fn process_layer_cache(
+) -> &'static std::sync::Mutex<std::collections::HashMap<std::path::PathBuf, AisLayerCache>> {
+    static MEM: std::sync::LazyLock<
+        std::sync::Mutex<std::collections::HashMap<std::path::PathBuf, AisLayerCache>>,
+    > = std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+    &MEM
+}
+
+fn merge_layer_cache_into(dst: &mut AisLayerCache, src: &AisLayerCache) {
+    if dst.engine_fingerprint != src.engine_fingerprint {
+        *dst = src.clone();
+        return;
+    }
+    for (k, v) in &src.metrics {
+        dst.metrics.insert(k.clone(), v.clone());
+    }
+    for (k, v) in &src.cohesion {
+        dst.cohesion.insert(k.clone(), v.clone());
+    }
+    for (k, v) in &src.fingerprints {
+        dst.fingerprints.insert(k.clone(), v.clone());
+    }
+    for (k, v) in &src.ast_findings {
+        dst.ast_findings.insert(k.clone(), v.clone());
+    }
+    for (k, v) in &src.p10_findings {
+        dst.p10_findings.insert(k.clone(), v.clone());
+    }
+    for (k, v) in &src.boundary_findings {
+        dst.boundary_findings.insert(k.clone(), v.clone());
+    }
+    if src.cached_opportunities.is_some() {
+        dst.cached_opportunities = src.cached_opportunities.clone();
+    }
+}
+
 pub fn load_layer_cache(root: &Path, engine_fingerprint: u64) -> AisLayerCache {
     let cache_path = resolve_layer_cache_path(root);
-    if let Ok(content) = std::fs::read_to_string(&cache_path) {
-        if let Ok(cache) = serde_json::from_str::<AisLayerCache>(&content) {
-            if cache.engine_fingerprint == engine_fingerprint {
-                return cache;
+    if let Ok(guard) = process_layer_cache().lock() {
+        if let Some(hit) = guard.get(&cache_path) {
+            if hit.engine_fingerprint == engine_fingerprint {
+                return hit.clone();
             }
         }
     }
-    AisLayerCache {
-        engine_fingerprint,
-        ..Default::default()
+    let loaded = std::fs::read_to_string(&cache_path)
+        .ok()
+        .and_then(|c| serde_json::from_str::<AisLayerCache>(&c).ok())
+        .filter(|c| c.engine_fingerprint == engine_fingerprint)
+        .unwrap_or_else(|| AisLayerCache {
+            engine_fingerprint,
+            ..Default::default()
+        });
+    if let Ok(mut guard) = process_layer_cache().lock() {
+        guard.insert(cache_path, loaded.clone());
     }
+    loaded
 }
 
 pub fn save_layer_cache(root: &Path, cache: &AisLayerCache) {
     let cache_path = resolve_layer_cache_path(root);
-    if let Ok(json) = serde_json::to_string(cache) {
+    let merged = if let Ok(mut guard) = process_layer_cache().lock() {
+        let entry = guard.entry(cache_path.clone()).or_insert_with(|| {
+            std::fs::read_to_string(&cache_path)
+                .ok()
+                .and_then(|c| serde_json::from_str::<AisLayerCache>(&c).ok())
+                .filter(|c| c.engine_fingerprint == cache.engine_fingerprint)
+                .unwrap_or_else(|| AisLayerCache {
+                    engine_fingerprint: cache.engine_fingerprint,
+                    ..Default::default()
+                })
+        });
+        merge_layer_cache_into(entry, cache);
+        entry.clone()
+    } else {
+        cache.clone()
+    };
+    if let Ok(json) = serde_json::to_string(&merged) {
         if let Err(err) = crate::singleton::atomic_write_bytes(&cache_path, json.as_bytes()) {
             eprintln!(
                 "ais cache warning: failed atomic write to {}: {err}",
                 cache_path.display()
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn save_layer_cache_unions_concurrent_layer_updates() {
+        let tmp = std::env::temp_dir().join(format!("ais_cache_union_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).unwrap();
+        let fp = 42u64;
+        let mut c1 = AisLayerCache {
+            engine_fingerprint: fp,
+            ..Default::default()
+        };
+        c1.metrics.insert(
+            "a.rs".into(),
+            CachedFileMetrics {
+                hash: 1,
+                ccn: 3,
+                mi: 90.0,
+                loc: 10,
+            },
+        );
+        save_layer_cache(&tmp, &c1);
+        let mut c2 = AisLayerCache {
+            engine_fingerprint: fp,
+            ..Default::default()
+        };
+        c2.boundary_findings.insert(
+            "b.rs".into(),
+            CacheEntry {
+                hash: 2,
+                findings: Vec::new(),
+            },
+        );
+        save_layer_cache(&tmp, &c2);
+        let reloaded = load_layer_cache(&tmp, fp);
+        let _ = std::fs::remove_dir_all(&tmp);
+        assert!(reloaded.metrics.contains_key("a.rs"));
+        assert!(reloaded.boundary_findings.contains_key("b.rs"));
     }
 }
