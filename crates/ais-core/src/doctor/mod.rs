@@ -620,6 +620,7 @@ pub fn run_ais_doctor_diagnostics_with_pallets(
             pallet_sovereign_srv::check_dtc_srv_209_w158_mail_lead_perf_watchman(),
             pallet_sovereign_srv::check_dtc_srv_210_w159_deep_lead_research_watchman(),
             pallet_sovereign_srv::check_dtc_srv_211_w160_note_target_preempt_supervisor_watchman(),
+            pallet_sovereign_srv::check_dtc_srv_212_w161_utf8_stage0_mail_singleton_watchman(),
             pallet_sovereign_srv::check_dtc_ais_wiring_001(),
         ];
     }

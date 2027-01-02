@@ -2822,6 +2822,16 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W160-SUPERVISOR-NO-AGENT-HEALTH" => {
                 "AGENT-SUPERVISOR-RUNNING-AGENT-OPS-HEALTH-W160-004"
             }
+            "HOLD-W161-UTF8-BYTE-SLICE" => "RUST-UTF8-CHAR-BOUNDARY-SLICE-W161-001",
+            "HOLD-W161-NO-FREEMAIL-STAGE0-SKIP" => {
+                "LEAD-FREEMAIL-INTERNAL-DISJOINT-AND-TOKEN-FLOOR-W161-002"
+            }
+            "HOLD-W161-MAILDIR-NO-UID5000-CHOWN"
+            | "HOLD-W161-DIGEST-SIEVE-MISS"
+            | "HOLD-W161-SECRETARY-NO-DIGEST-HDR" => {
+                "MAIL-DOVECOT-UID5000-AND-DIGEST-SIEVE-PARITY-W161-003"
+            }
+            "HOLD-W161-TIMER-INLINE-REQWEST" => "SRV-TIMER-HTTP-CLIENT-SINGLETON-W161-005",
             "HOLD-R385-LINEAR-REGEX-LOOP" => "PERF-REGEXSET-DFA-001",
             "HOLD-R385-REPLAY-ACTIVE-EVICT" => "PERF-SHARDED-LRU-002",
             "HOLD-R385-POLL-INLINE-HTTP" => "BACKEND-SINGLETON-HTTP-001",
@@ -16558,6 +16568,12 @@ fn holdout_cases_batch_97(
         ("HOLD-W160-NO-DEFER-ON-PREEMPT", "w160/lead_single.rs", "async fn run_deep_person_company_dossier_pass() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W160-MEDIA-NO-CRITICAL-PREEMPT", "w160/lead.rs", "pub(crate) fn is_gpu_slot_busy_err(e: &str) -> bool { e.contains(\"429\") }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W160-SUPERVISOR-NO-AGENT-HEALTH", "w160/converge.rs", "pub fn cmd_supervise() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W161-UTF8-BYTE-SLICE", "w161/lead_single.rs", "fn extract_html_meta_and_jsonld(html: &str) { let _ = &html[0..600]; }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W161-NO-FREEMAIL-STAGE0-SKIP", "w161/lead_single.rs", "async fn run_deep_person_company_dossier_pass() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W161-MAILDIR-NO-UID5000-CHOWN", "w161/user-patches.sh", "sieve_script sort_mailboxes { type = before }\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W161-DIGEST-SIEVE-MISS", "w161/20-sort-all-mailboxes.sieve", "if header :is \"X-Sovereign-Digest\" \"1\" { fileinto \"Newsletters-Digests\"; }\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W161-SECRETARY-NO-DIGEST-HDR", "w161/secretary_tunnel.rs", "pub async fn send_entity_email_with_cap() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W161-TIMER-INLINE-REQWEST", "w161/timers/wal_stream.rs", "pub async fn run_wal_stream() { let _ = reqwest::Client::builder().build(); }\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R385-LINEAR-REGEX-LOOP", "r385/filter.rs", "fn hit(s: &str, v: &[Regex]) -> bool { v.iter().any(|re| re.is_match(s)) }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R385-REPLAY-ACTIVE-EVICT", "r385/replay_guard.rs", "struct ReplayGuard; impl ReplayGuard { fn claim(m: &mut HashMap<String,u64>) { if let Some(k) = m.iter().min_by_key(|x| x.1).map(|x| x.0.clone()) { m.remove(&k); } } }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R385-POLL-INLINE-HTTP", "r385/sensors.rs", "pub async fn poll_metrics() { let _c = Client::builder().build().unwrap(); }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),

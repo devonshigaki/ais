@@ -10589,3 +10589,73 @@ pub fn check_dtc_srv_211_w160_note_target_preempt_supervisor_watchman() -> Diagn
         "One or more Wave-160 rules or tier mappings failed",
     )
 }
+
+pub fn check_dtc_srv_212_w161_utf8_stage0_mail_singleton_watchman() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use std::collections::BTreeSet;
+    let agt_p = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let srv_p = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let cases = [
+        (
+            "w161/lead_single.rs",
+            "fn extract_html_meta_and_jsonld(html: &str) { let _ = &html[0..600]; }\n",
+            &agt_p,
+            "RUST-UTF8-CHAR-BOUNDARY-SLICE-W161-001",
+        ),
+        (
+            "w161/lead_single.rs",
+            "async fn run_deep_person_company_dossier_pass() {}\n",
+            &agt_p,
+            "LEAD-FREEMAIL-INTERNAL-DISJOINT-AND-TOKEN-FLOOR-W161-002",
+        ),
+        (
+            "w161/user-patches.sh",
+            "sieve_script sort_mailboxes { type = before }\n",
+            &srv_p,
+            "MAIL-DOVECOT-UID5000-AND-DIGEST-SIEVE-PARITY-W161-003",
+        ),
+        (
+            "w161/20-sort-all-mailboxes.sieve",
+            "if header :is \"X-Sovereign-Digest\" \"1\" { fileinto \"Newsletters-Digests\"; }\n",
+            &srv_p,
+            "MAIL-DOVECOT-UID5000-AND-DIGEST-SIEVE-PARITY-W161-003",
+        ),
+        (
+            "w161/secretary_tunnel.rs",
+            "pub async fn send_entity_email_with_cap() {}\n",
+            &agt_p,
+            "MAIL-DOVECOT-UID5000-AND-DIGEST-SIEVE-PARITY-W161-003",
+        ),
+        (
+            "w161/timers/wal_stream.rs",
+            "pub async fn run_wal_stream() { let _ = reqwest::Client::builder().build(); }\n",
+            &srv_p,
+            "SRV-TIMER-HTTP-CLIENT-SINGLETON-W161-005",
+        ),
+    ];
+    let rules_ok = cases.iter().all(|(rel, src, pallets, expected)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(rel), src, pallets)
+            .iter()
+            .any(|f| f.rule_code == *expected)
+    });
+    let tiers_ok = [
+        "RUST-UTF8-CHAR-BOUNDARY-SLICE-W161-001",
+        "LEAD-FREEMAIL-INTERNAL-DISJOINT-AND-TOKEN-FLOOR-W161-002",
+        "MAIL-DOVECOT-UID5000-AND-DIGEST-SIEVE-PARITY-W161-003",
+        "TWENTY-CRM-CHECKED-MUTATION-AND-DISQUALIFIED-COHERENCE-W161-004",
+        "SRV-TIMER-HTTP-CLIENT-SINGLETON-W161-005",
+    ]
+    .iter()
+    .all(|r| {
+        crate::reconciler::classify_rule_tier(r)
+            != crate::reconciler::RulePriorityTier::ErgonomicConvenience
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-212",
+        "[srv,core,agents] Wave-161 UTF-8 Char-Boundary Slice, Stage-0 Freemail/Internal Disjointness, Maildir UID 5000 + Digest Sieve & Timer HTTP Singleton",
+        "Verifies all Wave-161 rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All Wave-161 rules and tier mappings verified",
+        "One or more Wave-161 rules or tier mappings failed",
+    )
+}
