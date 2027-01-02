@@ -56,7 +56,9 @@ pub use entity_isolation::*;
 
 pub mod cache;
 pub mod disk_healer;
+pub mod hw_sense;
 pub mod hw_twin;
+pub use hw_sense::*;
 pub mod ontology;
 pub use ontology::*;
 pub mod ops_governance;
@@ -91,9 +93,11 @@ pub mod reconciler;
 pub mod risk;
 pub mod singleton;
 pub mod structure;
+pub mod tech_stack;
 pub mod ui_closure;
 pub use singleton::*;
 pub use structure::*;
+pub use tech_stack::*;
 pub use ui_closure::*;
 
 pub use posture::*;

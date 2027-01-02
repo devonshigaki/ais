@@ -254,6 +254,13 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Sense live bare-metal hardware (CPU/RAM/GPU/UPS/cgroups) and detect code/proof/doc misalignments
+    HwSense {
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        verify: bool,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -403,6 +410,36 @@ fn main() -> ExitCode {
             json,
         } => run_hw_optimize_cmd(verify_calibration, json),
         Commands::UiAudit { json } => run_ui_audit(&root, json),
+        Commands::HwSense { json, verify } => run_hw_sense(&root, json, verify),
+    }
+}
+
+fn run_hw_sense(root: &Path, json: bool, verify: bool) -> ExitCode {
+    let rep = ais_core::hw_sense::scan_hardware_alignment(root);
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&rep).unwrap_or_else(|_| "{}".to_string())
+        );
+    } else {
+        println!(
+            "HW Sense: os={} cpus={} mem={}MiB gpus={} ups={:?}W cgroups={} misalignments={}",
+            rep.sensed.platform,
+            rep.sensed.logical_cpus,
+            rep.sensed.mem_total_mib,
+            rep.sensed.gpus.len(),
+            rep.sensed.ups.nominal_power_watts,
+            rep.sensed.cgroups.len(),
+            rep.findings.len()
+        );
+        for f in &rep.findings {
+            println!("  - [{}] {}: {}", f.rule_code, f.file.display(), f.message);
+        }
+    }
+    if verify && !rep.findings.is_empty() {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
     }
 }
 
@@ -686,9 +723,16 @@ fn collect_rust_ast_cached(root: &Path, include_p10_backlog: bool) -> Vec<Findin
     ais_core::ast_queries::scan_workspace_rust_ast_cached(root, include_p10_backlog)
 }
 
-fn collect_workspace_findings(root: &Path) -> Vec<Finding> {
+struct WorkspaceScanSummary {
+    metrics: ais_core::metrics::QualityMetricsReport,
+    rust_health: ais_core::RustHealthReport,
+    taint_count: usize,
+}
+
+fn collect_workspace_findings_with_summary(root: &Path) -> (Vec<Finding>, WorkspaceScanSummary) {
     let mut findings = Vec::new();
     let (_graph, taint_findings) = ais_core::scan_taint_violations(root);
+    let taint_count = taint_findings.len();
     findings.extend(taint_findings);
 
     let struct_report = ais_core::scan_codebase_structure(root);
@@ -748,9 +792,15 @@ fn collect_workspace_findings(root: &Path) -> Vec<Finding> {
         let sym_note = top_sym
             .as_deref()
             .map_or_else(String::new, |s| format!(" (fn `{s}`)"));
+        // Stratify mild complexity (CCN <= 18) below functional/security/singleton defects.
+        let sev = if f.ccn > 18 {
+            ais_core::Severity::Medium
+        } else {
+            ais_core::Severity::Low
+        };
         let mut finding = Finding::new(
             "METRIC-CCN-001",
-            ais_core::Severity::Medium,
+            sev,
             format!(
                 "High cyclomatic complexity ({} CCN > 10) in {}{}",
                 f.ccn,
@@ -779,9 +829,15 @@ fn collect_workspace_findings(root: &Path) -> Vec<Finding> {
         let sym_note = top_sym
             .as_deref()
             .map_or_else(String::new, |s| format!(" (fn `{s}`)"));
+        // Stratify mild maintainability dips (65 <= MI < 80) below functional/security/singleton defects.
+        let sev = if f.mi < 65.0 {
+            ais_core::Severity::Medium
+        } else {
+            ais_core::Severity::Low
+        };
         let mut finding = Finding::new(
             "METRIC-MI-001",
-            ais_core::Severity::Medium,
+            sev,
             format!(
                 "Low maintainability index ({:.1} MI < 80) in {}{}",
                 f.mi,
@@ -795,7 +851,19 @@ fn collect_workspace_findings(root: &Path) -> Vec<Finding> {
         findings.push(finding);
     }
     ais_core::rank_findings_by_risk(&mut findings);
-    findings
+    (
+        findings,
+        WorkspaceScanSummary {
+            metrics,
+            rust_health,
+            taint_count,
+        },
+    )
+}
+
+#[allow(dead_code)]
+fn collect_workspace_findings(root: &Path) -> Vec<Finding> {
+    collect_workspace_findings_with_summary(root).0
 }
 
 fn run_ratchet(root: &Path, ci: bool, update: bool, json_mode: bool) -> ExitCode {
@@ -839,16 +907,10 @@ fn run_ratchet(root: &Path, ci: bool, update: bool, json_mode: bool) -> ExitCode
     let rust_health = ais_core::analyze_workspace_rust_health(&valid_root, 0);
     let (_g, taint_findings) = ais_core::scan_taint_violations(&valid_root);
     let mut current = std::collections::BTreeMap::new();
-    current.insert(
-        "maintainability_index_avg".to_string(),
-        metrics.avg_mi as f64,
-    );
-    current.insert(
-        "maintainability_index_min".to_string(),
-        metrics.min_mi as f64,
-    );
+    current.insert("maintainability_index_avg".to_string(), metrics.avg_mi);
+    current.insert("maintainability_index_min".to_string(), metrics.min_mi);
     current.insert("complexity_ccn_max".to_string(), metrics.max_ccn as f64);
-    current.insert("complexity_ccn_avg".to_string(), metrics.avg_ccn as f64);
+    current.insert("complexity_ccn_avg".to_string(), metrics.avg_ccn);
     current.insert(
         "production_unwraps_max".to_string(),
         rust_health.production_unwraps as f64,
@@ -1671,7 +1733,10 @@ fn run_risk(root: &Path, json: bool) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-fn collect_ratchet_regression_findings(root: &Path) -> Vec<Finding> {
+fn collect_ratchet_regression_findings_with_summary(
+    root: &Path,
+    summary: &WorkspaceScanSummary,
+) -> Vec<Finding> {
     let baseline_path = if root.join("audit/raw/ratchet_baseline.json").is_file() {
         root.join("audit/raw/ratchet_baseline.json")
     } else if root.join(".ais/ratchet_baseline.json").is_file() {
@@ -1683,20 +1748,13 @@ fn collect_ratchet_regression_findings(root: &Path) -> Vec<Finding> {
     if baseline.is_empty() {
         return Vec::new();
     }
-    let metrics = scan_codebase_metrics(root);
-    let rust_health = ais_core::analyze_workspace_rust_health(root, 0);
-    let (_g, taint_findings) = ais_core::scan_taint_violations(root);
+    let metrics = &summary.metrics;
+    let rust_health = &summary.rust_health;
     let mut current = std::collections::BTreeMap::new();
-    current.insert(
-        "maintainability_index_avg".to_string(),
-        metrics.avg_mi as f64,
-    );
-    current.insert(
-        "maintainability_index_min".to_string(),
-        metrics.min_mi as f64,
-    );
+    current.insert("maintainability_index_avg".to_string(), metrics.avg_mi);
+    current.insert("maintainability_index_min".to_string(), metrics.min_mi);
     current.insert("complexity_ccn_max".to_string(), metrics.max_ccn as f64);
-    current.insert("complexity_ccn_avg".to_string(), metrics.avg_ccn as f64);
+    current.insert("complexity_ccn_avg".to_string(), metrics.avg_ccn);
     current.insert(
         "production_unwraps_max".to_string(),
         rust_health.production_unwraps as f64,
@@ -1711,7 +1769,7 @@ fn collect_ratchet_regression_findings(root: &Path) -> Vec<Finding> {
     );
     current.insert(
         "taint_analysis_critical".to_string(),
-        taint_findings.len() as f64,
+        summary.taint_count as f64,
     );
     let pallets = ais_core::pallets::active_pallets(root);
     let (evals, _) = ais_core::evaluate_ratchet_metrics_for_pallets(&current, &baseline, &pallets);
@@ -1747,8 +1805,17 @@ fn collect_ratchet_regression_findings(root: &Path) -> Vec<Finding> {
         .collect()
 }
 
+fn collect_ratchet_regression_findings(root: &Path) -> Vec<Finding> {
+    let summary = WorkspaceScanSummary {
+        metrics: scan_codebase_metrics(root),
+        rust_health: ais_core::analyze_workspace_rust_health(root, 0),
+        taint_count: ais_core::scan_taint_violations(root).1.len(),
+    };
+    collect_ratchet_regression_findings_with_summary(root, &summary)
+}
+
 fn build_backlog_assessments(root: &Path, limit: usize) -> Vec<ais_core::RiskAssessment> {
-    let mut findings = collect_workspace_findings(root);
+    let (mut findings, summary) = collect_workspace_findings_with_summary(root);
     for bf in ais_core::coverage_bleed::evaluate_construct_coverage(root).findings {
         findings.push(Finding::new(
             bf.rule_code,
@@ -1802,7 +1869,14 @@ fn build_backlog_assessments(root: &Path, limit: usize) -> Vec<ais_core::RiskAss
             }),
         );
     }
-    findings.extend(collect_ratchet_regression_findings(root));
+    findings.extend(collect_ratchet_regression_findings_with_summary(
+        root, &summary,
+    ));
+    let hw_rep = ais_core::hw_sense::scan_hardware_alignment(root);
+    findings.extend(hw_rep.findings);
+    let ui_rep = ais_core::ui_closure::run_ui_closure_audit(root);
+    findings.extend(ui_rep.findings);
+    findings.extend(ais_core::tech_stack::scan_vendor_and_tech_stack(root));
     let opps = ais_core::opportunities::scan_all_workspace_opportunities(root);
     for opp in opps.top_opportunities.iter().take(12) {
         let sev = if opp.roi.priority_tier.contains("P1")
@@ -1848,6 +1922,7 @@ fn build_backlog_assessments(root: &Path, limit: usize) -> Vec<ais_core::RiskAss
         findings.push(f);
     }
 
+    let is_fc_pallet = ais_core::pallets::is_pallet_active(root, ais_core::PalletKind::FreshCredit);
     let mut seen_backlog_keys = std::collections::HashSet::new();
     findings.retain(|f| {
         let rel = f
@@ -1858,10 +1933,14 @@ fn build_backlog_assessments(root: &Path, limit: usize) -> Vec<ais_core::RiskAss
             .replace('\\', "/");
         let is_frozen_eval = rel.starts_with("crates/autoresearch-harness/src/evaluator/")
             || rel.ends_with("crates/ais-core/src/autoresearch_holdout.rs");
+        let is_vendored_ais =
+            is_fc_pallet && (rel.starts_with("crates/ais-") || rel.contains("/crates/ais-"));
         let is_refactor_nag = f.rule_code.starts_with("METRIC-")
             || f.rule_code == "P10-FN-SIZE-004"
-            || f.rule_code == "TEST-GAP-001";
-        if is_frozen_eval && is_refactor_nag {
+            || f.rule_code == "TEST-GAP-001"
+            || f.rule_code == "HOTSPOT-CRITICAL-001"
+            || f.rule_code.starts_with("OPP-");
+        if (is_frozen_eval || is_vendored_ais) && is_refactor_nag {
             return false;
         }
         seen_backlog_keys.insert((f.rule_code.clone(), f.file.clone(), f.line))

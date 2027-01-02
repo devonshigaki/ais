@@ -60,6 +60,8 @@ mod autoresearch_rules;
 mod ci_and_bio;
 #[path = "boundary_rules/clean_separation.rs"]
 mod clean_separation;
+#[path = "boundary_rules/perf_singletons.rs"]
+mod perf_singletons;
 #[path = "boundary_rules/policy_isolation.rs"]
 mod policy_isolation;
 #[path = "boundary_rules/py_deser_stats.rs"]
@@ -122,6 +124,13 @@ pub fn scan_file_boundaries(
     check_rust_pkg_and_test_vacuity(root, file, &rel_str, content, &mut findings);
     ci_and_bio::check_all(file, &rel_str, content, &mut findings);
     clean_separation::check_all(root, file, &rel_str, content, pallets, &mut findings);
+    perf_singletons::check_perf_and_singleton_rules(
+        file,
+        &rel_str,
+        content,
+        pallets,
+        &mut findings,
+    );
     policy_isolation::check_cross_repo_and_hpke_and_dsp(
         file,
         &rel_str,
@@ -308,7 +317,11 @@ pub fn scan_workspace_boundaries(root: &Path) -> Vec<Finding> {
     check_workspace_layout_boundaries(root, &pallets, &mut findings);
     let _ = load_compiled_boundary_matrix(root);
 
-    let per_file: Vec<Vec<Finding>> = files
+    let engine_fp = crate::cache::compute_engine_fingerprint(root);
+    let mut cache = crate::cache::load_layer_cache(root, engine_fp);
+    let bnd_snap = &cache.boundary_findings;
+
+    let per_file: Vec<(String, u64, Vec<Finding>, bool)> = files
         .par_iter()
         .filter_map(|abs_path| {
             let rel = abs_path.strip_prefix(root).unwrap_or(abs_path);
@@ -320,11 +333,31 @@ pub fn scan_workspace_boundaries(root: &Path) -> Vec<Finding> {
                 return None;
             }
             let content = fs::read_to_string(abs_path).ok()?;
-            Some(scan_file_boundaries(root, abs_path, &content, &pallets))
+            let hash = crate::cache::compute_content_hash(&content);
+            if let Some(hit) = bnd_snap.get(&rel_str).filter(|e| e.hash == hash) {
+                return Some((rel_str, hash, hit.findings.clone(), false));
+            }
+            let file_findings = scan_file_boundaries(root, abs_path, &content, &pallets);
+            Some((rel_str, hash, file_findings, true))
         })
         .collect();
-    for chunk in per_file {
-        findings.extend(chunk);
+
+    let mut dirty = false;
+    for (rel_str, hash, chunk, updated) in per_file {
+        findings.extend(chunk.iter().cloned());
+        if updated {
+            dirty = true;
+            cache.boundary_findings.insert(
+                rel_str,
+                crate::cache::CacheEntry {
+                    hash,
+                    findings: chunk,
+                },
+            );
+        }
+    }
+    if dirty {
+        crate::cache::save_layer_cache(root, &cache);
     }
 
     if pallets.contains(&PalletKind::SovereignSrv) {

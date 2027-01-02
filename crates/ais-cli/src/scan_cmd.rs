@@ -160,7 +160,12 @@ pub(crate) fn run_json_checks(
         let h_t = s.spawn(|| ais_core::scan_taint_violations(root));
         let h_s = s.spawn(|| ais_core::scan_codebase_structure(root));
         let h_e = s.spawn(|| ais_core::scan_entity_isolation(root));
-        let h_b = s.spawn(|| ais_core::scan_workspace_boundaries(root));
+        let h_b = s.spawn(|| {
+            let mut b = ais_core::scan_workspace_boundaries(root);
+            b.extend(ais_core::hw_sense::scan_hardware_alignment(root).findings);
+            b.extend(ais_core::tech_stack::scan_vendor_and_tech_stack(root));
+            b
+        });
         let h_l = s.spawn(|| collect_bleed_findings(root));
         (
             h_m.join().unwrap_or_else(|_| scan_codebase_metrics(root)),
@@ -479,7 +484,9 @@ pub(crate) fn run_scan_human(
         sync_docs_if_requested(root);
     }
     let ent_findings = ais_core::scan_entity_isolation(root);
-    let bnd_findings = ais_core::scan_workspace_boundaries(root);
+    let mut bnd_findings = ais_core::scan_workspace_boundaries(root);
+    bnd_findings.extend(ais_core::hw_sense::scan_hardware_alignment(root).findings);
+    bnd_findings.extend(ais_core::tech_stack::scan_vendor_and_tech_stack(root));
     let bleed_findings = collect_bleed_findings(root);
     if !ent_findings.is_empty()
         || !bnd_findings.is_empty()

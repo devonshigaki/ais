@@ -2813,23 +2813,38 @@ pub fn scan_columnar_parquet_dataset_opportunities(
 
 /// Comprehensive full-workspace opportunity scan aggregating all 29 proactive engines
 pub fn scan_all_workspace_opportunities(root: &Path) -> OpportunityScanReport {
-    let index = WorkspaceSourceIndex::build(root);
-
-    // Fast content hash of polyglot files for layer caching
-    let mut ws_hasher = std::hash::DefaultHasher::new();
-    for f in &index.polyglot_files {
-        f.rel_path.hash(&mut ws_hasher);
-        crate::cache::compute_content_hash(&f.clean_content).hash(&mut ws_hasher);
-    }
-    let ws_hash = ws_hasher.finish();
-
+    // Check lightweight (file_count, total_bytes, max_mtime_ns) digest against cached_opportunities
+    // BEFORE reading and comment-stripping all 4,433 workspace files from disk.
     let engine_fp = crate::cache::compute_engine_fingerprint(root);
     let cache = crate::cache::load_layer_cache(root, engine_fp);
+    let inv = WorkspaceInventory::discover(root);
+    let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
+    let mut meta_hasher = std::hash::DefaultHasher::new();
+    let mut files_meta = inv.collect_canonical_files(root);
+    files_meta.sort();
+    for p in &files_meta {
+        if crate::pallets::is_manifest_excluded(root, p, manifest_excludes.as_ref()) {
+            continue;
+        }
+        p.strip_prefix(root).unwrap_or(p).hash(&mut meta_hasher);
+        if let Ok(m) = std::fs::metadata(p) {
+            m.len().hash(&mut meta_hasher);
+            if let Ok(mt) = m.modified() {
+                if let Ok(dur) = mt.duration_since(std::time::UNIX_EPOCH) {
+                    dur.as_nanos().hash(&mut meta_hasher);
+                }
+            }
+        }
+    }
+    let meta_hash = meta_hasher.finish();
     if let Some((cached_hash, ref report)) = cache.cached_opportunities {
-        if cached_hash == ws_hash {
+        if cached_hash == meta_hash {
             return report.clone();
         }
     }
+
+    let index = WorkspaceSourceIndex::build(root);
+    let ws_hash = meta_hash;
 
     let mut signals = Vec::new();
 

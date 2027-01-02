@@ -193,13 +193,44 @@ pub fn audit_template_css_closure(
         report.templates_scanned += 1;
         for cap in STYLE_TAG_RE.captures_iter(&raw) {
             if let Some(m) = cap.get(1) {
-                css_corpus.push_str(m.as_str());
+                let style_body = m.as_str();
+                css_corpus.push_str(style_body);
                 css_corpus.push('\n');
+                // UI-THEME-POLARITY-003: Reject inline :root blocks locking --background to pure black.
+                if let Some(root_idx) = style_body.find(":root") {
+                    let tail = &style_body[root_idx..];
+                    if let Some(end_brace) = tail.find('}') {
+                        let root_block = &tail[..end_brace];
+                        if root_block.contains("--background: 0 0% 0%")
+                            || root_block.contains("--background: #000")
+                        {
+                            let rel = f.strip_prefix(root).unwrap_or(f).to_path_buf();
+                            report.findings.push(Finding::new(
+                                "UI-THEME-POLARITY-003",
+                                Severity::High,
+                                "Inline :root block locks --background to dark (#000 / 0 0% 0%), disabling Light Mode polarity switching; move dark tokens under .dark",
+                                rel,
+                                1,
+                            ));
+                        }
+                    }
+                }
             }
         }
         for cap in SCRIPT_TAG_RE.captures_iter(&raw) {
             if let Some(m) = cap.get(1) {
-                for w in IDENT_WORD_RE.find_iter(m.as_str()) {
+                let script_body = m.as_str();
+                if script_body.contains(".innerHTML +=") && script_body.contains("${") {
+                    let rel = f.strip_prefix(root).unwrap_or(f).to_path_buf();
+                    report.findings.push(Finding::new(
+                        "SEC-DOM-XSS-INNERHTML-001",
+                        Severity::High,
+                        "Inline script uses `.innerHTML +=` with template interpolation `${...}`; replace with createElement() + textContent",
+                        rel,
+                        1,
+                    ));
+                }
+                for w in IDENT_WORD_RE.find_iter(script_body) {
                     js_words.insert(w.as_str().to_string());
                 }
             }

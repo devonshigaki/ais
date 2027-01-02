@@ -169,6 +169,20 @@ pub struct ThemeConfig {
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct TechStackConfig {
+    #[serde(default)]
+    pub approved_vendors: Vec<String>,
+    #[serde(default)]
+    pub banned_technologies: Vec<String>,
+    #[serde(default)]
+    pub retired_models: Vec<String>,
+    #[serde(default)]
+    pub retired_hardware: Vec<String>,
+    #[serde(default)]
+    pub watched_docs: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AisManifest {
     #[serde(default)]
     pub profile: Option<String>,
@@ -198,6 +212,8 @@ pub struct AisManifest {
     pub telemetry: Option<TelemetryConfig>,
     #[serde(default)]
     pub theme: Option<ThemeConfig>,
+    #[serde(default)]
+    pub tech_stack: Option<TechStackConfig>,
     #[serde(default)]
     pub rules: BTreeMap<String, serde_yaml::Value>,
 }

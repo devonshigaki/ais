@@ -49,6 +49,64 @@ pub fn is_code_source_file(p: &Path) -> bool {
 }
 
 pub fn analyze_workspace_churn(root: &Path, days: usize) -> ChurnAnalysisReport {
+    use std::hash::{Hash, Hasher};
+    type ChurnMemoKey = (PathBuf, usize, String, u64);
+    type ChurnMemoMap = std::collections::HashMap<ChurnMemoKey, ChurnAnalysisReport>;
+    // Process-local + disk memoization keyed by (HEAD oid, days, porcelain digest) so
+    // `ais backlog` (which calls churn inside both hotspots and test_gaps) never runs git log twice.
+    static MEMO: std::sync::LazyLock<std::sync::Mutex<ChurnMemoMap>> =
+        std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+
+    let head_oid = crate::structure::clean_git_cmd()
+        .args(["rev-parse", "HEAD"])
+        .current_dir(root)
+        .output()
+        .ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
+    let status_out = crate::structure::clean_git_cmd()
+        .args(["status", "--porcelain"])
+        .current_dir(root)
+        .output()
+        .ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+        .unwrap_or_default();
+    let mut sh = std::hash::DefaultHasher::new();
+    status_out.hash(&mut sh);
+    let status_hash = sh.finish();
+    let memo_key = (root.to_path_buf(), days, head_oid.clone(), status_hash);
+    if !head_oid.is_empty() {
+        if let Ok(guard) = MEMO.lock() {
+            if let Some(hit) = guard.get(&memo_key) {
+                return hit.clone();
+            }
+        }
+    }
+    let cache_dir = crate::cache::resolve_layer_cache_path(root)
+        .parent()
+        .map_or_else(
+            || crate::structure::find_workspace_root(root).join(".ais/cache"),
+            Path::to_path_buf,
+        );
+    let disk_cache_path = cache_dir.join(format!("churn_{days}d.json"));
+    if !head_oid.is_empty() {
+        if let Ok(raw) = std::fs::read_to_string(&disk_cache_path) {
+            if let Ok((c_head, c_status, c_report)) =
+                serde_json::from_str::<(String, u64, ChurnAnalysisReport)>(&raw)
+            {
+                if c_head == head_oid && c_status == status_hash {
+                    if let Ok(mut guard) = MEMO.lock() {
+                        if guard.len() >= 16 {
+                            guard.clear();
+                        }
+                        guard.insert(memo_key, c_report.clone());
+                    }
+                    return c_report;
+                }
+            }
+        }
+    }
+
     let since_arg = format!("--since={} days ago", days);
     let output = crate::structure::clean_git_cmd()
         .args([
@@ -177,11 +235,23 @@ pub fn analyze_workspace_churn(root: &Path, days: usize) -> ChurnAnalysisReport 
             .unwrap_or(std::cmp::Ordering::Equal)
     });
 
-    ChurnAnalysisReport {
+    let report = ChurnAnalysisReport {
         total_commits_analyzed: total_commits,
         total_files_tracked: metrics.len(),
         top_hazard_files: metrics.into_iter().take(150).collect(),
+    };
+    if !head_oid.is_empty() {
+        if let Ok(mut guard) = MEMO.lock() {
+            if guard.len() >= 16 {
+                guard.clear();
+            }
+            guard.insert(memo_key, report.clone());
+        }
+        if let Ok(json) = serde_json::to_vec(&(&head_oid, status_hash, &report)) {
+            let _ = crate::singleton::atomic_write_bytes(&disk_cache_path, &json);
+        }
     }
+    report
 }
 
 #[cfg(test)]

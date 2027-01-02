@@ -64,6 +64,20 @@ fn check_no_cloud_or_umami_analytics(ctx: &RoundScanCtx<'_>, findings: &mut Vec<
     }
 }
 
+fn parse_systemd_mem_mib(raw: &str, key: &str) -> Option<u64> {
+    raw.lines().find_map(|line| {
+        let rest = line.trim().strip_prefix(key)?;
+        let val = rest.trim();
+        if let Some(m) = val.strip_suffix('M') {
+            m.parse::<u64>().ok()
+        } else if let Some(g) = val.strip_suffix('G') {
+            g.parse::<u64>().ok().map(|v| v.saturating_mul(1024))
+        } else {
+            None
+        }
+    })
+}
+
 fn check_posthog_slice_nvme_and_gc(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Finding>) {
     if (ctx
         .norm
@@ -82,19 +96,23 @@ fn check_posthog_slice_nvme_and_gc(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Fi
             "PostHog override must pin posthog.slice, 127.0.0.1:8180:80, NVMe, and OPT_OUT_CAPTURE",
         );
     }
-    if (ctx.norm.ends_with("infra/systemd/posthog.slice")
-        || ctx.norm.contains("w154/posthog.slice"))
-        && (!ctx.raw.contains("MemoryHigh=5888M")
-            || !ctx.raw.contains("MemoryMax=6144M")
-            || !ctx.raw.contains("MemorySwapMax=0"))
+    if ctx.norm.ends_with("infra/systemd/posthog.slice") || ctx.norm.contains("w154/posthog.slice")
     {
-        emit(
-            ctx,
-            findings,
-            "SRV-POSTHOG-SLICE-NVME-AND-GC-PROTECTION-W154-002",
-            Severity::Critical,
-            "posthog.slice must enforce MemoryHigh=5888M, MemoryMax=6144M, MemorySwapMax=0",
-        );
+        let hi = parse_systemd_mem_mib(ctx.raw, "MemoryHigh=");
+        let mx = parse_systemd_mem_mib(ctx.raw, "MemoryMax=");
+        let bounded_cushion = match (hi, mx) {
+            (Some(h), Some(m)) => h >= 5888 && h < m && m <= 8192,
+            _ => false,
+        };
+        if !bounded_cushion || !ctx.raw.contains("MemorySwapMax=0") {
+            emit(
+                ctx,
+                findings,
+                "SRV-POSTHOG-SLICE-NVME-AND-GC-PROTECTION-W154-002",
+                Severity::Critical,
+                "posthog.slice must enforce bounded MemoryHigh < MemoryMax (5888M..=8192M) and MemorySwapMax=0",
+            );
+        }
     }
     if (ctx.norm.ends_with("crates/shigaki-srv/src/disk_healer.rs")
         || ctx.norm.contains("w154/disk_healer.rs"))
