@@ -2765,6 +2765,21 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
                 "AGENT-CONVERGE-POLYGLOT-GATE-AND-MEMOIZED-BACKLOG-W155-004"
             }
             "HOLD-W155-FC-SIM-MANIFEST" => "FC-CLEAN-REPO-SEPARATION-GITIGNORED-RESIDUE-W155-005",
+            "HOLD-W156-POSTHOG-LOW-GRANIAN-RSS" => {
+                "SRV-POSTHOG-GRANIAN-RSS-AND-RETENTION-BOUNDS-W156-001"
+            }
+            "HOLD-W156-WATCHDOG-FINITE-TASK" => {
+                "AGENT-WATCHDOG-FINITE-TASK-SEPARATION-AND-OPENMETRICS-W156-002"
+            }
+            "HOLD-W156-AUTOCODE-SPLIT-DEBUG0" => {
+                "AGENT-AUTOCODE-POOLED-WORKTREE-MTIME-AND-UNIFIED-DEBUG0-W156-003"
+            }
+            "HOLD-W156-FC-SIM-RESIDUE" => {
+                "FC-CLEAN-SEPARATION-ZERO-RESIDUE-AND-AIS-PARITY-W156-004"
+            }
+            "HOLD-W156-LEAD-UNPAGINATED-LIMIT50" => {
+                "AGENT-DUAL-PLANE-LOCAL-OPS-AND-PAGINATED-LEAD-FUNNEL-W156-005"
+            }
             _ => "",
         };
         let _ = op;
@@ -16474,5 +16489,10 @@ fn holdout_cases_batch_97(
         ("HOLD-W155-CUSTODY-ANON-HEX", "w155/custody.rs", "pub fn find_anonymous_docker_volume_mounts() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W155-CONVERGE-NON-POLYGLOT", "w155/converge.rs", "fn try_pick_and_verify_ref() { cargo_check(); }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W155-FC-SIM-MANIFEST", "w155/fc_sim_manifest/Cargo.toml", "[package]\nname = \"sim-core\"\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W156-POSTHOG-LOW-GRANIAN-RSS", "w156/posthog_override.yml", "GRANIAN_WORKERS_MAX_RSS: '1350'\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W156-WATCHDOG-FINITE-TASK", "w156/scheduler.rs", "fn spawn_all() { tasks.spawn(run_exemplar_warmup_worker(c, l)); }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W156-AUTOCODE-SPLIT-DEBUG0", "w156/sovereign-autocode.service", "Environment=CARGO_PROFILE_DEV_DEBUG=0\n", BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W156-FC-SIM-RESIDUE", "w156/fc_sim_residue/lib.rs", "pub fn old() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W156-LEAD-UNPAGINATED-LIMIT50", "w156/lead_single.rs", "async fn run_deep_person_company_dossier_pass() { let u = \"leadTier%5Beq%5D%3AWARM_FIT&limit=50\"; }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
     ]
 }

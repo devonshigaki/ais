@@ -10320,3 +10320,68 @@ pub(super) fn check_dtc_srv_206() -> DiagnosticTroubleCode {
         "One or more Wave-155 rules or tier mappings failed",
     )
 }
+
+pub(super) fn check_dtc_srv_207() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use std::collections::BTreeSet;
+    let srv_p = BTreeSet::from([PalletKind::Core, PalletKind::SovereignSrv]);
+    let agt_p = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let fc_p = BTreeSet::from([PalletKind::Core, PalletKind::FreshCredit]);
+    let cases = [
+        (
+            "w156/posthog_override.yml",
+            "GRANIAN_WORKERS_MAX_RSS: '1350'\n",
+            &srv_p,
+            "SRV-POSTHOG-GRANIAN-RSS-AND-RETENTION-BOUNDS-W156-001",
+        ),
+        (
+            "w156/scheduler.rs",
+            "fn spawn_all() { tasks.spawn(run_research_catchup_worker(deps)); }\n",
+            &agt_p,
+            "AGENT-WATCHDOG-FINITE-TASK-SEPARATION-AND-OPENMETRICS-W156-002",
+        ),
+        (
+            "w156/sovereign-autocode.service",
+            "Environment=CARGO_PROFILE_DEV_DEBUG=0\n",
+            &srv_p,
+            "AGENT-AUTOCODE-POOLED-WORKTREE-MTIME-AND-UNIFIED-DEBUG0-W156-003",
+        ),
+        (
+            "w156/fc_sim_residue/mod.rs",
+            "pub fn stale() {}\n",
+            &fc_p,
+            "FC-CLEAN-SEPARATION-ZERO-RESIDUE-AND-AIS-PARITY-W156-004",
+        ),
+        (
+            "w156/lead_single.rs",
+            "async fn run_deep_person_company_dossier_pass() { let u = \"leadTier%5Beq%5D%3AWARM_FIT&limit=50\"; }\n",
+            &agt_p,
+            "AGENT-DUAL-PLANE-LOCAL-OPS-AND-PAGINATED-LEAD-FUNNEL-W156-005",
+        ),
+    ];
+    let rules_ok = cases.iter().all(|(rel, src, pal, expected)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(rel), src, pal)
+            .iter()
+            .any(|f| f.rule_code == *expected)
+    });
+    let tiers_ok = [
+        "SRV-POSTHOG-GRANIAN-RSS-AND-RETENTION-BOUNDS-W156-001",
+        "AGENT-WATCHDOG-FINITE-TASK-SEPARATION-AND-OPENMETRICS-W156-002",
+        "AGENT-AUTOCODE-POOLED-WORKTREE-MTIME-AND-UNIFIED-DEBUG0-W156-003",
+        "FC-CLEAN-SEPARATION-ZERO-RESIDUE-AND-AIS-PARITY-W156-004",
+        "AGENT-DUAL-PLANE-LOCAL-OPS-AND-PAGINATED-LEAD-FUNNEL-W156-005",
+    ]
+    .iter()
+    .all(|r| {
+        crate::reconciler::classify_rule_tier(r)
+            != crate::reconciler::RulePriorityTier::ErgonomicConvenience
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-207",
+        "[core,agents,sovereign_srv,freshcredit] Wave-156 Granian RSS Bounds, Watchdog Finite-Task Sep, Unified Debug0, Zero Sim Residue & Dual-Plane Paginated Lead Funnel",
+        "Verifies all 5 Wave-156 rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 5 Wave-156 rules and tier mappings verified",
+        "One or more Wave-156 rules or tier mappings failed",
+    )
+}
