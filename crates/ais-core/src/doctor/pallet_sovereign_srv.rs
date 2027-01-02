@@ -10499,3 +10499,48 @@ pub fn check_dtc_srv_209_w158_mail_lead_perf_watchman() -> DiagnosticTroubleCode
         "One or more Wave-158 rules or tier mappings failed",
     )
 }
+
+pub fn check_dtc_srv_210_w159_deep_lead_research_watchman() -> DiagnosticTroubleCode {
+    use crate::pallets::PalletKind;
+    use std::collections::BTreeSet;
+    let agt_p = BTreeSet::from([PalletKind::Core, PalletKind::Agents]);
+    let cases = [
+        (
+            "w159/lead_single.rs",
+            "async fn fetch_deep_company_and_person_pages() { let _ = read_bounded_bytes(r, 98304); }\n",
+            "LEAD-STREAMING-HTML-PREFIX-AND-DEEP-DISCOVERY-W159-001",
+        ),
+        (
+            "w159/scheduler.rs",
+            "fn lead_batch_size_for_ledger() -> usize { return 3; }\n",
+            "LEAD-SINGLE-DEEP-CADENCE-W159-002",
+        ),
+        (
+            "w159/crm_analytics.rs",
+            "pub fn score_lead_deterministically() {}\n",
+            "LEAD-PERSONA-FUNCTION-MULTIPLIER-W159-003",
+        ),
+        (
+            "w159/roi_calculator.rs",
+            "pub fn estimate_inputs_for_lead() { let annual_volume = 10_000.0; }\n",
+            "LEAD-ROI-CONSERVATIVE-MORTGAGE-VOLUME-W159-004",
+        ),
+    ];
+    let rules_ok = cases.iter().all(|(rel, src, expected)| {
+        crate::boundary_rules::scan_file_boundaries(Path::new("."), Path::new(rel), src, &agt_p)
+            .iter()
+            .any(|f| f.rule_code == *expected)
+    });
+    let tiers_ok = cases.iter().all(|(_, _, r)| {
+        crate::reconciler::classify_rule_tier(r)
+            != crate::reconciler::RulePriorityTier::ErgonomicConvenience
+    });
+    DiagnosticTroubleCode::from_pass(
+        "DTC-SRV-210",
+        "[core,agents] Wave-159 Streaming HTML Prefix, 1-Lead Deep Cadence, Persona Function Multiplier & Conservative Mortgage Volume",
+        "Verifies all 4 Wave-159 rules fire under mutation and map above ErgonomicConvenience",
+        rules_ok && tiers_ok,
+        "All 4 Wave-159 rules and tier mappings verified",
+        "One or more Wave-159 rules or tier mappings failed",
+    )
+}

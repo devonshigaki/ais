@@ -2798,17 +2798,19 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-W158-MAIL-MISSING-SORT-AND-VALKEY-CAP" => {
                 "MAIL-SIEVE-SORT-AND-VALKEY-MAXMEMORY-W158-001"
             }
-            "HOLD-W158-RSPAMD-UNBOUNDED-AUTH-DISCOUNT" => {
-                "MAIL-RSPAMD-AUTH-DISCOUNT-CAP-W158-002"
-            }
+            "HOLD-W158-RSPAMD-UNBOUNDED-AUTH-DISCOUNT" => "MAIL-RSPAMD-AUTH-DISCOUNT-CAP-W158-002",
             "HOLD-W158-LEAD-PREFIX-NO-NEGATION-STRIP" => {
                 "LEAD-WORD-BOUNDARY-AND-NEGATION-SAFE-SCORING-W158-003"
             }
-            "HOLD-W158-UNBOUNDED-VECTOR-SCAN" => {
-                "PERF-BOUNDED-VECTOR-SCAN-AND-LRU-CAP-W158-004"
+            "HOLD-W158-UNBOUNDED-VECTOR-SCAN" => "PERF-BOUNDED-VECTOR-SCAN-AND-LRU-CAP-W158-004",
+            "HOLD-W158-CFPB-NO-CIRCUIT-BREAKER" => "PERF-GOV-API-CIRCUIT-BREAKER-W158-005",
+            "HOLD-W159-LEAD-FAIL-CLOSED-96KB" => {
+                "LEAD-STREAMING-HTML-PREFIX-AND-DEEP-DISCOVERY-W159-001"
             }
-            "HOLD-W158-CFPB-NO-CIRCUIT-BREAKER" => {
-                "PERF-GOV-API-CIRCUIT-BREAKER-W158-005"
+            "HOLD-W159-LEAD-BATCH-3" => "LEAD-SINGLE-DEEP-CADENCE-W159-002",
+            "HOLD-W159-MISSING-PERSONA-MULTIPLIER" => "LEAD-PERSONA-FUNCTION-MULTIPLIER-W159-003",
+            "HOLD-W159-UNBOUNDED-MORTGAGE-DEFAULT" => {
+                "LEAD-ROI-CONSERVATIVE-MORTGAGE-VOLUME-W159-004"
             }
             _ => "",
         };
@@ -16534,5 +16536,9 @@ fn holdout_cases_batch_97(
         ("HOLD-W158-LEAD-PREFIX-NO-NEGATION-STRIP", "w158/crm_analytics.rs", "fn text_matches_icp_keyword(h: &str, k: &str) -> bool { h.starts_with(k) }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W158-UNBOUNDED-VECTOR-SCAN", "w158/agent_store.rs", "fn h() { let _ = conn.prepare(\"SELECT exemplar_key, vector_blob FROM exemplar_vectors\"); }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-W158-CFPB-NO-CIRCUIT-BREAKER", "w158/research_gov.rs", "pub async fn fetch_cfpb_complaints_with_base() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W159-LEAD-FAIL-CLOSED-96KB", "w159/lead_single.rs", "async fn fetch_deep_company_and_person_pages() { let _ = read_bounded_bytes(r, 98304); }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W159-LEAD-BATCH-3", "w159/scheduler.rs", "fn lead_batch_size_for_ledger() -> usize { return 3; }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W159-MISSING-PERSONA-MULTIPLIER", "w159/crm_analytics.rs", "pub fn score_lead_deterministically() {}\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-W159-UNBOUNDED-MORTGAGE-DEFAULT", "w159/roi_calculator.rs", "pub fn estimate_inputs_for_lead() { let annual_volume = 10_000.0; }\n", BTreeSet::from([PalletKind::Core, PalletKind::Agents]), CompositionalEvasionOp::RelocatedPath),
     ]
 }
