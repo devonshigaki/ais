@@ -442,6 +442,15 @@ pub fn audit_nextjs_site_links(root: &Path, site_dir: &Path, report: &mut UiAudi
 
 /// Run the full pallet-agnostic UI closure, Tailwind freshness, and Next.js reachability audit.
 pub fn run_ui_closure_audit(root: &Path) -> UiAuditReport {
+    let digest = crate::cache::workspace_stat_digest(root);
+    let eng_fp = crate::cache::compute_engine_fingerprint(root);
+    let mut layer_cache = crate::cache::load_layer_cache(root, eng_fp);
+    if let Some((cached_digest, ref rep)) = layer_cache.cached_ui_closure {
+        if cached_digest == digest {
+            return rep.clone();
+        }
+    }
+
     let mut report = UiAuditReport::default();
     let manifest = crate::pallets::load_manifest(root);
 
@@ -528,6 +537,8 @@ pub fn run_ui_closure_audit(root: &Path) -> UiAuditReport {
         audit_nextjs_site_links(root, &site_dir, &mut report);
     }
 
+    layer_cache.cached_ui_closure = Some((digest, report.clone()));
+    crate::cache::save_layer_cache(root, &layer_cache);
     report
 }
 

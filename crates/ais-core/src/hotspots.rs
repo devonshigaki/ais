@@ -88,16 +88,39 @@ fn is_hotspot_source_candidate(path: &Path) -> bool {
 fn score_hotspot_metric(
     root: &Path,
     metric: crate::churn::FileChurnMetric,
+    cached_metrics: &std::collections::BTreeMap<String, crate::cache::CachedFileMetrics>,
+    cache_saved_ns: u128,
 ) -> Option<FileHotspotRisk> {
     if !is_hotspot_source_candidate(Path::new(&metric.file_path)) {
         return None;
     }
     let abs_path = root.join(&metric.file_path);
-    let content = fs::read_to_string(&abs_path).ok()?;
-    if content.lines().all(|l| l.trim().is_empty()) {
-        return None;
-    }
-    let (ccn, mi, _) = crate::metrics::analyze_file_metrics(&abs_path)?;
+    let rel_norm = metric.file_path.to_string_lossy().replace('\\', "/");
+    let (ccn, mi) = if let (Some(ce), Some((sz, mtime))) = (
+        cached_metrics.get(&rel_norm),
+        crate::cache::stat_file_sig(&abs_path),
+    ) {
+        if crate::cache::is_stat_fresh(ce.size_bytes, ce.mtime_ns, sz, mtime, cache_saved_ns) {
+            if ce.loc == 0 {
+                return None;
+            }
+            (ce.ccn, ce.mi)
+        } else {
+            let content = fs::read_to_string(&abs_path).ok()?;
+            if content.lines().all(|l| l.trim().is_empty()) {
+                return None;
+            }
+            let (c, m, _) = crate::metrics::analyze_file_metrics(&abs_path)?;
+            (c, m)
+        }
+    } else {
+        let content = fs::read_to_string(&abs_path).ok()?;
+        if content.lines().all(|l| l.trim().is_empty()) {
+            return None;
+        }
+        let (c, m, _) = crate::metrics::analyze_file_metrics(&abs_path)?;
+        (c, m)
+    };
     let ccn_factor = if ccn <= 5 {
         0.20 * (ccn.max(1) as f64) / 5.0
     } else {
@@ -125,10 +148,19 @@ fn score_hotspot_metric(
 /// Analyze workspace defect hotspots across churn, MI, and CCN
 pub fn analyze_workspace_hotspots(root: &Path, days: usize) -> WorkspaceHotspotReport {
     let churn_report = analyze_workspace_churn(root, days);
+    let eng_fp = crate::cache::compute_engine_fingerprint(root);
+    let layer_cache = crate::cache::load_layer_cache(root, eng_fp);
     let mut hotspots: Vec<FileHotspotRisk> = churn_report
         .top_hazard_files
         .into_iter()
-        .filter_map(|metric| score_hotspot_metric(root, metric))
+        .filter_map(|metric| {
+            score_hotspot_metric(
+                root,
+                metric,
+                &layer_cache.metrics,
+                layer_cache.cache_saved_ns,
+            )
+        })
         .collect();
     let critical_count = hotspots.iter().filter(|h| h.is_critical_hotspot).count();
 

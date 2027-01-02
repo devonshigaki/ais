@@ -57,9 +57,7 @@ pub fn resolve_layer_cache_path_with_override(
                 };
                 if !dir_rel.as_os_str().is_empty() {
                     let dir_path = canonical_root.join(dir_rel);
-                    if dir_path.is_dir() {
-                        return dir_path.join("ais_layer_cache.json");
-                    }
+                    return dir_path.join("ais_layer_cache.json");
                 }
             }
         }
@@ -143,17 +141,28 @@ pub struct AisLayerCache {
     pub cached_coverage_bleed: Option<(u64, crate::coverage_bleed::ConstructCoverageReport)>,
     #[serde(default)]
     pub cached_structure: Option<(u64, crate::structure::StructureScanReport)>,
+    #[serde(default)]
+    pub cached_discovery: Option<(u64, crate::discovery::CodebaseDiscoveryPlan)>,
+    #[serde(default)]
+    pub cached_ui_closure: Option<(u64, crate::ui_closure::UiAuditReport)>,
 }
 
-/// Process-local memoized `(rel_path, size_bytes, mtime_ns)` digest across all canonical workspace files.
+/// Process-local TTL-memoized `(rel_path, size_bytes, mtime_ns)` digest across all canonical workspace files.
+/// Uses a short 1.5s TTL so single CLI invocations compute once while long-lived `ais serve` / `ais mcp`
+/// daemons always observe recent filesystem edits.
 pub fn workspace_stat_digest(root: &Path) -> u64 {
     static DIGEST_MEM: std::sync::LazyLock<
-        std::sync::Mutex<std::collections::HashMap<std::path::PathBuf, u64>>,
+        std::sync::Mutex<std::collections::HashMap<std::path::PathBuf, (std::time::Instant, u64)>>,
     > = std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
     let canonical = crate::structure::find_workspace_root(root);
-    if let Ok(g) = DIGEST_MEM.lock() {
-        if let Some(&h) = g.get(&canonical) {
-            return h;
+    let skip_ttl = cfg!(test);
+    if !skip_ttl {
+        if let Ok(g) = DIGEST_MEM.lock() {
+            if let Some(&(ts, h)) = g.get(&canonical) {
+                if ts.elapsed() < std::time::Duration::from_millis(1500) {
+                    return h;
+                }
+            }
         }
     }
     let inv = crate::structure::WorkspaceInventory::discover(&canonical);
@@ -172,8 +181,13 @@ pub fn workspace_stat_digest(root: &Path) -> u64 {
         }
     }
     let h = hasher.finish();
-    if let Ok(mut g) = DIGEST_MEM.lock() {
-        g.insert(canonical, h);
+    if !skip_ttl {
+        if let Ok(mut g) = DIGEST_MEM.lock() {
+            if g.len() >= 64 {
+                g.clear();
+            }
+            g.insert(canonical, (std::time::Instant::now(), h));
+        }
     }
     h
 }
@@ -268,12 +282,29 @@ pub fn compute_engine_fingerprint(root: &Path) -> u64 {
     hasher.finish()
 }
 
-fn process_layer_cache(
-) -> &'static std::sync::Mutex<std::collections::HashMap<std::path::PathBuf, AisLayerCache>> {
-    static MEM: std::sync::LazyLock<
-        std::sync::Mutex<std::collections::HashMap<std::path::PathBuf, AisLayerCache>>,
-    > = std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+type ProcessLayerCacheMap =
+    std::collections::HashMap<std::path::PathBuf, (Option<(u64, u128)>, AisLayerCache)>;
+
+fn process_layer_cache() -> &'static std::sync::Mutex<ProcessLayerCacheMap> {
+    static MEM: std::sync::LazyLock<std::sync::Mutex<ProcessLayerCacheMap>> =
+        std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
     &MEM
+}
+
+fn warn_cache_write_once(cache_path: &Path, err: &std::io::Error) {
+    static WARNED: std::sync::LazyLock<
+        std::sync::Mutex<std::collections::HashSet<std::path::PathBuf>>,
+    > = std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashSet::new()));
+    let should_warn = WARNED
+        .lock()
+        .map(|mut s| s.insert(cache_path.to_path_buf()))
+        .unwrap_or(true);
+    if should_warn {
+        eprintln!(
+            "ais cache warning: failed atomic write to {}: {err}",
+            cache_path.display()
+        );
+    }
 }
 
 fn merge_layer_cache_into(dst: &mut AisLayerCache, src: &AisLayerCache) {
@@ -316,6 +347,12 @@ fn merge_layer_cache_into(dst: &mut AisLayerCache, src: &AisLayerCache) {
     }
     if src.cached_structure.is_some() {
         dst.cached_structure = src.cached_structure.clone();
+    }
+    if src.cached_discovery.is_some() {
+        dst.cached_discovery = src.cached_discovery.clone();
+    }
+    if src.cached_ui_closure.is_some() {
+        dst.cached_ui_closure = src.cached_ui_closure.clone();
     }
 }
 
@@ -362,6 +399,7 @@ impl Drop for LayerCacheBatchGuard {
 fn prune_stale_deleted_keys(root: &Path, cache: &mut AisLayerCache) {
     cache.metrics.retain(|k, _| root.join(k).exists());
     cache.cohesion.retain(|k, _| root.join(k).exists());
+    cache.fingerprints.retain(|k, _| root.join(k).exists());
     cache.ast_findings.retain(|k, _| root.join(k).exists());
     cache.p10_findings.retain(|k, _| root.join(k).exists());
     cache
@@ -398,10 +436,7 @@ fn write_layer_cache_flocked(root: &Path, cache_path: &Path, local: &AisLayerCac
     disk.cache_saved_ns = now_unix_ns();
     if let Ok(json) = serde_json::to_string(&disk) {
         if let Err(err) = crate::singleton::atomic_write_bytes(cache_path, json.as_bytes()) {
-            eprintln!(
-                "ais cache warning: failed atomic write to {}: {err}",
-                cache_path.display()
-            );
+            warn_cache_write_once(cache_path, &err);
         }
     }
     #[allow(clippy::incompatible_msrv)]
@@ -424,7 +459,7 @@ pub fn flush_dirty_layer_caches(root_hint: Option<&Path>) {
         let snapshot = process_layer_cache()
             .lock()
             .ok()
-            .and_then(|g| g.get(&cache_path).cloned());
+            .and_then(|g| g.get(&cache_path).map(|(_, c)| c.clone()));
         if let Some(snap) = snapshot {
             let root = root_hint
                 .map(crate::structure::find_workspace_root)
@@ -437,15 +472,21 @@ pub fn flush_dirty_layer_caches(root_hint: Option<&Path>) {
                         .to_path_buf()
                 });
             write_layer_cache_flocked(&root, &cache_path, &snap);
+            if let Ok(mut g) = process_layer_cache().lock() {
+                if let Some(entry) = g.get_mut(&cache_path) {
+                    entry.0 = stat_file_sig(&cache_path);
+                }
+            }
         }
     }
 }
 
 pub fn load_layer_cache(root: &Path, engine_fingerprint: u64) -> AisLayerCache {
     let cache_path = resolve_layer_cache_path(root);
+    let disk_sig = stat_file_sig(&cache_path);
     if let Ok(guard) = process_layer_cache().lock() {
-        if let Some(hit) = guard.get(&cache_path) {
-            if hit.engine_fingerprint == engine_fingerprint {
+        if let Some((cached_sig, hit)) = guard.get(&cache_path) {
+            if hit.engine_fingerprint == engine_fingerprint && *cached_sig == disk_sig {
                 return hit.clone();
             }
         }
@@ -459,7 +500,7 @@ pub fn load_layer_cache(root: &Path, engine_fingerprint: u64) -> AisLayerCache {
             ..Default::default()
         });
     if let Ok(mut guard) = process_layer_cache().lock() {
-        guard.insert(cache_path, loaded.clone());
+        guard.insert(cache_path, (disk_sig, loaded.clone()));
     }
     loaded
 }
@@ -480,18 +521,20 @@ pub fn save_layer_cache(root: &Path, cache: &AisLayerCache) {
     let save_ts = now_unix_ns();
     let merged = if let Ok(mut guard) = process_layer_cache().lock() {
         let entry = guard.entry(cache_path.clone()).or_insert_with(|| {
-            std::fs::read_to_string(&cache_path)
+            let sig = stat_file_sig(&cache_path);
+            let disk = std::fs::read_to_string(&cache_path)
                 .ok()
                 .and_then(|c| serde_json::from_str::<AisLayerCache>(&c).ok())
                 .filter(|c| c.engine_fingerprint == cache.engine_fingerprint)
                 .unwrap_or_else(|| AisLayerCache {
                     engine_fingerprint: cache.engine_fingerprint,
                     ..Default::default()
-                })
+                });
+            (sig, disk)
         });
-        merge_layer_cache_into(entry, cache);
-        entry.cache_saved_ns = save_ts;
-        entry.clone()
+        merge_layer_cache_into(&mut entry.1, cache);
+        entry.1.cache_saved_ns = save_ts;
+        entry.1.clone()
     } else {
         let mut c = cache.clone();
         c.cache_saved_ns = save_ts;
@@ -499,6 +542,11 @@ pub fn save_layer_cache(root: &Path, cache: &AisLayerCache) {
     };
     if !mark_cache_path_dirty_if_batched(&cache_path) {
         write_layer_cache_flocked(&canonical_root, &cache_path, &merged);
+        if let Ok(mut guard) = process_layer_cache().lock() {
+            if let Some(entry) = guard.get_mut(&cache_path) {
+                entry.0 = stat_file_sig(&cache_path);
+            }
+        }
     }
 }
 

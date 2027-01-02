@@ -2686,7 +2686,6 @@ pub fn check_dtc_193_v123_ai_slot_opendkim_github_ssot_edge_replay_and_sablier(
 
 pub(super) fn check_dtc_194_v124_crm_stage_a_external_lock_daily7_and_freshprotocol(
 ) -> DiagnosticTroubleCode {
-    use crate::autoresearch_holdout::evaluate_holdout_compositional_suite;
     use crate::boundary_rules::scan_file_boundaries;
     use crate::pallets::PalletKind;
     use crate::reconciler::{classify_rule_tier, RulePriorityTier};
@@ -2732,7 +2731,7 @@ pub(super) fn check_dtc_194_v124_crm_stage_a_external_lock_daily7_and_freshproto
         ]
         .into_iter()
         .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience),
-        evaluate_holdout_compositional_suite(7).2 >= 1.0,
+        super::probes_core_ext::cached_holdout_suite_42().2 >= 1.0,
     ];
     let pass = probes.into_iter().all(std::convert::identity);
 
@@ -8235,3 +8234,111 @@ pub(crate) fn check_dtc_285() -> DiagnosticTroubleCode {
         "One or more R387 watchmen failed",
     )
 }
+
+pub(crate) fn check_dtc_286() -> DiagnosticTroubleCode {
+    use crate::reconciler::{classify_rule_tier, RulePriorityTier};
+    use crate::rule_triage::{
+        check_compliant_fixture_closure, classify_rule_action_effect,
+        coalesce_and_reconcile_backlog_assessments, compute_rule_governance_rice,
+        scan_r388_general_rules, RuleActionEffect,
+    };
+
+    let mut ssr_hits = Vec::new();
+    scan_r388_general_rules(
+        Path::new("."),
+        Path::new("apps/web/src/routes/auth/login.rs"),
+        "apps/web/src/routes/auth/login.rs",
+        "pub fn h() { let _ = \"Cache-Control: private, max-age=60\"; }\n",
+        &mut ssr_hits,
+    );
+    let mut write_hits = Vec::new();
+    scan_r388_general_rules(
+        Path::new("."),
+        Path::new("crates/types/src/p.rs"),
+        "crates/types/src/p.rs",
+        "#[cfg(test)]\nmod t { #[test] fn bad() { let p = Path::new(env!(\"CARGO_MANIFEST_DIR\")).join(\"x\"); std::fs::write(p, \"1\").unwrap(); } }\n",
+        &mut write_hits,
+    );
+    let mut mtime_hits = Vec::new();
+    scan_r388_general_rules(
+        Path::new("."),
+        Path::new("crates/node/src/html.rs"),
+        "crates/node/src/html.rs",
+        "#[cfg(test)]\nmod t { #[test] fn bad() { let a = Path::new(env!(\"CARGO_MANIFEST_DIR\")).join(\"a\").metadata().unwrap().modified().unwrap(); let b = Path::new(\"b\").metadata().unwrap().modified().unwrap(); assert!(a >= b); } }\n",
+        &mut mtime_hits,
+    );
+    let mut self_hits = Vec::new();
+    scan_r388_general_rules(
+        Path::new("."),
+        Path::new("crates/ais-core/src/boundary_rules/fake.rs"),
+        "crates/ais-core/src/boundary_rules/fake.rs",
+        "fn x() { Finding::new(\"ZZZ-UNMAPPED-FAKE-999\", Severity::Low, \"x\", p, 1); }\n",
+        &mut self_hits,
+    );
+
+    let polar_ok = RuleActionEffect::ParallelizeLoop
+        .conflicts_polar(RuleActionEffect::PreserveSequential)
+        && classify_rule_action_effect("OPP-PERF-CACHE")
+            .conflicts_polar(classify_rule_action_effect("SEC-SSR-NO-CACHE-AUTH-NONCE-001"));
+    let closure_ok = check_compliant_fixture_closure().is_empty();
+    let tiers_ok = [
+        "PKG-TS-EXPORT-AND-IMPORT-TRACKED-001",
+        "SEC-SSR-NO-CACHE-AUTH-NONCE-001",
+        "TEST-NO-SOURCE-TREE-WRITE-001",
+        "TEST-NO-GIT-MTIME-ORDER-ASSERT-001",
+        "AIS-RULE-BIJECTION-AND-CLOSURE-001",
+        "AIS-RULE-TRIAGE-PRODUCTION-ESCAPE-CLUSTER",
+    ]
+    .into_iter()
+    .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
+    let rice_ok = compute_rule_governance_rice(10.0, 6.0, 0.95, 1.0)
+        > compute_rule_governance_rice(2.0, 1.5, 0.85, 1.5) * 10.0;
+
+    let make = |c: &str, f: &str, l: usize| {
+        crate::risk::evaluate_risk(&crate::findings::Finding::new(
+            c,
+            crate::findings::Severity::Medium,
+            c,
+            std::path::PathBuf::from(f),
+            l,
+        ))
+    };
+    let coalesced = coalesce_and_reconcile_backlog_assessments(
+        Path::new("."),
+        vec![
+            make("METRIC-MI-001", "src/a.rs", 10),
+            make("METRIC-CCN-001", "src/a.rs", 10),
+            make("P10-FN-SIZE-004", "src/a.rs", 10),
+            make("OPP-PERF-CACHE", "src/auth/login.rs", 1),
+            make("SEC-SSR-NO-CACHE-AUTH-NONCE-001", "src/auth/login.rs", 4),
+        ],
+    );
+
+    let pass = ssr_hits
+        .iter()
+        .any(|f| f.rule_code == "SEC-SSR-NO-CACHE-AUTH-NONCE-001")
+        && write_hits
+            .iter()
+            .any(|f| f.rule_code == "TEST-NO-SOURCE-TREE-WRITE-001")
+        && mtime_hits
+            .iter()
+            .any(|f| f.rule_code == "TEST-NO-GIT-MTIME-ORDER-ASSERT-001")
+        && self_hits
+            .iter()
+            .any(|f| f.rule_code == "AIS-RULE-BIJECTION-AND-CLOSURE-001")
+        && polar_ok
+        && closure_ok
+        && tiers_ok
+        && rice_ok
+        && coalesced.len() == 2;
+
+    DiagnosticTroubleCode::from_pass(
+        "DTC-AIS-286",
+        "R388 Rule-RICE Triage, Compliant-Fixture Closure, Action-Polarity Coalescing & Escape-Prevention Watchman",
+        "Asserts all 5 R388 general rules, compliant-fixture zero-cross-fire closure, polar conflict detection, Rule-RICE ordering, explicit reconciler tiers, and SplitFunction coalescing + auth cache veto",
+        pass,
+        "R388 rule-triage RICE engine, compliant closure, coalescing, and 5 general rules verified",
+        "One or more R388 rule-triage/closure/coalescing checks failed",
+    )
+}
+

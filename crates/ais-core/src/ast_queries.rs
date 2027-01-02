@@ -254,6 +254,16 @@ pub struct ScmQueryViolation {
 thread_local! {
     static RUST_PARSER: std::cell::RefCell<Option<tree_sitter::Parser>> =
         const { std::cell::RefCell::new(None) };
+    static RUST_QUERY_CURSOR: std::cell::RefCell<Option<tree_sitter::QueryCursor>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+pub(crate) fn with_query_cursor<R>(f: impl FnOnce(&mut tree_sitter::QueryCursor) -> R) -> R {
+    RUST_QUERY_CURSOR.with(|slot| {
+        let mut guard = slot.borrow_mut();
+        let cursor = guard.get_or_insert_with(tree_sitter::QueryCursor::new);
+        f(cursor)
+    })
 }
 
 pub(crate) fn with_rust_parser<R>(f: impl FnOnce(&mut tree_sitter::Parser) -> R) -> Option<R> {
@@ -521,38 +531,42 @@ fn scan_reqwest_send_map_err(
     {
         return;
     }
+    if !eval_content.contains("map_err") || !eval_content.contains(".send()") {
+        return;
+    }
     let Some(query) = REQWEST_SEND_MAP_ERR_QUERY.as_ref() else {
         return;
     };
-    let mut cursor = tree_sitter::QueryCursor::new();
-    for m in cursor.matches(query, tree.root_node(), eval_content.as_bytes()) {
-        for capture in m.captures {
-            if query.capture_names()[capture.index as usize] != "map_err_call" {
-                continue;
-            }
-            let call_txt = capture
-                .node
-                .utf8_text(eval_content.as_bytes())
-                .unwrap_or("");
-            if !call_txt.contains(".send()") || call_txt.contains(".without_url()") {
-                continue;
-            }
-            let Some(args_node) = capture.node.child_by_field_name("arguments") else {
-                continue;
-            };
-            let args_txt = args_node.utf8_text(eval_content.as_bytes()).unwrap_or("");
-            if args_txt.contains("format!") || args_txt.contains("to_string()") {
-                let line = capture.node.start_position().row + 1;
-                violations.push(ScmQueryViolation {
-                    rule_code: "REQWEST-ERR-NO-URL-LEAK-001",
-                    severity: Severity::Critical,
-                    description: "reqwest .send().await.map_err(...) must strip URL/query API keys via e.without_url()".to_string(),
-                    file_path: file.to_path_buf(),
-                    line,
-                });
+    with_query_cursor(|cursor| {
+        for m in cursor.matches(query, tree.root_node(), eval_content.as_bytes()) {
+            for capture in m.captures {
+                if query.capture_names()[capture.index as usize] != "map_err_call" {
+                    continue;
+                }
+                let call_txt = capture
+                    .node
+                    .utf8_text(eval_content.as_bytes())
+                    .unwrap_or("");
+                if !call_txt.contains(".send()") || call_txt.contains(".without_url()") {
+                    continue;
+                }
+                let Some(args_node) = capture.node.child_by_field_name("arguments") else {
+                    continue;
+                };
+                let args_txt = args_node.utf8_text(eval_content.as_bytes()).unwrap_or("");
+                if args_txt.contains("format!") || args_txt.contains("to_string()") {
+                    let line = capture.node.start_position().row + 1;
+                    violations.push(ScmQueryViolation {
+                        rule_code: "REQWEST-ERR-NO-URL-LEAK-001",
+                        severity: Severity::Critical,
+                        description: "reqwest .send().await.map_err(...) must strip URL/query API keys via e.without_url()".to_string(),
+                        file_path: file.to_path_buf(),
+                        line,
+                    });
+                }
             }
         }
-    }
+    });
 }
 
 fn scan_panic_unwraps(
@@ -561,69 +575,73 @@ fn scan_panic_unwraps(
     tree: &tree_sitter::Tree,
     violations: &mut Vec<ScmQueryViolation>,
 ) {
+    if !eval_content.contains("unwrap") && !eval_content.contains("expect") {
+        return;
+    }
     if let Some(query) = UNWRAP_QUERY.as_ref() {
-        let mut cursor = tree_sitter::QueryCursor::new();
-        for m in cursor.matches(query, tree.root_node(), eval_content.as_bytes()) {
-            for capture in m.captures {
-                if query.capture_names()[capture.index as usize] == "call" {
-                    let mut curr = capture.node.parent();
-                    let mut is_in_test = false;
-                    while let Some(parent) = curr {
-                        if parent.kind() == "function_item" || parent.kind() == "mod_item" {
-                            let mut sib = parent.prev_named_sibling();
-                            while let Some(prev) = sib {
-                                if prev.kind() == "attribute_item" {
-                                    let attr_txt =
-                                        prev.utf8_text(eval_content.as_bytes()).unwrap_or("");
-                                    if attr_txt.contains("cfg(test)")
-                                        || attr_txt.contains("#[test]")
-                                        || attr_txt.contains("tokio::test")
-                                    {
-                                        is_in_test = true;
+        with_query_cursor(|cursor| {
+            for m in cursor.matches(query, tree.root_node(), eval_content.as_bytes()) {
+                for capture in m.captures {
+                    if query.capture_names()[capture.index as usize] == "call" {
+                        let mut curr = capture.node.parent();
+                        let mut is_in_test = false;
+                        while let Some(parent) = curr {
+                            if parent.kind() == "function_item" || parent.kind() == "mod_item" {
+                                let mut sib = parent.prev_named_sibling();
+                                while let Some(prev) = sib {
+                                    if prev.kind() == "attribute_item" {
+                                        let attr_txt =
+                                            prev.utf8_text(eval_content.as_bytes()).unwrap_or("");
+                                        if attr_txt.contains("cfg(test)")
+                                            || attr_txt.contains("#[test]")
+                                            || attr_txt.contains("tokio::test")
+                                        {
+                                            is_in_test = true;
+                                            break;
+                                        }
+                                        sib = prev.prev_named_sibling();
+                                    } else {
                                         break;
                                     }
-                                    sib = prev.prev_named_sibling();
-                                } else {
+                                }
+                                if is_in_test {
+                                    break;
+                                }
+                                let start = parent.start_byte();
+                                let end = (start + 120).min(eval_content.len());
+                                let header = &eval_content[start..end];
+                                if header.contains("#[test]")
+                                    || header.contains("#[tokio::test]")
+                                    || header.contains("mod tests")
+                                {
+                                    is_in_test = true;
                                     break;
                                 }
                             }
-                            if is_in_test {
-                                break;
-                            }
-                            let start = parent.start_byte();
-                            let end = (start + 120).min(eval_content.len());
-                            let header = &eval_content[start..end];
-                            if header.contains("#[test]")
-                                || header.contains("#[tokio::test]")
-                                || header.contains("mod tests")
-                            {
-                                is_in_test = true;
-                                break;
-                            }
+                            curr = parent.parent();
                         }
-                        curr = parent.parent();
-                    }
-                    if is_in_test {
-                        continue;
-                    }
+                        if is_in_test {
+                            continue;
+                        }
 
-                    let line = capture.node.start_position().row + 1;
-                    let line_text = eval_content.lines().nth(line - 1).unwrap_or("");
-                    if !line_text.contains("UI-EXEMPT")
-                        && !line_text.contains("compliance:ignore")
-                        && !line_text.contains("PANIC-EXEMPT")
-                    {
-                        violations.push(ScmQueryViolation {
+                        let line = capture.node.start_position().row + 1;
+                        let line_text = eval_content.lines().nth(line - 1).unwrap_or("");
+                        if !line_text.contains("UI-EXEMPT")
+                            && !line_text.contains("compliance:ignore")
+                            && !line_text.contains("PANIC-EXEMPT")
+                        {
+                            violations.push(ScmQueryViolation {
                             rule_code: "PANIC-001",
                             severity: Severity::High,
                             description: "Unchecked unwrap/expect call in production code path; use ? operator or error mapping".to_string(),
                             file_path: file.to_path_buf(),
                             line,
                         });
+                        }
                     }
                 }
             }
-        }
+        });
     }
 }
 
@@ -633,40 +651,45 @@ fn scan_blocking_sleep(
     tree: &tree_sitter::Tree,
     violations: &mut Vec<ScmQueryViolation>,
 ) {
+    if !eval_content.contains("sleep") || !eval_content.contains("thread") {
+        return;
+    }
     if let Some(query) = BLOCKING_SLEEP_QUERY.as_ref() {
-        let mut cursor = tree_sitter::QueryCursor::new();
-        for m in cursor.matches(query, tree.root_node(), eval_content.as_bytes()) {
-            for capture in m.captures {
-                if query.capture_names()[capture.index as usize] == "sleep_call" {
-                    let mut curr = capture.node.parent();
-                    let mut in_async_fn = false;
-                    while let Some(parent) = curr {
-                        if parent.kind() == "closure_expression" {
-                            break;
-                        }
-                        if parent.kind() == "function_item" {
-                            let fn_txt = parent.utf8_text(eval_content.as_bytes()).unwrap_or("");
-                            let hdr = fn_txt.split('{').next().unwrap_or("");
-                            if hdr.contains("async ") {
-                                in_async_fn = true;
+        with_query_cursor(|cursor| {
+            for m in cursor.matches(query, tree.root_node(), eval_content.as_bytes()) {
+                for capture in m.captures {
+                    if query.capture_names()[capture.index as usize] == "sleep_call" {
+                        let mut curr = capture.node.parent();
+                        let mut in_async_fn = false;
+                        while let Some(parent) = curr {
+                            if parent.kind() == "closure_expression" {
+                                break;
                             }
-                            break;
+                            if parent.kind() == "function_item" {
+                                let fn_txt =
+                                    parent.utf8_text(eval_content.as_bytes()).unwrap_or("");
+                                let hdr = fn_txt.split('{').next().unwrap_or("");
+                                if hdr.contains("async ") {
+                                    in_async_fn = true;
+                                }
+                                break;
+                            }
+                            curr = parent.parent();
                         }
-                        curr = parent.parent();
-                    }
-                    if in_async_fn {
-                        let line = capture.node.start_position().row + 1;
-                        violations.push(ScmQueryViolation {
+                        if in_async_fn {
+                            let line = capture.node.start_position().row + 1;
+                            violations.push(ScmQueryViolation {
                             rule_code: "BLOCKING-IO-001",
                             severity: Severity::High,
                             description: "Synchronous blocking sleep called inside async function; starves Tokio worker thread (use tokio::time::sleep)".to_string(),
                             file_path: file.to_path_buf(),
                             line,
                         });
+                        }
                     }
                 }
             }
-        }
+        });
     }
 }
 
@@ -677,8 +700,10 @@ fn scan_async_mutex(
     is_canary: bool,
     violations: &mut Vec<ScmQueryViolation>,
 ) {
-    let is_std_mutex =
-        eval_content.contains("std::sync::Mutex") || eval_content.contains("parking_lot::Mutex");
+    let is_std_mutex = (eval_content.contains("std::sync::Mutex")
+        || eval_content.contains("parking_lot::Mutex"))
+        && eval_content.contains("lock")
+        && eval_content.contains(".await");
     if is_canary || is_std_mutex {
         if let Some(query) = ASYNC_MUTEX_QUERY.as_ref() {
             let mut cursor = tree_sitter::QueryCursor::new();
@@ -734,6 +759,9 @@ fn scan_ssrf_path(
     path_str: &str,
     violations: &mut Vec<ScmQueryViolation>,
 ) {
+    if !eval_content.contains("format!") {
+        return;
+    }
     let should_scan_ssrf = is_canary
         || path_str.contains("canary")
         || path_str.contains("routes/")
@@ -771,6 +799,14 @@ fn scan_crypto_timing(
     tree: &tree_sitter::Tree,
     violations: &mut Vec<ScmQueryViolation>,
 ) {
+    if !eval_content.contains("==")
+        || !(eval_content.contains("signature")
+            || eval_content.contains("mac")
+            || eval_content.contains("auth_tag")
+            || eval_content.contains("auth_token"))
+    {
+        return;
+    }
     if let Some(query) = CRYPTO_TIMING_QUERY.as_ref() {
         let mut cursor = tree_sitter::QueryCursor::new();
         for m in cursor.matches(query, tree.root_node(), eval_content.as_bytes()) {
@@ -801,6 +837,14 @@ fn scan_num_div(
     tree: &tree_sitter::Tree,
     violations: &mut Vec<ScmQueryViolation>,
 ) {
+    if !eval_content.contains('/')
+        || !(eval_content.contains("chunk_size")
+            || eval_content.contains("page_size")
+            || eval_content.contains("batch_size")
+            || eval_content.contains("partition_size"))
+    {
+        return;
+    }
     if let Some(query) = NUM_DIV_QUERY.as_ref() {
         let mut cursor = tree_sitter::QueryCursor::new();
         for m in cursor.matches(query, tree.root_node(), eval_content.as_bytes()) {
@@ -830,6 +874,9 @@ fn scan_lock_inversion(
     tree: &tree_sitter::Tree,
     violations: &mut Vec<ScmQueryViolation>,
 ) {
+    if !eval_content.contains(".lock") {
+        return;
+    }
     if let Some(query) = ASYNC_MUTEX_QUERY.as_ref() {
         let mut cursor = tree_sitter::QueryCursor::new();
         let mut locks_by_block: std::collections::HashMap<usize, Vec<(String, usize)>> =
@@ -903,6 +950,12 @@ fn scan_toctou_race(
     tree: &tree_sitter::Tree,
     violations: &mut Vec<ScmQueryViolation>,
 ) {
+    if !(eval_content.contains(".exists")
+        || eval_content.contains(".is_file")
+        || eval_content.contains(".is_dir"))
+    {
+        return;
+    }
     if let Some(query) = TOCTOU_QUERY.as_ref() {
         let mut cursor = tree_sitter::QueryCursor::new();
         for m in cursor.matches(query, tree.root_node(), eval_content.as_bytes()) {
@@ -991,6 +1044,9 @@ fn scan_atomic_ordering(
         return;
     }
 
+    if !eval_content.contains("Relaxed") || !eval_content.contains("Ordering") {
+        return;
+    }
     if let Some(query) = ATOMIC_ORDER_QUERY.as_ref() {
         let mut cursor = tree_sitter::QueryCursor::new();
         for m in cursor.matches(query, tree.root_node(), eval_content.as_bytes()) {
@@ -1195,7 +1251,12 @@ fn scan_http_bounded_body(
     path_str: &str,
     violations: &mut Vec<ScmQueryViolation>,
 ) {
-    if is_http_bound_exempt_path(is_canary, path_str) {
+    if is_http_bound_exempt_path(is_canary, path_str)
+        || !eval_content.contains(".await")
+        || !(eval_content.contains(".bytes")
+            || eval_content.contains(".text")
+            || eval_content.contains(".json"))
+    {
         return;
     }
     if let Some(query) = HTTP_BOUND_QUERY.as_ref() {
@@ -1453,30 +1514,34 @@ fn scan_libsql_busy_timeout(
         capture_name: "builder_call",
         description: "libsql::Builder local/replica database open lacks busy_timeout and PRAGMA foreign_keys = ON (use hardened connection helper)",
     };
-    scan_sqlite_busy_timeout_rule(
-        file,
-        eval_content,
-        tree,
-        &libsql_rule,
-        |call_text| call_text.contains("libsql::Builder") || is_canary,
-        is_libsql_hardened,
-        violations,
-    );
+    if eval_content.contains("Builder") {
+        scan_sqlite_busy_timeout_rule(
+            file,
+            eval_content,
+            tree,
+            &libsql_rule,
+            |call_text| call_text.contains("libsql::Builder") || is_canary,
+            is_libsql_hardened,
+            violations,
+        );
+    }
 
     let rusqlite_rule = SqliteTimeoutRule {
         query: RUSQLITE_OPEN_QUERY.as_ref(),
         capture_name: "conn_open",
         description: "rusqlite::Connection::open lacks checked busy_timeout(...) hardening",
     };
-    scan_sqlite_busy_timeout_rule(
-        file,
-        eval_content,
-        tree,
-        &rusqlite_rule,
-        |call_text| call_text.contains("Connection::open"),
-        is_rusqlite_hardened,
-        violations,
-    );
+    if eval_content.contains("Connection::open") {
+        scan_sqlite_busy_timeout_rule(
+            file,
+            eval_content,
+            tree,
+            &rusqlite_rule,
+            |call_text| call_text.contains("Connection::open"),
+            is_rusqlite_hardened,
+            violations,
+        );
+    }
 }
 
 fn scan_select_cancellation_safety(
@@ -1491,6 +1556,11 @@ fn scan_select_cancellation_safety(
         "read_to_string(",
         "recv_many(",
     ];
+    if !eval_content.contains("select")
+        || !NON_CANCEL_SAFE.iter().any(|p| eval_content.contains(p))
+    {
+        return;
+    }
     if let Some(query) = SELECT_MACRO_QUERY.as_ref() {
         let mut cursor = tree_sitter::QueryCursor::new();
         for m in cursor.matches(query, tree.root_node(), eval_content.as_bytes()) {
@@ -1648,6 +1718,9 @@ fn scan_ast_plaintext_secret_fields(
     is_canary: bool,
     violations: &mut Vec<ScmQueryViolation>,
 ) {
+    if !eval_content.contains("struct ") || !eval_content.contains("Debug") {
+        return;
+    }
     let Some(query) = STRUCT_ITEM_QUERY.as_ref() else {
         return;
     };
@@ -1697,6 +1770,9 @@ fn scan_jwt_scope_validation(
     {
         return;
     }
+    if !eval_content.contains("Validation::new") {
+        return;
+    }
     if let Some(query) = JWT_VALIDATION_QUERY.as_ref() {
         let mut cursor = tree_sitter::QueryCursor::new();
         for m in cursor.matches(query, tree.root_node(), eval_content.as_bytes()) {
@@ -1735,6 +1811,11 @@ fn scan_float_while_loops(
     tree: &tree_sitter::Tree,
     violations: &mut Vec<ScmQueryViolation>,
 ) {
+    if !eval_content.contains("while ")
+        || (!eval_content.contains("+=") && !eval_content.contains("-="))
+    {
+        return;
+    }
     if let Some(query) = FLOAT_WHILE_QUERY.as_ref() {
         let mut cursor = tree_sitter::QueryCursor::new();
         for m in cursor.matches(query, tree.root_node(), eval_content.as_bytes()) {
@@ -1825,6 +1906,9 @@ fn scan_net_accept_resilience(
     tree: &tree_sitter::Tree,
     violations: &mut Vec<ScmQueryViolation>,
 ) {
+    if !eval_content.contains(".accept()") || !eval_content.contains(".await") {
+        return;
+    }
     let Some(query) = ACCEPT_AWAIT_QUERY.as_ref() else {
         return;
     };
@@ -1870,6 +1954,9 @@ fn scan_crypto_debug_asserts(
     tree: &tree_sitter::Tree,
     violations: &mut Vec<ScmQueryViolation>,
 ) {
+    if !eval_content.contains("debug_assert") {
+        return;
+    }
     let Some(query) = DEBUG_ASSERT_QUERY.as_ref() else {
         return;
     };
@@ -1930,6 +2017,9 @@ fn scan_crypto_pcs(
     tree: &tree_sitter::Tree,
     violations: &mut Vec<ScmQueryViolation>,
 ) {
+    if !eval_content.contains("ratchet_encrypt") && !eval_content.contains("ratchet_decrypt") {
+        return;
+    }
     if let Some(query) = RATCHET_PRE_PN_QUERY.as_ref() {
         let mut cursor = tree_sitter::QueryCursor::new();
         for m in cursor.matches(query, tree.root_node(), eval_content.as_bytes()) {

@@ -15615,6 +15615,27 @@ fn collect_boundary_probes_batch_15<'a>(
             "CACHE-CROSS-PROC-FLOCK-001",
         ),
         (
+            "EVADE-R388-SSR-AUTH-CACHE",
+            "r388/routes/auth/login.rs",
+            "pub fn h() { let _ = \"Cache-Control: private, max-age=60\"; }\n",
+            ctx.core_pallets,
+            "SEC-SSR-NO-CACHE-AUTH-NONCE-001",
+        ),
+        (
+            "EVADE-R388-TEST-SRC-WRITE",
+            "r388/types/src/p.rs",
+            "#[cfg(test)]\nmod t { #[test] fn bad() { let p = Path::new(env!(\"CARGO_MANIFEST_DIR\")).join(\"x\"); std::fs::write(p, \"1\").unwrap(); } }\n",
+            ctx.core_pallets,
+            "TEST-NO-SOURCE-TREE-WRITE-001",
+        ),
+        (
+            "EVADE-R388-TEST-MTIME-ORDER",
+            "r388/node/src/html.rs",
+            "#[cfg(test)]\nmod t { #[test] fn bad() { let a = Path::new(env!(\"CARGO_MANIFEST_DIR\")).join(\"a\").metadata().unwrap().modified().unwrap(); let b = Path::new(\"b\").metadata().unwrap().modified().unwrap(); assert!(a >= b); } }\n",
+            ctx.core_pallets,
+            "TEST-NO-GIT-MTIME-ORDER-ASSERT-001",
+        ),
+        (
             "EVADE-ROUND73-API-ROUTE-UNPOOLED",
             "apps/product/api/src/routes/data_connect.rs",
             "pub async fn h(s: &AppState) { let _ = shared_wiring::connect_hardened(&s.shared_db).await; }\n",

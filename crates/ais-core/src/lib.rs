@@ -91,6 +91,8 @@ pub use provenance::*;
 pub mod ratchet;
 pub mod reconciler;
 pub mod risk;
+pub mod rule_triage;
+pub use rule_triage::*;
 pub mod singleton;
 pub mod structure;
 pub mod tech_stack;

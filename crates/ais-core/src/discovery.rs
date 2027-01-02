@@ -509,8 +509,19 @@ fn evaluate_file_vertical_depth_with_metrics(
     }
 }
 
-/// Executes full-spectrum 2D codebase discovery and generates actionable discovery plan
+/// Executes full-spectrum 2D codebase discovery and generates actionable discovery plan.
+/// Cached in `AisLayerCache` under `workspace_stat_digest` and parallelized with `rayon` on cold miss.
 pub fn execute_codebase_discovery(root: &Path) -> CodebaseDiscoveryPlan {
+    use rayon::prelude::*;
+    let digest = crate::cache::workspace_stat_digest(root);
+    let eng_fp = crate::cache::compute_engine_fingerprint(root);
+    let mut layer_cache = crate::cache::load_layer_cache(root, eng_fp);
+    if let Some((cached_digest, ref plan)) = layer_cache.cached_discovery {
+        if cached_digest == digest {
+            return plan.clone();
+        }
+    }
+
     let mut tracked = collect_git_tracked_files(root);
     let manifest_excludes = crate::pallets::compile_manifest_excludes(root);
     if manifest_excludes.is_some() {
@@ -520,8 +531,48 @@ pub fn execute_codebase_discovery(root: &Path) -> CodebaseDiscoveryPlan {
     }
     let tracked_files = tracked;
     let manifests = discover_manifests(root);
-    let eng_fp = crate::cache::compute_engine_fingerprint(root);
-    let layer_cache = crate::cache::load_layer_cache(root, eng_fp);
+
+    let per_file: Vec<(
+        PathBuf,
+        String,
+        String,
+        bool,
+        bool,
+        Option<VerticalDepthLevel>,
+    )> = tracked_files
+        .par_iter()
+        .map(|rel_path| {
+            let cat = FileCategory::classify(rel_path);
+            let ext = rel_path
+                .extension()
+                .and_then(|e| e.to_str())
+                .unwrap_or("")
+                .to_string();
+            let svc = resolve_file_service_domain_for(root, rel_path);
+            let path_str = rel_path.to_string_lossy();
+            let is_fixture = path_str.contains("tests/fixtures") || path_str.contains("canary");
+            let is_unmapped =
+                svc == "unassigned-workspace" && cat.is_executable_source() && !is_fixture;
+            let depth = if cat.is_executable_source() {
+                Some(evaluate_file_vertical_depth_with_metrics(
+                    root,
+                    rel_path,
+                    cat,
+                    Some(&layer_cache.metrics),
+                ))
+            } else {
+                None
+            };
+            (
+                rel_path.clone(),
+                ext,
+                path_str.into_owned(),
+                is_fixture,
+                is_unmapped,
+                depth,
+            )
+        })
+        .collect();
 
     let mut depth_counts = [0usize; 5];
     let mut mapped_source_files = 0;
@@ -535,31 +586,14 @@ pub fn execute_codebase_discovery(root: &Path) -> CodebaseDiscoveryPlan {
     let mut language_below_l3: BTreeMap<String, Vec<PathBuf>> = BTreeMap::new();
     let mut language_l0_files: BTreeMap<String, Vec<PathBuf>> = BTreeMap::new();
 
-    for rel_path in &tracked_files {
-        let cat = FileCategory::classify(rel_path);
-        let ext = rel_path
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("")
-            .to_string();
-        let svc = resolve_file_service_domain_for(root, rel_path);
-        let path_str = rel_path.to_string_lossy();
-        let is_fixture = path_str.contains("tests/fixtures") || path_str.contains("canary");
-
-        if svc == "unassigned-workspace" && cat.is_executable_source() && !is_fixture {
+    for (rel_path, ext, path_str, is_fixture, is_unmapped, depth_opt) in per_file {
+        if is_unmapped {
             unmapped_services_set.insert(rel_path.clone());
         }
-
-        if cat.is_executable_source() {
+        if let Some(depth) = depth_opt {
             total_source_files += 1;
             *language_files_count.entry(ext.clone()).or_default() += 1;
 
-            let depth = evaluate_file_vertical_depth_with_metrics(
-                root,
-                rel_path,
-                cat,
-                Some(&layer_cache.metrics),
-            );
             let idx = depth as usize;
             depth_counts[idx] += 1;
             depth_weighted_sum += depth.weight();
@@ -584,7 +618,7 @@ pub fn execute_codebase_discovery(root: &Path) -> CodebaseDiscoveryPlan {
                 language_below_l3
                     .entry(ext.clone())
                     .or_default()
-                    .push(rel_path.clone());
+                    .push(rel_path);
             }
         }
     }
@@ -807,7 +841,7 @@ pub fn execute_codebase_discovery(root: &Path) -> CodebaseDiscoveryPlan {
     depth_map.insert("L3_SemanticAST".to_string(), depth_counts[3]);
     depth_map.insert("L4_BehavioralVerified".to_string(), depth_counts[4]);
 
-    CodebaseDiscoveryPlan {
+    let plan = CodebaseDiscoveryPlan {
         total_tracked_files: tracked_files.len(),
         total_source_files,
         discovered_manifests: manifests,
@@ -818,7 +852,10 @@ pub fn execute_codebase_discovery(root: &Path) -> CodebaseDiscoveryPlan {
         mass_conservation_holds,
         limitations,
         top_blind_spots: blind_spots,
-    }
+    };
+    layer_cache.cached_discovery = Some((digest, plan.clone()));
+    crate::cache::save_layer_cache(root, &layer_cache);
+    plan
 }
 
 /// Generates human-readable markdown report of the Discovery Plan

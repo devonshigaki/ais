@@ -2885,6 +2885,9 @@ pub fn evaluate_holdout_compositional_suite(seed: u64) -> (usize, usize, f64, Ve
             "HOLD-R387-CWD-LAYOUT-BLEED" => "AIS-HERMETIC-ROOT-LAYOUT-001",
             "HOLD-R387-SORT-BY-RECOMPUTE" => "PERF-SORT-CACHED-KEY-003",
             "HOLD-R387-CACHE-NO-FLOCK" => "CACHE-CROSS-PROC-FLOCK-001",
+            "HOLD-R388-SSR-AUTH-CACHE" => "SEC-SSR-NO-CACHE-AUTH-NONCE-001",
+            "HOLD-R388-TEST-SRC-WRITE" => "TEST-NO-SOURCE-TREE-WRITE-001",
+            "HOLD-R388-TEST-MTIME-ORDER" => "TEST-NO-GIT-MTIME-ORDER-ASSERT-001",
             _ => "",
         };
         let _ = op;
@@ -16651,5 +16654,8 @@ fn holdout_cases_batch_97(
         ("HOLD-R387-CWD-LAYOUT-BLEED", "r387/opportunities.rs", "fn f() { let _l = WorkspaceLayout::cached_or_default(); }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R387-SORT-BY-RECOMPUTE", "r387/risk.rs", "fn r(v: &mut [Finding]) { v.sort_by(|a, b| evaluate_risk(b).cmp(&evaluate_risk(a))); }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
         ("HOLD-R387-CACHE-NO-FLOCK", "r387/cache.rs", "fn save_layer_cache() { let _ = atomic_write_bytes(&p, b\"{}\"); }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R388-SSR-AUTH-CACHE", "r388/routes/auth/login.rs", "pub fn h() { let _ = \"Cache-Control: private, max-age=60\"; }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R388-TEST-SRC-WRITE", "r388/types/src/p.rs", "#[cfg(test)]\nmod t { #[test] fn bad() { let p = Path::new(env!(\"CARGO_MANIFEST_DIR\")).join(\"x\"); std::fs::write(p, \"1\").unwrap(); } }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
+        ("HOLD-R388-TEST-MTIME-ORDER", "r388/node/src/html.rs", "#[cfg(test)]\nmod t { #[test] fn bad() { let a = Path::new(env!(\"CARGO_MANIFEST_DIR\")).join(\"a\").metadata().unwrap().modified().unwrap(); let b = Path::new(\"b\").metadata().unwrap().modified().unwrap(); assert!(a >= b); } }\n", BTreeSet::from([PalletKind::Core]), CompositionalEvasionOp::RelocatedPath),
     ]
 }

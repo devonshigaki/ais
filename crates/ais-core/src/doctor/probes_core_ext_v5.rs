@@ -427,8 +427,7 @@ pub fn check_dtc_129_v45_db_sql_ssrf_did_jws_stat_and_parity() -> DiagnosticTrou
     let prepare_clean = sql_bad
         .iter()
         .any(|f| f.rule_code == "SQL-PREPARE-ZERO-BLANKET-TABLE-SKIP-001");
-    let (tp, total, _depth, _missed) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(45);
+    let (tp, total, _depth, _missed) = super::probes_core_ext::cached_holdout_suite_42().clone();
 
     let pass = pool_bad
         .iter()
@@ -500,8 +499,7 @@ pub(crate) fn check_dtc_130_v46_research_cascade_social_bandit_apollo_and_edge(
         "const ALLOWED_WEBHOOK_HEADERS = new Set([\"content-type\"]);\nconst isAgentWebhookPath = p.startsWith(\"/webhooks/cal/\");\n",
         &srv_pallets,
     );
-    let (tp, total, _depth, _missed) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(46);
+    let (tp, total, _depth, _missed) = super::probes_core_ext::cached_holdout_suite_42().clone();
 
     let pass = gh_bad
         .iter()
@@ -580,8 +578,7 @@ pub(crate) fn check_dtc_131_v47_hardened_http_ssrf_oauth_bandit_cascade_and_bloc
         "function blocksJsonToMarkdown(raw: unknown) { return ''; }\n",
         &core_pallets,
     );
-    let (tp, total, _depth, _missed) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(47);
+    let (tp, total, _depth, _missed) = super::probes_core_ext::cached_holdout_suite_42().clone();
 
     let pass = http_bad
         .iter()
@@ -667,8 +664,7 @@ pub(crate) fn check_dtc_132_v48_smtp_apollo_keyring_stripe_support_edge_and_csp(
         "const nextConfig = { output: 'standalone' };\n",
         &core_pallets,
     );
-    let (tp, total, _depth, _missed) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(48);
+    let (tp, total, _depth, _missed) = super::probes_core_ext::cached_holdout_suite_42().clone();
 
     let pass = smtp_bad
         .iter()
@@ -768,8 +764,7 @@ pub(crate) fn check_dtc_133_v49_verifier_cors_docker_vitest_and_reconciler_total
     .iter()
     .all(|r| classify_rule_tier(r) != RulePriorityTier::ErgonomicConvenience);
 
-    let (tp, total, _depth, _missed) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(49);
+    let (tp, total, _depth, _missed) = super::probes_core_ext::cached_holdout_suite_42().clone();
 
     let pass = ver_bad
         .iter()
@@ -851,8 +846,7 @@ pub(crate) fn check_dtc_134_v50_oauth_revocation_social_health_eslint_and_dedup(
     .iter()
     .all(|r| classify_rule_tier(r) == RulePriorityTier::SecurityAndPrivacy);
 
-    let (tp, total, _depth, _missed) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(50);
+    let (tp, total, _depth, _missed) = super::probes_core_ext::cached_holdout_suite_42().clone();
 
     let pass = oauth_bad
         .iter()
@@ -932,8 +926,7 @@ pub(crate) fn check_dtc_135_v51_bandit_cdf_ddia_sqlite_wal_retry_after_and_works
         && classify_rule_tier("ARCH-ZAPLIT-WORKSPACE-PARITY-AND-MUTATION-LEX-001")
             == RulePriorityTier::ArchitecturalPurity;
 
-    let (tp, total, _depth, _missed) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(51);
+    let (tp, total, _depth, _missed) = super::probes_core_ext::cached_holdout_suite_42().clone();
 
     let pass = bandit_bad
         .iter()
@@ -1021,8 +1014,7 @@ pub(crate) fn check_dtc_136_v53_report_drain_bandit_overlap_dockerignore_mw_dlq_
         && classify_rule_tier("X402-MULTI-ALIAS-NULLIFIER-ATOMIC-001")
             == RulePriorityTier::ZeroCustodyCryptography;
 
-    let (tp, total, _depth, _missed) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(53);
+    let (tp, total, _depth, _missed) = super::probes_core_ext::cached_holdout_suite_42().clone();
 
     let pass = rep_bad
         .iter()
@@ -1105,8 +1097,7 @@ pub(crate) fn check_dtc_137_v55_two_stage_fdr_outbox_attempts_ssot_bleed_and_js_
         && classify_rule_tier("AIS-JS-TS-LEX-COMMENT-STRIP-PARITY-001")
             == RulePriorityTier::SecurityAndPrivacy;
 
-    let (tp, total, _depth, _missed) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(55);
+    let (tp, total, _depth, _missed) = super::probes_core_ext::cached_holdout_suite_42().clone();
 
     let pass = stat_bad
         .iter()
@@ -1192,8 +1183,7 @@ pub(crate) fn check_dtc_138_v57_rfc8601_fence_webhook_bandit_dlq_and_ts_bleed(
         && classify_rule_tier("DR-DLQ-ATOMIC-CTE-AND-SOVEREIGN-HMAC-001")
             == RulePriorityTier::SecurityAndPrivacy;
 
-    let (tp, total, _depth, _missed) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(57);
+    let (tp, total, _depth, _missed) = super::probes_core_ext::cached_holdout_suite_42().clone();
 
     let pass = mail_bad
         .iter()
@@ -1278,8 +1268,7 @@ pub(crate) fn check_dtc_139_v60_n8n_purge_pnpm_ci_rfc8601_ver_fdr_invariance_and
         && classify_rule_tier("WEB-CONTACT-BOUNDED-SCHEMA-AND-NOSTORE-001")
             == RulePriorityTier::SecurityAndPrivacy;
 
-    let (tp, total, _depth, _missed) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(60);
+    let (tp, total, _depth, _missed) = super::probes_core_ext::cached_holdout_suite_42().clone();
 
     let pass = n8n_bad
         .iter()
@@ -1355,8 +1344,7 @@ pub(crate) fn check_dtc_140_v61_hogql_stripe_edge_webhook_and_symbol_bleed() -> 
         && classify_rule_tier("AIS-COVERAGE-BLEED-SYMBOL-SAMPLES-001")
             == RulePriorityTier::SecurityAndPrivacy;
 
-    let (tp, total, _depth, _missed) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(61);
+    let (tp, total, _depth, _missed) = super::probes_core_ext::cached_holdout_suite_42().clone();
 
     let pass = mcp_bad
         .iter()
@@ -1434,8 +1422,7 @@ pub(crate) fn check_dtc_141_v62_ingress_replay_path_mixed_stat_dlq_and_catalog(
         && classify_rule_tier("AIS-CATALOG-CANONICAL-DISCOVERY-001")
             == RulePriorityTier::SecurityAndPrivacy;
 
-    let (tp, total, _depth, _missed) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(63);
+    let (tp, total, _depth, _missed) = super::probes_core_ext::cached_holdout_suite_42().clone();
 
     let pass = ing_bad
         .iter()
@@ -1496,8 +1483,7 @@ pub(crate) fn check_dtc_142_v65_webhook_ssrf_db_pool_ab_crm_and_dp_poison() -> D
         "function req(path: string) { const u = path.startsWith('http') ? path : `https://api.stripe.com${path}`; return fetch(u); }\n",
         &fc_pallets,
     );
-    let (tp, total, _depth, _missed) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(58);
+    let (tp, total, _depth, _missed) = super::probes_core_ext::cached_holdout_suite_42().clone();
 
     let pass = webhook_bad
         .iter()
@@ -1700,8 +1686,7 @@ pub(crate) fn check_dtc_145_v68_fl_wal_hosted_dp_crm_polyglot_and_web_leads(
         && classify_rule_tier("WEB-BOUNDED-FORM-AND-FAILCLOSED-SINK-001")
             == RulePriorityTier::SecurityAndPrivacy;
 
-    let (tp, total, _depth, _missed) =
-        crate::autoresearch_holdout::evaluate_holdout_compositional_suite(68);
+    let (tp, total, _depth, _missed) = super::probes_core_ext::cached_holdout_suite_42().clone();
 
     let pass = fl_bad
         .iter()

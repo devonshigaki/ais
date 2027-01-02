@@ -2057,6 +2057,7 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         || rule_code.starts_with("SSRF-")
         || rule_code.starts_with("WEBHOOK-")
         || rule_code.starts_with("AI-CLAIM-")
+        || rule_code.starts_with("SEC-SSR-NO-CACHE-")
         || SECURITY_EXTRA_PREFIXES
             .iter()
             .any(|p| rule_code.starts_with(p))
@@ -2106,6 +2107,13 @@ pub fn classify_rule_tier(rule_code: &str) -> RulePriorityTier {
         "BND-ALLOWLIST-BIJ",
         "BND-LINTER-SELF",
         "CLEAN-REPO-SEPARATION-",
+        "PKG-TS-EXPORT-",
+        "TEST-NO-SOURCE-TREE-",
+        "TEST-NO-GIT-MTIME-",
+        "TEST-GAP-",
+        "AIS-RULE-BIJECTION-",
+        "AIS-RULE-TRIAGE-",
+        "AIS-ESCAPE-CLUSTER-",
     ]
     .iter()
     .any(|p| rule_code.starts_with(p))
@@ -2141,8 +2149,16 @@ pub fn reconcile_rule_contradictions(findings: &[Finding]) -> ReconciliationRepo
                 let tier_a = classify_rule_tier(&f_a.rule_code);
                 let tier_b = classify_rule_tier(&f_b.rule_code);
 
-                if tier_a != tier_b || (f_a.line == f_b.line && f_a.rule_code != f_b.rule_code) {
-                    let (winner, winning_tier, loser) = if tier_a > tier_b {
+                let eff_a = crate::rule_triage::classify_rule_action_effect(&f_a.rule_code);
+                let eff_b = crate::rule_triage::classify_rule_action_effect(&f_b.rule_code);
+                let polar_conflict = f_a.line == f_b.line && eff_a.conflicts_polar(eff_b);
+                if tier_a != tier_b
+                    || polar_conflict
+                    || (f_a.line == f_b.line && f_a.rule_code != f_b.rule_code)
+                {
+                    let (winner, winning_tier, loser) = if (tier_a, &f_a.rule_code)
+                        > (tier_b, &f_b.rule_code)
+                    {
                         (&f_a.rule_code, tier_a, &f_b.rule_code)
                     } else {
                         (&f_b.rule_code, tier_b, &f_a.rule_code)

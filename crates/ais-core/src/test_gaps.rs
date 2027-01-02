@@ -67,15 +67,18 @@ pub struct TestGapAnalysisReport {
     pub top_gaps: Vec<FileTestGap>,
 }
 
-const MAX_TEST_FILE_CACHE_ENTRIES: usize = 4_096;
+const MAX_TEST_FILE_CACHE_ENTRIES: usize = 8_192;
 const MAX_CRATE_SRC_CACHE_ENTRIES: usize = 256;
 
+type TestFileCacheEntry = (Option<(u64, u128)>, std::sync::Arc<String>);
+
 static TEST_FILE_CACHE: std::sync::LazyLock<
-    std::sync::RwLock<std::collections::HashMap<PathBuf, std::sync::Arc<String>>>,
+    std::sync::RwLock<std::collections::HashMap<PathBuf, TestFileCacheEntry>>,
 > = std::sync::LazyLock::new(|| std::sync::RwLock::new(std::collections::HashMap::new()));
 
 #[derive(Clone)]
 struct CrateSrcTestIndex {
+    src_sig: Option<(u64, u128)>,
     inline_test_corpora: String,
     modules: std::collections::HashMap<String, (bool, String)>,
 }
@@ -85,15 +88,18 @@ static CRATE_SRC_TEST_CACHE: std::sync::LazyLock<
 > = std::sync::LazyLock::new(|| std::sync::RwLock::new(std::collections::HashMap::new()));
 
 fn get_crate_src_test_index(crate_dir: &Path) -> std::sync::Arc<CrateSrcTestIndex> {
+    let src_dir = crate_dir.join("src");
+    let src_sig = crate::cache::stat_file_sig(&src_dir);
     if let Ok(cache) = CRATE_SRC_TEST_CACHE.read() {
         if let Some(idx) = cache.get(crate_dir) {
-            return idx.clone();
+            if idx.src_sig == src_sig {
+                return idx.clone();
+            }
         }
     }
     let mut inline_test_corpora = String::new();
     let mut modules: std::collections::HashMap<String, (bool, String)> =
         std::collections::HashMap::new();
-    let src_dir = crate_dir.join("src");
     if src_dir.is_dir() {
         for entry in walkdir::WalkDir::new(&src_dir).into_iter().flatten() {
             let p = entry.path();
@@ -127,6 +133,7 @@ fn get_crate_src_test_index(crate_dir: &Path) -> std::sync::Arc<CrateSrcTestInde
         }
     }
     let arc = std::sync::Arc::new(CrateSrcTestIndex {
+        src_sig,
         inline_test_corpora,
         modules,
     });
@@ -179,9 +186,12 @@ fn dispatcher_module_is_tested(
 }
 
 fn get_cached_test_content(path: &Path) -> Option<std::sync::Arc<String>> {
+    let sig = crate::cache::stat_file_sig(path);
     if let Ok(cache) = TEST_FILE_CACHE.read() {
-        if let Some(c) = cache.get(path) {
-            return Some(c.clone());
+        if let Some((cached_sig, c)) = cache.get(path) {
+            if *cached_sig == sig {
+                return Some(c.clone());
+            }
         }
     }
     let content = fs::read_to_string(path).ok()?;
@@ -190,7 +200,7 @@ fn get_cached_test_content(path: &Path) -> Option<std::sync::Arc<String>> {
         if cache.len() >= MAX_TEST_FILE_CACHE_ENTRIES {
             cache.clear();
         }
-        cache.insert(path.to_path_buf(), arc.clone());
+        cache.insert(path.to_path_buf(), (sig, arc.clone()));
     }
     Some(arc)
 }

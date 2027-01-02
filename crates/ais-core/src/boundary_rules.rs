@@ -157,6 +157,7 @@ pub fn scan_file_boundaries(
     }
 
     evaluate_declarative_boundary_matrix(root, file, &rel_str, content, &mut findings);
+    crate::rule_triage::scan_r388_general_rules(root, file, &rel_str, content, &mut findings);
 
     findings
 }

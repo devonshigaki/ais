@@ -663,12 +663,19 @@ pub(crate) fn collect_host_and_opp_signals(root: &Path, emitted: &mut Vec<serde_
     }
     // Static OPP-* findings are derived live from WorkspaceSourceIndex in build_backlog_assessments();
     // never persist them into .ais/telemetry.jsonl where they become unsolvable zombies under --verify-resolved.
-    let ais_dir = root.join(".ais");
-    if let Ok(cand_raw) = std::fs::read_to_string(ais_dir.join("rule_candidates.jsonl")) {
-        for line in cand_raw.lines().take(5) {
-            if let Ok(v) = serde_json::from_str::<serde_json::Value>(line.trim()) {
-                if let Some(hint) = v["rule_hint"].as_str().filter(|s| !s.trim().is_empty()) {
-                    emitted.push(serde_json::json!({"rule_code":"AIS-RULE-CANDIDATE-001","severity":"MEDIUM","file":v["target_file"].as_str().unwrap_or("ais.yaml"),"line":1,"message":format!("Runtime/visual rule candidate: {hint}"),"hint":"Promote to crates/ais-core/src/boundary_rules with 0 workspace FPs + EVADE/HOLD probes"}));
+    // Rule-candidate escapes are emitted ONLY inside the AIS engine repo itself (never targeting app files like login.html).
+    let is_ais_engine_repo = root.join("crates/ais-core/src/rule_triage.rs").is_file();
+    if is_ais_engine_repo {
+        let ais_dir = root.join(".ais");
+        if let Ok(cand_raw) = std::fs::read_to_string(ais_dir.join("rule_candidates.jsonl")) {
+            for line in cand_raw.lines().take(5) {
+                if let Ok(v) = serde_json::from_str::<serde_json::Value>(line.trim()) {
+                    if let Some(hint) = v["rule_hint"].as_str().filter(|s| {
+                        let t = s.trim();
+                        !t.is_empty() && (t.contains("[FALSE-POSITIVE-ESCAPE]") || t.starts_with("`IF "))
+                    }) {
+                        emitted.push(serde_json::json!({"rule_code":"AIS-RULE-CANDIDATE-001","severity":"MEDIUM","file":v["target_file"].as_str().unwrap_or("ais.yaml"),"line":1,"message":format!("Runtime/visual rule candidate: {hint}"),"hint":"Promote to crates/ais-core/src/boundary_rules with 0 workspace FPs + EVADE/HOLD probes"}));
+                    }
                 }
             }
         }

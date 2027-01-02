@@ -1,7 +1,7 @@
 use super::DiagnosticTroubleCode;
 use std::path::Path;
 
-fn cached_holdout_suite_42() -> &'static (usize, usize, f64, Vec<String>) {
+pub(super) fn cached_holdout_suite_42() -> &'static (usize, usize, f64, Vec<String>) {
     static RES: std::sync::OnceLock<(usize, usize, f64, Vec<String>)> = std::sync::OnceLock::new();
     RES.get_or_init(|| crate::autoresearch_holdout::evaluate_holdout_compositional_suite(42))
 }

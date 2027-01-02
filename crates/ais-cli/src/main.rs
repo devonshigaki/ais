@@ -263,6 +263,16 @@ enum Commands {
         #[arg(long)]
         verify: bool,
     },
+    /// Deterministic full-corpus rule registry audit, escape clustering & recursive Rule-RICE triage queue
+    RulesAudit {
+        #[arg(long)]
+        json: bool,
+        /// Optional parent directory of sibling portfolio repositories to ingest `.ais/rule_candidates.jsonl` from
+        #[arg(long)]
+        fleet_dir: Option<PathBuf>,
+        #[arg(long, default_value_t = 25)]
+        limit: usize,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -414,6 +424,11 @@ fn main() -> ExitCode {
         } => run_hw_optimize_cmd(verify_calibration, json),
         Commands::UiAudit { json } => run_ui_audit(&root, json),
         Commands::HwSense { json, verify } => run_hw_sense(&root, json, verify),
+        Commands::RulesAudit {
+            json,
+            fleet_dir,
+            limit,
+        } => run_rules_audit(&root, fleet_dir.as_deref(), limit, json),
     }
 }
 
@@ -1308,7 +1323,20 @@ fn collect_ratchet_regression_findings(root: &Path) -> Vec<Finding> {
 }
 
 fn build_backlog_assessments(root: &Path, limit: usize) -> Vec<ais_core::RiskAssessment> {
+    let mut assessments = build_backlog_assessments_uncoalesced(root, usize::MAX);
+    assessments =
+        ais_core::rule_triage::coalesce_and_reconcile_backlog_assessments(root, assessments);
+    assessments.truncate(limit.max(1));
+    assessments
+}
+
+fn build_backlog_assessments_uncoalesced(root: &Path, limit: usize) -> Vec<ais_core::RiskAssessment> {
     let (mut findings, summary) = collect_workspace_findings_with_summary(root);
+    if root.join("crates/ais-core/src/rule_triage.rs").is_file() {
+        let extra = collect_sibling_fleet_roots(root, None);
+        let audit = ais_core::rule_triage::audit_full_rule_registry_health(root, &extra);
+        findings.extend(ais_core::rule_triage::rule_triage_items_to_findings(&audit, 10));
+    }
     for bf in ais_core::coverage_bleed::evaluate_construct_coverage(root).findings {
         findings.push(Finding::new(
             bf.rule_code,
@@ -1361,13 +1389,15 @@ fn build_backlog_assessments(root: &Path, limit: usize) -> Vec<ais_core::RiskAss
     let telemetry_jsonl = root.join(".ais/telemetry.jsonl");
     if telemetry_jsonl.is_file() {
         let rep = ingest_telemetry_file(&telemetry_jsonl);
+        let is_ais_engine_repo = root.join("crates/ais-core/src/rule_triage.rs").is_file();
         // Never allow stale/static OPP-* or METRIC-* lines persisted in .ais/telemetry.jsonl
         // to shadow live WorkspaceSourceIndex scans or survive sandbox --verify-resolved.
-        findings.extend(
-            rep.findings.into_iter().filter(|f| {
-                !f.rule_code.starts_with("OPP-") && !f.rule_code.starts_with("METRIC-")
-            }),
-        );
+        // Never emit AIS-RULE-CANDIDATE-* zombies targeting app files inside non-AIS repos.
+        findings.extend(rep.findings.into_iter().filter(|f| {
+            !f.rule_code.starts_with("OPP-")
+                && !f.rule_code.starts_with("METRIC-")
+                && (is_ais_engine_repo || !f.rule_code.starts_with("AIS-RULE-CANDIDATE-"))
+        }));
     }
     findings.extend(collect_ratchet_regression_findings_with_summary(
         root, &summary,
@@ -1485,6 +1515,72 @@ fn build_backlog_assessments(root: &Path, limit: usize) -> Vec<ais_core::RiskAss
         ais_core::dedup_and_rank_assessments_for_root(Some(root), raw_assessments);
     assessments.truncate(limit.max(1));
     assessments
+}
+
+fn collect_sibling_fleet_roots(root: &Path, explicit_parent: Option<&Path>) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    let Some(parent) = explicit_parent.or_else(|| root.parent()) else {
+        return out;
+    };
+    let canon_self = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    if let Ok(rd) = std::fs::read_dir(parent) {
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() && p.join(".ais/rule_candidates.jsonl").is_file() {
+                let canon_p = std::fs::canonicalize(&p).unwrap_or_else(|_| p.clone());
+                if canon_p != canon_self {
+                    out.push(p);
+                }
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+fn run_rules_audit(root: &Path, fleet_dir: Option<&Path>, limit: usize, json: bool) -> ExitCode {
+    let extra = collect_sibling_fleet_roots(root, fleet_dir);
+    let mut rep = ais_core::rule_triage::audit_full_rule_registry_health(root, &extra);
+    if json {
+        if limit > 0 && rep.prioritized_triage_queue.len() > limit {
+            rep.prioritized_triage_queue.truncate(limit);
+        }
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&rep).unwrap_or_else(|_| "{}".to_string())
+        );
+    } else {
+        println!(
+            "AIS Rules Audit: emitted={} scanner_probed={} holdout_probed={} scan_no_hold={} unprobed={} multi_file={} unclassified_tier={} path_pinned={}/{} closure_cross_fires={} escapes={} oscillations={}",
+            rep.emitted_rules_count,
+            rep.scanner_probed_rules_count,
+            rep.holdout_probed_rules_count,
+            rep.scanner_without_holdout_count,
+            rep.unprobed_in_scanner_count,
+            rep.multi_file_emitters_count,
+            rep.unclassified_tier_count,
+            rep.path_pinned_modules_count,
+            rep.total_rule_modules,
+            rep.closure_cross_fires.len(),
+            rep.escape_rows_ingested,
+            rep.oscillation_rows_ingested,
+        );
+        for (i, item) in rep.prioritized_triage_queue.iter().take(limit.max(1)).enumerate() {
+            println!(
+                "  [{:>2}] RuleRICE={:>5.1} | {:<30} | {} — {}",
+                i + 1,
+                item.rice_score,
+                item.category.as_str(),
+                item.rule_code,
+                item.summary
+            );
+        }
+    }
+    if rep.closure_cross_fires.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
 }
 
 fn run_ontology_cmd(root: &Path, action: OntologyCmd) -> ExitCode {
@@ -1967,9 +2063,98 @@ fn update_issue_ledger(root: &Path, full_assessments: &[ais_core::RiskAssessment
     }
 }
 
+fn collect_targeted_uncoalesced_findings(root: &Path, issue_id: &str) -> Option<Vec<Finding>> {
+    let upper = issue_id.to_ascii_uppercase();
+    if upper.starts_with("AIS-TEST-GAP-") {
+        let gaps = ais_core::analyze_test_gaps(root, 60);
+        return Some(
+            gaps.top_gaps
+                .into_iter()
+                .filter(|g| g.commit_count > 0)
+                .map(|g| {
+                    let sev = if g.gap_score >= 40.0 {
+                        ais_core::Severity::Medium
+                    } else {
+                        ais_core::Severity::Low
+                    };
+                    Finding::new(
+                        "TEST-GAP-001",
+                        sev,
+                        format!(
+                            "High-churn untested production file (gap_score={:.1}, churn={}, loc={})",
+                            g.gap_score, g.commit_count, g.loc
+                        ),
+                        g.path,
+                        1,
+                    )
+                })
+                .collect(),
+        );
+    }
+    if upper.starts_with("AIS-UI-CSS-CLOSURE-")
+        || upper.starts_with("AIS-UI-TAILWIND-FRESH-")
+        || upper.starts_with("AIS-WIRING-NEXT-")
+    {
+        return Some(ais_core::ui_closure::run_ui_closure_audit(root).findings);
+    }
+    if upper.starts_with("AIS-HOTSPOT-CRITICAL-") {
+        let hs = ais_core::analyze_workspace_hotspots(root, 60);
+        return Some(
+            hs.top_hotspots
+                .into_iter()
+                .filter(|h| h.is_critical_hotspot)
+                .map(|h| {
+                    Finding::new(
+                        "HOTSPOT-CRITICAL-001",
+                        ais_core::Severity::Medium,
+                        format!(
+                            "Critical churn hotspot (score={:.1}, ccn={}, mi={:.1})",
+                            h.hotspot_score, h.ccn, h.mi
+                        ),
+                        h.path,
+                        1,
+                    )
+                })
+                .collect(),
+        );
+    }
+    if upper.starts_with("AIS-OPP-") {
+        let opps = ais_core::opportunities::scan_all_workspace_opportunities(root);
+        return Some(
+            opps.top_opportunities
+                .into_iter()
+                .map(|opp| {
+                    let mut f = Finding::new(
+                        &opp.signal_code,
+                        ais_core::Severity::Medium,
+                        format!(
+                            "{} (ROCE={:.1}, gain={}): {}",
+                            opp.title, opp.roi.roce_score, opp.potential_gain, opp.deterministic_recipe
+                        ),
+                        opp.file,
+                        opp.line.max(1),
+                    );
+                    f.hint = Some(opp.deterministic_recipe);
+                    f
+                })
+                .collect(),
+        );
+    }
+    None
+}
+
 fn run_verify_resolved(root: &Path, target_id: &str, json: bool) -> ExitCode {
     let want = target_id.trim();
-    let full = build_backlog_assessments(root, usize::MAX);
+    // Always verify against UNcoalesced findings so higher-tier subsumption can never mask an open issue.
+    let full = if let Some(targeted) = collect_targeted_uncoalesced_findings(root, want) {
+        let raw: Vec<_> = targeted
+            .iter()
+            .map(|f| ais_core::risk::evaluate_risk_for_root_with_ontology(root, f, None))
+            .collect();
+        ais_core::dedup_and_rank_assessments_for_root(Some(root), raw)
+    } else {
+        build_backlog_assessments_uncoalesced(root, usize::MAX)
+    };
     let remaining = full.iter().find(|a| a.issue_id == want);
     let resolved = remaining.is_none();
     if json {

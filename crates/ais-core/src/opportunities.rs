@@ -163,7 +163,7 @@ pub struct IndexedSourceFile {
     pub path: PathBuf,
     pub rel_path: PathBuf,
     pub extension: String,
-    pub clean_content: String,
+    pub clean_content: std::sync::Arc<str>,
 }
 
 pub type IndexedRustFile = IndexedSourceFile;
@@ -224,10 +224,10 @@ impl WorkspaceSourceIndex {
                 }
 
                 let content = fs::read_to_string(p).ok()?;
-                let clean_content = if ext == "rs" {
-                    crate::ast::strip_cfg_test_blocks(&content)
+                let clean_content: std::sync::Arc<str> = if ext == "rs" {
+                    std::sync::Arc::from(crate::ast::strip_cfg_test_blocks(&content))
                 } else {
-                    content
+                    std::sync::Arc::from(content)
                 };
                 let rel_path = p.strip_prefix(root).unwrap_or(p).to_path_buf();
                 Some(IndexedSourceFile {
@@ -1116,7 +1116,29 @@ pub fn scan_ux_hypermedia_opportunities(index: &WorkspaceSourceIndex) -> Vec<Opp
         if file.clean_content.contains("-> impl IntoResponse")
             || file.clean_content.contains("-> Html<")
         {
-            let lower = file.clean_content.to_lowercase();
+            let lower_path = path_str.to_ascii_lowercase();
+            let is_sensitive_route = lower_path.contains("/auth/")
+                || lower_path.contains("/oauth/")
+                || lower_path.contains("/login")
+                || lower_path.contains("/logout")
+                || lower_path.contains("/register")
+                || lower_path.contains("/callback")
+                || lower_path.contains("/vault/")
+                || lower_path.contains("/session/")
+                || lower_path.contains("/compliance/")
+                || lower_path.contains("/billing/")
+                || lower_path.contains("/admin/");
+            let code_no_comments =
+                crate::boundary_rules::strip_rust_line_comments_quote_aware(&file.clean_content);
+            let is_sensitive_handler = code_no_comments.contains("AuthExtractor")
+                || code_no_comments.contains("AuthenticatedUser")
+                || code_no_comments.contains("CookieJar")
+                || code_no_comments.contains("Session")
+                || code_no_comments.contains("nonce");
+            if is_sensitive_route || is_sensitive_handler {
+                continue;
+            }
+            let lower = code_no_comments.to_lowercase();
             if !lower.contains("cachecontrol")
                 && !lower.contains("headermap")
                 && !lower.contains("cache-control")
@@ -1650,6 +1672,14 @@ pub fn scan_async_waterfall_opportunities(index: &WorkspaceSourceIndex) -> Vec<O
                     || loop_text.contains("cursor =")
                     || loop_text.contains("messages.push(")
                     || loop_text.contains("for turn in")
+                    || loop_text.contains("JoinSet")
+                    || loop_text.contains("abort_all(")
+                    || loop_text.contains("abort_handle")
+                    || loop_text.contains("return Ok(")
+                    || loop_text.contains("return Some(")
+                    || loop_text.contains("Instant::now(")
+                    || loop_text.contains(".elapsed(")
+                    || loop_text.contains("usl_")
                 {
                     continue;
                 }
@@ -3189,7 +3219,7 @@ pub fn verify_synthetic_opportunity_probes() -> bool {
         path: PathBuf::from("math/pure.rs"),
         rel_path: PathBuf::from("math/pure.rs"),
         extension: "rs".to_string(),
-        clean_content: sync_code.to_string(),
+        clean_content: sync_code.to_string().into(),
     };
     let async_index = WorkspaceSourceIndex {
         root: PathBuf::from("."),
@@ -3264,13 +3294,13 @@ pub fn verify_synthetic_opportunity_probes() -> bool {
         path: PathBuf::from("pkg/a.rs"),
         rel_path: PathBuf::from("pkg/a.rs"),
         extension: "rs".to_string(),
-        clean_content: clone_a.to_string(),
+        clean_content: clone_a.to_string().into(),
     };
     let f_b = IndexedSourceFile {
         path: PathBuf::from("pkg/b.rs"),
         rel_path: PathBuf::from("pkg/b.rs"),
         extension: "rs".to_string(),
-        clean_content: clone_b.to_string(),
+        clean_content: clone_b.to_string().into(),
     };
     let clone_index = WorkspaceSourceIndex {
         root: PathBuf::from("."),
@@ -3295,7 +3325,7 @@ pub fn verify_synthetic_opportunity_probes() -> bool {
         path: PathBuf::from("pkg/loop.rs"),
         rel_path: PathBuf::from("pkg/loop.rs"),
         extension: "rs".to_string(),
-        clean_content: wf_code.to_string(),
+        clean_content: wf_code.to_string().into(),
     };
     let wf_index = WorkspaceSourceIndex {
         root: PathBuf::from("."),
@@ -3327,13 +3357,13 @@ pub fn verify_synthetic_opportunity_probes() -> bool {
         path: PathBuf::from("crates/a/types.rs"),
         rel_path: PathBuf::from("crates/a/types.rs"),
         extension: "rs".to_string(),
-        clean_content: schema_a.to_string(),
+        clean_content: schema_a.to_string().into(),
     };
     let sch_b = IndexedSourceFile {
         path: PathBuf::from("crates/b/types.rs"),
         rel_path: PathBuf::from("crates/b/types.rs"),
         extension: "rs".to_string(),
-        clean_content: schema_b.to_string(),
+        clean_content: schema_b.to_string().into(),
     };
     let sch_index = WorkspaceSourceIndex {
         root: PathBuf::from("."),
@@ -3359,7 +3389,7 @@ pub fn verify_synthetic_opportunity_probes() -> bool {
         path: PathBuf::from("pkg/non_wf.rs"),
         rel_path: PathBuf::from("pkg/non_wf.rs"),
         extension: "rs".to_string(),
-        clean_content: non_wf_code.to_string(),
+        clean_content: non_wf_code.to_string().into(),
     };
     let non_wf_index = WorkspaceSourceIndex {
         root: PathBuf::from("."),
@@ -3386,7 +3416,7 @@ pub fn verify_synthetic_opportunity_probes() -> bool {
         path: PathBuf::from("pkg/retry.rs"),
         rel_path: PathBuf::from("pkg/retry.rs"),
         extension: "rs".to_string(),
-        clean_content: retry_code.to_string(),
+        clean_content: retry_code.to_string().into(),
     };
     let retry_index = WorkspaceSourceIndex {
         root: PathBuf::from("."),
@@ -3419,13 +3449,13 @@ pub fn verify_synthetic_opportunity_probes() -> bool {
         path: PathBuf::from("crates/a/diff.rs"),
         rel_path: PathBuf::from("crates/a/diff.rs"),
         extension: "rs".to_string(),
-        clean_content: diff_types_a.to_string(),
+        clean_content: diff_types_a.to_string().into(),
     };
     let dt_b = IndexedSourceFile {
         path: PathBuf::from("crates/b/diff.rs"),
         rel_path: PathBuf::from("crates/b/diff.rs"),
         extension: "rs".to_string(),
-        clean_content: diff_types_b.to_string(),
+        clean_content: diff_types_b.to_string().into(),
     };
     let dt_index = WorkspaceSourceIndex {
         root: PathBuf::from("."),
@@ -3448,7 +3478,7 @@ pub fn verify_synthetic_opportunity_probes() -> bool {
         path: PathBuf::from("crates/pipeline/config.rs"),
         rel_path: PathBuf::from("crates/pipeline/config.rs"),
         extension: "rs".to_string(),
-        clean_content: cfg_code.to_string(),
+        clean_content: cfg_code.to_string().into(),
     };
     let cfg_consumer = r#"
         pub fn run_pipeline(cfg: &SimulationConfig) {
@@ -3459,7 +3489,7 @@ pub fn verify_synthetic_opportunity_probes() -> bool {
         path: PathBuf::from("crates/pipeline/runner.rs"),
         rel_path: PathBuf::from("crates/pipeline/runner.rs"),
         extension: "rs".to_string(),
-        clean_content: cfg_consumer.to_string(),
+        clean_content: cfg_consumer.to_string().into(),
     };
     let cfg_index = WorkspaceSourceIndex {
         root: PathBuf::from("."),
@@ -3487,7 +3517,7 @@ pub fn verify_synthetic_opportunity_probes() -> bool {
         path: PathBuf::from("apps/app/static/viewer.js"),
         rel_path: PathBuf::from("apps/app/static/viewer.js"),
         extension: "js".to_string(),
-        clean_content: life_code.to_string(),
+        clean_content: life_code.to_string().into(),
     };
     let life_index = WorkspaceSourceIndex {
         root: PathBuf::from("."),
@@ -3505,7 +3535,7 @@ pub fn verify_synthetic_opportunity_probes() -> bool {
         path: PathBuf::from("apps/app/templates/card.html"),
         rel_path: PathBuf::from("apps/app/templates/card.html"),
         extension: "html".to_string(),
-        clean_content: style_bad.to_string(),
+        clean_content: style_bad.to_string().into(),
     };
     let style_index = WorkspaceSourceIndex {
         root: PathBuf::from("."),
@@ -3529,7 +3559,7 @@ pub fn verify_synthetic_opportunity_probes() -> bool {
         path: PathBuf::from("infra/cloudbuild.yaml"),
         rel_path: PathBuf::from("infra/cloudbuild.yaml"),
         extension: "yaml".to_string(),
-        clean_content: ci_bad.to_string(),
+        clean_content: ci_bad.to_string().into(),
     };
     let ci_index = WorkspaceSourceIndex {
         root: PathBuf::from("."),
@@ -3553,7 +3583,7 @@ pub fn verify_synthetic_opportunity_probes() -> bool {
         path: PathBuf::from("apps/app/src/render_view.rs"),
         rel_path: PathBuf::from("apps/app/src/render_view.rs"),
         extension: "rs".to_string(),
-        clean_content: blob_lines,
+        clean_content: blob_lines.into(),
     };
     let blob_index = WorkspaceSourceIndex {
         root: PathBuf::from("."),
@@ -3575,19 +3605,19 @@ pub fn verify_synthetic_opportunity_probes() -> bool {
         path: PathBuf::from("crates/webhook_a/verifier.rs"),
         rel_path: PathBuf::from("crates/webhook_a/verifier.rs"),
         extension: "rs".to_string(),
-        clean_content: hmac_snippet.to_string(),
+        clean_content: hmac_snippet.to_string().into(),
     };
     let h2 = IndexedSourceFile {
         path: PathBuf::from("crates/webhook_b/verifier.rs"),
         rel_path: PathBuf::from("crates/webhook_b/verifier.rs"),
         extension: "rs".to_string(),
-        clean_content: hmac_snippet.to_string(),
+        clean_content: hmac_snippet.to_string().into(),
     };
     let h3 = IndexedSourceFile {
         path: PathBuf::from("crates/webhook_c/verifier.rs"),
         rel_path: PathBuf::from("crates/webhook_c/verifier.rs"),
         extension: "rs".to_string(),
-        clean_content: hmac_snippet.to_string(),
+        clean_content: hmac_snippet.to_string().into(),
     };
     let hmac_index = WorkspaceSourceIndex {
         root: PathBuf::from("."),
@@ -3605,7 +3635,7 @@ pub fn verify_synthetic_opportunity_probes() -> bool {
         path: PathBuf::from("apps/app/templates/form.html"),
         rel_path: PathBuf::from("apps/app/templates/form.html"),
         extension: "html".to_string(),
-        clean_content: micro_html.to_string(),
+        clean_content: micro_html.to_string().into(),
     };
     let micro_index = WorkspaceSourceIndex {
         root: PathBuf::from("."),
@@ -3631,7 +3661,7 @@ pub fn verify_synthetic_opportunity_probes() -> bool {
         path: PathBuf::from("crates/auth/hasher.rs"),
         rel_path: PathBuf::from("crates/auth/hasher.rs"),
         extension: "rs".to_string(),
-        clean_content: perf_code.to_string(),
+        clean_content: perf_code.to_string().into(),
     };
     let perf_index = WorkspaceSourceIndex {
         root: PathBuf::from("."),
@@ -3649,7 +3679,7 @@ pub fn verify_synthetic_opportunity_probes() -> bool {
         path: PathBuf::from("apps/app/templates/login.html"),
         rel_path: PathBuf::from("apps/app/templates/login.html"),
         extension: "html".to_string(),
-        clean_content: ux_code.to_string(),
+        clean_content: ux_code.to_string().into(),
     };
     let ux_index = WorkspaceSourceIndex {
         root: PathBuf::from("."),
@@ -3675,7 +3705,7 @@ pub fn verify_synthetic_opportunity_probes() -> bool {
         path: PathBuf::from("crates/db/repo.rs"),
         rel_path: PathBuf::from("crates/db/repo.rs"),
         extension: "rs".to_string(),
-        clean_content: sql_chunk_code.to_string(),
+        clean_content: sql_chunk_code.to_string().into(),
     };
     let sql_chunk_index = WorkspaceSourceIndex {
         root: PathBuf::from("."),
@@ -3702,7 +3732,7 @@ pub fn verify_synthetic_opportunity_probes() -> bool {
         path: PathBuf::from("crates/db/tx.rs"),
         rel_path: PathBuf::from("crates/db/tx.rs"),
         extension: "rs".to_string(),
-        clean_content: tx_sym_code.to_string(),
+        clean_content: tx_sym_code.to_string().into(),
     };
     let tx_sym_index = WorkspaceSourceIndex {
         root: PathBuf::from("."),
@@ -3725,7 +3755,7 @@ pub fn verify_synthetic_opportunity_probes() -> bool {
         path: PathBuf::from("crates/db/orders.rs"),
         rel_path: PathBuf::from("crates/db/orders.rs"),
         extension: "rs".to_string(),
-        clean_content: upsert_code.to_string(),
+        clean_content: upsert_code.to_string().into(),
     };
     let upsert_index = WorkspaceSourceIndex {
         root: PathBuf::from("."),
@@ -3748,7 +3778,7 @@ pub fn verify_synthetic_opportunity_probes() -> bool {
         path: PathBuf::from("crates/fl/pipeline.rs"),
         rel_path: PathBuf::from("crates/fl/pipeline.rs"),
         extension: "rs".to_string(),
-        clean_content: pushdown_code.to_string(),
+        clean_content: pushdown_code.to_string().into(),
     };
     let pushdown_index = WorkspaceSourceIndex {
         root: PathBuf::from("."),
@@ -3768,13 +3798,13 @@ pub fn verify_synthetic_opportunity_probes() -> bool {
         path: PathBuf::from("apps/app/templates/pos.html"),
         rel_path: PathBuf::from("apps/app/templates/pos.html"),
         extension: "html".to_string(),
-        clean_content: unlabeled_input.to_string(),
+        clean_content: unlabeled_input.to_string().into(),
     };
     let neg_ux_file = IndexedSourceFile {
         path: PathBuf::from("apps/app/templates/neg.html"),
         rel_path: PathBuf::from("apps/app/templates/neg.html"),
         extension: "html".to_string(),
-        clean_content: labeled_input.to_string(),
+        clean_content: labeled_input.to_string().into(),
     };
     let pos_ux_index = WorkspaceSourceIndex {
         root: PathBuf::from("."),
@@ -3800,14 +3830,14 @@ pub fn verify_synthetic_opportunity_probes() -> bool {
         extension: "rs".to_string(),
         clean_content:
             "const Q: &str = \"SELECT * FROM generated_reports ORDER BY created_at DESC LIMIT ? OFFSET ?\";\n"
-                .to_string(),
+                .to_string().into(),
     };
     let w123_batch = IndexedSourceFile {
         path: PathBuf::from("mcp/rag.rs"),
         rel_path: PathBuf::from("mcp/rag.rs"),
         extension: "rs".to_string(),
         clean_content: "for h in hits { let _ = fetch_embedding_vector(c, u, &h).await; }\n"
-            .to_string(),
+            .to_string().into(),
     };
     let w123_idx = WorkspaceSourceIndex {
         root: PathBuf::from("."),
@@ -3826,7 +3856,7 @@ pub fn verify_synthetic_opportunity_probes() -> bool {
         rel_path: PathBuf::from("crates/svc/src/client.rs"),
         extension: "rs".to_string(),
         clean_content: "pub async fn fetch() { let _c = reqwest::Client::builder().build(); }"
-            .to_string(),
+            .to_string().into(),
     };
     let http_good = IndexedSourceFile {
         path: PathBuf::from("crates/svc/src/pooled.rs"),
@@ -3834,19 +3864,19 @@ pub fn verify_synthetic_opportunity_probes() -> bool {
         extension: "rs".to_string(),
         clean_content:
             "static C: OnceLock<reqwest::Client> = OnceLock::new(); pub fn c() { let _ = reqwest::Client::new(); }"
-                .to_string(),
+                .to_string().into(),
     };
     let lock_bad = IndexedSourceFile {
         path: PathBuf::from("crates/svc/src/cache.rs"),
         rel_path: PathBuf::from("crates/svc/src/cache.rs"),
         extension: "rs".to_string(),
-        clean_content: "struct S { m: Mutex<HashMap<String, u64>> } impl S { fn f(&self) { let mut g = self.m.lock().unwrap(); g.retain(|_, _| true); } }".to_string(),
+        clean_content: "struct S { m: Mutex<HashMap<String, u64>> } impl S { fn f(&self) { let mut g = self.m.lock().unwrap(); g.retain(|_, _| true); } }".to_string().into(),
     };
     let lock_good = IndexedSourceFile {
         path: PathBuf::from("crates/svc/src/sharded.rs"),
         rel_path: PathBuf::from("crates/svc/src/sharded.rs"),
         extension: "rs".to_string(),
-        clean_content: "const SHARDS: usize = 16; struct S { m: [Mutex<HashMap<String, u64>>; SHARDS] } impl S { fn f(&self) { self.m[0].lock().unwrap().retain(|_, _| true); } }".to_string(),
+        clean_content: "const SHARDS: usize = 16; struct S { m: [Mutex<HashMap<String, u64>>; SHARDS] } impl S { fn f(&self) { self.m[0].lock().unwrap().retain(|_, _| true); } }".to_string().into(),
     };
     let s_idx = WorkspaceSourceIndex {
         root: PathBuf::from("."),
@@ -3890,7 +3920,7 @@ mod tests {
             path: PathBuf::from("traits.rs"),
             rel_path: PathBuf::from("traits.rs"),
             extension: "rs".to_string(),
-            clean_content: trait_code.to_string(),
+            clean_content: trait_code.to_string().into(),
         };
         let index = WorkspaceSourceIndex {
             root: PathBuf::from("."),

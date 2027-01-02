@@ -173,6 +173,14 @@ pub fn discover_cargo_targets(root: &Path, include_siblings: bool) -> Vec<PathBu
             }
         }
     }
+    let xtask_target = ws_root.join(".ais/xtask-target");
+    if xtask_target.is_dir() {
+        if let Ok(canon) = xtask_target.canonicalize() {
+            if seen.insert(canon.clone()) {
+                targets.push(canon);
+            }
+        }
+    }
 
     if include_siblings {
         if let Some(parent) = ws_root.parent() {
@@ -185,13 +193,15 @@ pub fn discover_cargo_targets(root: &Path, include_siblings: bool) -> Vec<PathBu
                     if !repo.join("Cargo.toml").is_file() {
                         continue;
                     }
-                    let sib_target = repo.join("target");
-                    if !sib_target.is_dir() {
-                        continue;
-                    }
-                    if let Ok(canon) = sib_target.canonicalize() {
-                        if seen.insert(canon.clone()) {
-                            targets.push(canon);
+                    for rel in ["target", ".ais/xtask-target"] {
+                        let sib_target = repo.join(rel);
+                        if !sib_target.is_dir() {
+                            continue;
+                        }
+                        if let Ok(canon) = sib_target.canonicalize() {
+                            if seen.insert(canon.clone()) {
+                                targets.push(canon);
+                            }
                         }
                     }
                 }
