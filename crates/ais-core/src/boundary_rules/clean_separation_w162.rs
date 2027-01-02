@@ -23,7 +23,9 @@ pub(super) fn check_w162_rules(ctx: &RoundScanCtx<'_>, findings: &mut Vec<Findin
 
     // W162-001: stress-test must use non-flashing read-only Hue/cooler probe, and run_hue_flash_red
     // must honor quiet hours (9PM-5AM PST) without violating W35 LED-before-token ordering.
-    if (ctx.norm.ends_with("crates/shigaki-srv/src/ops/verify_cli.rs")
+    if (ctx
+        .norm
+        .ends_with("crates/shigaki-srv/src/ops/verify_cli.rs")
         || ctx.norm.contains("w162/verify_cli.rs"))
         && prod.contains("pub fn run_stress_test")
         && prod.contains("run_hue_flash_red()")
